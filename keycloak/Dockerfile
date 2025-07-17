@@ -1,7 +1,6 @@
 # --- ETAPA 1: Builder ---
 FROM quay.io/keycloak/keycloak:26.2.5 AS builder
 
-# Configuración para PostgreSQL
 ENV KC_DB=postgres
 ENV KC_HEALTH_ENABLED=true
 ENV KC_METRICS_ENABLED=true
@@ -21,15 +20,11 @@ COPY --from=builder /opt/keycloak/ /opt/keycloak/
 # Copiamos el realm de configuración
 COPY realm-export.json /opt/keycloak/data/import/realm.json
 
-# Variables de entorno por defecto
 ENV KC_DB=postgres
 ENV KC_HEALTH_ENABLED=true
 ENV KC_METRICS_ENABLED=true
-ENV KC_HOSTNAME_STRICT=false
-ENV KC_HOSTNAME_STRICT_HTTPS=false
-
-# Exponemos el puerto
-EXPOSE 8080
 
 # Comando de inicio
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
+
+CMD ["start", "--optimized", "--import-realm"]
