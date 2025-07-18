@@ -2,12 +2,9 @@
   "name": "inventory",
   "version": "1.0.0",
   "main": "dist/server.js",
-  "engines": {
-    "node": ">=20.0.0"
-  },
   "scripts": {
-    "clean": "rimraf dist",
-    "build": "yarn clean && yarn migrate:deploy && tsc",
+    "clean": "rm -rf dist",
+    "build": "yarn clean && prisma generate && tsc",
     "start": "node dist/server.js",
     "migrate:deploy": "prisma migrate deploy",
     "dev": "nodemon --watch 'src/**/*.ts' --exec 'ts-node' src/server.ts",
@@ -37,7 +34,6 @@
     "@types/node": "^24.0.0",
     "nodemon": "^3.1.10",
     "prisma": "6.10.1",
-    "rimraf": "^6.0.1",
     "ts-node": "^10.9.2",
     "typescript": "^5.8.3"
   }
