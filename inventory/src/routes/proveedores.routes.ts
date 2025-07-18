@@ -172,7 +172,12 @@ router.get("/:id", async (req, res) => {
     const { id } = req.params;
 
     const proveedor = await prisma.mPROVED.findUnique({
-      where: { MPNro: id, organizacionId },
+      where: {
+        MPNro_organizacionId: {
+          MPNro: id,
+          organizacionId: organizacionId,
+        },
+      },
       include: {
         Ciudad: {
           include: {
@@ -322,7 +327,12 @@ router.put("/:id", async (req, res) => {
 
     // Verificar que el proveedor existe
     const proveedorExistente = await prisma.mPROVED.findUnique({
-      where: { MPNro: id, organizacionId },
+      where: {
+        MPNro_organizacionId: {
+          MPNro: id,
+          organizacionId: organizacionId,
+        },
+      },
     });
 
     if (!proveedorExistente) {
@@ -343,7 +353,12 @@ router.put("/:id", async (req, res) => {
     }
 
     const proveedorActualizado = await prisma.mPROVED.update({
-      where: { MPNro: id },
+      where: {
+        MPNro_organizacionId: {
+          MPNro: id,
+          organizacionId: organizacionId,
+        },
+      },
       data: {
         ...(validatedData.descripcion && {
           MPDescripcion: validatedData.descripcion,
@@ -417,7 +432,12 @@ router.delete("/:id", async (req, res) => {
 
     // Verificar que el proveedor existe
     const proveedorExistente = await prisma.mPROVED.findUnique({
-      where: { MPNro: id, organizacionId },
+      where: {
+        MPNro_organizacionId: {
+          MPNro: id,
+          organizacionId: organizacionId,
+        },
+      },
       include: {
         PAProvee: true,
       },
@@ -438,7 +458,12 @@ router.delete("/:id", async (req, res) => {
     }
 
     await prisma.mPROVED.delete({
-      where: { MPNro: id },
+      where: {
+        MPNro_organizacionId: {
+          MPNro: id,
+          organizacionId: organizacionId,
+        },
+      },
     });
 
     res.json({ message: "Proveedor eliminado exitosamente" });
