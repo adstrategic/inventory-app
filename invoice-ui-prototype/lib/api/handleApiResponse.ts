@@ -15,8 +15,15 @@ export default async function handleApiResponse<T>(
     }
 
     throw new Error(
-      errorData.error || `Error ${response.status}: ${response.statusText}`
+      errorData.message || `Error ${response.status}: ${response.statusText}`
     );
   }
+
+  // Si la respuesta es 204 (No Content), o el cuerpo está vacío, retorna un objeto vacío
+  if (response.status === 204) {
+    // @ts-ignore
+    return;
+  }
+
   return response.json();
 }

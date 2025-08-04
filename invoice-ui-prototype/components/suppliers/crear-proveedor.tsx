@@ -19,23 +19,23 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SetStateAction, Dispatch, useState, useEffect } from "react";
-import { useBuscarCiudades } from "@/hooks/useProveedores";
-import { Ciudad, Proveedor } from "@/lib/api/proveedores";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { useBuscarCiudades } from "./hooks/useSuppliers";
+import { Proveedor } from "@/lib/api/proveedores";
+import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
 import {
   Command,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
-} from "./ui/command";
+} from "../ui/command";
+import { Ciudad } from "@/lib/types/ciudad";
 
 interface Props {
   isDialogOpen: boolean;
   setIsDialogOpen: Dispatch<SetStateAction<boolean>>;
   proveedorAEditar: Proveedor | null;
   setProveedorAEditar: Dispatch<SetStateAction<Proveedor | null>>;
-  //   onClose: () => void;
   onEditSubmit: (data: any) => Promise<void>;
   onSubmit: (data: any) => Promise<void>;
   isLoading: boolean;
@@ -51,14 +51,14 @@ const CrearProveedor = ({
   isLoading,
 }: Props) => {
   const baseFormData = {
-    descripcion: "",
-    responsable: "",
-    direccion: "",
+    MPDescripcion: "",
+    MPResponsable: "",
+    MPDireccion: "",
     ciudadId: 0,
-    telefono: "",
-    correo: "",
-    nro: "",
-    retencion: "NO",
+    MPTelefono: "",
+    MPCorreo: "",
+    MPNro: "", // <-- string vacío
+    MPRetencion: "NO",
   };
 
   const [formData, setFormData] = useState(baseFormData);
@@ -74,20 +74,20 @@ const CrearProveedor = ({
   useEffect(() => {
     if (proveedorAEditar) {
       setFormData({
-        descripcion: proveedorAEditar.descripcion || "",
-        responsable: proveedorAEditar.responsable || "",
-        direccion: proveedorAEditar.direccion || "",
-        ciudadId: proveedorAEditar.ciudad.id,
-        telefono: proveedorAEditar.telefono || "",
-        correo: proveedorAEditar.correo || "",
-        nro: String(proveedorAEditar.nro),
-        retencion: proveedorAEditar.retencion || "NO",
+        MPDescripcion: proveedorAEditar.MPDescripcion || "",
+        MPResponsable: proveedorAEditar.MPResponsable || "",
+        MPDireccion: proveedorAEditar.MPDireccion || "",
+        ciudadId: proveedorAEditar.Ciudad.id,
+        MPTelefono: proveedorAEditar.MPTelefono || "",
+        MPCorreo: proveedorAEditar.MPCorreo || "",
+        MPNro: proveedorAEditar.MPNro || "", // <-- conversión a string
+        MPRetencion: proveedorAEditar.MPRetencion || "NO",
       });
-      setCiudadQuery(proveedorAEditar.ciudad?.nombre || "");
+      setCiudadQuery(proveedorAEditar.Ciudad?.nombre || "");
       setSelectedCiudad({
-        id: proveedorAEditar.ciudad?.id,
-        label: `${proveedorAEditar.ciudad.nombre}, ${proveedorAEditar.ciudad.estado}, ${proveedorAEditar.ciudad.pais}`,
-        nombre: proveedorAEditar.ciudad?.nombre,
+        id: proveedorAEditar.Ciudad?.id,
+        label: `${proveedorAEditar.Ciudad.nombre}, ${proveedorAEditar.Ciudad.estado.nombre}, ${proveedorAEditar.Ciudad.estado.pais.nombre}`,
+        nombre: proveedorAEditar.Ciudad?.nombre,
       });
     } else {
       setFormData(baseFormData);
@@ -97,8 +97,8 @@ const CrearProveedor = ({
   }, [proveedorAEditar]);
 
   const handleSubmit = async () => {
-    // e.preventDefault();
     setError("");
+    setFieldErrors({});
 
     if (proveedorAEditar) {
       try {
@@ -205,81 +205,47 @@ const CrearProveedor = ({
         </DialogHeader>
         <div onSubmit={handleSubmit} className="grid grid-cols-2 gap-4 py-4">
           <div className="space-y-2">
-            {/* <label className="block text-sm font-medium text-gray-700 mb-1">
-                Descripción *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.descripcion}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    descripcion: e.target.value,
-                  }))
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Ej: Distribuidora Nacional S.A.S"
-              /> */}
-
             <Label htmlFor="descripcion">Description *</Label>
             <Input
               id="descripcion"
               type="text"
               required
-              value={formData.descripcion}
+              value={formData.MPDescripcion}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  descripcion: e.target.value,
+                  MPDescripcion: e.target.value,
                 }))
               }
               placeholder="Ej: Distribuidora Nacional S.A.S"
-              className={getFieldClassName("descripcion")}
+              className={getFieldClassName("MPDescripcion")}
             />
-            {getFieldErrorMessage("descripcion") && (
+            {getFieldErrorMessage("MPDescripcion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("descripcion")}
+                {getFieldErrorMessage("MPDescripcion")}
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            {/* <label className="block text-sm font-medium text-gray-700 mb-1">
-                Responsable *
-              </label>
-              <input
-                type="text"
-                required
-                value={formData.responsable}
-                onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    responsable: e.target.value,
-                  }))
-                }
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Ej: Carlos Rodríguez"
-              /> */}
-
             <Label htmlFor="responsable">Responsible *</Label>
             <Input
               id="responsable"
               type="text"
               required
-              value={formData.responsable}
+              value={formData.MPResponsable}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  responsable: e.target.value,
+                  MPResponsable: e.target.value,
                 }))
               }
               placeholder="Ej: Carlos Rodríguez"
-              className={getFieldClassName("responsable")}
+              className={getFieldClassName("MPResponsable")}
             />
-            {getFieldErrorMessage("responsable") && (
+            {getFieldErrorMessage("MPResponsable") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("responsable")}
+                {getFieldErrorMessage("MPResponsable")}
               </p>
             )}
           </div>
@@ -290,33 +256,21 @@ const CrearProveedor = ({
               id="direccion"
               type="text"
               required
-              value={formData.direccion}
+              value={formData.MPDireccion}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  direccion: e.target.value,
+                  MPDireccion: e.target.value,
                 }))
               }
               placeholder="Ej: Calle 72 # 15-45"
-              className={getFieldClassName("direccion")}
+              className={getFieldClassName("MPDireccion")}
             />
-            {getFieldErrorMessage("direccion") && (
+            {getFieldErrorMessage("MPDireccion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("direccion")}
+                {getFieldErrorMessage("MPDireccion")}
               </p>
             )}
-
-            {/* <Label htmlFor="pais">País</Label>
-              <Select>
-                <SelectTrigger>
-                  <SelectValue placeholder="Seleccionar país" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="colombia">Colombia</SelectItem>
-                  <SelectItem value="mexico">México</SelectItem>
-                  <SelectItem value="otro">Otro</SelectItem>
-                </SelectContent>
-              </Select> */}
           </div>
           <div className="space-y-2">
             <Label>Ciudad *</Label>
@@ -375,50 +329,6 @@ const CrearProveedor = ({
                 {getFieldErrorMessage("ciudadId") || "Selecciona una ciudad"}
               </p>
             )}
-
-            {/* <Label className="block text-sm font-medium text-gray-700 mb-1">
-              City *
-            </Label>
-            <div className="relative">
-              <Input
-                type="text"
-                required
-                value={ciudadQuery}
-                onChange={(e) => {
-                  setCiudadQuery(e.target.value);
-                  setSelectedCiudad(null);
-                }}
-                placeholder="Buscar ciudad..."
-                className={getFieldClassName("ciudadId")}
-              />
-
-              {ciudades.length > 0 && !selectedCiudad && (
-                <div className="absolute z-10 w-full bg-white border border-gray-300 rounded-lg mt-1 max-h-40 overflow-y-auto">
-                  {ciudades.map((ciudad) => (
-                    <button
-                      key={ciudad.id}
-                      type="button"
-                      onClick={() => handleCiudadSelect(ciudad)}
-                      className="w-full text-left px-3 py-2 hover:bg-gray-100 text-sm"
-                    >
-                      {ciudad.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {selectedCiudad && (
-                <div className="mt-1 text-sm text-green-600">
-                  ✓ {selectedCiudad.label}
-                </div>
-              )}
-
-              {getFieldErrorMessage("ciudadId") && (
-                <p className="text-sm text-red-600 mt-1">
-                  {getFieldErrorMessage("ciudadId")}
-                </p>
-              )}
-            </div> */}
           </div>
 
           <div className="space-y-2">
@@ -427,31 +337,31 @@ const CrearProveedor = ({
               id="telefono"
               type="tel"
               required
-              value={formData.telefono}
+              value={formData.MPTelefono}
               onChange={(e) =>
-                setFormData((prev) => ({ ...prev, telefono: e.target.value }))
+                setFormData((prev) => ({ ...prev, MPTelefono: e.target.value }))
               }
               placeholder="Ej: 3011234567"
-              className={getFieldClassName("telefono")}
+              className={getFieldClassName("MPTelefono")}
             />
-            {getFieldErrorMessage("telefono") && (
+            {getFieldErrorMessage("MPTelefono") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("telefono")}
+                {getFieldErrorMessage("MPTelefono")}
               </p>
             )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="retencion">Retention</Label>
             <Select
-              value={formData.retencion}
+              value={formData.MPRetencion}
               onValueChange={(value) =>
                 setFormData((prev) => ({
                   ...prev,
-                  retencion: value,
+                  MPRetencion: value,
                 }))
               }
             >
-              <SelectTrigger className={getFieldClassName("retencion")}>
+              <SelectTrigger className={getFieldClassName("MPRetencion")}>
                 <SelectValue placeholder="Retention applies?" />
               </SelectTrigger>
               <SelectContent>
@@ -459,9 +369,9 @@ const CrearProveedor = ({
                 <SelectItem value="SI">YES</SelectItem>
               </SelectContent>
             </Select>
-            {getFieldErrorMessage("retencion") && (
+            {getFieldErrorMessage("MPRetencion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("retencion")}
+                {getFieldErrorMessage("MPRetencion")}
               </p>
             )}
           </div>
@@ -472,16 +382,16 @@ const CrearProveedor = ({
               id="email"
               type="email"
               required
-              value={formData.correo}
+              value={formData.MPCorreo}
               onChange={(e) =>
-                setFormData((prev) => ({ ...prev, correo: e.target.value }))
+                setFormData((prev) => ({ ...prev, MPCorreo: e.target.value }))
               }
               placeholder="correo@ejemplo.com"
-              className={getFieldClassName("correo")}
+              className={getFieldClassName("MPCorreo")}
             />
-            {getFieldErrorMessage("correo") && (
+            {getFieldErrorMessage("MPCorreo") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("correo")}
+                {getFieldErrorMessage("MPCorreo")}
               </p>
             )}
           </div>
@@ -492,16 +402,16 @@ const CrearProveedor = ({
               id="nro"
               type="number"
               required
-              value={formData.nro}
+              value={formData.MPNro}
               onChange={(e) =>
-                setFormData((prev) => ({ ...prev, nro: e.target.value }))
+                setFormData((prev) => ({ ...prev, MPNro: e.target.value }))
               }
               placeholder="Ej: 103105247896"
-              className={getFieldClassName("nro")}
+              className={getFieldClassName("MPNro")}
             />
-            {getFieldErrorMessage("nro") && (
+            {getFieldErrorMessage("MPNro") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("nro")}
+                {getFieldErrorMessage("MPNro")}
               </p>
             )}
           </div>

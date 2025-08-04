@@ -1,69 +1,52 @@
 // lib/api/proveedores.ts
 import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
+import { Ciudad } from "../types/ciudad";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Tipos
 export interface Proveedor {
-  id: string;
-  descripcion: string;
-  responsable: string;
-  direccion: string;
-  telefono: string;
-  retencion: string;
-  correo: string;
-  activa: boolean;
-  nro: string;
-  // fechaIngreso: string;
-  // acumMes: number;
-  // acumAno: number;
-  ciudad: {
+  id: number; // El ID sigue siendo el Nro para la ruta
+  MPNro: string;
+  MPDescripcion: string;
+  MPResponsable: string;
+  MPDireccion: string;
+  MPTelefono: string;
+  MPRetencion: string;
+  MPCorreo: string;
+  Ciudad: {
     id: number;
+    estadoId: number;
     nombre: string;
-    estado: string;
-    pais: string;
+    estado: {
+      id: number;
+      paisId: number;
+      nombre: string;
+      pais: { id: number; nombre: string; codigo: string };
+    };
   };
-  // pedidosRecientes?: PedidoReciente[];
-}
-
-// export interface PedidoReciente {
-//   secuencial: number;
-//   fechaPedido: string;
-//   cantidadPedida: number;
-//   valorUnitario: number;
-//   producto: {
-//     descripcion: string;
-//     referencia: string;
-//   };
-// }
-
-export interface Ciudad {
-  id: number;
-  nombre: string;
-  estado: string;
-  pais: string;
-  label: string;
 }
 
 export interface CrearProveedorData {
-  descripcion: string;
-  responsable: string;
-  direccion: string;
+  MPNro: string;
+  MPDescripcion: string;
+  MPResponsable: string;
+  MPDireccion: string;
   ciudadId: number;
-  telefono: string;
-  retencion?: string;
+  MPTelefono: string;
+  MPCorreo: string;
+  MPRetencion?: string;
 }
 
 export interface ActualizarProveedorData extends Partial<CrearProveedorData> {}
 
 export interface ProveedoresResponse {
-  proveedores: Proveedor[];
+  data: Proveedor[]; // El backend devuelve los datos en una propiedad 'data'
   pagination: {
     page: number;
-    limit: number;
-    total: number;
-    pages: number;
+    totalItems: number;
+    totalPages: number;
   };
 }
 
@@ -86,15 +69,11 @@ export const proveedoresApi = {
   // Obtener todos los proveedores con paginación y búsqueda
   async obtenerProveedores(params?: {
     page?: number;
-    limit?: number;
     search?: string;
   }): Promise<ProveedoresResponse> {
     const searchParams = new URLSearchParams();
 
-    console.log(API_BASE_URL);
-
     if (params?.page) searchParams.set("page", params.page.toString());
-    if (params?.limit) searchParams.set("limit", params.limit.toString());
     if (params?.search) searchParams.set("search", params.search);
 
     const response = await fetch(
@@ -104,8 +83,6 @@ export const proveedoresApi = {
         headers: await getAuthHeaders(),
       }
     );
-
-    console.log(response);
 
     return handleApiResponse<ProveedoresResponse>(response);
   },
@@ -171,7 +148,7 @@ export const proveedoresApi = {
     }
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/proveedores/search/ciudades?q=${encodeURIComponent(
+      `${API_BASE_URL}/api/inventario/search/ciudades?q=${encodeURIComponent(
         query
       )}`,
       {

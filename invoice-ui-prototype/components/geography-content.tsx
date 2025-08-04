@@ -21,29 +21,12 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  DialogTrigger,
-} from "@/components/ui/dialog";
-import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -53,86 +36,39 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  useActualizarProveedor,
-  useCrearProveedor,
-  useEliminarProveedor,
-  useProveedores,
-} from "@/hooks/useProveedores";
 import { useSearchParams } from "next/navigation";
-import CrearProveedor from "./crear-proveedor";
-import { Proveedor } from "@/lib/api/proveedores";
 import { Skeleton } from "./ui/skeleton";
+import CrearCiudad from "./crear-ciudad";
+import { Ciudad } from "@/lib/api/geography";
+import {
+  useActualizarCiudad,
+  useEliminarCiudad,
+  useCiudades,
+  useCrearCiudad,
+} from "@/hooks/useGeography";
 
-// Datos de ejemplo para proveedores
-const proveedores = [
-  {
-    id: 1,
-    nombre: "Frutas del Valle",
-    tipo: "Productor",
-    pais: "Colombia",
-    ciudad: "Cali",
-    contacto: "Juan Pérez",
-    telefono: "+57 123 456 7890",
-    email: "contacto@frutasdelvalle.com",
-    estado: "Activo",
-  },
-  {
-    id: 2,
-    nombre: "Agrícola Mexicana",
-    tipo: "Distribuidor",
-    pais: "México",
-    ciudad: "Ciudad de México",
-    contacto: "María González",
-    telefono: "+52 55 1234 5678",
-    email: "info@agricolamexicana.mx",
-    estado: "Activo",
-  },
-  {
-    id: 3,
-    nombre: "Exportadora Frutal",
-    tipo: "Exportador",
-    pais: "Colombia",
-    ciudad: "Medellín",
-    contacto: "Carlos Rodríguez",
-    telefono: "+57 321 654 9870",
-    email: "ventas@exportadorafrutal.co",
-    estado: "Inactivo",
-  },
-];
-
-interface Props {
-  initialParams: {
-    page: number;
-    limit: number;
-    search?: string;
-  };
-}
-
-export function ProveedoresContent() {
+export function GeographyContent() {
   const searchParams = useSearchParams();
   const [selectedTab, setSelectedTab] = useState("todos");
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [proveedorAEditar, setProveedorAEditar] = useState<Proveedor | null>(
-    null
-  );
+  const [ciudadAEditar, setCiudadAEditar] = useState<Ciudad | null>(null);
 
   const currentPage = parseInt(searchParams.get("page") || "1");
   const searchTerm = searchParams.get("search") || "";
   const limit = parseInt(searchParams.get("limit") || "10");
 
   // Queries y Mutations
-  const { data, isLoading, error, isFetching } = useProveedores({
+  const { data, isLoading, error, isFetching } = useCiudades({
     page: currentPage,
     limit,
     search: searchTerm || undefined,
   });
 
-  const crearMutation = useCrearProveedor();
-  const editarMutation = useActualizarProveedor();
-  const eliminarMutation = useEliminarProveedor();
+  const crearMutation = useCrearCiudad();
+  const editarMutation = useActualizarCiudad();
+  const eliminarMutation = useEliminarCiudad();
 
-  const handleCrearProveedor = async (data: any) => {
+  const handleCrearCiudad = async (data: any) => {
     try {
       await crearMutation.mutateAsync(data);
       // React Query automáticamente refrescará la lista
@@ -142,22 +78,22 @@ export function ProveedoresContent() {
     }
   };
 
-  const handleEliminarProveedor = async (id: string, descripcion: string) => {
-    if (!confirm(`¿Eliminar proveedor "${descripcion}"?`)) return;
+  //     const handleEliminarProducto = async (id: number, descripcion: string) => {
+  //       if (!confirm(`¿Eliminar proveedor "${descripcion}"?`)) return;
 
-    try {
-      await eliminarMutation.mutateAsync(id);
-      // React Query automáticamente actualizará la lista
-    } catch (error: any) {
-      alert(`Error: ${error.message}`);
-    }
-  };
+  //       try {
+  //         await eliminarMutation.mutateAsync(id);
+  //         // React Query automáticamente actualizará la lista
+  //       } catch (error: any) {
+  //         alert(`Error: ${error.message}`);
+  //       }
+  //     };
 
-  const handleEditarProveedor = async (data: any) => {
-    if (proveedorAEditar) {
+  const handleEditarCiudad = async (data: any) => {
+    if (ciudadAEditar) {
       try {
-        await editarMutation.mutateAsync({ id: proveedorAEditar.id, data });
-        setProveedorAEditar(null);
+        await editarMutation.mutateAsync({ id: ciudadAEditar.id, data });
+        setCiudadAEditar(null);
       } catch (error) {
         // Manejo de error
         throw error;
@@ -166,11 +102,10 @@ export function ProveedoresContent() {
   };
 
   // Filtrar proveedores según la búsqueda y la pestaña seleccionada
-  const filteredProveedores = data?.proveedores.filter((proveedor) => {
-    const matchesSearch =
-      proveedor.responsable.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.telefono.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.correo.toLowerCase().includes(searchTerm.toLowerCase());
+  const filteredCiudad = data?.data.filter((ciudad) => {
+    const matchesSearch = ciudad.nombre
+      .toLowerCase()
+      .includes(searchTerm.toLowerCase());
 
     if (selectedTab === "todos") return matchesSearch;
     // if (selectedTab === "activos")
@@ -201,20 +136,20 @@ export function ProveedoresContent() {
     <div className="flex flex-col gap-4 p-4 md:p-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Suppliers</h1>
+          <h1 className="text-2xl font-bold">Geography</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your fruit and service suppliers
+            Manage your ACTIVE countries, states and cities
           </p>
         </div>
 
-        <CrearProveedor
+        <CrearCiudad
           isDialogOpen={isDialogOpen}
           setIsDialogOpen={setIsDialogOpen}
-          proveedorAEditar={proveedorAEditar}
-          setProveedorAEditar={setProveedorAEditar}
-          onEditSubmit={handleEditarProveedor}
-          onSubmit={handleCrearProveedor}
-          isLoading={crearMutation.isPending || editarMutation.isPending}
+          ciudadAEditar={ciudadAEditar}
+          setCiudadAEditar={setCiudadAEditar}
+          onEditSubmit={handleEditarCiudad}
+          onSubmit={handleCrearCiudad}
+          isLoading={crearMutation.isPending}
         />
       </div>
 
@@ -293,38 +228,35 @@ export function ProveedoresContent() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>Responsible</TableHead>
-                        {/* <TableHead>Tipo</TableHead> */}
-                        <TableHead>Description</TableHead>
-                        {/* <TableHead>Contacto</TableHead> */}
-                        <TableHead>Country</TableHead>
-                        <TableHead>Phone</TableHead>
-                        <TableHead>Email</TableHead>
+                        <TableHead>Nombre</TableHead>
+                        <TableHead>Estado</TableHead>
+                        <TableHead>País</TableHead>
                         <TableHead className="w-[80px]"></TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {filteredProveedores?.length === 0 ? (
+                      {filteredCiudad?.length === 0 ? (
                         <TableRow>
                           <TableCell
                             colSpan={8}
                             className="text-center py-8 text-muted-foreground"
                           >
-                            No suppliers found
+                            No products found
                           </TableCell>
                         </TableRow>
                       ) : (
-                        filteredProveedores?.map((proveedor) => (
-                          <TableRow key={proveedor.id}>
+                        filteredCiudad?.map((ciudad) => (
+                          <TableRow key={ciudad.id}>
                             <TableCell className="font-medium">
-                              {proveedor.responsable}
+                              {ciudad.nombre}
                             </TableCell>
                             {/* <TableCell>{proveedor.tipo}</TableCell> */}
-                            <TableCell>{proveedor.descripcion}</TableCell>
-                            <TableCell>{proveedor.ciudad.pais}</TableCell>
+                            <TableCell>{ciudad.estado.nombre}</TableCell>
+                            <TableCell>
+                              {/* {proveedor.Ciudad.estado.pais.nombre} */}
+                              {ciudad.estado.pais.nombre}
+                            </TableCell>
                             {/* <TableCell>{proveedor.contacto}</TableCell> */}
-                            <TableCell>{proveedor.telefono}</TableCell>
-                            <TableCell>{proveedor.correo}</TableCell>
                             {/* <TableCell> */}
                             {/* <span
                               className={`inline-flex items-center rounded-full px-2 py-1 text-xs font-medium ${
@@ -349,28 +281,37 @@ export function ProveedoresContent() {
                                   </Button>
                                 </DropdownMenuTrigger>
                                 <DropdownMenuContent align="end">
-                                  <DropdownMenuItem
-                                    onClick={() => {
-                                      setProveedorAEditar(proveedor);
-                                      setIsDialogOpen(true);
-                                    }}
-                                  >
-                                    Edit
-                                  </DropdownMenuItem>
-                                  {/* <DropdownMenuItem>
-                                  Ver detalles
-                                </DropdownMenuItem> */}
-                                  <DropdownMenuItem
-                                    className="text-red-600"
-                                    onClick={() =>
-                                      handleEliminarProveedor(
-                                        proveedor.id,
-                                        proveedor.descripcion
-                                      )
-                                    }
-                                  >
-                                    Delete
-                                  </DropdownMenuItem>
+                                  {ciudad.fromOrganization ? (
+                                    <>
+                                      <DropdownMenuItem className="text-green-700">
+                                        Ver detalles
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        onClick={() => {
+                                          setCiudadAEditar(ciudad);
+                                          setIsDialogOpen(true);
+                                        }}
+                                        disabled={!ciudad.fromOrganization}
+                                      >
+                                        Edit
+                                      </DropdownMenuItem>
+                                      <DropdownMenuItem
+                                        className="text-red-600"
+                                        // onClick={() =>
+                                        //   handleEliminarCiudad(
+                                        //     ciudad.id,
+                                        //     ciudad.CKDescripcion
+                                        //   )
+                                        // }
+                                      >
+                                        Delete
+                                      </DropdownMenuItem>
+                                    </>
+                                  ) : (
+                                    <DropdownMenuItem className="text-green-700">
+                                      Ver detalles
+                                    </DropdownMenuItem>
+                                  )}
                                 </DropdownMenuContent>
                               </DropdownMenu>
                             </TableCell>

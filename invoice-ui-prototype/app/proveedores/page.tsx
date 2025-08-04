@@ -1,5 +1,5 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { ProveedoresContent } from "@/components/proveedores-content";
+import { ProveedoresContent } from "@/components/suppliers/proveedores-content";
 import { getQueryClient } from "../get-query-client";
 import proveedoresApi, { useProveedoresQueries } from "@/lib/api/proveedores";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";

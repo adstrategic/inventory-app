@@ -1,7 +1,7 @@
-import { error } from "./../../../better-auth/packages/better-auth/src/api/routes/error";
 // lib/api/clientes.ts
 import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
+import { Ciudad } from "../types/ciudad";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -56,14 +56,6 @@ export interface FacturaReciente {
   fecha: string;
   totalItems: number;
   estado: string;
-}
-
-export interface Ciudad {
-  id: number;
-  nombre: string;
-  estado: string;
-  pais: string;
-  label: string;
 }
 
 export interface Vendedor {

@@ -8,11 +8,7 @@ import {
 } from "@/lib/api/proveedores";
 
 // Hook para obtener lista de proveedores
-export function useProveedores(params?: {
-  page?: number;
-  limit?: number;
-  search?: string;
-}) {
+export function useProveedores(params?: { page?: number; search?: string }) {
   const queries = useProveedoresQueries();
 
   return useQuery({
