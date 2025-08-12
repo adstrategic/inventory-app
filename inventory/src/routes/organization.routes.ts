@@ -6,47 +6,6 @@ import { prisma } from "../server";
 
 const router = Router();
 
-// Crear organización
-// router.post("/create", async (req, res) => {
-//   try {
-//     const { name, domain } = req.body;
-//     const userId = req.user.sub;
-
-//     // Crear organización en Keycloak
-//     const orgId = await keycloakAdmin.createOrganization(name, domain);
-
-//     // Añadir usuario como miembro y admin
-//     await keycloakAdmin.addUserToOrganization(userId, orgId);
-//     await keycloakAdmin.assignModulesToUser(userId, [
-//       "org_admin",
-//       "inventario",
-//       "facturacion",
-//       "cartera",
-//     ]);
-
-//     // Registrar en base de datos local si es necesario
-//     // Por ejemplo, guardar configuración adicional
-
-//     res.json({
-//       success: true,
-//       organizationId: orgId,
-//       message: "Organización creada exitosamente",
-//     });
-//   } catch (error: any) {
-//     console.error("Error creando organización:", error);
-//     res.status(500).json({ error: "Error al crear organización" });
-//   }
-// });
-
-// import { Router } from "express";
-// import { PrismaClient } from "@prisma/client";
-// import { requireAuth } from "../middleware/auth.middleware";
-// import { keycloakAdmin } from "../utils/keycloak-admin";
-// import crypto from "crypto";
-
-// const router = Router();
-// const prisma = new PrismaClient();
-
 // Crear organización - Todo manejado en Express
 router.post("/create", async (req, res) => {
   const transaction = await prisma.$transaction(async (tx) => {
