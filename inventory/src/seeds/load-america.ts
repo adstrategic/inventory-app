@@ -25,16 +25,23 @@ async function main() {
 
   for (const country of countries) {
     // Puedes filtrar por región aquí si solo quieres América
-    if (country.region !== "Americas") continue;
-    const pais = await prisma.pais.upsert({
-      where: { codigo: country.iso2 },
-      update: {},
-      create: {
-        nombre: country.name,
-        codigo: country.iso2,
-      },
+    const pais = await prisma.pais.findFirst({
+      where: { codigo: country.iso2, organizacionId: null },
     });
-    countryIdMap[country.id] = pais.id;
+
+    if (pais) {
+      // País ya existe, usar su ID
+      countryIdMap[country.id] = pais.id;
+    } else {
+      // Crear nuevo país
+      const nuevoPais = await prisma.pais.create({
+        data: {
+          nombre: country.name,
+          codigo: country.iso2,
+        },
+      });
+      countryIdMap[country.id] = nuevoPais.id;
+    }
   }
 
   // 2. Cargar estados
@@ -59,20 +66,19 @@ async function main() {
   // 3. Cargar ciudades
   const cities = await loadCSV(path.join(CSV_DIR, "cities.csv"));
   let count = 0;
+
+  const cityData = [];
   for (const city of cities) {
     const estadoId = stateIdMap[city.state_id];
     if (!estadoId) continue;
-    await prisma.ciudad.upsert({
-      where: { nombre_estadoId: { nombre: city.name, estadoId } },
-      update: {},
-      create: {
-        nombre: city.name,
-        estadoId,
-      },
-    });
-    count++;
-    if (count % 1000 === 0) console.log(`Cargadas ${count} ciudades...`);
+    cityData.push({ nombre: city.name, estadoId });
   }
+
+  console.log(`Insertando ${cityData.length} ciudades con createMany...`);
+  await prisma.ciudad.createMany({
+    data: cityData,
+    skipDuplicates: true, // Similar a la lógica de upsert
+  });
 
   console.log("Carga completada");
 }
