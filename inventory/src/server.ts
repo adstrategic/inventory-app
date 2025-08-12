@@ -1,7 +1,7 @@
 // 4. Archivo: src/server.ts
 import "dotenv/config";
 
-import express from "express";
+import express, { Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
@@ -13,6 +13,8 @@ import {
 import inventarioRoutes from "./routes/inventario.routes";
 import organizationRoutes from "./routes/organization.routes";
 import { PrismaClient } from "@prisma/client";
+// import { restResponseTimeHistogram, startMetricsServer } from "./utils/metrics";
+// import responseTime from "response-time";
 
 dotenv.config();
 
@@ -29,6 +31,21 @@ app.use(
   })
 );
 app.use(express.json());
+
+// app.use(
+//   responseTime((req: Request, res: Response, time: number) => {
+//     if (req?.route?.path) {
+//       restResponseTimeHistogram.observe(
+//         {
+//           method: req.method,
+//           route: req.route.path,
+//           status_code: res.statusCode,
+//         },
+//         time / 1000
+//       );
+//     }
+//   })
+// );
 
 // Rutas públicas (health check)
 app.get("/health", (req, res) => {
@@ -63,4 +80,6 @@ app.use(
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor Express corriendo en puerto ${PORT}`);
+
+  // startMetricsServer();
 });
