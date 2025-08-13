@@ -1,5 +1,7 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
+import { SuspenseFallback } from "@/components/loading-component";
 import { UnitsContent } from "@/components/units/units-content";
+import { Suspense } from "react";
 
 interface Props {
   searchParams: {
@@ -12,7 +14,9 @@ interface Props {
 export default async function UnitsPage() {
   return (
     <LayoutWrapper pageTitle="Units">
-      <UnitsContent />
+      <Suspense fallback={<SuspenseFallback />}>
+        <UnitsContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }

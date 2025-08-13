@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Progress } from "@/components/ui/progress";
+import { SuspenseFallback } from "./loading-component";
 
 export function QuickInfoContent() {
   // Simulated data for the dashboard

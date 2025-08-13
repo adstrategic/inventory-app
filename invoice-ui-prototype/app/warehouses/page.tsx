@@ -1,5 +1,7 @@
 import { AlmacenesContent } from "@/components/almacenes/almacenes-content";
 import { LayoutWrapper } from "@/components/layout-wrapper";
+import { SuspenseFallback } from "@/components/loading-component";
+import { Suspense } from "react";
 
 interface Props {
   searchParams: {
@@ -12,7 +14,9 @@ interface Props {
 export default async function AlmacenesPage() {
   return (
     <LayoutWrapper pageTitle="Warehouses">
-      <AlmacenesContent />
+      <Suspense fallback={<SuspenseFallback />}>
+        <AlmacenesContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }

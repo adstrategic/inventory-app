@@ -13,6 +13,8 @@ import { useRouter } from "next/navigation";
 import { GroupForm } from "./group-form";
 import { EntityDeleteModal } from "../entity-delete-modal";
 import { GroupProductsList } from "./group-products-list";
+import { SuspenseFallback } from "../loading-component";
+import { Suspense } from "react";
 
 interface GroupDetailsProps {
   groupSequence: string;
@@ -121,10 +123,12 @@ export function GroupDetails({ groupSequence }: GroupDetailsProps) {
       {/* Products List Section */}
       {group && (
         <div id="group-products" className="mt-6 p-4 mb-10">
-          <GroupProductsList
-            groupId={group.GId}
-            groupName={group.GDescripcion}
-          />
+          <Suspense fallback={<SuspenseFallback />}>
+            <GroupProductsList
+              groupId={group.GId}
+              groupName={group.GDescripcion}
+            />
+          </Suspense>
         </div>
       )}
 

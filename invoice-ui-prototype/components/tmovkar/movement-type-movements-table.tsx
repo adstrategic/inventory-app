@@ -70,12 +70,12 @@ export function MovementTypeMovementsTable({
     );
   }
 
-  if (error) {
+  if (error as any) {
     return (
       <div className="text-center py-8">
         <p className="text-red-600">Error loading movements</p>
         <p className="text-sm text-muted-foreground mt-1">
-          {error.message || "Failed to load associated movements"}
+          {(error as any)?.message || "Failed to load associated movements"}
         </p>
       </div>
     );

@@ -1,5 +1,7 @@
 import { GroupsContent } from "@/components/groups/groups-content";
 import { LayoutWrapper } from "@/components/layout-wrapper";
+import { SuspenseFallback } from "@/components/loading-component";
+import { Suspense } from "react";
 
 interface Props {
   searchParams: {
@@ -12,7 +14,9 @@ interface Props {
 export default async function GroupsPage() {
   return (
     <LayoutWrapper pageTitle="Groups">
-      <GroupsContent />
+      <Suspense fallback={<SuspenseFallback />}>
+        <GroupsContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }

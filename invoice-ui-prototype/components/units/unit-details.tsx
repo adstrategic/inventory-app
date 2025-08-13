@@ -21,6 +21,8 @@ import { useRouter } from "next/navigation";
 import { UnitForm } from "./unit-form";
 import { EntityDeleteModal } from "../entity-delete-modal";
 import { UnitProductsList } from "./unit-products-list";
+import { Suspense } from "react";
+import { PageLoading, SuspenseFallback } from "../loading-component";
 
 interface UnitDetailsProps {
   unitSequence: string;
@@ -129,7 +131,9 @@ export function UnitDetails({ unitSequence }: UnitDetailsProps) {
       {/* Products List Section */}
       {unit && (
         <div id="unit-products" className="mt-6 px-4 mb-10">
-          <UnitProductsList unitId={unit.UMId} unitName={unit.UMNombre} />
+          <Suspense fallback={<SuspenseFallback />}>
+            <UnitProductsList unitId={unit.UMId} unitName={unit.UMNombre} />
+          </Suspense>
         </div>
       )}
 

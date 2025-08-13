@@ -3,6 +3,8 @@ import { getQueryClient } from "../get-query-client";
 import proveedoresApi, { useProveedoresQueries } from "@/lib/api/proveedores";
 import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
 import { GeographyContent } from "@/components/geography-content";
+import { Suspense } from "react";
+import { SuspenseFallback } from "@/components/loading-component";
 
 interface Props {
   searchParams: {
@@ -15,7 +17,9 @@ interface Props {
 export default async function ProveedoresPage() {
   return (
     <LayoutWrapper pageTitle="Geography">
-      <GeographyContent />
+      <Suspense fallback={<SuspenseFallback />}>
+        <GeographyContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }
