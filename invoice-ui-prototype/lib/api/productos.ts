@@ -1,30 +1,21 @@
 import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
+import { Grupo } from "./groups";
+import { Unidad } from "./unidades";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // --- Tipos para Productos ---
 
-export interface Grupo {
-  id: number;
-  nro: number;
-  descripcion: string;
-}
-
-export interface UnidadMedida {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  organizacionId: string;
-}
-
 export interface Producto {
-  id: number;
-  grupoId: number;
+  CKId: number;
+  CKOrganizacionId: string;
+  CKOrgSecuencia: number;
+  CKGrupoId: number;
   CKCodigo: number;
   CKDescripcion: string;
   CKReferencia: string | null;
-  unidadMedidaId: number;
+  CKUnidadMedidaId: number;
   CKPrecioPublico: number;
   CKPrecioVenta1: number;
   CKPrecioVenta2: number;
@@ -34,19 +25,19 @@ export interface Producto {
   CKIva: number;
   CKExento: boolean;
   grupo: Grupo;
-  unidadDeMedida: UnidadMedida;
+  unidadDeMedida: Unidad;
 }
 
 export interface CrearProductoData {
-  grupoId: number;
+  CKGrupoId: number;
   CKDescripcion: string;
   CKReferencia: string;
-  unidadMedidaId: number;
+  CKUnidadMedidaId: number;
   CKPrecioPublico: number;
   CKPrecioVenta1: number;
   CKPrecioVenta2: number;
   CKPorcenMargen: number;
-  CKPorcenMargenTopeDesc: number; // <-- nuevo campo requerido
+  CKPorcenMargenTopeDesc: number;
   CKTopeDescuento: number;
   CKIva?: number;
   CKExento?: boolean;
@@ -83,11 +74,14 @@ export const productosApi = {
     page?: number;
     search?: string;
     grupoId?: number;
+    unidadId?: number;
   }): Promise<ProductosResponse> {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
     if (params?.grupoId) searchParams.set("grupoId", params.grupoId.toString());
+    if (params?.unidadId)
+      searchParams.set("unidadId", params.unidadId.toString());
 
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/productos?${searchParams}`,
@@ -100,9 +94,9 @@ export const productosApi = {
   },
 
   // Obtener un producto por su ID
-  async obtenerProducto(id: number): Promise<Producto> {
+  async obtenerProducto(secuencia: number): Promise<Producto> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/productos/${id}`,
+      `${API_BASE_URL}/api/inventario/productos/${secuencia}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -162,9 +156,10 @@ export const useProductosQueries = () => {
       lists: () => [...useProductosQueries().keys.all, "list"] as const,
       list: (params: any) =>
         [...useProductosQueries().keys.lists(), params] as const,
-      details: () => [...useProductosQueries().keys.all, "detail"] as const,
-      detail: (id: number) =>
-        [...useProductosQueries().keys.details(), id] as const,
+      detailsBySequence: () =>
+        [...useProductosQueries().keys.all, "detail"] as const,
+      detailBySequence: (sequence: number) =>
+        [...useProductosQueries().keys.detailsBySequence(), sequence] as const,
       siguienteCodigo: (grupoId: number) =>
         ["productos", "siguienteCodigo", grupoId] as const,
     },

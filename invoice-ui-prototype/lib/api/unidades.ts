@@ -1,22 +1,22 @@
 import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
+import { ProductosResponse } from "./productos";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // --- Tipos para Unidades ---
 
 export interface Unidad {
-  id: number;
-  nombre: string;
-  descripcion: string;
-  organizacionId: string;
-  // createdAt: string;
-  // updatedAt: string;
+  UMId: number;
+  UMOrgSecuencia: number;
+  UMNombre: string;
+  UMDescripcion: string;
+  UMOrganizacionId: string;
 }
 
 export interface CrearUnidadData {
-  nombre: string;
-  descripcion: string;
+  UMNombre: string;
+  UMDescripcion: string;
 }
 
 export interface ActualizarUnidadData extends Partial<CrearUnidadData> {}
@@ -29,8 +29,6 @@ export interface UnidadesResponse {
     totalPages: number;
   };
 }
-
-// --- API Client ---
 
 // Función helper para obtener headers con autenticación
 async function getAuthHeaders(): Promise<HeadersInit> {
@@ -45,7 +43,7 @@ async function getAuthHeaders(): Promise<HeadersInit> {
 }
 
 export const unidadesApi = {
-  // Obtener lista de unidades con paginación y filtros
+  // Obtener la lista de unidades (con búsqueda opcional)
   async obtenerUnidades(params?: {
     page?: number;
     search?: string;
@@ -64,16 +62,37 @@ export const unidadesApi = {
     return handleApiResponse<UnidadesResponse>(response);
   },
 
-  // Obtener una unidad por su ID
-  async obtenerUnidad(id: number): Promise<Unidad> {
+  async obtenerUnidad(sequence: number): Promise<Unidad> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/unidades/${id}`,
+      `${API_BASE_URL}/api/inventario/unidades/${sequence}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
       }
     );
     return handleApiResponse<Unidad>(response);
+  },
+
+  // Obtener productos por unidad
+  async obtenerProductosPorUnidad(
+    unidadId: number,
+    params?: {
+      page?: number;
+      search?: string;
+    }
+  ): Promise<ProductosResponse> {
+    const searchParams = new URLSearchParams();
+    if (params?.page) searchParams.set("page", params.page.toString());
+    if (params?.search) searchParams.set("search", params.search);
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/unidades/${unidadId}/productos?${searchParams}`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+    return handleApiResponse<ProductosResponse>(response);
   },
 
   // Crear una nueva unidad
@@ -103,7 +122,7 @@ export const unidadesApi = {
   },
 
   // Eliminar una unidad
-  async eliminarUnidad(id: number): Promise<{ message: string }> {
+  async eliminarUnidad(id: number): Promise<void> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/unidades/${id}`,
       {
@@ -111,10 +130,11 @@ export const unidadesApi = {
         headers: await getAuthHeaders(),
       }
     );
-    // DELETE exitoso no devuelve cuerpo, handleApiResponse podría fallar.
-    // Asumimos que un 204 (No Content) es éxito.
-    if (response.status === 204) return { message: "Unidad eliminada" };
-    return handleApiResponse<{ message: string }>(response);
+    // Un DELETE exitoso devuelve 204 No Content, no hay cuerpo que parsear.
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(errorData.message || "Error al eliminar la unidad");
+    }
   },
 };
 
@@ -125,29 +145,17 @@ export const useUnidadesQueries = () => {
     keys: {
       all: ["unidades"] as const,
       lists: () => [...useUnidadesQueries().keys.all, "list"] as const,
-      list: (params: any) =>
+      list: (params: { search?: string }) =>
         [...useUnidadesQueries().keys.lists(), params] as const,
-      details: () => [...useUnidadesQueries().keys.all, "detail"] as const,
-      detail: (id: number) =>
-        [...useUnidadesQueries().keys.details(), id] as const,
+      detailsBySequence: () =>
+        [...useUnidadesQueries().keys.all, "detail"] as const,
+      detailBySequence: (sequence: number) =>
+        [...useUnidadesQueries().keys.detailsBySequence(), sequence] as const,
+      products: () => [...useUnidadesQueries().keys.all, "products"] as const,
+      productsByUnit: (
+        unitId: number,
+        params?: { page?: number; search?: string }
+      ) => [...useUnidadesQueries().keys.products(), unitId, params] as const,
     },
   };
-};
-
-// --- Funciones Utilitarias ---
-export const unidadesUtils = {
-  // Formatear el nombre de la unidad para mostrar
-  formatNombre: (nombre: string): string => {
-    return nombre.charAt(0).toUpperCase() + nombre.slice(1).toLowerCase();
-  },
-
-  // Validar si el nombre de la unidad es válido
-  validarNombre: (nombre: string): boolean => {
-    return nombre.trim().length >= 2 && nombre.trim().length <= 50;
-  },
-
-  // Validar si la descripción de la unidad es válida
-  validarDescripcion: (descripcion: string): boolean => {
-    return descripcion.trim().length <= 200;
-  },
 };

@@ -7,7 +7,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Tipos
 export interface Proveedor {
-  id: number; // El ID sigue siendo el Nro para la ruta
+  MPId: number; // El ID sigue siendo el Nro para la ruta
+  MPOrgSecuencia: number;
   MPNro: string;
   MPDescripcion: string;
   MPResponsable: string;
@@ -15,7 +16,7 @@ export interface Proveedor {
   MPTelefono: string;
   MPRetencion: string;
   MPCorreo: string;
-  Ciudad: {
+  ciudad: {
     id: number;
     estadoId: number;
     nombre: string;
@@ -33,7 +34,7 @@ export interface CrearProveedorData {
   MPDescripcion: string;
   MPResponsable: string;
   MPDireccion: string;
-  ciudadId: number;
+  MPCiudadId: number;
   MPTelefono: string;
   MPCorreo: string;
   MPRetencion?: string;
@@ -88,9 +89,9 @@ export const proveedoresApi = {
   },
 
   // Obtener proveedor por ID
-  async obtenerProveedor(id: string): Promise<Proveedor> {
+  async obtenerProveedor(sequence: number): Promise<Proveedor> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/proveedores/${id}`,
+      `${API_BASE_URL}/api/inventario/proveedores/${sequence}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -113,7 +114,7 @@ export const proveedoresApi = {
 
   // Actualizar proveedor
   async actualizarProveedor(
-    id: string,
+    id: number,
     data: ActualizarProveedorData
   ): Promise<Proveedor> {
     const response = await fetch(
@@ -129,7 +130,7 @@ export const proveedoresApi = {
   },
 
   // Eliminar proveedor
-  async eliminarProveedor(id: string): Promise<{ message: string }> {
+  async eliminarProveedor(id: number): Promise<{ message: string }> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/proveedores/${id}`,
       {
@@ -170,9 +171,13 @@ export const useProveedoresQueries = () => {
       lists: () => [...useProveedoresQueries().keys.all, "list"] as const,
       list: (params: { page?: number; limit?: number; search?: string }) =>
         [...useProveedoresQueries().keys.lists(), params] as const,
-      details: () => [...useProveedoresQueries().keys.all, "detail"] as const,
-      detail: (id: string) =>
-        [...useProveedoresQueries().keys.details(), id] as const,
+      detailsBySequence: () =>
+        [...useProveedoresQueries().keys.all, "detail"] as const,
+      detailBySequence: (sequence: number) =>
+        [
+          ...useProveedoresQueries().keys.detailsBySequence(),
+          sequence,
+        ] as const,
       ciudades: (query: string) => ["ciudades", query] as const,
     },
   };
