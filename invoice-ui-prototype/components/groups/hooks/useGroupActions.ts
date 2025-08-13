@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Grupo } from "@/lib/api/groups";
 import {
   useCrearGrupo,
@@ -6,9 +7,21 @@ import {
   useEliminarGrupo,
 } from "./useGroups";
 import { useDeleteErrorHandler } from "@/hooks/useDeleteErrorHandler";
+import { buildDelta } from "@/lib/api/buildDelta";
 
-export const useGroupActions = () => {
+// Hook base genérico para acciones de grupos
+export const useGroupActions = (options?: {
+  groupId?: number;
+  description?: string;
+}) => {
+  const router = useRouter();
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [grupoAEliminar, setGrupoAEliminar] = useState<{
+    GId: number;
+    GDescripcion: string;
+  } | null>(null);
   const [grupoAEditar, setGrupoAEditar] = useState<Grupo | null>(null);
 
   // Mutations
@@ -24,82 +37,161 @@ export const useGroupActions = () => {
 
   // Función para crear grupo
   const handleCrearGrupo = async (data: any) => {
+    const result = await crearMutation.mutateAsync(data);
+    if (!result) {
+      throw new Error("Failed to create group");
+    }
+    return result;
+  };
+
+  // Función para editar grupo (desde lista)
+  const handleEditarGrupoFromList = async (data: any): Promise<void> => {
+    if (!grupoAEditar) {
+      throw new Error("No hay grupo seleccionado para editar");
+    }
+
+    const delta = buildDelta<Grupo>(grupoAEditar, data);
+    if (Object.keys(delta).length === 0) return; // nada cambió
+
     try {
-      const result = await crearMutation.mutateAsync(data);
-      return { success: true, data: result };
-    } catch (error: any) {
-      return { success: false, error };
+      await editarMutation.mutateAsync({
+        id: grupoAEditar.GId,
+        data: delta,
+      });
+      setGrupoAEditar(null);
+      setIsDialogOpen(false);
+    } catch (error) {
+      console.error("Error al editar grupo:", error);
+      throw error;
     }
   };
 
-  // Función para editar grupo
-  const handleEditarGrupo = async (data: any) => {
-    if (!grupoAEditar) {
-      throw new Error("No group selected for editing");
+  // Función para editar grupo (desde detalles)
+  const handleEditarGrupoFromDetails = async (data: any): Promise<void> => {
+    if (!options?.groupId) {
+      throw new Error("No group ID provided for editing");
     }
 
+    const delta = grupoAEditar ? buildDelta<Grupo>(grupoAEditar, data) : data;
+    if (Object.keys(delta).length === 0) return; // nada cambió
+
     try {
-      const result = await editarMutation.mutateAsync({
-        id: grupoAEditar.nro,
-        data,
+      await editarMutation.mutateAsync({
+        id: options.groupId,
+        data: delta,
       });
-      setGrupoAEditar(null);
-      return { success: true, data: result };
-    } catch (error: any) {
-      return { success: false, error };
+      setIsEditModalOpen(false);
+    } catch (error) {
+      console.error("Error al editar grupo:", error);
+      throw error;
     }
   };
 
   // Función para eliminar grupo
-  const handleEliminarGrupo = async (id: number, descripcion: string) => {
-    if (!confirm(`Delete group "${descripcion}"?`)) {
-      return { success: false, cancelled: true };
+  const handleEliminarGrupo = async (): Promise<void> => {
+    const groupId = options?.groupId ? options.groupId : grupoAEliminar?.GId;
+    const description = options?.description || grupoAEliminar?.GDescripcion;
+
+    if (!groupId) {
+      return;
     }
 
     try {
-      await eliminarMutation.mutateAsync(id);
-      handleDeleteSuccess(descripcion);
-      return { success: true };
+      await eliminarMutation.mutateAsync(groupId);
+      handleDeleteSuccess(description || "");
+      setIsDeleteModalOpen(false);
+      setGrupoAEliminar(null);
+
+      // Si estamos en la página de detalles, redirigir a la lista
+      if (options?.groupId) {
+        router.push("/inventory-groups");
+      }
     } catch (error: any) {
       handleDeleteError(error);
-      return { success: false, error };
     }
   };
 
-  // Función para abrir el modal de edición
-  const openEditModal = (grupo: Grupo) => {
-    setGrupoAEditar(grupo);
-    setIsDialogOpen(true);
-  };
-
-  // Función para cerrar el modal
-  const closeModal = () => {
-    setIsDialogOpen(false);
-    setGrupoAEditar(null);
-  };
-
-  // Función para abrir el modal de creación
+  // Funciones para modales de creación
   const openCreateModal = () => {
     setGrupoAEditar(null);
     setIsDialogOpen(true);
   };
 
+  const closeModal = () => {
+    setIsDialogOpen(false);
+    setGrupoAEditar(null);
+  };
+
+  // Funciones para modales de edición (desde lista)
+  const openEditModalFromList = (grupo: Grupo) => {
+    setGrupoAEditar(grupo);
+    setIsDialogOpen(true);
+  };
+
+  // Funciones para modales de edición (desde detalles)
+  const openEditModalFromDetails = (grupo?: Grupo) => {
+    if (grupo) {
+      setGrupoAEditar(grupo); // guarda el original para calcular el delta
+    }
+    setIsEditModalOpen(true);
+  };
+  const closeEditModal = () => {
+    setIsEditModalOpen(false);
+  };
+
+  // Funciones para modales de eliminación
+  const openDeleteModal = (GId?: number, GDescripcion?: string) => {
+    if (GId && GDescripcion) {
+      setGrupoAEliminar({ GId, GDescripcion });
+    }
+    setIsDeleteModalOpen(true);
+  };
+
+  const closeDeleteModal = () => {
+    setIsDeleteModalOpen(false);
+    setGrupoAEliminar(null);
+  };
+
   return {
-    // Estado
+    // Estados
     isDialogOpen,
+    isEditModalOpen,
+    isDeleteModalOpen,
+    grupoAEliminar,
     grupoAEditar,
 
     // Acciones
     handleCrearGrupo,
-    handleEditarGrupo,
+    handleEditarGrupoFromList,
+    handleEditarGrupoFromDetails,
     handleEliminarGrupo,
-    openEditModal,
     openCreateModal,
     closeModal,
+    openEditModalFromList,
+    openEditModalFromDetails,
+    closeEditModal,
+    openDeleteModal,
+    closeDeleteModal,
 
     // Estados de loading
     isCreating: crearMutation.isPending,
     isUpdating: editarMutation.isPending,
     isDeleting: eliminarMutation.isPending,
   };
+};
+
+// Hook específico para listas
+export const useGroupListActions = () => {
+  return useGroupActions();
+};
+
+// Hook específico para detalles
+export const useGroupDetailsActions = (
+  groupId: number,
+  description: string
+) => {
+  return useGroupActions({
+    groupId,
+    description,
+  });
 };

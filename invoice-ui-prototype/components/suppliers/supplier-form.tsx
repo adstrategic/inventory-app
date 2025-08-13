@@ -19,8 +19,8 @@ import {
 import { Proveedor } from "@/lib/api/proveedores";
 import { useSupplierForm } from "./hooks/useSupplierForm";
 import { CitySelector } from "./city-selector";
-import { PhoneInputField } from "./phone-input";
-import { PhoneHelp } from "./phone-help";
+import { PhoneInputField } from "../phone-input/phone-input";
+import { PhoneHelp } from "../phone-input/phone-help";
 
 interface SupplierFormProps {
   isDialogOpen: boolean;
@@ -46,7 +46,7 @@ export const SupplierForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
-  } = useSupplierForm(proveedorAEditar);
+  } = useSupplierForm(proveedorAEditar, isDialogOpen);
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
@@ -160,12 +160,12 @@ export const SupplierForm = ({
           <div className="space-y-2">
             <Label>City *</Label>
             <CitySelector
-              selectedCiudad={formData.ciudadId}
-              onCiudadSelect={(ciudadId) =>
-                handleFieldChange("ciudadId", ciudadId)
+              selectedCiudad={formData.MPCiudadId}
+              onCiudadSelect={(MPCiudadId) =>
+                handleFieldChange("MPCiudadId", MPCiudadId)
               }
-              error={getFieldErrorMessage("ciudadId")}
-              initialCiudad={proveedorAEditar?.Ciudad}
+              error={getFieldErrorMessage("MPCiudadId")}
+              initialCiudad={proveedorAEditar?.ciudad}
             />
           </div>
 

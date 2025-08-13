@@ -5,6 +5,7 @@ import {
   type CrearUnidadData,
   type ActualizarUnidadData,
 } from "@/lib/api/unidades";
+import { useProductosQueries } from "@/lib/api/productos";
 
 // Hook para obtener lista de unidades
 export function useUnits(params?: {
@@ -21,14 +22,32 @@ export function useUnits(params?: {
 }
 
 // Hook para obtener una unidad específica
-export function useUnit(id: number) {
+export function useUnit(sequence: number) {
   const queries = useUnidadesQueries();
 
   return useQuery({
-    queryKey: queries.keys.detail(id),
-    queryFn: () => unidadesApi.obtenerUnidad(id),
-    enabled: !!id,
+    queryKey: queries.keys.detailBySequence(sequence),
+    queryFn: () => unidadesApi.obtenerUnidad(sequence),
+    enabled: !!sequence,
     staleTime: 10 * 60 * 1000, // 10 minutos
+  });
+}
+
+// Hook para obtener productos por unidad
+export function useProductsByUnit(
+  unitId: number,
+  params?: {
+    page?: number;
+    search?: string;
+  }
+) {
+  const queries = useUnidadesQueries();
+
+  return useQuery({
+    queryKey: queries.keys.productsByUnit(unitId, params),
+    queryFn: () => unidadesApi.obtenerProductosPorUnidad(unitId, params),
+    enabled: !!unitId,
+    staleTime: 5 * 60 * 1000, // 5 minutos
   });
 }
 
@@ -49,13 +68,18 @@ export function useCrearUnidad() {
 export function useActualizarUnidad() {
   const queryClient = useQueryClient();
   const queries = useUnidadesQueries();
+  const productQueries = useProductosQueries();
 
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: ActualizarUnidadData }) =>
       unidadesApi.actualizarUnidad(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: queries.keys.detail(id) });
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailBySequence(updated.UMOrgSecuencia),
+      });
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+
+      queryClient.invalidateQueries({ queryKey: productQueries.keys.all });
     },
   });
 }

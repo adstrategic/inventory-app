@@ -31,7 +31,8 @@ export const SupplierFilters = ({
           onChange={(e) => onSearchChange(e.target.value)}
         />
       </div>
-      <DropdownMenu>
+
+      {/* <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="sm" className="h-9 gap-1">
             <Filter className="h-3.5 w-3.5" />
@@ -50,7 +51,7 @@ export const SupplierFilters = ({
             By status
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu> */}
     </div>
   );
 };

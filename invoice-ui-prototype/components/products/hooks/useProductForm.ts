@@ -8,10 +8,10 @@ export interface FieldErrors {
 
 // Datos base del formulario
 const baseFormData: CrearProductoData = {
-  grupoId: 0,
+  CKGrupoId: 0,
   CKDescripcion: "",
   CKReferencia: "",
-  unidadMedidaId: 0,
+  CKUnidadMedidaId: 0,
   CKPrecioPublico: 0,
   CKPrecioVenta1: 0,
   CKPrecioVenta2: 0,
@@ -22,19 +22,22 @@ const baseFormData: CrearProductoData = {
   CKExento: false,
 };
 
-export const useProductForm = (productoAEditar: Producto | null) => {
+export const useProductForm = (
+  productoAEditar: Producto | null,
+  isModalOpen: boolean
+) => {
   const [formData, setFormData] = useState<CrearProductoData>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Resetear formulario cuando cambia el producto a editar
   useEffect(() => {
-    if (productoAEditar) {
+    if (productoAEditar && isModalOpen) {
       setFormData({
-        grupoId: productoAEditar.grupoId,
+        CKGrupoId: productoAEditar.CKGrupoId,
         CKDescripcion: productoAEditar.CKDescripcion,
         CKReferencia: productoAEditar.CKReferencia || "",
-        unidadMedidaId: productoAEditar.unidadMedidaId,
+        CKUnidadMedidaId: productoAEditar.CKUnidadMedidaId,
         CKPrecioPublico: Number(productoAEditar.CKPrecioPublico),
         CKPrecioVenta1: Number(productoAEditar.CKPrecioVenta1),
         CKPrecioVenta2: Number(productoAEditar.CKPrecioVenta2),
@@ -48,7 +51,7 @@ export const useProductForm = (productoAEditar: Producto | null) => {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [productoAEditar]);
+  }, [productoAEditar, isModalOpen]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof CrearProductoData, value: any) => {
@@ -77,7 +80,7 @@ export const useProductForm = (productoAEditar: Producto | null) => {
     value: any
   ): string | null => {
     switch (field) {
-      case "grupoId":
+      case "CKGrupoId":
         if (!value || value === 0) return "Group is required";
         break;
       case "CKDescripcion":
@@ -88,7 +91,7 @@ export const useProductForm = (productoAEditar: Producto | null) => {
         if (value && value.length > 20)
           return "Reference cannot exceed 20 characters";
         break;
-      case "unidadMedidaId":
+      case "CKUnidadMedidaId":
         if (!value || value === 0) return "Unit is required";
         break;
       case "CKPrecioPublico":

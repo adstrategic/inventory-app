@@ -33,8 +33,8 @@ const CrearGrupoDialog = ({
   onGrupoUpdated,
 }: Props) => {
   const baseFormData: CrearGrupoData = {
-    nro: 0,
-    descripcion: "",
+    GNro: 0,
+    GDescripcion: "",
   };
 
   const [formData, setFormData] = useState(baseFormData);
@@ -52,8 +52,8 @@ const CrearGrupoDialog = ({
   useEffect(() => {
     if (grupoAEditar) {
       setFormData({
-        nro: grupoAEditar.nro,
-        descripcion: grupoAEditar.descripcion,
+        GNro: grupoAEditar.GNro,
+        GDescripcion: grupoAEditar.GDescripcion,
       });
     } else {
       setFormData(baseFormData);
@@ -75,7 +75,7 @@ const CrearGrupoDialog = ({
     try {
       if (isEditing && grupoAEditar) {
         const updatedGrupo = await actualizarGrupoMutation.mutateAsync({
-          id: grupoAEditar.id,
+          id: grupoAEditar.GId,
           data: formData,
         });
 
@@ -136,7 +136,7 @@ const CrearGrupoDialog = ({
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-blue-600 hover:bg-blue-700">
+        <Button className="">
           <Plus className="mr-2 h-4 w-4" />
           Nuevo Grupo
         </Button>
@@ -157,23 +157,23 @@ const CrearGrupoDialog = ({
           <div className="space-y-2">
             <Label htmlFor="nro">Número de Grupo *</Label>
             <Input
-              id="nro"
+              id="GNro"
               type="number"
               required
-              value={formData.nro || ""}
+              value={formData.GNro || ""}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  nro: Number(e.target.value) || 0,
+                  GNro: Number(e.target.value) || 0,
                 }))
               }
               placeholder="Ej: 1"
-              className={getFieldClassName("nro")}
+              className={getFieldClassName("GNro")}
               min="1"
             />
-            {getFieldErrorMessage("nro") && (
+            {getFieldErrorMessage("GNro") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("nro")}
+                {getFieldErrorMessage("GNro")}
               </p>
             )}
           </div>
@@ -181,22 +181,22 @@ const CrearGrupoDialog = ({
           <div className="space-y-2">
             <Label htmlFor="descripcion">Descripción *</Label>
             <Input
-              id="descripcion"
+              id="GDescripcion"
               type="text"
               required
-              value={formData.descripcion}
+              value={formData.GDescripcion}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  descripcion: e.target.value,
+                  GDescripcion: e.target.value,
                 }))
               }
               placeholder="Ej: Productos de Limpieza"
-              className={getFieldClassName("descripcion")}
+              className={getFieldClassName("GDescripcion")}
             />
-            {getFieldErrorMessage("descripcion") && (
+            {getFieldErrorMessage("GDescripcion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("descripcion")}
+                {getFieldErrorMessage("GDescripcion")}
               </p>
             )}
           </div>
@@ -212,11 +212,7 @@ const CrearGrupoDialog = ({
           <Button variant="outline" onClick={handleClose} disabled={isLoading}>
             Cancelar
           </Button>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={handleSubmit}
-            disabled={isLoading}
-          >
+          <Button className="" onClick={handleSubmit} disabled={isLoading}>
             {isLoading
               ? "Guardando..."
               : isEditing

@@ -1,19 +1,22 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProveedores } from "./hooks/useSuppliers";
-import { useSupplierActions } from "./hooks/useSupplierActions";
+import { useSupplierListActions } from "./hooks/useSupplierActions";
 import { SupplierForm } from "./supplier-form";
 import { SupplierTable } from "./supplier-table";
 import { SupplierFilters } from "./supplier-filter";
 import { SupplierActions } from "./supplier-actions";
 import { ErrorBoundary } from "../error-boundary";
+import { EntityDeleteModal } from "../entity-delete-modal";
 
 export function ProveedoresContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [selectedTab, setSelectedTab] = useState("todos");
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") || ""
@@ -25,23 +28,48 @@ export function ProveedoresContent() {
   // Hook para acciones de proveedores
   const {
     isDialogOpen,
+    proveedorAEliminar,
     proveedorAEditar,
     handleCrearProveedor,
-    handleEditarProveedor,
+    handleEditarProveedorFromList,
     handleEliminarProveedor,
-    openEditModal,
+    openEditModalFromList,
     openCreateModal,
     closeModal,
     isCreating,
     isUpdating,
     isDeleting,
-  } = useSupplierActions();
+    isDeleteModalOpen,
+    openDeleteModal,
+    closeDeleteModal,
+  } = useSupplierListActions();
 
   // Query para obtener proveedores
   const { data, isLoading, error, isFetching } = useProveedores({
     page: currentPage,
     search: searchTerm || undefined,
   });
+
+  // Handle page change
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", page.toString());
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  // Handle search change with pagination reset
+  const handleSearchChange = (newSearchTerm: string) => {
+    setSearchTerm(newSearchTerm);
+    const params = new URLSearchParams(searchParams);
+    if (newSearchTerm) {
+      params.set("search", newSearchTerm);
+    } else {
+      params.delete("search");
+    }
+    // Reset to first page when searching
+    params.set("page", "1");
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   // Filtrar proveedores según la búsqueda y la pestaña seleccionada
   const filteredProveedores = data?.data.filter((proveedor) => {
@@ -82,7 +110,7 @@ export function ProveedoresContent() {
         <CardHeader className="p-4">
           <SupplierFilters
             searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
+            onSearchChange={handleSearchChange}
             onFilterChange={(filter) => console.log("Filter:", filter)}
           />
         </CardHeader>
@@ -109,8 +137,12 @@ export function ProveedoresContent() {
               <SupplierTable
                 proveedores={filteredProveedores || []}
                 isLoading={isLoading}
-                onEdit={openEditModal}
-                onDelete={handleEliminarProveedor}
+                onDelete={openDeleteModal}
+                onEdit={openEditModalFromList}
+                currentPage={currentPage}
+                totalPages={data?.pagination.totalPages || 1}
+                totalItems={data?.pagination.totalItems || 0}
+                onPageChange={handlePageChange}
               />
             </TabsContent>
           </Tabs>
@@ -123,9 +155,21 @@ export function ProveedoresContent() {
         onClose={closeModal}
         proveedorAEditar={proveedorAEditar}
         onSubmit={
-          proveedorAEditar ? handleEditarProveedor : handleCrearProveedor
+          proveedorAEditar
+            ? handleEditarProveedorFromList
+            : handleCrearProveedor
         }
         isLoading={isCreating || isUpdating}
+      />
+
+      {/* Modal de Eliminación */}
+      <EntityDeleteModal
+        isOpen={isDeleteModalOpen}
+        onClose={closeDeleteModal}
+        onConfirm={handleEliminarProveedor}
+        entity="supplier"
+        entityName={proveedorAEliminar?.MPDescripcion || ""}
+        isDeleting={isDeleting}
       />
     </div>
   );

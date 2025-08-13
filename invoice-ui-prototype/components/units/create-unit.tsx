@@ -33,8 +33,8 @@ const CrearUnidadDialog = ({
   onUnidadUpdated,
 }: Props) => {
   const baseFormData: CrearUnidadData = {
-    nombre: "",
-    descripcion: "",
+    UMNombre: "",
+    UMDescripcion: "",
   };
 
   const [formData, setFormData] = useState(baseFormData);
@@ -52,8 +52,8 @@ const CrearUnidadDialog = ({
   useEffect(() => {
     if (unidadAEditar) {
       setFormData({
-        nombre: unidadAEditar.nombre,
-        descripcion: unidadAEditar.descripcion,
+        UMNombre: unidadAEditar.UMNombre,
+        UMDescripcion: unidadAEditar.UMDescripcion,
       });
     } else {
       setFormData(baseFormData);
@@ -75,7 +75,7 @@ const CrearUnidadDialog = ({
     try {
       if (isEditing && unidadAEditar) {
         const updatedUnidad = await actualizarUnidadMutation.mutateAsync({
-          id: unidadAEditar.id,
+          id: unidadAEditar.UMId,
           data: formData,
         });
 
@@ -136,66 +136,66 @@ const CrearUnidadDialog = ({
   return (
     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
       <DialogTrigger asChild>
-        <Button className="bg-blue-600 hover:bg-blue-700">
+        <Button className="">
           <Plus className="mr-2 h-4 w-4" />
-          Nueva Unidad
+          New Unit
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {isEditing ? "Editar Unidad" : "Crear Nueva Unidad"}
+            {isEditing ? "Edit Unit" : "Create New Unit"}
           </DialogTitle>
           <DialogDescription>
             {isEditing
-              ? "Modifica la información de la unidad seleccionada."
-              : "Completa el formulario para registrar una nueva unidad en el sistema."}
+              ? "Modify the information of the selected unit."
+              : "Complete the form to register a new unit in the system."}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-4">
           <div className="space-y-2">
-            <Label htmlFor="nombre">Nombre de Unidad *</Label>
+            <Label htmlFor="nombre">Unit Name *</Label>
             <Input
               id="nombre"
               type="text"
               required
-              value={formData.nombre || ""}
+              value={formData.UMNombre || ""}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  nombre: e.target.value,
+                  UMNombre: e.target.value,
                 }))
               }
-              placeholder="Ej: Kilogramo"
-              className={getFieldClassName("nombre")}
+              placeholder="Ex: Kilogram"
+              className={getFieldClassName("UMNombre")}
             />
-            {getFieldErrorMessage("nombre") && (
+            {getFieldErrorMessage("UMNombre") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("nombre")}
+                {getFieldErrorMessage("UMNombre")}
               </p>
             )}
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="descripcion">Descripción *</Label>
+            <Label htmlFor="descripcion">Description *</Label>
             <Input
               id="descripcion"
               type="text"
               required
-              value={formData.descripcion}
+              value={formData.UMDescripcion}
               onChange={(e) =>
                 setFormData((prev) => ({
                   ...prev,
-                  descripcion: e.target.value,
+                  UMDescripcion: e.target.value,
                 }))
               }
-              placeholder="Ej: Productos de Limpieza"
-              className={getFieldClassName("descripcion")}
+              placeholder="Ex: Cleaning Products"
+              className={getFieldClassName("UMDescripcion")}
             />
-            {getFieldErrorMessage("descripcion") && (
+            {getFieldErrorMessage("UMDescripcion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("descripcion")}
+                {getFieldErrorMessage("UMDescripcion")}
               </p>
             )}
           </div>
@@ -209,18 +209,14 @@ const CrearUnidadDialog = ({
 
         <DialogFooter>
           <Button variant="outline" onClick={handleClose} disabled={isLoading}>
-            Cancelar
+            Cancel
           </Button>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={handleSubmit}
-            disabled={isLoading}
-          >
+          <Button className="" onClick={handleSubmit} disabled={isLoading}>
             {isLoading
-              ? "Guardando..."
+              ? "Saving..."
               : isEditing
-              ? "Actualizar Unidad"
-              : "Crear Unidad"}
+              ? "Update Unit"
+              : "Create Unit"}
           </Button>
         </DialogFooter>
       </DialogContent>

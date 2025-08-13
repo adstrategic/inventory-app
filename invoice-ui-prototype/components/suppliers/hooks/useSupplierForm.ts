@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { Proveedor } from "@/lib/api/proveedores";
+import { CrearProveedorData, Proveedor } from "@/lib/api/proveedores";
 import { useValidation } from "@/hooks/useValidation";
 import { isValidPhoneNumber } from "react-phone-number-input";
 
@@ -8,7 +8,7 @@ export interface SupplierFormData {
   MPDescripcion: string;
   MPResponsable: string;
   MPDireccion: string;
-  ciudadId: number;
+  MPCiudadId: number;
   MPTelefono: string;
   MPCorreo: string;
   MPNro: string;
@@ -21,19 +21,22 @@ export interface FieldErrors {
 }
 
 // Datos base del formulario
-const baseFormData: SupplierFormData = {
+const baseFormData: CrearProveedorData = {
   MPDescripcion: "",
   MPResponsable: "",
   MPDireccion: "",
-  ciudadId: 0,
+  MPCiudadId: 0,
   MPTelefono: "",
   MPCorreo: "",
   MPNro: "",
   MPRetencion: "NO",
 };
 
-export const useSupplierForm = (proveedorAEditar: Proveedor | null) => {
-  const [formData, setFormData] = useState<SupplierFormData>(baseFormData);
+export const useSupplierForm = (
+  proveedorAEditar: Proveedor | null,
+  isModalOpen: boolean
+) => {
+  const [formData, setFormData] = useState<CrearProveedorData>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -41,12 +44,12 @@ export const useSupplierForm = (proveedorAEditar: Proveedor | null) => {
 
   // Resetear formulario cuando cambia el proveedor a editar
   useEffect(() => {
-    if (proveedorAEditar) {
+    if (proveedorAEditar && isModalOpen) {
       setFormData({
         MPDescripcion: proveedorAEditar.MPDescripcion || "",
         MPResponsable: proveedorAEditar.MPResponsable || "",
         MPDireccion: proveedorAEditar.MPDireccion || "",
-        ciudadId: proveedorAEditar.Ciudad.id,
+        MPCiudadId: proveedorAEditar.ciudad.id,
         MPTelefono: proveedorAEditar.MPTelefono || "",
         MPCorreo: proveedorAEditar.MPCorreo || "",
         MPNro: proveedorAEditar.MPNro || "",
@@ -56,7 +59,7 @@ export const useSupplierForm = (proveedorAEditar: Proveedor | null) => {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [proveedorAEditar]);
+  }, [proveedorAEditar, isModalOpen]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof SupplierFormData, value: any) => {
@@ -100,7 +103,7 @@ export const useSupplierForm = (proveedorAEditar: Proveedor | null) => {
         if (value.length > 50)
           return "La dirección no puede exceder 50 caracteres";
         break;
-      case "ciudadId":
+      case "MPCiudadId":
         if (!value || value === 0) return "Debe seleccionar una ciudad";
         break;
       case "MPTelefono":

@@ -41,7 +41,7 @@ export const ProductForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
-  } = useProductForm(productoAEditar);
+  } = useProductForm(productoAEditar, isDialogOpen);
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
@@ -95,8 +95,10 @@ export const ProductForm = ({
             <Label>Group *</Label>
             <GroupSelector
               selectedGroupId={productoAEditar?.grupo || null}
-              onGroupSelect={(groupId) => handleFieldChange("grupoId", groupId)}
-              error={getFieldErrorMessage("grupoId")}
+              onGroupSelect={(CKGrupoId) =>
+                handleFieldChange("CKGrupoId", CKGrupoId)
+              }
+              error={getFieldErrorMessage("CKGrupoId")}
             />
           </div>
 
@@ -105,10 +107,10 @@ export const ProductForm = ({
             <Label>Unit *</Label>
             <UnitSelector
               selectedUnit={productoAEditar?.unidadDeMedida || null}
-              onUnitSelect={(unitId) =>
-                handleFieldChange("unidadMedidaId", unitId)
+              onUnitSelect={(CKUnidadMedidaId) =>
+                handleFieldChange("CKUnidadMedidaId", CKUnidadMedidaId)
               }
-              error={getFieldErrorMessage("unidadMedidaId")}
+              error={getFieldErrorMessage("CKUnidadMedidaId")}
             />
           </div>
 
@@ -323,7 +325,7 @@ export const ProductForm = ({
             Cancel
           </Button>
           <Button
-            className="bg-blue-600 hover:bg-blue-700"
+            className=""
             onClick={handleSubmit}
             disabled={isSubmitting || isLoading}
           >

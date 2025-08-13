@@ -36,7 +36,7 @@ export const GroupForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
-  } = useGroupForm(grupoAEditar);
+  } = useGroupForm(grupoAEditar, isDialogOpen);
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
@@ -89,20 +89,20 @@ export const GroupForm = ({
           <div className="space-y-2">
             <Label htmlFor="nro">Group Number *</Label>
             <Input
-              id="nro"
+              id="GNro"
               type="number"
               required
-              value={formData.nro || ""}
+              value={formData.GNro || ""}
               onChange={(e) =>
-                handleFieldChange("nro", Number(e.target.value) || 0)
+                handleFieldChange("GNro", Number(e.target.value) || 0)
               }
               placeholder="Ex: 1"
-              className={getFieldClassName("nro")}
+              className={getFieldClassName("GNro")}
               min="1"
             />
-            {getFieldErrorMessage("nro") && (
+            {getFieldErrorMessage("GNro") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("nro")}
+                {getFieldErrorMessage("GNro")}
               </p>
             )}
           </div>
@@ -111,17 +111,19 @@ export const GroupForm = ({
           <div className="space-y-2">
             <Label htmlFor="descripcion">Description *</Label>
             <Input
-              id="descripcion"
+              id="GDescripcion"
               type="text"
               required
-              value={formData.descripcion}
-              onChange={(e) => handleFieldChange("descripcion", e.target.value)}
+              value={formData.GDescripcion}
+              onChange={(e) =>
+                handleFieldChange("GDescripcion", e.target.value)
+              }
               placeholder="Ex: Cleaning Products"
-              className={getFieldClassName("descripcion")}
+              className={getFieldClassName("GDescripcion")}
             />
-            {getFieldErrorMessage("descripcion") && (
+            {getFieldErrorMessage("GDescripcion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("descripcion")}
+                {getFieldErrorMessage("GDescripcion")}
               </p>
             )}
           </div>
@@ -139,7 +141,7 @@ export const GroupForm = ({
             Cancel
           </Button>
           <Button
-            className="bg-blue-600 hover:bg-blue-700"
+            className=""
             onClick={handleSubmit}
             disabled={isSubmitting || isLoading}
           >

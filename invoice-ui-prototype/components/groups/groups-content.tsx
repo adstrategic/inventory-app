@@ -1,49 +1,81 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGroups } from "./hooks/useGroups";
-import { useGroupActions } from "./hooks/useGroupActions";
+import { useGroupListActions } from "./hooks/useGroupActions";
 import { GroupForm } from "./group-form";
 import { GroupTable } from "./group-table";
 import { GroupFilters } from "./group-filters";
 import { GroupActions } from "./group-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { EntityDeleteModal } from "../entity-delete-modal";
 
 export function GroupsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [selectedTab, setSelectedTab] = useState("todos");
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") || ""
   );
 
+  // Parámetros de paginación
+  const currentPage = parseInt(searchParams.get("page") || "1");
+
   // Hook para acciones de grupos
   const {
     isDialogOpen,
+    grupoAEliminar,
     grupoAEditar,
     handleCrearGrupo,
-    handleEditarGrupo,
+    handleEditarGrupoFromList,
     handleEliminarGrupo,
-    openEditModal,
+    openEditModalFromList,
     openCreateModal,
     closeModal,
     isCreating,
     isUpdating,
     isDeleting,
-  } = useGroupActions();
+    isDeleteModalOpen,
+    openDeleteModal,
+    closeDeleteModal,
+  } = useGroupListActions();
 
   // Query para obtener grupos
   const { data, isLoading, error, isFetching } = useGroups({
     search: searchTerm || undefined,
+    page: currentPage,
   });
+
+  // Handle page change
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", page.toString());
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  // Handle search change with pagination reset
+  const handleSearchChange = (newSearchTerm: string) => {
+    setSearchTerm(newSearchTerm);
+    const params = new URLSearchParams(searchParams);
+    if (newSearchTerm) {
+      params.set("search", newSearchTerm);
+    } else {
+      params.delete("search");
+    }
+    // Reset to first page when searching
+    params.set("page", "1");
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   // Filtrar grupos según la búsqueda y la pestaña seleccionada
   const filteredGrupos = data?.data.filter((grupo) => {
     const matchesSearch =
-      grupo.descripcion.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      grupo.nro.toString().includes(searchTerm);
+      grupo.GDescripcion.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      grupo.GNro.toString().includes(searchTerm);
 
     if (selectedTab === "todos") return matchesSearch;
     // Futuras implementaciones de filtros por estado
@@ -57,12 +89,10 @@ export function GroupsContent() {
 
   // Wrapper para manejar el tipo de retorno de las funciones
   const handleSubmit = async (data: any) => {
-    const result = grupoAEditar
-      ? await handleEditarGrupo(data)
-      : await handleCrearGrupo(data);
-
-    if (!result.success) {
-      throw result.error;
+    if (grupoAEditar) {
+      await handleEditarGrupoFromList(data);
+    } else {
+      await handleCrearGrupo(data);
     }
   };
 
@@ -85,7 +115,7 @@ export function GroupsContent() {
         <CardHeader className="p-4">
           <GroupFilters
             searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
+            onSearchChange={handleSearchChange}
             onFilterChange={(filter) => console.log("Filter:", filter)}
           />
         </CardHeader>
@@ -100,7 +130,7 @@ export function GroupsContent() {
               <TabsList className="bg-transparent">
                 <TabsTrigger
                   value="todos"
-                  className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none"
+                  className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-600 data-[state=active]:shadow-none rounded-none"
                 >
                   All
                 </TabsTrigger>
@@ -112,8 +142,12 @@ export function GroupsContent() {
               <GroupTable
                 grupos={filteredGrupos || []}
                 isLoading={isLoading}
-                onEdit={openEditModal}
-                onDelete={handleEliminarGrupo}
+                onEdit={openEditModalFromList}
+                onDelete={openDeleteModal}
+                currentPage={currentPage}
+                totalPages={data?.pagination.totalPages || 1}
+                totalItems={data?.pagination.totalItems || 0}
+                onPageChange={handlePageChange}
               />
             </TabsContent>
           </Tabs>
@@ -127,6 +161,16 @@ export function GroupsContent() {
         grupoAEditar={grupoAEditar}
         onSubmit={handleSubmit}
         isLoading={isCreating || isUpdating}
+      />
+
+      {/* Modal de Eliminación */}
+      <EntityDeleteModal
+        isOpen={isDeleteModalOpen}
+        onClose={closeDeleteModal}
+        onConfirm={handleEliminarGrupo}
+        entity="group"
+        entityName={grupoAEliminar?.GDescripcion || ""}
+        isDeleting={isDeleting}
       />
     </div>
   );

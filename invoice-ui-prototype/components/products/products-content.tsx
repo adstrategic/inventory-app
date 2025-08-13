@@ -1,55 +1,87 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProducts } from "./hooks/useProducts";
-import { useProductActions } from "./hooks/useProductActions";
+import { useProductListActions } from "./hooks/useProductActions";
 import { ProductForm } from "./product-form";
 import { ProductTable } from "./product-table";
 import { ProductFilters } from "./product-filters";
 import { ProductActions } from "./product-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
+import { EntityDeleteModal } from "../entity-delete-modal";
 
 export function ProductsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const [selectedTab, setSelectedTab] = useState("todos");
   const [searchTerm, setSearchTerm] = useState(
     searchParams.get("search") || ""
   );
 
+  // Parámetros de paginación
+  const currentPage = parseInt(searchParams.get("page") || "1");
+
   // Hook para acciones de productos
   const {
     isDialogOpen,
+    productoAEliminar,
     productoAEditar,
     handleCrearProducto,
-    handleEditarProducto,
+    handleEditarProductoFromList,
     handleEliminarProducto,
-    openEditModal,
+    openEditModalFromList,
     openCreateModal,
     closeModal,
     isCreating,
     isUpdating,
     isDeleting,
-  } = useProductActions();
+    isDeleteModalOpen,
+    openDeleteModal,
+    closeDeleteModal,
+  } = useProductListActions();
 
   // Query para obtener productos
   const { data, isLoading, error, isFetching } = useProducts({
     search: searchTerm || undefined,
+    page: currentPage,
   });
+
+  // Handle page change
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams);
+    params.set("page", page.toString());
+    router.push(`${pathname}?${params.toString()}`);
+  };
+
+  // Handle search change with pagination reset
+  const handleSearchChange = (newSearchTerm: string) => {
+    setSearchTerm(newSearchTerm);
+    const params = new URLSearchParams(searchParams);
+    if (newSearchTerm) {
+      params.set("search", newSearchTerm);
+    } else {
+      params.delete("search");
+    }
+    // Reset to first page when searching
+    params.set("page", "1");
+    router.push(`${pathname}?${params.toString()}`);
+  };
 
   // Filtrar productos según la búsqueda y la pestaña seleccionada
   const filteredProductos = data?.data.filter((producto) => {
     const matchesSearch =
       producto.CKDescripcion.toLowerCase().includes(searchTerm.toLowerCase()) ||
       producto.CKReferencia?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      producto.grupo.descripcion
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase()) ||
-      producto.unidadDeMedida.nombre
-        .toLowerCase()
-        .includes(searchTerm.toLowerCase());
+      producto.grupo.GDescripcion.toLowerCase().includes(
+        searchTerm.toLowerCase()
+      ) ||
+      producto.unidadDeMedida.UMNombre.toLowerCase().includes(
+        searchTerm.toLowerCase()
+      );
 
     if (selectedTab === "todos") return matchesSearch;
     // Futuras implementaciones de filtros por estado
@@ -63,12 +95,10 @@ export function ProductsContent() {
 
   // Wrapper para manejar el tipo de retorno de las funciones
   const handleSubmit = async (data: any) => {
-    const result = productoAEditar
-      ? await handleEditarProducto(data)
-      : await handleCrearProducto(data);
-
-    if (!result.success) {
-      throw result.error;
+    if (productoAEditar) {
+      await handleEditarProductoFromList(data);
+    } else {
+      await handleCrearProducto(data);
     }
   };
 
@@ -79,7 +109,7 @@ export function ProductsContent() {
         <div>
           <h1 className="text-2xl font-bold">Products</h1>
           <p className="text-sm text-muted-foreground">
-            Manage your inventory products and pricing
+            Manage your product catalog and inventory
           </p>
         </div>
 
@@ -91,7 +121,7 @@ export function ProductsContent() {
         <CardHeader className="p-4">
           <ProductFilters
             searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
+            onSearchChange={handleSearchChange}
             onFilterChange={(filter) => console.log("Filter:", filter)}
           />
         </CardHeader>
@@ -106,7 +136,7 @@ export function ProductsContent() {
               <TabsList className="bg-transparent">
                 <TabsTrigger
                   value="todos"
-                  className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none"
+                  className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-600 data-[state=active]:shadow-none rounded-none"
                 >
                   All
                 </TabsTrigger>
@@ -118,8 +148,12 @@ export function ProductsContent() {
               <ProductTable
                 productos={filteredProductos || []}
                 isLoading={isLoading}
-                onEdit={openEditModal}
-                onDelete={handleEliminarProducto}
+                onEdit={openEditModalFromList}
+                onDelete={openDeleteModal}
+                currentPage={currentPage}
+                totalPages={data?.pagination.totalPages || 1}
+                totalItems={data?.pagination.totalItems || 0}
+                onPageChange={handlePageChange}
               />
             </TabsContent>
           </Tabs>
@@ -133,6 +167,16 @@ export function ProductsContent() {
         productoAEditar={productoAEditar}
         onSubmit={handleSubmit}
         isLoading={isCreating || isUpdating}
+      />
+
+      {/* Modal de Eliminación */}
+      <EntityDeleteModal
+        isOpen={isDeleteModalOpen}
+        onClose={closeDeleteModal}
+        onConfirm={handleEliminarProducto}
+        entity="product"
+        entityName={productoAEliminar?.CKDescripcion || ""}
+        isDeleting={isDeleting}
       />
     </div>
   );

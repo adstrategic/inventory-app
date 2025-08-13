@@ -59,20 +59,21 @@ export const UnitSelector = ({
 
   const handleUnitSelect = (unidad: Unidad) => {
     setSelectedUnidad(unidad);
-    onUnitSelect(unidad.id);
+    onUnitSelect(unidad.UMId);
     setOpen(false);
   };
 
   const handleUnitCreated = async (data: any) => {
-    const result = await handleCrearUnidad(data);
+    try {
+      const result = await handleCrearUnidad(data);
 
-    if (!result.success) {
-      throw result.error;
-    }
-
-    if (result.data) {
-      setSelectedUnidad(result.data);
-      onUnitSelect(result.data.id);
+      if (result) {
+        setSelectedUnidad(result);
+        onUnitSelect(result.UMId);
+      }
+    } catch (error) {
+      console.error("Error al crear unidad:", error);
+      throw error;
     }
   };
 
@@ -91,7 +92,7 @@ export const UnitSelector = ({
             type="button"
           >
             {selectedUnidad
-              ? `${selectedUnidad.nombre} - ${selectedUnidad.descripcion}`
+              ? `${selectedUnidad.UMNombre} - ${selectedUnidad.UMDescripcion}`
               : "Seleccionar unidad..."}
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
@@ -130,18 +131,18 @@ export const UnitSelector = ({
             <CommandGroup className="max-h-64 overflow-auto">
               {unidades.map((unidad) => (
                 <CommandItem
-                  key={unidad.id}
-                  value={`${unidad.nombre} ${unidad.descripcion}`}
+                  key={unidad.UMId}
+                  value={`${unidad.UMNombre} ${unidad.UMDescripcion}`}
                   onSelect={() => handleUnitSelect(unidad)}
                 >
                   <Check
                     className={`mr-2 h-4 w-4 ${
-                      selectedUnidad?.id === unidad.id
+                      selectedUnidad?.UMId === unidad.UMId
                         ? "opacity-100"
                         : "opacity-0"
                     }`}
                   />
-                  {unidad.nombre} - {unidad.descripcion}
+                  {unidad.UMNombre} - {unidad.UMDescripcion}
                 </CommandItem>
               ))}
             </CommandGroup>

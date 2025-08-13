@@ -9,11 +9,14 @@ export interface FieldErrors {
 
 // Datos base del formulario
 const baseFormData: CrearUnidadData = {
-  nombre: "",
-  descripcion: "",
+  UMNombre: "",
+  UMDescripcion: "",
 };
 
-export const useUnitForm = (unidadAEditar: Unidad | null) => {
+export const useUnitForm = (
+  unidadAEditar: Unidad | null,
+  isModalOpen: boolean
+) => {
   const [formData, setFormData] = useState<CrearUnidadData>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,16 +25,16 @@ export const useUnitForm = (unidadAEditar: Unidad | null) => {
 
   // Resetear formulario cuando cambia la unidad a editar
   useEffect(() => {
-    if (unidadAEditar) {
+    if (unidadAEditar && isModalOpen) {
       setFormData({
-        nombre: unidadAEditar.nombre,
-        descripcion: unidadAEditar.descripcion,
+        UMNombre: unidadAEditar.UMNombre,
+        UMDescripcion: unidadAEditar.UMDescripcion,
       });
     } else {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [unidadAEditar]);
+  }, [unidadAEditar, isModalOpen]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof CrearUnidadData, value: any) => {
@@ -60,11 +63,11 @@ export const useUnitForm = (unidadAEditar: Unidad | null) => {
     value: any
   ): string | null => {
     switch (field) {
-      case "nombre":
+      case "UMNombre":
         if (!value.trim()) return "Unit name is required";
         if (value.length > 5) return "Unit name cannot exceed 5 characters";
         break;
-      case "descripcion":
+      case "UMDescripcion":
         if (!value.trim()) return "Description is required";
         if (value.length > 30) return "Description cannot exceed 30 characters";
         break;

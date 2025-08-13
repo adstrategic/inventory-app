@@ -13,15 +13,30 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationEllipsis,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination";
 import { MoreHorizontal } from "lucide-react";
 import { Unidad } from "@/lib/api/unidades";
 import { Skeleton } from "@/components/ui/skeleton";
+import Link from "next/link";
+import { getPageNumbers } from "@/lib/utils";
 
 interface UnitTableProps {
   unidades: Unidad[];
   isLoading: boolean;
   onEdit: (unidad: Unidad) => void;
   onDelete: (id: number, descripcion: string) => void;
+  currentPage: number;
+  totalPages: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
 }
 
 export const UnitTable = ({
@@ -29,6 +44,10 @@ export const UnitTable = ({
   isLoading,
   onEdit,
   onDelete,
+  currentPage,
+  totalPages,
+  totalItems,
+  onPageChange,
 }: UnitTableProps) => {
   if (isLoading) {
     return (
@@ -57,45 +76,112 @@ export const UnitTable = ({
   }
 
   return (
-    <div className="overflow-auto">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Name</TableHead>
-            <TableHead>Description</TableHead>
-            <TableHead className="w-[80px]"></TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {unidades.map((unidad) => (
-            <TableRow key={unidad.id}>
-              <TableCell className="font-medium">{unidad.nombre}</TableCell>
-              <TableCell>{unidad.descripcion}</TableCell>
-              <TableCell>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8">
-                      <MoreHorizontal className="h-4 w-4" />
-                      <span className="sr-only">Open Menu</span>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={() => onEdit(unidad)}>
-                      Edit
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      className="text-red-600"
-                      onClick={() => onDelete(unidad.id, unidad.descripcion)}
-                    >
-                      Delete
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </TableCell>
+    <div className="py-4">
+      <div className="overflow-auto">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Name</TableHead>
+              <TableHead>Description</TableHead>
+              <TableHead className="w-[80px]"></TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {unidades.map((unidad) => (
+              <TableRow key={unidad.UMId}>
+                <TableCell className="font-medium">{unidad.UMNombre}</TableCell>
+                <TableCell>{unidad.UMDescripcion}</TableCell>
+                <TableCell>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" size="icon" className="h-8 w-8">
+                        <MoreHorizontal className="h-4 w-4" />
+                        <span className="sr-only">Open Menu</span>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link
+                          className="text-green-800"
+                          href={`/measurement-types/${unidad.UMOrgSecuencia}`}
+                        >
+                          View details
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => onEdit(unidad)}>
+                        Edit
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        className="text-red-600"
+                        onClick={() =>
+                          onDelete(unidad.UMId, unidad.UMDescripcion)
+                        }
+                      >
+                        Delete
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      </div>
+
+      {/* Pagination Controls */}
+      <div className="flex flex-col-reverse gap-4 items-center justify-center p-4">
+        <div className="text-sm text-muted-foreground">
+          {totalItems === 0 ? (
+            "No units found"
+          ) : (
+            <>
+              Showing page {currentPage} of {totalPages}
+            </>
+          )}
+        </div>
+
+        <Pagination>
+          <PaginationContent>
+            <PaginationItem>
+              <PaginationPrevious
+                onClick={() => onPageChange(currentPage - 1)}
+                className={
+                  currentPage <= 1 || totalPages <= 1
+                    ? "pointer-events-none opacity-50"
+                    : "cursor-pointer"
+                }
+              />
+            </PaginationItem>
+
+            {getPageNumbers(totalPages, currentPage).map((page, index) => (
+              <PaginationItem key={index}>
+                {page === "ellipsis" ? (
+                  <PaginationEllipsis />
+                ) : (
+                  <PaginationLink
+                    onClick={() => onPageChange(page as number)}
+                    isActive={currentPage === page}
+                    className="cursor-pointer"
+                  >
+                    {page}
+                  </PaginationLink>
+                )}
+              </PaginationItem>
+            ))}
+
+            <PaginationItem>
+              <PaginationNext
+                onClick={() => onPageChange(currentPage + 1)}
+                className={
+                  currentPage >= totalPages || totalPages <= 1
+                    ? "pointer-events-none opacity-50"
+                    : "cursor-pointer"
+                }
+              />
+            </PaginationItem>
+          </PaginationContent>
+        </Pagination>
+      </div>
     </div>
   );
 };

@@ -9,11 +9,14 @@ export interface FieldErrors {
 
 // Datos base del formulario
 const baseFormData: CrearGrupoData = {
-  nro: 0,
-  descripcion: "",
+  GNro: 0,
+  GDescripcion: "",
 };
 
-export const useGroupForm = (grupoAEditar: Grupo | null) => {
+export const useGroupForm = (
+  grupoAEditar: Grupo | null,
+  isModalOpen: boolean
+) => {
   const [formData, setFormData] = useState<CrearGrupoData>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -22,16 +25,16 @@ export const useGroupForm = (grupoAEditar: Grupo | null) => {
 
   // Resetear formulario cuando cambia el grupo a editar
   useEffect(() => {
-    if (grupoAEditar) {
+    if (grupoAEditar && isModalOpen) {
       setFormData({
-        nro: grupoAEditar.nro,
-        descripcion: grupoAEditar.descripcion,
+        GNro: grupoAEditar.GNro,
+        GDescripcion: grupoAEditar.GDescripcion,
       });
     } else {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [grupoAEditar]);
+  }, [grupoAEditar, isModalOpen]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof CrearGrupoData, value: any) => {
@@ -60,13 +63,13 @@ export const useGroupForm = (grupoAEditar: Grupo | null) => {
     value: any
   ): string | null => {
     switch (field) {
-      case "nro":
+      case "GNro":
         if (!value || value <= 0)
           return "Group number is required and must be greater than 0";
         if (!Number.isInteger(Number(value)))
           return "Group number must be a whole number";
         break;
-      case "descripcion":
+      case "GDescripcion":
         if (!value.trim()) return "Description is required";
         if (value.length > 50) return "Description cannot exceed 50 characters";
         break;

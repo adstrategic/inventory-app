@@ -5,9 +5,14 @@ import {
   type CrearGrupoData,
   type ActualizarGrupoData,
 } from "@/lib/api/groups";
+import { useProductosQueries } from "@/lib/api/productos";
 
 // Hook para obtener lista de grupos
-export function useGroups(params?: { page?: number; search?: string }) {
+export function useGroups(params?: {
+  page?: number;
+  limit?: number;
+  search?: string;
+}) {
   const queries = useGruposQueries();
 
   return useQuery({
@@ -17,14 +22,32 @@ export function useGroups(params?: { page?: number; search?: string }) {
 }
 
 // Hook para obtener un grupo específico
-export function useGroup(id: number) {
+export function useGroup(orgSecuencia: number) {
   const queries = useGruposQueries();
 
   return useQuery({
-    queryKey: queries.keys.detail(id),
-    queryFn: () => gruposApi.obtenerGrupo(id),
-    enabled: !!id,
+    queryKey: queries.keys.detailBySequence(orgSecuencia),
+    queryFn: () => gruposApi.obtenerGrupo(orgSecuencia),
+    enabled: !!orgSecuencia,
     staleTime: 10 * 60 * 1000, // 10 minutos
+  });
+}
+
+// Hook para obtener productos por grupo
+export function useProductsByGroup(
+  groupId: number,
+  params?: {
+    page?: number;
+    search?: string;
+  }
+) {
+  const queries = useGruposQueries();
+
+  return useQuery({
+    queryKey: queries.keys.productsByGroup(groupId, params),
+    queryFn: () => gruposApi.obtenerProductosPorGrupo(groupId, params),
+    enabled: !!groupId,
+    staleTime: 5 * 60 * 1000, // 5 minutos
   });
 }
 
@@ -45,13 +68,18 @@ export function useCrearGrupo() {
 export function useActualizarGrupo() {
   const queryClient = useQueryClient();
   const queries = useGruposQueries();
+  const productQueries = useProductosQueries();
 
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: ActualizarGrupoData }) =>
       gruposApi.actualizarGrupo(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: queries.keys.detail(id) });
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailBySequence(updated.GOrgSecuencia),
+      });
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+
+      queryClient.invalidateQueries({ queryKey: productQueries.keys.all });
     },
   });
 }

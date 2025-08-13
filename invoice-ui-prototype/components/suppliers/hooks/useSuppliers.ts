@@ -18,13 +18,13 @@ export function useProveedores(params?: { page?: number; search?: string }) {
 }
 
 // Hook para obtener un proveedor específico
-export function useProveedor(id: string) {
+export function useProveedor(sequence: number) {
   const queries = useProveedoresQueries();
 
   return useQuery({
-    queryKey: queries.keys.detail(id),
-    queryFn: () => proveedoresApi.obtenerProveedor(id),
-    enabled: !!id,
+    queryKey: queries.keys.detailBySequence(sequence),
+    queryFn: () => proveedoresApi.obtenerProveedor(sequence),
+    enabled: !!sequence,
     staleTime: 10 * 60 * 1000, // 10 minutos
   });
 }
@@ -50,11 +50,13 @@ export function useActualizarProveedor() {
   const queries = useProveedoresQueries();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: string; data: ActualizarProveedorData }) =>
+    mutationFn: ({ id, data }: { id: number; data: ActualizarProveedorData }) =>
       proveedoresApi.actualizarProveedor(id, data),
-    onSuccess: (_, { id }) => {
+    onSuccess: (updated) => {
       // Invalidar el proveedor específico y las listas
-      queryClient.invalidateQueries({ queryKey: queries.keys.detail(id) });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailBySequence(updated.MPOrgSecuencia),
+      });
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
     },
   });
@@ -66,7 +68,7 @@ export function useEliminarProveedor() {
   const queries = useProveedoresQueries();
 
   return useMutation({
-    mutationFn: (id: string) => proveedoresApi.eliminarProveedor(id),
+    mutationFn: (id: number) => proveedoresApi.eliminarProveedor(id),
     onSuccess: () => {
       // Invalidar todas las listas
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });

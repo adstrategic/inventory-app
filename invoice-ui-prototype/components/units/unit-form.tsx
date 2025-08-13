@@ -36,7 +36,7 @@ export const UnitForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
-  } = useUnitForm(unidadAEditar);
+  } = useUnitForm(unidadAEditar, isDialogOpen);
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
@@ -89,18 +89,18 @@ export const UnitForm = ({
           <div className="space-y-2">
             <Label htmlFor="nombre">Unit Name *</Label>
             <Input
-              id="nombre"
+              id="UMNombre"
               type="text"
               required
-              value={formData.nombre}
-              onChange={(e) => handleFieldChange("nombre", e.target.value)}
+              value={formData.UMNombre}
+              onChange={(e) => handleFieldChange("UMNombre", e.target.value)}
               placeholder="Ex: KG"
-              className={getFieldClassName("nombre")}
+              className={getFieldClassName("UMNombre")}
               maxLength={5}
             />
-            {getFieldErrorMessage("nombre") && (
+            {getFieldErrorMessage("UMNombre") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("nombre")}
+                {getFieldErrorMessage("UMNombre")}
               </p>
             )}
           </div>
@@ -109,18 +109,20 @@ export const UnitForm = ({
           <div className="space-y-2">
             <Label htmlFor="descripcion">Description *</Label>
             <Input
-              id="descripcion"
+              id="UMDescripcion"
               type="text"
               required
-              value={formData.descripcion}
-              onChange={(e) => handleFieldChange("descripcion", e.target.value)}
+              value={formData.UMDescripcion}
+              onChange={(e) =>
+                handleFieldChange("UMDescripcion", e.target.value)
+              }
               placeholder="Ex: Kilogram"
-              className={getFieldClassName("descripcion")}
+              className={getFieldClassName("UMDescripcion")}
               maxLength={30}
             />
-            {getFieldErrorMessage("descripcion") && (
+            {getFieldErrorMessage("UMDescripcion") && (
               <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("descripcion")}
+                {getFieldErrorMessage("UMDescripcion")}
               </p>
             )}
           </div>
@@ -137,11 +139,7 @@ export const UnitForm = ({
           <Button variant="outline" onClick={() => handleClose(false)}>
             Cancel
           </Button>
-          <Button
-            className="bg-blue-600 hover:bg-blue-700"
-            onClick={handleSubmit}
-            disabled={isSubmitting || isLoading}
-          >
+          <Button onClick={handleSubmit} disabled={isSubmitting || isLoading}>
             {isSubmitting
               ? "Saving..."
               : unidadAEditar

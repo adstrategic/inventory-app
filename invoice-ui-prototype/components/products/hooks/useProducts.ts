@@ -9,7 +9,6 @@ import {
 // Hook para obtener lista de productos
 export function useProducts(params?: {
   page?: number;
-  limit?: number;
   search?: string;
   grupoId?: number;
 }) {
@@ -22,13 +21,13 @@ export function useProducts(params?: {
 }
 
 // Hook para obtener un producto específico
-export function useProduct(id: number) {
+export function useProduct(secuencia: number) {
   const queries = useProductosQueries();
 
   return useQuery({
-    queryKey: queries.keys.detail(id),
-    queryFn: () => productosApi.obtenerProducto(id),
-    enabled: !!id,
+    queryKey: queries.keys.detailBySequence(secuencia),
+    queryFn: () => productosApi.obtenerProducto(secuencia),
+    enabled: !!secuencia,
     staleTime: 10 * 60 * 1000, // 10 minutos
   });
 }
@@ -54,8 +53,10 @@ export function useActualizarProducto() {
   return useMutation({
     mutationFn: ({ id, data }: { id: number; data: ActualizarProductoData }) =>
       productosApi.actualizarProducto(id, data),
-    onSuccess: (_, { id }) => {
-      queryClient.invalidateQueries({ queryKey: queries.keys.detail(id) });
+    onSuccess: (updated) => {
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailBySequence(updated.CKOrgSecuencia),
+      });
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
     },
   });

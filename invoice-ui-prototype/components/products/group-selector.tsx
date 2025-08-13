@@ -58,20 +58,21 @@ export const GroupSelector = ({
 
   const handleGroupSelect = (group: Grupo) => {
     setSelectedGroup(group);
-    onGroupSelect(group.id);
+    onGroupSelect(group.GId);
     setOpen(false);
   };
 
   const handleGroupCreated = async (data: any) => {
-    const result = await handleCrearGrupo(data);
+    try {
+      const result = await handleCrearGrupo(data);
 
-    if (!result.success) {
-      throw result.error;
-    }
-
-    if (result.data) {
-      setSelectedGroup(result.data);
-      onGroupSelect(result.data.id);
+      if (result) {
+        setSelectedGroup(result);
+        onGroupSelect(result.GId);
+      }
+    } catch (error) {
+      console.error("Error al crear grupo:", error);
+      throw error;
     }
   };
 
@@ -90,7 +91,7 @@ export const GroupSelector = ({
             type="button"
           >
             {selectedGroup
-              ? `${selectedGroup.nro} - ${selectedGroup.descripcion}`
+              ? `${selectedGroup.GNro} - ${selectedGroup.GDescripcion}`
               : "Seleccionar grupo..."}
             <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
           </Button>
@@ -129,18 +130,18 @@ export const GroupSelector = ({
             <CommandGroup className="max-h-64 overflow-auto">
               {groups.map((group) => (
                 <CommandItem
-                  key={group.id}
-                  value={`${group.nro} ${group.descripcion}`}
+                  key={group.GId}
+                  value={`${group.GNro} ${group.GDescripcion}`}
                   onSelect={() => handleGroupSelect(group)}
                 >
                   <Check
                     className={`mr-2 h-4 w-4 ${
-                      selectedGroup?.id === group.id
+                      selectedGroup?.GId === group.GId
                         ? "opacity-100"
                         : "opacity-0"
                     }`}
                   />
-                  {group.nro} - {group.descripcion}
+                  {group.GNro} - {group.GDescripcion}
                 </CommandItem>
               ))}
             </CommandGroup>

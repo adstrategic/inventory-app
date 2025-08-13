@@ -7,10 +7,7 @@ interface GroupActionsProps {
 
 export const GroupActions = ({ onOpenCreateModal }: GroupActionsProps) => {
   return (
-    <Button
-      className="bg-blue-600 hover:bg-blue-700"
-      onClick={onOpenCreateModal}
-    >
+    <Button onClick={onOpenCreateModal}>
       <Plus className="mr-2 h-4 w-4" />
       New Group
     </Button>
