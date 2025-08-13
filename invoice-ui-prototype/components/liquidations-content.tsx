@@ -13,7 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useState, useEffect } from "react";
 
-interface InvoiceData {
+interface LiquidationData {
   id: string;
   clientName: string;
   contactName: string;
@@ -32,37 +32,43 @@ interface InvoiceData {
   total: number;
   createdAt: string;
   status: string;
-  emittedAt?: string;
+  issuedAt?: string;
 }
 
-export function FacturacionContent() {
-  const [draftInvoices, setDraftInvoices] = useState<InvoiceData[]>([]);
-  const [emittedInvoices, setEmittedInvoices] = useState<InvoiceData[]>([]);
+export function LiquidationsContent() {
+  const [draftLiquidation, setDraftLiquidation] = useState<LiquidationData[]>(
+    []
+  );
+  const [issuedLiquidation, setissuedLiquidation] = useState<LiquidationData[]>(
+    []
+  );
 
   useEffect(() => {
     // Load drafts from localStorage
-    const drafts = JSON.parse(localStorage.getItem("invoiceDrafts") || "[]");
-    setDraftInvoices(drafts);
+    const drafts = JSON.parse(localStorage.getItem("draftLiquidation") || "[]");
+    setDraftLiquidation(drafts);
 
-    // Load emitted invoices from localStorage
-    const emitted = JSON.parse(localStorage.getItem("emittedInvoices") || "[]");
-    setEmittedInvoices(emitted);
+    // Load issued liquidationes from localStorage
+    const issued = JSON.parse(
+      localStorage.getItem("issuedLiquidation") || "[]"
+    );
+    setissuedLiquidation(issued);
   }, []);
 
-  const handleEditDraft = (invoice: InvoiceData) => {
+  const handleEditDraft = (liquidation: LiquidationData) => {
     // Save draft data to localStorage for editing
-    localStorage.setItem("editingInvoice", JSON.stringify(invoice));
-    window.location.href = `/create-invoice?edit=${invoice.id}`;
+    localStorage.setItem("editingLiquidation", JSON.stringify(liquidation));
+    window.location.href = `/create-liquidation?edit=${liquidation.id}`;
   };
 
-  const handleViewInvoice = (invoice: InvoiceData) => {
-    // Here you could implement a detailed view of the emitted invoice
-    alert(`View details for invoice ${invoice.invoiceNumber}`);
+  const handleViewLiquidation = (liquidation: LiquidationData) => {
+    // Here you could implement a detailed view of the issued liquidation
+    alert(`View details for liquidation ${liquidation.id}`);
   };
 
   // Calculate totals
-  const totalBilled = emittedInvoices.reduce(
-    (sum, invoice) => sum + invoice.total,
+  const totalBilled = issuedLiquidation.reduce(
+    (sum, liquidation) => sum + liquidation.total,
     0
   );
 
@@ -73,22 +79,22 @@ export function FacturacionContent() {
         <div className="flex justify-between items-center mb-10">
           <div className="space-y-2">
             <h1 className="text-4xl font-bold text-gray-900 tracking-tight">
-              Billing
+              Liquidation
             </h1>
             <p className="text-lg text-gray-600">
-              Manage all your invoices efficiently
+              Manage all your liquidation efficiently
             </p>
           </div>
-          <Link href="/create-invoice">
+          <Link href="/create-liquidations">
             <Button className="bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 shadow-lg hover:shadow-xl transition-all duration-200 gap-2 px-6 py-3 text-base font-medium">
               <Plus className="h-5 w-5" />
-              New Invoice
+              New Liquidation
             </Button>
           </Link>
         </div>
 
         {/* Quick Stats */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-10 justify-center">
           <Card className="border-0 shadow-md hover:shadow-lg transition-shadow duration-200">
             <CardContent className="p-6">
               <div className="flex items-center space-x-4">
@@ -97,10 +103,10 @@ export function FacturacionContent() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-gray-600">
-                    Issued Invoices
+                    Issued Liquidation Orders
                   </p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {emittedInvoices.length}
+                    {issuedLiquidation.length}
                   </p>
                 </div>
               </div>
@@ -116,25 +122,7 @@ export function FacturacionContent() {
                 <div>
                   <p className="text-sm font-medium text-gray-600">Unissued</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {draftInvoices.length}
-                  </p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="border-0 shadow-md hover:shadow-lg transition-shadow duration-200">
-            <CardContent className="p-6">
-              <div className="flex items-center space-x-4">
-                <div className="p-3 bg-green-100 rounded-full">
-                  <TrendingUp className="h-6 w-6 text-green-600" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-gray-600">
-                    Total Billed
-                  </p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    USD${totalBilled.toLocaleString()}
+                    {draftLiquidation.length}
                   </p>
                 </div>
               </div>
@@ -142,12 +130,12 @@ export function FacturacionContent() {
           </Card>
         </div>
 
-        {/* Issued Invoices */}
+        {/* Issued Liquidation Orders */}
         <div className="mb-12">
-          <Link href="/facturas-emitidas" className="block group">
+          <Link href="/liquidations-issued" className="block group">
             <div className="flex items-center space-x-3 mb-6">
               <h2 className="text-2xl font-bold text-gray-900 group-hover:text-blue-600 transition-colors duration-200">
-                Issued Invoices
+                Issued Liquidations
               </h2>
               <div className="flex-1 h-px bg-gradient-to-r from-blue-200 to-transparent"></div>
               <span className="text-sm text-blue-600 font-medium group-hover:text-blue-700">
@@ -156,26 +144,26 @@ export function FacturacionContent() {
             </div>
           </Link>
 
-          {emittedInvoices.length === 0 ? (
+          {issuedLiquidation.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-gray-600 mb-4">
-                There are no issued invoices yet. Create and send your first
-                invoice.
+                There are no issued liquidation yet. Create and send your first
+                liquidation.
               </p>
-              <Link href="/create-invoice">
+              <Link href="/create-liquidations">
                 <Button variant="outline" className="gap-2 bg-transparent">
                   <FileText className="h-4 w-4" />
-                  Create First Invoice
+                  Create First Liquidation
                 </Button>
               </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-              {emittedInvoices.slice(0, 6).map((invoice) => (
+              {issuedLiquidation.slice(0, 6).map((liquidation) => (
                 <Card
-                  key={invoice.id}
+                  key={liquidation.id}
                   className="border-0 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 cursor-pointer group"
-                  onClick={() => handleViewInvoice(invoice)}
+                  onClick={() => handleViewLiquidation(liquidation)}
                 >
                   <CardContent className="p-5">
                     <div className="flex flex-col items-center text-center space-y-3">
@@ -184,13 +172,13 @@ export function FacturacionContent() {
                       </div>
                       <div className="space-y-1">
                         <p className="font-bold text-gray-900">
-                          {invoice.invoiceNumber}
+                          {liquidation.id}
                         </p>
                         <p className="text-sm text-gray-600">
-                          {invoice.clientName}
+                          {liquidation.clientName}
                         </p>
                         <p className="text-xs font-semibold text-green-600">
-                          USD${invoice.total.toFixed(2)}
+                          USD${liquidation.total.toFixed(2)}
                         </p>
                         <Button
                           variant="outline"
@@ -198,7 +186,7 @@ export function FacturacionContent() {
                           className="gap-1 text-xs border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 bg-transparent"
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleViewInvoice(invoice);
+                            handleViewLiquidation(liquidation);
                           }}
                         >
                           <Eye className="h-3 w-3" />
@@ -213,12 +201,12 @@ export function FacturacionContent() {
           )}
         </div>
 
-        {/* Unissued Invoices */}
+        {/* Unissued Liquidation Orders */}
         <div>
-          <Link href="/facturas-sin-emitir" className="block group">
+          <Link href="/liquidations-unissued" className="block group">
             <div className="flex items-center space-x-3 mb-6">
               <h2 className="text-2xl font-bold text-gray-900 group-hover:text-orange-600 transition-colors duration-200">
-                Unissued Invoices
+                Unissued Liquidations
               </h2>
               <div className="flex-1 h-px bg-gradient-to-r from-orange-200 to-transparent"></div>
               <span className="text-sm text-orange-600 font-medium group-hover:text-orange-700">
@@ -227,24 +215,24 @@ export function FacturacionContent() {
             </div>
           </Link>
 
-          {draftInvoices.length === 0 ? (
+          {draftLiquidation.length === 0 ? (
             <div className="text-center py-8">
               <p className="text-gray-600 mb-4">
-                There are no unissued invoices. Create a new invoice to get
-                started.
+                There are no unissued liquidation. Create a new liquidation to
+                get started.
               </p>
-              <Link href="/create-invoice">
+              <Link href="/create-liquidations">
                 <Button variant="outline" className="gap-2 bg-transparent">
                   <FileText className="h-4 w-4" />
-                  Create First Invoice
+                  Create First Liquidation
                 </Button>
               </Link>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
-              {draftInvoices.slice(0, 5).map((invoice) => (
+              {draftLiquidation.slice(0, 5).map((liquidation) => (
                 <Card
-                  key={invoice.id}
+                  key={liquidation.id}
                   className="border-0 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1 group"
                 >
                   <CardContent className="p-5">
@@ -254,13 +242,13 @@ export function FacturacionContent() {
                       </div>
                       <div className="space-y-2">
                         <p className="font-bold text-gray-900">
-                          {invoice.clientName || "Unnamed client"}
+                          {liquidation.clientName || "Unnamed client"}
                         </p>
                         <p className="text-xs text-gray-500">
-                          #{invoice.invoiceNumber}
+                          #{liquidation.id}
                         </p>
                         <p className="text-xs font-semibold text-green-600">
-                          USD${invoice.total.toFixed(2)}
+                          USD${liquidation.total.toFixed(2)}
                         </p>
                         <Button
                           variant="outline"
@@ -268,7 +256,7 @@ export function FacturacionContent() {
                           className="gap-1 text-xs border-orange-200 text-orange-700 hover:bg-orange-50 hover:border-orange-300 transition-all duration-200 bg-transparent"
                           onClick={(e) => {
                             e.preventDefault();
-                            handleEditDraft(invoice);
+                            handleEditDraft(liquidation);
                           }}
                         >
                           <Edit3 className="h-3 w-3" />

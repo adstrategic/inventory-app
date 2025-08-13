@@ -37,13 +37,13 @@ interface InvoiceData {
   emittedAt?: string;
 }
 
-export function FacturasEmitidasContent() {
-  const [emittedInvoices, setEmittedInvoices] = useState<InvoiceData[]>([]);
+export function IssuedInvoiceContent() {
+  const [issuedInvoices, setIssuedInvoices] = useState<InvoiceData[]>([]);
 
   useEffect(() => {
-    // Load emitted invoices from localStorage
-    const emitted = JSON.parse(localStorage.getItem("emittedInvoices") || "[]");
-    setEmittedInvoices(emitted);
+    // Load issued invoices from localStorage
+    const issued = JSON.parse(localStorage.getItem("issuedInvoices") || "[]");
+    setIssuedInvoices(issued);
   }, []);
 
   const handleViewInvoice = (invoice: InvoiceData) => {
@@ -143,12 +143,12 @@ export function FacturasEmitidasContent() {
   };
 
   // Calculate stats
-  const totalBilled = emittedInvoices.reduce(
+  const totalBilled = issuedInvoices.reduce(
     (sum, invoice) => sum + invoice.total,
     0
   );
-  const pendingInvoices = Math.floor(emittedInvoices.length * 0.3); // Simulated
-  const paidInvoices = emittedInvoices.length - pendingInvoices;
+  const pendingInvoices = Math.floor(issuedInvoices.length * 0.3); // Simulated
+  const paidInvoices = issuedInvoices.length - pendingInvoices;
 
   const formatDate = (dateString: string) => {
     return new Date(dateString).toLocaleDateString("en-US", {
@@ -213,7 +213,7 @@ export function FacturasEmitidasContent() {
               <div className="text-center">
                 <p className="text-sm text-gray-600">Total Issued</p>
                 <p className="text-2xl font-bold text-blue-600">
-                  {emittedInvoices.length}
+                  {issuedInvoices.length}
                 </p>
               </div>
             </CardContent>
@@ -251,7 +251,7 @@ export function FacturasEmitidasContent() {
         </div>
 
         {/* Main content */}
-        {emittedInvoices.length === 0 ? (
+        {issuedInvoices.length === 0 ? (
           <div className="text-center py-16">
             <div className="w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
               <FileText className="h-12 w-12 text-gray-400" />
@@ -272,7 +272,7 @@ export function FacturasEmitidasContent() {
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {emittedInvoices.map((invoice) => {
+            {issuedInvoices.map((invoice) => {
               const status = getRandomStatus(); // In a real app, this would come from the database
               return (
                 <Card

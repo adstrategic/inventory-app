@@ -53,7 +53,6 @@ interface InvoiceData {
   dueDate: string;
   paymentTerms: string;
   comments: string;
-  po: string;
 }
 
 const productos = [
@@ -87,7 +86,6 @@ export function CreateInvoiceContent() {
     dueDate: "",
     paymentTerms: "",
     comments: "",
-    po: "",
   });
 
   const addItem = () => {
@@ -137,9 +135,31 @@ export function CreateInvoiceContent() {
   };
 
   const handleConfirmSend = () => {
+    const sentInvoice = {
+      id: Date.now().toString(),
+      ...invoiceData,
+      items,
+      subtotal,
+      discount,
+      total,
+      createdAt: new Date().toISOString(),
+      status: "emitted",
+      emittedAt: new Date().toISOString(),
+    };
+
+    // Save to emitted invoices
+    const existingEmitted = JSON.parse(
+      localStorage.getItem("emittedInvoices") || "[]"
+    );
+    existingEmitted.push(sentInvoice);
+    localStorage.setItem("emittedInvoices", JSON.stringify(existingEmitted));
+
     console.log("Invoice saved and sent");
     setShowConfirmDialog(false);
     alert("Invoice saved and sent successfully");
+
+    // Redirect to facturacion page
+    window.location.href = "/facturacion";
   };
 
   const handleSaveAsDraft = () => {
@@ -184,7 +204,7 @@ export function CreateInvoiceContent() {
         <!DOCTYPE html>
         <html>
         <head>
-          <title>Factura ${invoiceData.invoiceNumber}</title>
+          <title>Factura   ${invoiceData.invoiceNumber}</title>
           <style>
             * {
               box-sizing: border-box;
@@ -267,7 +287,7 @@ export function CreateInvoiceContent() {
 
           <!-- Encabezado con logo y texto alineado -->
 <div class="header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; z-index: 1;">
-  <img src="logocimaognbg.png" style="height: 180px;" />
+  <img src="/logocimaognbg.png" style="height: 180px;" />
   <div style="text-align: right; margin-left: 20px; font-size: 12px;">
     <h1 style="margin: 0; font-size: 22px; color:#0a8111;">CIMA PRODUCE INC.</h1>
     <div class="info-line">15967 SW 2nd St Pembroke Pines FL, 33027</div>
@@ -286,7 +306,6 @@ export function CreateInvoiceContent() {
               <div><strong>PHONE:</strong> ${invoiceData.phone}</div>
               <div><strong>CONTACT:</strong> ${invoiceData.contactName}</div>
               <div><strong>EMAIL:</strong> ${invoiceData.email}</div>
-              <div><strong>PO:</strong> ${invoiceData.po}</div>
             </div>
             <div style="text-align: right;">
               <div><strong>INVOICE No:</strong> ${
@@ -438,7 +457,7 @@ export function CreateInvoiceContent() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div>
-                <Label htmlFor="invoice-number">Invoice Number</Label>
+                <Label htmlFor="invoice-number">Invoice Number = D.O.N</Label>
                 <Input
                   id="invoice-number"
                   value={invoiceData.invoiceNumber}
@@ -448,15 +467,7 @@ export function CreateInvoiceContent() {
                   placeholder=""
                 />
               </div>
-              <div>
-                <Label htmlFor="po">P.O.</Label>
-                <Input
-                  id="po"
-                  value={invoiceData.po}
-                  onChange={(e) => updateInvoiceData("po", e.target.value)}
-                  placeholder=""
-                />
-              </div>
+
               <div>
                 <Label htmlFor="invoice-date">Issue Date</Label>
                 <Input
@@ -783,9 +794,6 @@ export function CreateInvoiceContent() {
                     <p>
                       <strong>CONTACT:</strong>{" "}
                       {invoiceData.contactName || "N/A"}
-                    </p>
-                    <p>
-                      <strong>P.O.:</strong> {invoiceData.po || "N/A"}
                     </p>
                   </div>
                 </div>

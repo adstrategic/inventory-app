@@ -1,6 +1,6 @@
 "use client";
 
-export function CuentasPorCobrarShell() {
+export function AccountsReceivableShell() {
   return (
     <div className="flex h-screen w-full flex-col">
       <div className="flex flex-1 overflow-hidden">

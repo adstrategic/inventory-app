@@ -160,7 +160,7 @@ const productos = [
   },
 ];
 
-export function CatalogoContent() {
+export function CatalogContent() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [isDialogCategoryOpen, setIsDialogCategoryOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -201,7 +201,7 @@ export function CatalogoContent() {
   };
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:px-6">
+    <div className="flex flex-col gap-4 p-4 md:p-8">
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Product Catalog</h1>

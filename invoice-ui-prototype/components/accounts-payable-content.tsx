@@ -28,7 +28,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 
-export function CuentasPorPagarContent() {
+export function AccountsPayableContent() {
   const [selectedTab, setSelectedTab] = useState("todos");
 
   const [isNewPaymentOpen, setIsNewPaymentOpen] = useState(false);

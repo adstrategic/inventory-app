@@ -39,14 +39,14 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 
-export function LiquidacionesContent() {
+export function LiquidationContent() {
   const [selectedTab, setSelectedTab] = useState("todas");
-  const [isNewLiquidacionOpen, setIsNewLiquidacionOpen] = useState(false);
+  const [isNewLiquidationOpen, setIsNewLiquidationOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const [selectedLiquidacion, setSelectedLiquidacion] = useState<any>(null);
+  const [selectedLiquidation, setSelectedLiquidation] = useState<any>(null);
 
-  const [liquidacionData, setLiquidacionData] = useState({
+  const [liquidationData, setLiquidationData] = useState({
     empleado: "",
     periodo: "",
     fechaInicio: "",
@@ -58,7 +58,7 @@ export function LiquidacionesContent() {
     motivoDeduccion: "",
   });
 
-  const liquidacionesData = [
+  const LiquidationsData = [
     {
       id: 1,
       empleado: "Juan Pérez",
@@ -103,11 +103,11 @@ export function LiquidacionesContent() {
     },
   ];
 
-  const handleNewLiquidacion = () => {
-    console.log("New settlement:", liquidacionData);
-    setIsNewLiquidacionOpen(false);
+  const handleNewLiquidation = () => {
+    console.log("New liquidation:", liquidationData);
+    setIsNewLiquidationOpen(false);
     // Reset form
-    setLiquidacionData({
+    setLiquidationData({
       empleado: "",
       periodo: "",
       fechaInicio: "",
@@ -120,21 +120,21 @@ export function LiquidacionesContent() {
     });
   };
 
-  const handleViewDetail = (liquidacion: any) => {
-    setSelectedLiquidacion(liquidacion);
+  const handleViewDetail = (liquidation: any) => {
+    setSelectedLiquidation(liquidation);
     setIsDetailModalOpen(true);
   };
 
   return (
     <div className="p-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-medium">Payroll Settlements</h1>
+        <h1 className="text-2xl font-medium">Payroll Liquidations</h1>
         <Button
           className="bg-green-500 hover:bg-green-600"
-          onClick={() => setIsNewLiquidacionOpen(true)}
+          onClick={() => setIsNewLiquidationOpen(true)}
         >
           <Plus className="h-4 w-4 mr-2" />
-          New Settlement
+          New Liquidation
         </Button>
       </div>
 
@@ -356,7 +356,7 @@ export function LiquidacionesContent() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {liquidacionesData.map((item) => (
+              {LiquidationsData.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell className="font-medium">{item.empleado}</TableCell>
                   <TableCell>{item.periodo}</TableCell>
@@ -404,23 +404,23 @@ export function LiquidacionesContent() {
         </div>
       </Tabs>
 
-      {/* New Settlement Modal */}
+      {/* New Liquidation Modal */}
       <Dialog
-        open={isNewLiquidacionOpen}
-        onOpenChange={setIsNewLiquidacionOpen}
+        open={isNewLiquidationOpen}
+        onOpenChange={setIsNewLiquidationOpen}
       >
         <DialogContent className="sm:max-w-[600px]">
           <DialogHeader>
-            <DialogTitle>New Payroll Settlement</DialogTitle>
+            <DialogTitle>New Payroll Liquidation</DialogTitle>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <Label htmlFor="empleado">Employee</Label>
                 <Select
-                  value={liquidacionData.empleado}
+                  value={liquidationData.empleado}
                   onValueChange={(value) =>
-                    setLiquidacionData({ ...liquidacionData, empleado: value })
+                    setLiquidationData({ ...liquidationData, empleado: value })
                   }
                 >
                   <SelectTrigger>
@@ -437,10 +437,10 @@ export function LiquidacionesContent() {
                 <Label htmlFor="periodo">Period</Label>
                 <Input
                   id="periodo"
-                  value={liquidacionData.periodo}
+                  value={liquidationData.periodo}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       periodo: e.target.value,
                     })
                   }
@@ -454,10 +454,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="fechaInicio"
                   type="date"
-                  value={liquidacionData.fechaInicio}
+                  value={liquidationData.fechaInicio}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       fechaInicio: e.target.value,
                     })
                   }
@@ -468,10 +468,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="fechaFin"
                   type="date"
-                  value={liquidacionData.fechaFin}
+                  value={liquidationData.fechaFin}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       fechaFin: e.target.value,
                     })
                   }
@@ -484,10 +484,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="salarioBase"
                   type="number"
-                  value={liquidacionData.salarioBase}
+                  value={liquidationData.salarioBase}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       salarioBase: e.target.value,
                     })
                   }
@@ -499,10 +499,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="horasExtras"
                   type="number"
-                  value={liquidacionData.horasExtras}
+                  value={liquidationData.horasExtras}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       horasExtras: e.target.value,
                     })
                   }
@@ -516,10 +516,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="bonificaciones"
                   type="number"
-                  value={liquidacionData.bonificaciones}
+                  value={liquidationData.bonificaciones}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       bonificaciones: e.target.value,
                     })
                   }
@@ -531,10 +531,10 @@ export function LiquidacionesContent() {
                 <Input
                   id="deducciones"
                   type="number"
-                  value={liquidacionData.deducciones}
+                  value={liquidationData.deducciones}
                   onChange={(e) =>
-                    setLiquidacionData({
-                      ...liquidacionData,
+                    setLiquidationData({
+                      ...liquidationData,
                       deducciones: e.target.value,
                     })
                   }
@@ -546,10 +546,10 @@ export function LiquidacionesContent() {
               <Label htmlFor="motivoDeduccion">Reason for deductions</Label>
               <Input
                 id="motivoDeduccion"
-                value={liquidacionData.motivoDeduccion}
+                value={liquidationData.motivoDeduccion}
                 onChange={(e) =>
-                  setLiquidacionData({
-                    ...liquidacionData,
+                  setLiquidationData({
+                    ...liquidationData,
                     motivoDeduccion: e.target.value,
                   })
                 }
@@ -560,15 +560,15 @@ export function LiquidacionesContent() {
           <div className="flex justify-end gap-2">
             <Button
               variant="outline"
-              onClick={() => setIsNewLiquidacionOpen(false)}
+              onClick={() => setIsNewLiquidationOpen(false)}
             >
               Cancel
             </Button>
             <Button
-              onClick={handleNewLiquidacion}
+              onClick={handleNewLiquidation}
               className="bg-green-500 hover:bg-green-600"
             >
-              Create Settlement
+              Create Liquidation
             </Button>
           </div>
         </DialogContent>
@@ -580,10 +580,10 @@ export function LiquidacionesContent() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Eye className="h-5 w-5" />
-              Settlement Details
+              Liquidation Details
             </DialogTitle>
           </DialogHeader>
-          {selectedLiquidacion && (
+          {selectedLiquidation && (
             <div className="grid gap-6 py-4">
               <Card>
                 <CardHeader>
@@ -592,22 +592,22 @@ export function LiquidacionesContent() {
                 <CardContent className="grid gap-2">
                   <div className="flex justify-between">
                     <span className="font-medium">Employee:</span>
-                    <span>{selectedLiquidacion.empleado}</span>
+                    <span>{selectedLiquidation.empleado}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-medium">Period:</span>
-                    <span>{selectedLiquidacion.periodo}</span>
+                    <span>{selectedLiquidation.periodo}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-medium">Worked hours:</span>
                     <span>
-                      {selectedLiquidacion.detalles.horasTrabajadas} hours
+                      {selectedLiquidation.detalles.horasTrabajadas} hours
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="font-medium">Overtime hours:</span>
                     <span>
-                      {selectedLiquidacion.detalles.horasExtrasCount} hours
+                      {selectedLiquidation.detalles.horasExtrasCount} hours
                     </span>
                   </div>
                 </CardContent>
@@ -620,18 +620,18 @@ export function LiquidacionesContent() {
                 <CardContent className="grid gap-2">
                   <div className="flex justify-between">
                     <span>Base salary:</span>
-                    <span>{selectedLiquidacion.salarioBase}</span>
+                    <span>{selectedLiquidation.salarioBase}</span>
                   </div>
                   <div className="flex justify-between">
                     <span>Overtime hours:</span>
                     <span className="text-green-600">
-                      {selectedLiquidacion.horasExtras}
+                      {selectedLiquidation.horasExtras}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span>Bonuses:</span>
                     <span className="text-green-600">
-                      {selectedLiquidacion.bonificaciones}
+                      {selectedLiquidation.bonificaciones}
                     </span>
                   </div>
                   <div className="border-t pt-2">
@@ -648,7 +648,7 @@ export function LiquidacionesContent() {
                   <CardTitle className="text-sm">Deductions</CardTitle>
                 </CardHeader>
                 <CardContent className="grid gap-2">
-                  {selectedLiquidacion.detalles.deduccionesDetalle.map(
+                  {selectedLiquidation.detalles.deduccionesDetalle.map(
                     (deduccion: any, index: number) => (
                       <div key={index} className="flex justify-between">
                         <span>{deduccion.concepto}:</span>
@@ -660,7 +660,7 @@ export function LiquidacionesContent() {
                     <div className="flex justify-between font-medium">
                       <span>Total deductions:</span>
                       <span className="text-red-600">
-                        {selectedLiquidacion.deducciones}
+                        {selectedLiquidation.deducciones}
                       </span>
                     </div>
                   </div>
@@ -675,7 +675,7 @@ export function LiquidacionesContent() {
                   <div className="flex justify-between text-lg font-bold">
                     <span>Net Salary:</span>
                     <span className="text-green-600">
-                      {selectedLiquidacion.salarioNeto}
+                      {selectedLiquidation.salarioNeto}
                     </span>
                   </div>
                 </CardContent>

@@ -39,7 +39,7 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 
-export function VentasContent() {
+export function SalesContent() {
   const [selectedTab, setSelectedTab] = useState("todas");
   const [isNewVentaOpen, setIsNewVentaOpen] = useState(false);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);

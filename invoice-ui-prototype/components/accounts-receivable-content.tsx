@@ -42,7 +42,7 @@ import {
 import { Label } from "@/components/ui/label";
 import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible";
 
-export function CuentasPorCobrarContent() {
+export function AccountsReceivableContent() {
   const [selectedTab, setSelectedTab] = useState("todas");
   const [isAddPaymentOpen, setIsAddPaymentOpen] = useState(false);
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
