@@ -231,9 +231,9 @@ model UnidadMedida {
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
-  Organizacion Organizacion @relation(fields: [UMOrganizacionId], references: [id])
+  organizacion Organizacion @relation(fields: [UMOrganizacionId], references: [id])
 
-  Invcaruni Invcaruni[]
+  invcaruni Invcaruni[]
 
   @@unique([UMOrganizacionId, UMOrgSecuencia])
   @@map("unidades_medida")
@@ -275,7 +275,7 @@ model Almacen {
 
   // Relaciones
   organizacion Organizacion @relation(fields: [ALOrganizacionId], references: [id])
-  Ciudad       Ciudad       @relation(fields: [ALCiudadId], references: [id])
+  ciudad       Ciudad       @relation(fields: [ALCiudadId], references: [id])
 
   movimientos Movkar[]
   kardex      Kardex[]
@@ -426,7 +426,7 @@ model Kardex {
   usuario           String   @db.VarChar(50)
 
   // INVCaruni INVCARUNI @relation(fields: [KGrupo, KCodigo], references: [CKGrupo, CKCodigo])
-  Invcaruni    Invcaruni    @relation(fields: [KInvcaruniId], references: [CKId])
+  invcaruni    Invcaruni    @relation(fields: [KInvcaruniId], references: [CKId])
   organizacion Organizacion @relation(fields: [KOrganizacionId], references: [id])
   almacen      Almacen      @relation(fields: [KAlmacenId], references: [ALId])
 
