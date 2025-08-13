@@ -15,11 +15,15 @@ export const listKardex = async (
   } = params;
   const skip = (page - 1) * limit;
 
-  const where: Prisma.KardexWhereInput = { KOrganizacionId: organizacionId };
+  const where: Prisma.KardexWhereInput = {
+    KOrganizacionId: organizacionId,
+  };
   if (almacenId) where.KAlmacenId = almacenId;
   if (productoId) where.KInvcaruniId = productoId;
+
+  // TODO: revisar si se debe usar el campo de búsqueda de la tabla invcaruni o el de la tabla kardex
   if (search) {
-    where.Invcaruni = {
+    where.invcaruni = {
       CKDescripcion: { contains: search, mode: "insensitive" },
     };
   }
@@ -27,7 +31,7 @@ export const listKardex = async (
   const [items, total] = await prisma.$transaction([
     prisma.kardex.findMany({
       where,
-      include: { Invcaruni: true, almacen: true },
+      include: { invcaruni: true, almacen: true },
       orderBy: { KInvcaruniId: "asc" },
       skip,
       take: limit,
@@ -49,7 +53,7 @@ export const getKardexByKey = async (
       KInvcaruniId: productoId,
       KAlmacenId: almacenId,
     },
-    include: { Invcaruni: true, almacen: true },
+    include: { invcaruni: true, almacen: true },
   });
 };
 

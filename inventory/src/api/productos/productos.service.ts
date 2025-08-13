@@ -78,7 +78,7 @@ export const createProducto = async (
         `The unit of measure with ID ${data.CKUnidadMedidaId} does not exist.`
       );
 
-    // 2. Calcular el siguiente CKCodigo disponible (lógica de TRAER-CODIGO)
+    // 2. Calcular el siguiente CKCodigo POR CKGrupo disponible (lógica de TRAER-CODIGO)
     const ultimoProducto = await tx.invcaruni.findFirst({
       where: { CKGrupoId: data.CKGrupoId, CKOrganizacionId: organizacionId },
       orderBy: { CKCodigo: "desc" },
@@ -103,7 +103,6 @@ export const createProducto = async (
         CKCodigo: siguienteCodigo, // Asignamos el código inferido
         CKOrganizacionId: organizacionId,
         CKOrgSecuencia: siguienteSecuencial,
-        CKUnidadMedidaId: data.CKUnidadMedidaId,
         usuario,
       },
     });

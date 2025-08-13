@@ -30,7 +30,7 @@ export const listAlmacenes = async (options: ListAlmacenesOptions) => {
       //   include: { claseAlmacen: true },
       orderBy: { ALNombre: "asc" },
       include: {
-        Ciudad: { include: { estado: { include: { pais: true } } } },
+        ciudad: { include: { estado: { include: { pais: true } } } },
       },
     }),
     prisma.almacen.count({ where }),
@@ -50,7 +50,7 @@ export const getAlmacenBySequence = (
       },
     },
     include: {
-      Ciudad: { include: { estado: { include: { pais: true } } } },
+      ciudad: { include: { estado: { include: { pais: true } } } },
     },
   });
 };

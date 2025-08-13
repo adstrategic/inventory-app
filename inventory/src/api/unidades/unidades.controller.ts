@@ -33,7 +33,7 @@ export const getUnidadByIdHandler = async (req: Request, res: Response) => {
       Object.values(req.organizationId)[0] as { id: string }
     ).id;
 
-    const unidad = await service.getUnidadById(
+    const unidad = await service.getUnidadBySequence(
       parseInt(req.params.secuencia),
       organizacionId
     );

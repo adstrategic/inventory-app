@@ -53,7 +53,7 @@ export const getProveedorByIdHandler = async (req: Request, res: Response) => {
       Object.values(req.organizationId)[0] as { id: string }
     ).id;
 
-    const proveedor = await service.getProveedorById(
+    const proveedor = await service.getProveedorBySequence(
       parseInt(req.params.secuencia),
       organizacionId
     );

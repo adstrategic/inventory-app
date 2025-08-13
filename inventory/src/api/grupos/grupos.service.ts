@@ -64,9 +64,9 @@ export const createGrupo = async (
   return prisma.$transaction(async (tx) => {
     const grupoExistente = await prisma.invgrupos.findUnique({
       where: {
-        GOrganizacionId_GOrgSecuencia: {
+        GNro_GOrganizacionId: {
           GOrganizacionId: organizacionId,
-          GOrgSecuencia: data.GNro,
+          GNro: data.GNro,
         },
       },
     });
@@ -87,8 +87,8 @@ export const createGrupo = async (
       data: {
         ...data,
         GOrganizacionId: organizacionId,
-        usuario,
         GOrgSecuencia: siguienteSecuencial,
+        usuario,
       },
     });
   });
@@ -103,9 +103,9 @@ export const updateGrupo = async (
   if (data.GNro) {
     const nroEnUso = await prisma.invgrupos.findUnique({
       where: {
-        GOrganizacionId_GOrgSecuencia: {
+        GNro_GOrganizacionId: {
           GOrganizacionId: organizacionId,
-          GOrgSecuencia: data.GNro,
+          GNro: data.GNro,
         },
       },
     });
