@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { validate } from "../../middleware/validate";
 import {
-  getKardexByKeySchema,
+  getKardexBySequenceSchema,
   listKardexSchema,
   updateKardexSettingsSchema,
 } from "./kardex.validator";
@@ -14,10 +14,15 @@ router.get(
   validate({ query: listKardexSchema }),
   controller.listKardexHandler
 );
+// router.get(
+//   "/by-key/:productoId/:almacenId",
+//   validate({ params: getKardexByKeySchema }),
+//   controller.getKardexByKeyHandler
+// );
 router.get(
-  "/by-key/:productoId/:almacenId",
-  validate({ params: getKardexByKeySchema }),
-  controller.getKardexByKeyHandler
+  "/:sequence",
+  validate({ params: getKardexBySequenceSchema }),
+  controller.getKardexBySequenceHandler
 );
 router.patch(
   "/:id",

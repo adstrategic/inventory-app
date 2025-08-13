@@ -32,16 +32,18 @@ export const listKardexHandler = async (req: Request, res: Response) => {
   }
 };
 
-export const getKardexByKeyHandler = async (req: Request, res: Response) => {
+export const getKardexBySequenceHandler = async (
+  req: Request,
+  res: Response
+) => {
   try {
     const organizacionId = (
       Object.values(req.organizationId)[0] as { id: string }
     ).id;
-    const { productoId, almacenId } = req.params as any;
-    const kardex = await service.getKardexByKey(
+    const { sequence } = req.params;
+    const kardex = await service.getKardexBySequence(
       organizacionId,
-      Number(productoId),
-      Number(almacenId)
+      Number(sequence)
     );
     if (!kardex) return res.status(404).json({ message: "Kardex not found." });
     res.status(200).json(kardex);

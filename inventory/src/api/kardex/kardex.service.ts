@@ -23,9 +23,21 @@ export const listKardex = async (
 
   // TODO: revisar si se debe usar el campo de búsqueda de la tabla invcaruni o el de la tabla kardex
   if (search) {
-    where.invcaruni = {
-      CKDescripcion: { contains: search, mode: "insensitive" },
-    };
+    // where.invcaruni = {
+    //   CKDescripcion: { contains: search, mode: "insensitive" },
+    // };
+    where.OR = [
+      // ...(isNumber ? [{ GNro: searchNumber }] : []),
+      {
+        KUltimoDetalle: { contains: search, mode: "insensitive" },
+        // KUltimoDetalle: { contains: search, mode: "insensitive" },
+      },
+      {
+        invcaruni: {
+          CKDescripcion: { contains: search, mode: "insensitive" },
+        },
+      },
+    ];
   }
 
   const [items, total] = await prisma.$transaction([
@@ -42,16 +54,16 @@ export const listKardex = async (
   return { kardex: items, total };
 };
 
-export const getKardexByKey = async (
+export const getKardexBySequence = async (
   organizacionId: string,
-  productoId: number,
-  almacenId: number
+  sequence: number
 ) => {
-  return prisma.kardex.findFirst({
+  return prisma.kardex.findUnique({
     where: {
-      KOrganizacionId: organizacionId,
-      KInvcaruniId: productoId,
-      KAlmacenId: almacenId,
+      KOrganizacionId_KOrgSecuencia: {
+        KOrganizacionId: organizacionId,
+        KOrgSecuencia: sequence,
+      },
     },
     include: { invcaruni: true, almacen: true },
   });

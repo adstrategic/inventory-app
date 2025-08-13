@@ -8,9 +8,8 @@ export const listKardexSchema = z.object({
   productoId: z.coerce.number().int().positive().optional(),
 });
 
-export const getKardexByKeySchema = z.object({
-  productoId: z.coerce.number().int().positive(),
-  almacenId: z.coerce.number().int().positive(),
+export const getKardexBySequenceSchema = z.object({
+  sequence: z.coerce.number().int().positive(),
 });
 
 export const updateKardexSettingsSchema = z.object({
