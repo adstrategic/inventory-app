@@ -36,6 +36,7 @@ export const GroupForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
+    isLoadingSiguienteNumero,
   } = useGroupForm(grupoAEditar, isDialogOpen);
 
   const handleSubmit = async () => {
@@ -87,7 +88,7 @@ export const GroupForm = ({
         <div className="space-y-4 py-4">
           {/* Group Number */}
           <div className="space-y-2">
-            <Label htmlFor="nro">Group Number *</Label>
+            <Label htmlFor="GNro">Group Number *</Label>
             <Input
               id="GNro"
               type="number"
@@ -96,10 +97,16 @@ export const GroupForm = ({
               onChange={(e) =>
                 handleFieldChange("GNro", Number(e.target.value) || 0)
               }
-              placeholder="Ex: 1"
+              placeholder={isLoadingSiguienteNumero ? "Loading..." : "Ex: 1"}
               className={getFieldClassName("GNro")}
               min="1"
+              disabled={isLoadingSiguienteNumero}
             />
+            {isLoadingSiguienteNumero && (
+              <p className="text-sm text-blue-600 mt-1">
+                Searching for next available number...
+              </p>
+            )}
             {getFieldErrorMessage("GNro") && (
               <p className="text-sm text-red-600 mt-1">
                 {getFieldErrorMessage("GNro")}

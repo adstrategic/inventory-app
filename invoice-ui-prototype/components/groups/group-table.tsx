@@ -81,7 +81,7 @@ export const GroupTable = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Number</TableHead>
+              <TableHead>Group number</TableHead>
               <TableHead>Description</TableHead>
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>

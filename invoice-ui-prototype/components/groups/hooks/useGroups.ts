@@ -21,6 +21,15 @@ export function useGroups(params?: {
   });
 }
 
+export const useSiguienteNumeroGrupo = () => {
+  const queries = useGruposQueries();
+  return useQuery({
+    queryKey: queries.keys.nextNumber(),
+    queryFn: () => gruposApi.obtenerSiguienteNumero(),
+    staleTime: 1 * 60 * 1000, // 1 minuto
+  });
+};
+
 // Hook para obtener un grupo específico
 export function useGroup(orgSecuencia: number) {
   const queries = useGruposQueries();
@@ -60,6 +69,7 @@ export function useCrearGrupo() {
     mutationFn: (data: CrearGrupoData) => gruposApi.crearGrupo(data),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({ queryKey: queries.keys.nextNumber() });
     },
   });
 }
@@ -78,6 +88,7 @@ export function useActualizarGrupo() {
         queryKey: queries.keys.detailBySequence(updated.GOrgSecuencia),
       });
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({ queryKey: queries.keys.nextNumber() });
 
       queryClient.invalidateQueries({ queryKey: productQueries.keys.all });
     },
@@ -93,6 +104,7 @@ export function useEliminarGrupo() {
     mutationFn: (id: number) => gruposApi.eliminarGrupo(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({ queryKey: queries.keys.nextNumber() });
     },
   });
 }

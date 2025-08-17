@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Grupo, CrearGrupoData } from "@/lib/api/groups";
 import { useValidation } from "@/hooks/useValidation";
+import { useSiguienteNumeroGrupo } from "./useGroups";
 
 // Tipo para errores de validación
 export interface FieldErrors {
@@ -23,6 +24,10 @@ export const useGroupForm = (
 
   const { parseApiErrorsGeneric, validateFormGeneric } = useValidation();
 
+  // Obtener el siguiente número disponible
+  const { data: siguienteNumeroData, isLoading: isLoadingSiguienteNumero } =
+    useSiguienteNumeroGrupo();
+
   // Resetear formulario cuando cambia el grupo a editar
   useEffect(() => {
     if (grupoAEditar && isModalOpen) {
@@ -30,11 +35,17 @@ export const useGroupForm = (
         GNro: grupoAEditar.GNro,
         GDescripcion: grupoAEditar.GDescripcion,
       });
+    } else if (!grupoAEditar && isModalOpen && siguienteNumeroData) {
+      // Si es un nuevo grupo, usar el siguiente número disponible
+      setFormData({
+        GNro: siguienteNumeroData.siguienteNumero,
+        GDescripcion: "",
+      });
     } else {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [grupoAEditar, isModalOpen]);
+  }, [grupoAEditar, isModalOpen, siguienteNumeroData]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof CrearGrupoData, value: any) => {
@@ -100,5 +111,6 @@ export const useGroupForm = (
     validateField,
     validateForm,
     parseApiErrors,
+    isLoadingSiguienteNumero,
   };
 };
