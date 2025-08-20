@@ -9,9 +9,9 @@ export const almacenSchema = z.object({
     })
     .int()
     .positive("The selected city isn't valid"),
-  ALNombre: z.string().min(1).max(20),
-  ALResponsable: z.string().min(1).max(20),
-  ALDireccion: z.string().min(1).max(20),
+  ALNombre: z.string().min(1).max(50),
+  ALResponsable: z.string().min(1).max(50),
+  ALDireccion: z.string().min(1).max(50),
   ALTelefono: z
     .string()
     .min(1, "The phone is required")
@@ -19,7 +19,7 @@ export const almacenSchema = z.object({
       /^\+[1-9]\d{1,14}$/,
       "The phone must have a valid international format (e.g. +573011234567)"
     ),
-  ALCuentaContable: z.string().max(10),
+  // ALCuentaContable: z.string().max(10),
   // ALClaseId: z.number().int().positive(),
 });
 
