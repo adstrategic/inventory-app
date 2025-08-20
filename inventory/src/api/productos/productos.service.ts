@@ -82,6 +82,12 @@ export const createProducto = async (
       throw new Error("The product cannot be exempt and have VAT.");
     }
 
+    if (data.CKPorcenMargenTopeDesc > 0 && data.CKTopeDescuento > 0) {
+      throw new Error(
+        "The discount limit must be assigned as percentage or value, not both."
+      );
+    }
+
     // 2. Calcular el siguiente CKCodigo POR CKGrupo disponible (lógica de TRAER-CODIGO)
     const ultimoProducto = await tx.invcaruni.findFirst({
       where: { CKGrupoId: data.CKGrupoId, CKOrganizacionId: organizacionId },
@@ -126,6 +132,16 @@ export const updateProducto = async (
     throw new Error(
       "Product not found or does not belong to the organization."
     );
+  }
+
+  if (data.CKPorcenMargenTopeDesc && data.CKTopeDescuento) {
+    throw new Error(
+      "The discount limit must be assigned as percentage or value, not both."
+    );
+  }
+
+  if (data.CKExento && data.CKIva !== 0) {
+    throw new Error("The product cannot be exempt and have VAT.");
   }
 
   if (data.CKGrupoId && data.CKGrupoId !== productoActual.CKGrupoId) {
