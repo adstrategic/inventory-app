@@ -62,6 +62,18 @@ export const gruposApi = {
     return handleApiResponse<GruposResponse>(response);
   },
 
+  // Obtener el siguiente número de grupo disponible
+  async obtenerSiguienteNumero(): Promise<{ siguienteNumero: number }> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/grupos/siguiente-numero`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+    return handleApiResponse<{ siguienteNumero: number }>(response);
+  },
+
   async obtenerGrupo(orgSecuencia: number): Promise<Grupo> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/grupos/${orgSecuencia}`,
@@ -156,6 +168,7 @@ export const useGruposQueries = () => {
         groupId: number,
         params?: { page?: number; search?: string }
       ) => [...useGruposQueries().keys.products(), groupId, params] as const,
+      nextNumber: () => [...useGruposQueries().keys.all, "nextNumber"] as const,
     },
   };
 };

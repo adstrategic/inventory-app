@@ -14,7 +14,7 @@ export interface Almacen {
   ALResponsable: string;
   ALDireccion: string;
   ALTelefono: string;
-  ALCuentaContable: string;
+  // ALCuentaContable: string;
   creadoOModificado: string;
   usuario: string;
   ciudad: {
@@ -36,7 +36,7 @@ export interface CrearAlmacenData {
   ALResponsable: string;
   ALDireccion: string;
   ALTelefono: string;
-  ALCuentaContable: string;
+  // ALCuentaContable: string;
 }
 
 export interface ActualizarAlmacenData extends Partial<CrearAlmacenData> {}

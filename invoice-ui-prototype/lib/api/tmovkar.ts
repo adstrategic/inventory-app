@@ -7,6 +7,8 @@ const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 export interface TipoMovimiento {
   TId: number;
+  TTipo: number;
+  TClase: number;
   TOrgSecuencia: number;
   TDescripcion: string;
   TAbreviatura: string;
@@ -14,15 +16,19 @@ export interface TipoMovimiento {
   TPedido: boolean;
   TFactura: boolean;
   TProv: boolean;
+  TRequiere: boolean;
 }
 
 export interface CrearTipoMovimientoData {
+  TTipo: number;
+  TClase: number;
   TDescripcion: string;
   TAbreviatura: string;
   TAfecta: boolean;
   TPedido: boolean;
   TFactura: boolean;
   TProv: boolean;
+  TRequiere: boolean;
 }
 
 export interface ActualizarTipoMovimientoData
