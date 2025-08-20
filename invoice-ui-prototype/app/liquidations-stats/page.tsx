@@ -4,7 +4,7 @@ import { LiquidationsStatsShell } from "@/components/liquidations-stats-shell";
 
 export default function Liquidations() {
   return (
-    <LayoutWrapper pageTitle="Liquidations-stats">
+    <LayoutWrapper pageTitle="Liquidations stats">
       <LiquidationsStatsShell />
     </LayoutWrapper>
   );
