@@ -266,7 +266,7 @@ model Almacen {
   ALResponsable    String
   ALDireccion      String
   ALTelefono       String
-  ALCuentaContable String
+  ALCuentaContable String @default("")
   ALOrgSecuencia   Int
 
   // Auditoria
@@ -327,16 +327,16 @@ model Invcaruni {
   // digitoChequeo  Int     @db.SmallInt
 
   CKCodigo               Int
-  CKDescripcion          String  @db.VarChar(40)
-  CKReferencia           String  @db.VarChar(20)
-  CKPrecioPublico        Decimal @db.Decimal(7, 2)
-  CKPrecioVenta1         Decimal @db.Decimal(7, 2)
-  CKPrecioVenta2         Decimal @db.Decimal(7, 2)
-  CKPorcenMargen         Decimal @db.Decimal(4, 2)
-  CKPorcenMargenTopeDesc Decimal @db.Decimal(4, 2)
-  CKTopeDescuento        Decimal @db.Decimal(4, 2)
-  CKIva                  Decimal @default(0) @db.Decimal(4, 2)
-  CKExento               Boolean @default(false)
+  CKDescripcion          String   @db.VarChar(40)
+  CKReferencia           String   @db.VarChar(20)
+  CKPrecioPublico        Decimal  @db.Decimal(7, 2)
+  CKPrecioVenta1         Decimal  @db.Decimal(7, 2)
+  CKPrecioVenta2         Decimal  @db.Decimal(7, 2)
+  CKPorcenMargen         Decimal  @db.Decimal(4, 2)
+  CKPorcenMargenTopeDesc Decimal? @db.Decimal(4, 2)
+  CKTopeDescuento        Decimal? @db.Decimal(4, 2)
+  CKIva                  Decimal  @default(0) @db.Decimal(4, 2)
+  CKExento               Boolean  @default(false)
   CKOrgSecuencia         Int
 
   // Auditoria
@@ -559,9 +559,13 @@ model Tmovkar {
   TId             Int    @id @default(autoincrement())
   TOrganizacionId String
 
+  TTipo         Int
+  TClase        Int
   TDescripcion  String  @db.VarChar(30)
   TAbreviatura  String  @db.VarChar(4)
+  TValor        Int
   TAfecta       Boolean @default(true)
+  TRequiere     Boolean @default(false)
   TPedido       Boolean @default(false)
   TFactura      Boolean @default(false)
   TProv         Boolean @default(false)
@@ -576,6 +580,7 @@ model Tmovkar {
   movkar Movkar[]
 
   @@unique([TOrganizacionId, TOrgSecuencia])
+  @@unique([TOrganizacionId, TTipo, TClase])
   @@map("tmovkar")
 }
 
