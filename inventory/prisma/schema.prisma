@@ -327,16 +327,16 @@ model Invcaruni {
   // digitoChequeo  Int     @db.SmallInt
 
   CKCodigo               Int
-  CKDescripcion          String   @db.VarChar(40)
-  CKReferencia           String   @db.VarChar(20)
-  CKPrecioPublico        Decimal  @db.Decimal(7, 2)
-  CKPrecioVenta1         Decimal  @db.Decimal(7, 2)
-  CKPrecioVenta2         Decimal  @db.Decimal(7, 2)
-  CKPorcenMargen         Decimal  @db.Decimal(4, 2)
-  CKPorcenMargenTopeDesc Decimal? @db.Decimal(4, 2)
-  CKTopeDescuento        Decimal? @db.Decimal(4, 2)
-  CKIva                  Decimal  @default(0) @db.Decimal(4, 2)
-  CKExento               Boolean  @default(false)
+  CKDescripcion          String  @db.VarChar(40)
+  CKReferencia           String  @db.VarChar(20)
+  CKPrecioPublico        Decimal @db.Decimal(9, 2)
+  CKPrecioVenta1         Decimal @db.Decimal(9, 2)
+  CKPrecioVenta2         Decimal @db.Decimal(9, 2)
+  CKPorcenMargen         Decimal @db.Decimal(4, 2)
+  CKPorcenMargenTopeDesc Decimal @default(0) @db.Decimal(4, 2)
+  CKTopeDescuento        Decimal @default(0) @db.Decimal(9, 2)
+  CKIva                  Decimal @default(0) @db.Decimal(4, 2)
+  CKExento               Boolean @default(false)
   CKOrgSecuencia         Int
 
   // Auditoria
