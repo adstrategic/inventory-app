@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -15,7 +15,6 @@ import {
   FileText,
   Grid,
   Package,
-  UserCheck,
   Home,
   Wallet,
   ShoppingCart,
@@ -35,7 +34,6 @@ import {
   FileUser,
   BookUser,
   FileWarning,
-  ChartNoAxesColumn,
   ChartNoAxesCombined,
   SwatchBook,
   TicketPercent,
@@ -59,123 +57,266 @@ import {
   SidebarRail,
 } from "@/components/ui/sidebar";
 
-// Define the sidebar groups and their corresponding routes
-const sidebarGroups = {
-  general: ["/", "/quick-info"],
-  wallet: ["/clients", "/sales", "/accounts-receivable"],
-  orders: ["/accounts-payable", "/settlements"],
-  store: [
-    "/inventory",
-    "/catalog",
-    "/inventory-groups",
-    "/measurement-types",
-    "/movement-types",
-    "/kardex",
-    "/warehouses",
-    "/suppliers",
-  ],
-  billing: [
-    "/billingconsult",
-    "/creditnote",
-    "/debitnote",
-    "/dispatch-orders",
-    "/invoice",
-  ],
-  liquidations: [
-    "/liquidations-stats",
-    "/costs-type",
-    "/cost-per-order",
-    "/liquidations-content",
-  ],
-};
+// Tipos para la configuración del sidebar
+interface SidebarItem {
+  path: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+}
+
+interface SidebarGroupConfig {
+  key: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  color: string;
+  items: SidebarItem[];
+}
+
+// Configuración centralizada del sidebar
+const sidebarConfig: SidebarGroupConfig[] = [
+  {
+    key: "general",
+    label: "General",
+    icon: Home,
+    color: "text-green-500",
+    items: [
+      { path: "/", label: "Shortcuts", icon: Grid },
+      { path: "/quick-info", label: "Quick Info", icon: TrendingUp },
+    ],
+  },
+  {
+    key: "wallet",
+    label: "Wallet",
+    icon: Wallet,
+    color: "text-purple-400",
+    items: [
+      { path: "/invoice-alerts", label: "Invoice Alerts", icon: FileWarning },
+      { path: "/sales", label: "Sales", icon: ShoppingBag },
+      {
+        path: "/accounts-receivable",
+        label: "Accounts Receivable",
+        icon: FileText,
+      },
+    ],
+  },
+  {
+    key: "orders",
+    label: "Orders",
+    icon: ShoppingCart,
+    color: "text-blue-400",
+    items: [
+      {
+        path: "/accounts-payable",
+        label: "Accounts Payable",
+        icon: CreditCard,
+      },
+    ],
+  },
+  {
+    key: "store",
+    label: "Store",
+    icon: Store,
+    color: "text-red-400",
+    items: [
+      { path: "/warehouses", label: "Warehouses", icon: LucideWarehouse },
+      { path: "/inventory-groups", label: "Inventory Groups", icon: Boxes },
+      { path: "/measurement-types", label: "Measurement types", icon: Gauge },
+      { path: "/catalog", label: "Catalog", icon: NotepadText },
+      { path: "/movement-types", label: "Movement types", icon: Truck },
+      { path: "/suppliers", label: "Suppliers", icon: FileUser },
+      { path: "/kardex", label: "Kardex", icon: Forklift },
+      { path: "/inventory", label: "Inventory", icon: Package },
+    ],
+  },
+  {
+    key: "billing",
+    label: "Billing",
+    icon: LucideHandCoins,
+    color: "text-yellow-500",
+    items: [
+      {
+        path: "/billing-consultation",
+        label: "Billing Consultation",
+        icon: Package,
+      },
+      { path: "/vendors", label: "Vendors", icon: Users },
+      { path: "/clients", label: "Clients", icon: BookUser },
+      { path: "/geographic-zones", label: "Geographic Zones", icon: Earth },
+      { path: "/credit-note", label: "Credit Note", icon: NotebookPen },
+      { path: "/debit-note", label: "Debit Note", icon: NotebookText },
+      { path: "/dispatch-orders", label: "Dispatch Orders", icon: PackageOpen },
+      { path: "/invoice", label: "Invoices", icon: ReceiptIcon },
+    ],
+  },
+  {
+    key: "liquidations",
+    label: "Liquidations",
+    icon: Calculator,
+    color: "text-indigo-400",
+    items: [
+      {
+        path: "/liquidations-stats",
+        label: "liquidation stats",
+        icon: ChartNoAxesCombined,
+      },
+      { path: "/cost-types", label: "Costs Type", icon: SwatchBook },
+      { path: "/cost-per-order", label: "Cost per Order", icon: TicketPercent },
+      { path: "/liquidations-content", label: "Liquidation", icon: Calculator },
+    ],
+  },
+];
+
+// Hook personalizado para manejar el estado del sidebar
+function useSidebarState() {
+  const [openGroups, setOpenGroups] = useState<Set<string>>(new Set());
+  const [isLoaded, setIsLoaded] = useState(false);
+
+  const toggleGroup = useCallback((groupKey: string) => {
+    setOpenGroups((prev) => {
+      const newSet = new Set(prev);
+      if (newSet.has(groupKey)) {
+        newSet.delete(groupKey);
+      } else {
+        newSet.add(groupKey);
+      }
+      return newSet;
+    });
+  }, []);
+
+  const openGroup = useCallback((groupKey: string) => {
+    setOpenGroups((prev) => new Set([...prev, groupKey]));
+  }, []);
+
+  const closeAllGroups = useCallback(() => {
+    setOpenGroups(new Set());
+  }, []);
+
+  const isGroupOpen = useCallback(
+    (groupKey: string) => openGroups.has(groupKey),
+    [openGroups]
+  );
+
+  return {
+    openGroups,
+    isLoaded,
+    setIsLoaded,
+    toggleGroup,
+    openGroup,
+    closeAllGroups,
+    isGroupOpen,
+  };
+}
+
+// Componente para un item del sidebar
+function SidebarItem({
+  item,
+  isActive,
+}: {
+  item: SidebarItem;
+  isActive: boolean;
+}) {
+  return (
+    <SidebarMenuItem>
+      <Link href={item.path} className="w-full">
+        <SidebarMenuButton
+          className={`flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors ${
+            isActive ? "bg-white/20" : ""
+          }`}
+        >
+          <item.icon className="h-4 w-4" />
+          <span>{item.label}</span>
+          <ChevronRight className="ml-auto h-4 w-4" />
+        </SidebarMenuButton>
+      </Link>
+    </SidebarMenuItem>
+  );
+}
+
+// Componente para un grupo del sidebar
+function SidebarGroupSection({
+  group,
+  isOpen,
+  onToggle,
+  currentPath,
+}: {
+  group: SidebarGroupConfig;
+  isOpen: boolean;
+  onToggle: () => void;
+  currentPath: string;
+}) {
+  return (
+    <Collapsible open={isOpen} onOpenChange={onToggle}>
+      <div>
+        <CollapsibleTrigger asChild>
+          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
+            <group.icon className={`h-4 w-4 ${group.color}`} />
+            <span className="font-medium">{group.label}</span>
+            <ChevronDown
+              className={`ml-auto h-4 w-4 transition-transform ${
+                isOpen ? "rotate-180" : ""
+              }`}
+            />
+          </SidebarMenuButton>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="ml-6 space-y-1">
+            {group.items.map((item) => (
+              <SidebarItem
+                key={item.path}
+                item={item}
+                isActive={currentPath === item.path}
+              />
+            ))}
+          </div>
+        </CollapsibleContent>
+      </div>
+    </Collapsible>
+  );
+}
 
 export function AppSidebar() {
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(true);
-  const [generalOpen, setGeneralOpen] = useState(false);
-  const [walletOpen, setWalletOpen] = useState(false);
-  const [ordersOpen, setOrdersOpen] = useState(false);
-  const [storeOpen, setStoreOpen] = useState(false);
-  const [billingOpen, setBillingOpen] = useState(false);
-  const [liquidationsStatsOpen, setLiquidationsStatsOpen] = useState(false);
-  const [isLoaded, setIsLoaded] = useState(false);
+  const {
+    isLoaded,
+    setIsLoaded,
+    toggleGroup,
+    openGroup,
+    closeAllGroups,
+    isGroupOpen,
+  } = useSidebarState();
 
-  // Function to determine which group a route belongs to
-  const getGroupForRoute = (route: string) => {
-    for (const [group, routes] of Object.entries(sidebarGroups)) {
-      if (routes.includes(route)) {
-        return group;
-      }
-    }
-    return null;
+  // Función para determinar a qué grupo pertenece una ruta
+  const getGroupForRoute = (route: string): string | null => {
+    const group = sidebarConfig.find((config) =>
+      config.items.some((item) => item.path === route)
+    );
+    return group?.key || null;
   };
 
   useEffect(() => {
     setIsLoaded(true);
 
-    // Check if there's a group to expand from localStorage (from shortcuts)
+    // Verificar si hay un grupo para expandir desde localStorage (desde shortcuts)
     const expandedGroup = localStorage.getItem("expandedSidebarGroup");
 
     if (expandedGroup) {
-      // Reset all groups to closed first
-      setGeneralOpen(false);
-      setWalletOpen(false);
-      setOrdersOpen(false);
-      setStoreOpen(false);
-      setBillingOpen(false);
-      setLiquidationsStatsOpen(false);
+      // Cerrar todos los grupos primero
+      closeAllGroups();
 
-      // Open the specified group
-      switch (expandedGroup) {
-        case "general":
-          setGeneralOpen(true);
-          break;
-        case "wallet":
-          setWalletOpen(true);
-          break;
-        case "orders":
-          setOrdersOpen(true);
-          break;
-        case "store":
-          setStoreOpen(true);
-          break;
-        case "billing":
-          setBillingOpen(true);
-          break;
-        case "liquidations":
-          setLiquidationsStatsOpen(true);
-          break;
-      }
+      // Abrir el grupo especificado
+      openGroup(expandedGroup);
 
-      // Clear the localStorage item
+      // Limpiar el localStorage
       localStorage.removeItem("expandedSidebarGroup");
     } else {
-      // If no shortcut navigation, check current route and keep its group expanded
+      // Si no hay navegación por shortcut, verificar la ruta actual y mantener su grupo expandido
       const currentGroup = getGroupForRoute(pathname);
       if (currentGroup) {
-        switch (currentGroup) {
-          case "general":
-            setGeneralOpen(true);
-            break;
-          case "wallet":
-            setWalletOpen(true);
-            break;
-          case "orders":
-            setOrdersOpen(true);
-            break;
-          case "store":
-            setStoreOpen(true);
-            break;
-          case "billing":
-            setBillingOpen(true);
-            break;
-          case "liquidations":
-            setLiquidationsStatsOpen(true);
-            break;
-        }
+        openGroup(currentGroup);
       }
     }
-  }, [pathname]);
+  }, [pathname, closeAllGroups, openGroup]);
 
   if (!isLoaded) return null;
 
@@ -193,6 +334,7 @@ export function AppSidebar() {
             <div className="text-white font-semibold">CIMA PRODUCE INC.</div>
           </div>
         </SidebarHeader>
+
         <SidebarContent className="p-0">
           <Collapsible
             open={menuOpen}
@@ -206,402 +348,33 @@ export function AppSidebar() {
               <CollapsibleContent>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {/* General Section */}
-                    <Collapsible
-                      open={generalOpen}
-                      onOpenChange={setGeneralOpen}
-                    >
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <Home className="h-4 w-4 text-green-500" />
-                            <span className="font-medium">General</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                generalOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link href="/" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Grid className="h-4 w-4" />
-                                  <span>Shortcuts</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/quick-info" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <TrendingUp className="h-4 w-4" />
-                                  <span>Quick Info</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
-
-                    {/* Wallet Section */}
-                    <Collapsible open={walletOpen} onOpenChange={setWalletOpen}>
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <Wallet className="h-4 w-4 text-purple-400" />
-                            <span className="font-medium">Wallet</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                walletOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link href="/invoice-alerts" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <FileWarning className="h-4 w-4" />
-                                  <span>Invoice Alerts</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/sales" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <ShoppingBag className="h-4 w-4" />
-                                  <span>Sales</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link
-                                href="/accounts-receivable"
-                                className="w-full"
-                              >
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <FileText className="h-4 w-4" />
-                                  <span>Accounts Receivable</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
-
-                    {/* Orders Section */}
-                    <Collapsible open={ordersOpen} onOpenChange={setOrdersOpen}>
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <ShoppingCart className="h-4 w-4 text-blue-400" />
-                            <span className="font-medium">Orders</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                ordersOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link href="/accounts-payable" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <CreditCard className="h-4 w-4" />
-                                  <span>Accounts Payable</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
-
-                    {/* Store Section */}
-                    <Collapsible open={storeOpen} onOpenChange={setStoreOpen}>
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <Store className="h-4 w-4 text-red-400" />
-                            <span className="font-medium">Store</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                storeOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link href="/inventory" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Package className="h-4 w-4" />
-                                  <span>Inventory</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/catalog" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <NotepadText className="h-4 w-4" />
-                                  <span>Catalog</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/inventory-groups" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Boxes className="h-4 w-4" />
-                                  <span>Inventory Groups</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-
-                            <SidebarMenuItem>
-                              <Link
-                                href="/measurement-types"
-                                className="w-full"
-                              >
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Gauge className="h-4 w-4" />
-                                  <span>Measurement types</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/movement-types" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Truck className="h-4 w-4" />
-                                  <span>Movement types</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/kardex" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Forklift className="h-4 w-4" />
-                                  <span>Kardex</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/warehouses" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <LucideWarehouse className="h-4 w-4" />
-                                  <span>Warehouses</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/suppliers" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <FileUser className="h-4 w-4" />
-                                  <span>Suppliers</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
-
-                    {/* billing Section */}
-                    <Collapsible
-                      open={billingOpen}
-                      onOpenChange={setBillingOpen}
-                    >
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <LucideHandCoins className="h-4 w-4 text-yellow-500" />
-                            <span className="font-medium">Billing</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                billingOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link href="/billingconsult" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Package className="h-4 w-4" />
-                                  <span>Billing Consultation</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/vendors" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Users className="h-4 w-4" />
-                                  <span>Vendors</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/clients" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <BookUser className="h-4 w-4" />
-                                  <span>Clients</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/geographic-zones" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Earth className="h-4 w-4" />
-                                  <span>Geographic Zones</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/creditnote" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <NotebookPen className="h-4 w-4" />
-                                  <span>Credit Note</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/debitnote" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <NotebookText className="h-4 w-4" />
-                                  <span>Debit Note</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/dispatch-orders" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <PackageOpen className="h-4 w-4" />
-                                  <span>Dispatch Orders</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/invoice" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <ReceiptIcon className="h-4 w-4" />
-                                  <span>Invoices</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
-                    {/* liquidations-stats Section */}
-                    <Collapsible
-                      open={liquidationsStatsOpen}
-                      onOpenChange={setLiquidationsStatsOpen}
-                    >
-                      <div>
-                        <CollapsibleTrigger asChild>
-                          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                            <Calculator className="h-4 w-4 text-indigo-400" />
-                            <span className="font-medium">Liquidations</span>
-                            <ChevronDown
-                              className={`ml-auto h-4 w-4 transition-transform ${
-                                liquidationsStatsOpen ? "rotate-180" : ""
-                              }`}
-                            />
-                          </SidebarMenuButton>
-                        </CollapsibleTrigger>
-                        <CollapsibleContent>
-                          <div className="ml-6 space-y-1">
-                            <SidebarMenuItem>
-                              <Link
-                                href="/liquidations-stats"
-                                className="w-full"
-                              >
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <ChartNoAxesCombined className="h-4 w-4" />
-                                  <span>liquidation stats</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/costs-type" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <SwatchBook className="h-4 w-4" />
-                                  <span>Costs Type</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link href="/cost-per-order" className="w-full">
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <TicketPercent className="h-4 w-4" />
-                                  <span>Cost per Order</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                              <Link
-                                href="/liquidations-content"
-                                className="w-full"
-                              >
-                                <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
-                                  <Calculator className="h-4 w-4" />
-                                  <span>Liquidation</span>
-                                  <ChevronRight className="ml-auto h-4 w-4" />
-                                </SidebarMenuButton>
-                              </Link>
-                            </SidebarMenuItem>
-                          </div>
-                        </CollapsibleContent>
-                      </div>
-                    </Collapsible>
+                    {sidebarConfig.map((group) => (
+                      <SidebarGroupSection
+                        key={group.key}
+                        group={group}
+                        isOpen={isGroupOpen(group.key)}
+                        onToggle={() => toggleGroup(group.key)}
+                        currentPath={pathname}
+                      />
+                    ))}
                   </SidebarMenu>
                 </SidebarGroupContent>
               </CollapsibleContent>
             </SidebarGroup>
           </Collapsible>
         </SidebarContent>
+
         <SidebarFooter className="mt-auto p-4">
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton className="flex items-center gap-2  transition-colors">
+              <SidebarMenuButton className="flex items-center gap-2 transition-colors">
                 <Settings className="h-4 w-4" />
                 <span className="text-xs">Powered By ADSTRATEGIC LLC</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
           </SidebarMenu>
         </SidebarFooter>
+
         <SidebarRail />
       </Sidebar>
     </div>

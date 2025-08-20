@@ -28,30 +28,31 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { SearchPages } from "./search-pages";
 
-const searchOptions = [
-  { title: "Quick Info", href: "/", category: "Pages" },
-  { title: "Receivables", href: "/cartera", category: "Pages" },
-  {
-    title: "Accounts Receivable",
-    href: "/accounts-receivable",
-    category: "Pages",
-  },
-  { title: "Billing", href: "/create-invoice", category: "Pages" },
-  { title: "Accounts Payable", href: "/accounts-payable", category: "Pages" },
-  { title: "Users / Admins", href: "/user-administration", category: "Pages" },
-  { title: "Inventory", href: "/inventory", category: "Pages" },
-  { title: "Liquidations", href: "/liquidations", category: "Pages" },
-  {
-    title: "Account and settings",
-    href: "/account-settings",
-    category: "Settings",
-  },
-  { title: "New invoice", href: "/create-invoice", category: "Actions" },
-  { title: "New client", href: "#", category: "Actions" },
-  { title: "New supplier", href: "#", category: "Actions" },
-  { title: "New product", href: "#", category: "Actions" },
-];
+// const searchOptions = [
+//   { title: "Quick Info", href: "/", category: "Pages" },
+//   { title: "Receivables", href: "/cartera", category: "Pages" },
+//   {
+//     title: "Accounts Receivable",
+//     href: "/accounts-receivable",
+//     category: "Pages",
+//   },
+//   { title: "Billing", href: "/create-invoice", category: "Pages" },
+//   { title: "Accounts Payable", href: "/accounts-payable", category: "Pages" },
+//   { title: "Users / Admins", href: "/user-administration", category: "Pages" },
+//   { title: "Inventory", href: "/inventory", category: "Pages" },
+//   { title: "Liquidations", href: "/liquidations", category: "Pages" },
+//   {
+//     title: "Account and settings",
+//     href: "/account-settings",
+//     category: "Settings",
+//   },
+//   { title: "New invoice", href: "/create-invoice", category: "Actions" },
+//   { title: "New client", href: "#", category: "Actions" },
+//   { title: "New supplier", href: "#", category: "Actions" },
+//   { title: "New product", href: "#", category: "Actions" },
+// ];
 
 export function ShortcutsContent() {
   const router = useRouter();
@@ -59,19 +60,18 @@ export function ShortcutsContent() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchValue, setSearchValue] = useState("");
 
-  const filteredOptions = searchOptions.filter((option) =>
-    option.title.toLowerCase().includes(searchValue.toLowerCase())
-  );
+  // const filteredOptions = searchOptions.filter((option) =>
+  //   option.title.toLowerCase().includes(searchValue.toLowerCase())
+  // );
 
-  const groupedOptions = filteredOptions.reduce((acc, option) => {
-    if (!acc[option.category]) acc[option.category] = [];
-    acc[option.category].push(option);
-    return acc;
-  }, {} as Record<string, typeof searchOptions>);
+  // const groupedOptions = filteredOptions.reduce((acc, option) => {
+  //   if (!acc[option.category]) acc[option.category] = [];
+  //   acc[option.category].push(option);
+  //   return acc;
+  // }, {} as Record<string, typeof searchOptions>);
 
   const handleShortcutClick = (href: string, group: string) => {
     // Store the group to expand in localStorage
-    localStorage.setItem("expandedSidebarGroup", group);
     router.push(href);
   };
 
@@ -87,7 +87,7 @@ export function ShortcutsContent() {
     {
       title: "Wallet",
       icon: Wallet,
-      href: "/suppliers",
+      href: "/invoice-alerts",
       color: "bg-purple-500",
       description: "Manage suppliers, clients and finances",
       group: "wallet",
@@ -140,40 +140,7 @@ export function ShortcutsContent() {
         </div>
 
         <div className="flex items-center gap-4">
-          <Popover open={searchOpen} onOpenChange={setSearchOpen}>
-            <PopoverTrigger asChild>
-              <Button variant="ghost" size="icon" className="hover:bg-gray-100">
-                <Search className="h-5 w-5 text-gray-600" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80 p-0" align="end">
-              <Command>
-                <CommandInput
-                  placeholder="Search pages, actions, reports..."
-                  value={searchValue}
-                  onValueChange={setSearchValue}
-                />
-                <CommandList>
-                  <CommandEmpty>No results found.</CommandEmpty>
-                  {Object.entries(groupedOptions).map(([category, options]) => (
-                    <CommandGroup key={category} heading={category}>
-                      {options.map((option) => (
-                        <CommandItem key={option.href} asChild>
-                          <Link
-                            href={option.href}
-                            className="w-full"
-                            onClick={() => setSearchOpen(false)}
-                          >
-                            {option.title}
-                          </Link>
-                        </CommandItem>
-                      ))}
-                    </CommandGroup>
-                  ))}
-                </CommandList>
-              </Command>
-            </PopoverContent>
-          </Popover>
+          <SearchPages />
 
           <SettingsModal />
 

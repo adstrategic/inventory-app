@@ -11,6 +11,7 @@ interface CurrencyInputProps {
   required?: boolean;
   min?: number;
   max?: number;
+  disabled?: boolean;
 }
 
 export const CurrencyInput: React.FC<CurrencyInputProps> = ({
@@ -22,6 +23,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   required = false,
   min = 0,
   max,
+  disabled = false,
 }) => {
   const [displayValue, setDisplayValue] = useState("");
   const [isEditing, setIsEditing] = useState(false);
@@ -146,6 +148,7 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
           className
         )}
         required={required}
+        disabled={disabled}
       />
       <div className="absolute inset-y-0 right-0 flex items-center pr-3 pointer-events-none">
         <span className="text-gray-500 text-sm">€</span>

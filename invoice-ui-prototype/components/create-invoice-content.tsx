@@ -204,7 +204,7 @@ export function CreateInvoiceContent() {
         <!DOCTYPE html>
         <html>
         <head>
-          <title>Factura   ${invoiceData.invoiceNumber}</title>
+          <title>Invoice   ${invoiceData.invoiceNumber}</title>
           <style>
             * {
               box-sizing: border-box;
@@ -280,7 +280,7 @@ export function CreateInvoiceContent() {
   z-index: -1;
   pointer-events: none;
 ">
-  <img src="http://localhost:3000/invmaraca.png" style="width: 700px;" />
+  <img src="/invmarca.png" style="width: 700px;" />
 </div>
 
 

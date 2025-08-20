@@ -267,7 +267,7 @@ export function CreateDispatchContent() {
   z-index: -1;
   pointer-events: none;
 ">
-  <img src="http://localhost:3000/invmaraca.png" style="width: 700px;" />
+  <img src="/invmarca.png" style="width: 700px;" />
 </div>
           <div class="header" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; z-index: 1;">
             <img src="/logocimaognbg.png" style="height: 180px;" />

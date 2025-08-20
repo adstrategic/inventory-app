@@ -286,7 +286,7 @@ export function CreateLiquidationContent() {
   z-index: -1;
   pointer-events: none;
 ">
-  <img src="http://localhost:3000/invmaraca.png" style="width: 700px;" />
+  <img src="/invmarca.png" style="width: 700px;" />
 </div>
 
 
