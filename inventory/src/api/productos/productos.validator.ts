@@ -9,8 +9,8 @@ export const crearProductoSchema = z.object({
   CKPrecioVenta1: z.number().nonnegative(),
   CKPrecioVenta2: z.number().nonnegative(),
   CKPorcenMargen: z.number().nonnegative(),
-  CKPorcenMargenTopeDesc: z.number().nonnegative(),
-  CKTopeDescuento: z.number().nonnegative(),
+  CKPorcenMargenTopeDesc: z.number().nonnegative().optional(),
+  CKTopeDescuento: z.number().nonnegative().optional(),
   CKIva: z.number().nonnegative().optional().default(0),
   CKExento: z.boolean().optional().default(false),
 });

@@ -78,6 +78,10 @@ export const createProducto = async (
         `The unit of measure with ID ${data.CKUnidadMedidaId} does not exist.`
       );
 
+    if (data.CKExento && data.CKIva !== 0) {
+      throw new Error("The product cannot be exempt and have VAT.");
+    }
+
     // 2. Calcular el siguiente CKCodigo POR CKGrupo disponible (lógica de TRAER-CODIGO)
     const ultimoProducto = await tx.invcaruni.findFirst({
       where: { CKGrupoId: data.CKGrupoId, CKOrganizacionId: organizacionId },
@@ -122,6 +126,10 @@ export const updateProducto = async (
     throw new Error(
       "Product not found or does not belong to the organization."
     );
+  }
+
+  if (data.CKGrupoId && data.CKGrupoId !== productoActual.CKGrupoId) {
+    throw new Error("You cannot change the group of a product.");
   }
 
   return prisma.invcaruni.update({
