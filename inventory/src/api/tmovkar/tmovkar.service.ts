@@ -53,6 +53,21 @@ export const createTipoMovimiento = async (
   usuario: string
 ) => {
   return prisma.$transaction(async (tx) => {
+    // Validar duplicado por tipo y clase
+    const typeDuplicate = await tx.tmovkar.findUnique({
+      where: {
+        TOrganizacionId_TTipo_TClase: {
+          TOrganizacionId: organizacionId,
+          TTipo: data.TTipo,
+          TClase: data.TClase,
+        },
+      },
+    });
+    if (typeDuplicate)
+      throw new Error(
+        "There is already a movement type with the same type and class."
+      );
+
     // Regla de negocio básica (CTMOV-0): evitar duplicados por abreviatura dentro de la organización
     const dup = await tx.tmovkar.findFirst({
       where: {
@@ -61,9 +76,7 @@ export const createTipoMovimiento = async (
       },
     });
     if (dup)
-      throw new Error(
-        "There is already a type with the same abbreviation in the organization."
-      );
+      throw new Error("There is already a type with the same abbreviation.");
 
     // Siguiente secuencia organizacional
     const ultimo = await tx.tmovkar.findFirst({
@@ -76,6 +89,7 @@ export const createTipoMovimiento = async (
     const created = await tx.tmovkar.create({
       data: {
         ...data,
+        TValor: 1,
         TOrganizacionId: organizacionId,
         TOrgSecuencia: siguienteSecuencial,
         usuario,
@@ -112,6 +126,15 @@ export const updateTipoMovimiento = async (
       );
   }
 
+  if (
+    (data.TTipo && data.TTipo !== actual.TTipo) ||
+    (data.TClase && data.TClase !== actual.TClase)
+  ) {
+    throw new Error(
+      "You cannot change the type of movement or class. You must delete this and create a new one."
+    );
+  }
+
   return prisma.tmovkar.update({ where: { TId: id }, data });
 };
 
@@ -120,6 +143,7 @@ export const deleteTipoMovimiento = async (
   organizacionId: string
 ) => {
   const actual = await prisma.tmovkar.findUnique({ where: { TId: id } });
+  console.log("Actual:", actual);
   if (!actual || actual.TOrganizacionId !== organizacionId) {
     throw new Error(
       "Movement type not found or does not belong to the organization."
