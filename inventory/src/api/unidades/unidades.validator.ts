@@ -4,7 +4,7 @@ export const unidadMedidaSchema = z.object({
   UMNombre: z
     .string({ required_error: "The name/code is required." })
     .min(1, "The name/code cannot be empty.")
-    .max(5, "The name/code cannot exceed 5 characters."),
+    .max(10, "The name/code cannot exceed 10 characters."),
   UMDescripcion: z
     .string({ required_error: "The description is required." })
     .min(1, "The description cannot be empty.")
