@@ -49,6 +49,23 @@ export const getGrupoByIdHandler = async (req: Request, res: Response) => {
   }
 };
 
+export const getSiguienteNumeroGrupoHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const organizacionId = (
+      Object.values(req.organizationId)[0] as { id: string }
+    ).id;
+    const siguienteNumero = await service.getSiguienteNumeroGrupo(
+      organizacionId
+    );
+    res.status(200).json({ siguienteNumero });
+  } catch (error: any) {
+    res.status(500).json({ message: "Internal server error." });
+  }
+};
+
 export const createGrupoHandler = async (req: Request, res: Response) => {
   try {
     const organizacionId = (

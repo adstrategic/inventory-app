@@ -27,7 +27,7 @@ export const listGrupos = async (options: ListGruposOptions) => {
   }
 
   // Ejecutar ambas consultas (obtener datos y contar total) en una transacción
-  const [grupos, total] = await prisma.$transaction([
+  const [grupos, total, lastNumber] = await prisma.$transaction([
     prisma.invgrupos.findMany({
       where,
       skip,
@@ -35,6 +35,10 @@ export const listGrupos = async (options: ListGruposOptions) => {
       orderBy: { GNro: "asc" },
     }),
     prisma.invgrupos.count({ where }),
+    prisma.invgrupos.findFirst({
+      where: { GOrganizacionId: organizacionId },
+      orderBy: { GNro: "desc" },
+    }),
   ]);
 
   return { grupos, total };
@@ -53,6 +57,16 @@ export const getGrupoById = async (
       },
     },
   });
+};
+
+// Obtiene el siguiente número de grupo disponible
+export const getSiguienteNumeroGrupo = async (organizacionId: string) => {
+  const ultimoGrupo = await prisma.invgrupos.findFirst({
+    where: { GOrganizacionId: organizacionId },
+    orderBy: { GNro: "desc" },
+  });
+
+  return (ultimoGrupo?.GNro || 0) + 1;
 };
 
 // Crea un nuevo grupo

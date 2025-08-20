@@ -8,6 +8,9 @@ const router = Router();
 // GET /api/v1/grupos - Listar todos los grupos
 router.get("/", controller.listGruposHandler);
 
+// GET /api/v1/grupos/siguiente-numero - Obtener el siguiente número de grupo disponible
+router.get("/siguiente-numero", controller.getSiguienteNumeroGrupoHandler);
+
 // GET /api/v1/grupos/:id - Obtener un grupo por su ID
 router.get("/:secuencia", controller.getGrupoByIdHandler);
 
