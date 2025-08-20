@@ -8,10 +8,12 @@ export interface FieldErrors {
 }
 
 // Datos base del formulario
-const baseFormData: CrearTipoMovimientoData = {
+const baseFormData: Partial<CrearTipoMovimientoData> = {
+  TClase: 0,
   TDescripcion: "",
   TAbreviatura: "",
   TAfecta: true,
+  TRequiere: false,
   TPedido: false,
   TFactura: false,
   TProv: false,
@@ -22,7 +24,7 @@ export const useMovementTypeForm = (
   isModalOpen: boolean
 ) => {
   const [formData, setFormData] =
-    useState<CrearTipoMovimientoData>(baseFormData);
+    useState<Partial<CrearTipoMovimientoData>>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -32,12 +34,15 @@ export const useMovementTypeForm = (
   useEffect(() => {
     if (tipoMovimientoAEditar && isModalOpen) {
       setFormData({
+        TTipo: tipoMovimientoAEditar.TTipo,
+        TClase: tipoMovimientoAEditar.TClase,
         TDescripcion: tipoMovimientoAEditar.TDescripcion,
         TAbreviatura: tipoMovimientoAEditar.TAbreviatura,
         TAfecta: tipoMovimientoAEditar.TAfecta,
         TPedido: tipoMovimientoAEditar.TPedido,
         TFactura: tipoMovimientoAEditar.TFactura,
         TProv: tipoMovimientoAEditar.TProv,
+        TRequiere: tipoMovimientoAEditar.TRequiere,
       });
     } else {
       setFormData(baseFormData);
@@ -75,6 +80,14 @@ export const useMovementTypeForm = (
     value: any
   ): string | null => {
     switch (field) {
+      case "TTipo":
+        if (!value || value < 1 || value > 2)
+          return "Type must be either 1 or 2";
+        break;
+      case "TClase":
+        if (!value || value < 1 || value > 99)
+          return "Class must be between 1 and 99";
+        break;
       case "TDescripcion":
         if (!value.trim()) return "Description is required";
         if (value.length > 50) return "Description cannot exceed 50 characters";
@@ -94,6 +107,9 @@ export const useMovementTypeForm = (
         // Boolean field, no validation needed
         break;
       case "TProv":
+        // Boolean field, no validation needed
+        break;
+      case "TRequiere":
         // Boolean field, no validation needed
         break;
     }

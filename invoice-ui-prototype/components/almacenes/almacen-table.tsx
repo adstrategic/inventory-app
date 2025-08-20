@@ -81,7 +81,6 @@ export const AlmacenTable = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Account</TableHead>
               <TableHead>Name</TableHead>
               <TableHead>Responsible</TableHead>
               <TableHead>Address</TableHead>
@@ -92,9 +91,6 @@ export const AlmacenTable = ({
           <TableBody>
             {almacenes.map((almacen) => (
               <TableRow key={almacen.ALId}>
-                <TableCell className="font-medium">
-                  {almacen.ALCuentaContable}
-                </TableCell>
                 <TableCell>{almacen.ALNombre}</TableCell>
                 <TableCell>{almacen.ALResponsable}</TableCell>
                 <TableCell>{almacen.ALDireccion}</TableCell>
@@ -111,7 +107,7 @@ export const AlmacenTable = ({
                       <DropdownMenuItem asChild>
                         <Link
                           className="text-green-800"
-                          href={`/almacenes/${almacen.ALOrgSecuencia}`}
+                          href={`/warehouses/${almacen.ALOrgSecuencia}`}
                         >
                           View details
                         </Link>

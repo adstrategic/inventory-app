@@ -35,6 +35,7 @@ export const UnitSelector = ({
   const [query, setQuery] = useState("");
   const [showCreateDialog, setShowCreateDialog] = useState(false);
   const [selectedUnidad, setSelectedUnidad] = useState<Unidad | null>(null);
+  const [defaultUnitName, setDefaultUnitName] = useState("");
 
   const { handleCrearUnidad, isCreating } = useUnitActions();
 
@@ -60,6 +61,12 @@ export const UnitSelector = ({
   const handleUnitSelect = (unidad: Unidad) => {
     setSelectedUnidad(unidad);
     onUnitSelect(unidad.UMId);
+    setOpen(false);
+  };
+
+  const handleOpenCreateDialog = () => {
+    setDefaultUnitName(query); // Guardar el valor de búsqueda
+    setShowCreateDialog(true);
     setOpen(false);
   };
 
@@ -116,10 +123,7 @@ export const UnitSelector = ({
                   </p>
                   <Button
                     size="sm"
-                    onClick={() => {
-                      setShowCreateDialog(true);
-                      setOpen(false);
-                    }}
+                    onClick={handleOpenCreateDialog}
                     className="mt-2"
                   >
                     <Plus className="mr-2 h-4 w-4" />
@@ -158,6 +162,7 @@ export const UnitSelector = ({
         unidadAEditar={null}
         onSubmit={handleUnitCreated}
         isLoading={isCreating}
+        defaultUnitName={defaultUnitName}
       />
     </>
   );

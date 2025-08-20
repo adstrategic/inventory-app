@@ -15,7 +15,8 @@ const baseFormData: CrearUnidadData = {
 
 export const useUnitForm = (
   unidadAEditar: Unidad | null,
-  isModalOpen: boolean
+  isModalOpen: boolean,
+  defaultUnitName?: string
 ) => {
   const [formData, setFormData] = useState<CrearUnidadData>(baseFormData);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -30,11 +31,16 @@ export const useUnitForm = (
         UMNombre: unidadAEditar.UMNombre,
         UMDescripcion: unidadAEditar.UMDescripcion,
       });
+    } else if (isModalOpen && defaultUnitName) {
+      setFormData({
+        UMNombre: defaultUnitName,
+        UMDescripcion: "",
+      });
     } else {
       setFormData(baseFormData);
     }
     setFieldErrors({});
-  }, [unidadAEditar, isModalOpen]);
+  }, [unidadAEditar, isModalOpen, defaultUnitName]);
 
   // Función para actualizar un campo específico
   const handleFieldChange = (field: keyof CrearUnidadData, value: any) => {
@@ -65,7 +71,7 @@ export const useUnitForm = (
     switch (field) {
       case "UMNombre":
         if (!value.trim()) return "Unit name is required";
-        if (value.length > 5) return "Unit name cannot exceed 5 characters";
+        if (value.length > 10) return "Unit name cannot exceed 10 characters";
         break;
       case "UMDescripcion":
         if (!value.trim()) return "Description is required";

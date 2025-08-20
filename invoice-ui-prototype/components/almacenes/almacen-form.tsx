@@ -112,7 +112,7 @@ export const AlmacenForm = ({
               onChange={(e) => handleFieldChange("ALNombre", e.target.value)}
               placeholder="Ex: Main Warehouse"
               className={getFieldClassName("ALNombre")}
-              maxLength={20}
+              maxLength={50}
             />
             {getFieldErrorMessage("ALNombre") && (
               <p className="text-sm text-red-600 mt-1">
@@ -134,7 +134,7 @@ export const AlmacenForm = ({
               }
               placeholder="Ex: John Doe"
               className={getFieldClassName("ALResponsable")}
-              maxLength={20}
+              maxLength={50}
             />
             {getFieldErrorMessage("ALResponsable") && (
               <p className="text-sm text-red-600 mt-1">
@@ -154,7 +154,7 @@ export const AlmacenForm = ({
               onChange={(e) => handleFieldChange("ALDireccion", e.target.value)}
               placeholder="Ex: 123 Main St"
               className={getFieldClassName("ALDireccion")}
-              maxLength={20}
+              maxLength={50}
             />
             {getFieldErrorMessage("ALDireccion") && (
               <p className="text-sm text-red-600 mt-1">
@@ -177,25 +177,6 @@ export const AlmacenForm = ({
           </div>
 
           {/* Account Number */}
-          <div className="space-y-2">
-            <Label htmlFor="cuentaContable">Account Number</Label>
-            <Input
-              id="cuentaContable"
-              type="text"
-              value={formData.ALCuentaContable}
-              onChange={(e) =>
-                handleFieldChange("ALCuentaContable", e.target.value)
-              }
-              placeholder="Ex: 1234567890"
-              className={getFieldClassName("ALCuentaContable")}
-              maxLength={10}
-            />
-            {getFieldErrorMessage("ALCuentaContable") && (
-              <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("ALCuentaContable")}
-              </p>
-            )}
-          </div>
 
           {/* General Error */}
           {fieldErrors.general && (

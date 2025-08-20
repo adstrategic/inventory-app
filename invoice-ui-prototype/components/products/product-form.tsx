@@ -99,6 +99,7 @@ export const ProductForm = ({
                 handleFieldChange("CKGrupoId", CKGrupoId)
               }
               error={getFieldErrorMessage("CKGrupoId")}
+              disabled={!!productoAEditar}
             />
           </div>
 
@@ -250,10 +251,16 @@ export const ProductForm = ({
               required
               min={0}
               max={100}
+              disabled={formData.CKTopeDescuento > 0}
             />
             {getFieldErrorMessage("CKPorcenMargenTopeDesc") && (
               <p className="text-sm text-red-600 mt-1">
                 {getFieldErrorMessage("CKPorcenMargenTopeDesc")}
+              </p>
+            )}
+            {formData.CKTopeDescuento > 0 && (
+              <p className="text-sm text-gray-500">
+                This field is disabled when Discount Limit is set
               </p>
             )}
           </div>
@@ -261,7 +268,7 @@ export const ProductForm = ({
           {/* Discount Limit */}
           <div className="space-y-2">
             <Label htmlFor="CKTopeDescuento">Discount Limit *</Label>
-            <PercentageInput
+            <CurrencyInput
               value={formData.CKTopeDescuento}
               onChange={(value) => handleFieldChange("CKTopeDescuento", value)}
               placeholder="0,00"
@@ -269,11 +276,16 @@ export const ProductForm = ({
               error={getFieldErrorMessage("CKTopeDescuento")}
               required
               min={0}
-              max={100}
+              disabled={formData.CKPorcenMargenTopeDesc > 0}
             />
             {getFieldErrorMessage("CKTopeDescuento") && (
               <p className="text-sm text-red-600 mt-1">
                 {getFieldErrorMessage("CKTopeDescuento")}
+              </p>
+            )}
+            {formData.CKPorcenMargenTopeDesc > 0 && (
+              <p className="text-sm text-gray-500">
+                This field is disabled when Margin Discount Percentage is set
               </p>
             )}
           </div>
@@ -290,6 +302,7 @@ export const ProductForm = ({
               required
               min={0}
               max={100}
+              disabled={formData.CKExento}
             />
             {getFieldErrorMessage("CKIva") && (
               <p className="text-sm text-red-600 mt-1">
@@ -310,6 +323,11 @@ export const ProductForm = ({
               />
               <Label htmlFor="CKExento">Exempt?</Label>
             </div>
+            {formData.CKExento && (
+              <p className="text-sm text-gray-500">
+                VAT field is disabled when product is exempt
+              </p>
+            )}
           </div>
 
           {/* General Error */}

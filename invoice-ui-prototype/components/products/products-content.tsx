@@ -72,21 +72,28 @@ export function ProductsContent() {
   };
 
   // Filtrar productos según la búsqueda y la pestaña seleccionada
-  const filteredProductos = data?.data.filter((producto) => {
-    const matchesSearch =
-      producto.CKDescripcion.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      producto.CKReferencia?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      producto.grupo.GDescripcion.toLowerCase().includes(
-        searchTerm.toLowerCase()
-      ) ||
-      producto.unidadDeMedida.UMNombre.toLowerCase().includes(
-        searchTerm.toLowerCase()
-      );
+  const filteredProductos = data?.data.sort(
+    (a, b) => Number(a.CKCodigo) - Number(b.CKCodigo)
+  );
+  // .filter((producto) => {
+  //   const matchesSearch =
+  //     producto.CKDescripcion.toLowerCase().includes(
+  //       searchTerm.toLowerCase()
+  //     ) ||
+  //     producto.CKReferencia?.toLowerCase().includes(
+  //       searchTerm.toLowerCase()
+  //     ) ||
+  //     producto.grupo.GDescripcion.toLowerCase().includes(
+  //       searchTerm.toLowerCase()
+  //     ) ||
+  //     producto.unidadDeMedida.UMNombre.toLowerCase().includes(
+  //       searchTerm.toLowerCase()
+  //     );
 
-    if (selectedTab === "todos") return matchesSearch;
-    // Futuras implementaciones de filtros por estado
-    return matchesSearch;
-  });
+  //   if (selectedTab === "todos") return matchesSearch;
+  //   // Futuras implementaciones de filtros por estado
+  //   return matchesSearch;
+  // })
 
   // Manejo de errores
   if (error) {

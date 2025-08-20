@@ -57,6 +57,24 @@ export const useProductForm = (
   const handleFieldChange = (field: keyof CrearProductoData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
 
+    // Si se marca como exento, automáticamente poner IVA en 0
+    if (field === "CKExento" && value === true) {
+      setFormData((prev) => ({ ...prev, [field]: value, CKIva: 0 }));
+    }
+
+    // Lógica de exclusión mutua entre campos de descuento
+    if (field === "CKPorcenMargenTopeDesc" && value > 0) {
+      // Si se llena el porcentaje de descuento, poner el límite de descuento en 0
+      setFormData((prev) => ({ ...prev, [field]: value, CKTopeDescuento: 0 }));
+    } else if (field === "CKTopeDescuento" && value > 0) {
+      // Si se llena el límite de descuento, poner el porcentaje de descuento en 0
+      setFormData((prev) => ({
+        ...prev,
+        [field]: value,
+        CKPorcenMargenTopeDesc: 0,
+      }));
+    }
+
     // Limpiar error del campo cuando el usuario empieza a escribir
     if (fieldErrors[field]) {
       setFieldErrors((prev) => {
@@ -112,8 +130,7 @@ export const useProductForm = (
           return "Margin discount percentage must be between 0 and 100";
         break;
       case "CKTopeDescuento":
-        if (value < 0 || value > 100)
-          return "Discount limit must be between 0 and 100";
+        if (value < 0) return "Discount limit must be greater or equal to 0";
         break;
       case "CKIva":
         if (value < 0 || value > 100) return "VAT must be between 0 and 100";

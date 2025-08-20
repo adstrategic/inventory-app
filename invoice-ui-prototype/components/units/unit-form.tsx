@@ -18,6 +18,7 @@ interface UnitFormProps {
   unidadAEditar: Unidad | null;
   onSubmit: (data: any) => Promise<void>;
   isLoading: boolean;
+  defaultUnitName?: string;
 }
 
 export const UnitForm = ({
@@ -26,6 +27,7 @@ export const UnitForm = ({
   unidadAEditar,
   onSubmit,
   isLoading,
+  defaultUnitName,
 }: UnitFormProps) => {
   const {
     formData,
@@ -36,7 +38,7 @@ export const UnitForm = ({
     resetForm,
     validateForm,
     parseApiErrors,
-  } = useUnitForm(unidadAEditar, isDialogOpen);
+  } = useUnitForm(unidadAEditar, isDialogOpen, defaultUnitName);
 
   const handleSubmit = async () => {
     if (!validateForm()) return;
@@ -96,7 +98,7 @@ export const UnitForm = ({
               onChange={(e) => handleFieldChange("UMNombre", e.target.value)}
               placeholder="Ex: KG"
               className={getFieldClassName("UMNombre")}
-              maxLength={5}
+              maxLength={10}
             />
             {getFieldErrorMessage("UMNombre") && (
               <p className="text-sm text-red-600 mt-1">

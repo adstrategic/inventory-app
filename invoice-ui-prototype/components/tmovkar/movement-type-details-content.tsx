@@ -46,7 +46,7 @@ export function MovementTypeDetailsContent({
     isUpdating,
     isDeleting,
   } = useMovementTypeDetailsActions(
-    sequence,
+    tipoMovimiento?.TId || 0,
     tipoMovimiento?.TDescripcion || ""
   );
 

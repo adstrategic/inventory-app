@@ -81,9 +81,9 @@ export const ProductTable = ({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Group</TableHead>
               <TableHead>Code</TableHead>
               <TableHead>Description</TableHead>
-              <TableHead>Group</TableHead>
               <TableHead>Unit</TableHead>
               <TableHead>Public Price</TableHead>
               <TableHead>Sale Price 1</TableHead>
@@ -95,11 +95,13 @@ export const ProductTable = ({
           <TableBody>
             {productos.map((producto) => (
               <TableRow key={producto.CKId}>
+                <TableCell>
+                  {producto.grupo.GNro} - {producto.grupo.GDescripcion}
+                </TableCell>
                 <TableCell className="font-medium">
                   {producto.CKCodigo}
                 </TableCell>
                 <TableCell>{producto.CKDescripcion}</TableCell>
-                <TableCell>{producto.grupo.GDescripcion}</TableCell>
                 <TableCell>{producto.unidadDeMedida.UMNombre}</TableCell>
                 <TableCell>${producto.CKPrecioPublico}</TableCell>
                 <TableCell>${producto.CKPrecioVenta1}</TableCell>

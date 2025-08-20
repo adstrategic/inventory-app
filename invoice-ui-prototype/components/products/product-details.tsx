@@ -80,11 +80,6 @@ export function ProductDetails({ productSecuencia }: ProductDetailsProps) {
           icon: <Package className="h-5 w-5" />,
           fields: [
             {
-              label: "Product Code",
-              value: product.CKCodigo.toString(),
-              icon: <Hash className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
               label: "Description",
               value: product.CKDescripcion,
               icon: <Package className="h-4 w-4 text-muted-foreground" />,
@@ -93,11 +88,6 @@ export function ProductDetails({ productSecuencia }: ProductDetailsProps) {
               label: "Reference",
               value: product.CKReferencia || "N/A",
               icon: <Tag className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Group",
-              value: product.grupo.GDescripcion,
-              icon: <Layers className="h-4 w-4 text-muted-foreground" />,
             },
             {
               label: "Unit of Measure",
@@ -184,7 +174,11 @@ export function ProductDetails({ productSecuencia }: ProductDetailsProps) {
     <>
       <EntityDetails
         title={product?.CKDescripcion || ""}
-        subtitle={product ? `Code: ${product.CKCodigo}` : ""}
+        subtitle={
+          product
+            ? `Group: ${product.grupo.GNro} - ${product.grupo.GDescripcion} | Code: ${product.CKCodigo}`
+            : ""
+        }
         sections={sections}
         isLoading={isLoading}
         error={error}

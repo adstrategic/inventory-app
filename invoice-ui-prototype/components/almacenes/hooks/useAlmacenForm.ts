@@ -14,7 +14,6 @@ const baseFormData: CrearAlmacenData = {
   ALResponsable: "",
   ALDireccion: "",
   ALTelefono: "",
-  ALCuentaContable: "",
 };
 
 export const useAlmacenForm = (
@@ -36,7 +35,6 @@ export const useAlmacenForm = (
         ALResponsable: almacenAEditar.ALResponsable,
         ALDireccion: almacenAEditar.ALDireccion,
         ALTelefono: almacenAEditar.ALTelefono,
-        ALCuentaContable: almacenAEditar.ALCuentaContable,
       });
     } else {
       setFormData(baseFormData);
@@ -76,24 +74,20 @@ export const useAlmacenForm = (
         break;
       case "ALNombre":
         if (!value.trim()) return "Name is required";
-        if (value.length > 20) return "Name cannot exceed 20 characters";
+        if (value.length > 50) return "Name cannot exceed 50 characters";
         break;
       case "ALResponsable":
         if (!value.trim()) return "Responsible person is required";
-        if (value.length > 20)
-          return "Responsible person cannot exceed 20 characters";
+        if (value.length > 50)
+          return "Responsible person cannot exceed 50 characters";
         break;
       case "ALDireccion":
         if (!value.trim()) return "Address is required";
-        if (value.length > 20) return "Address cannot exceed 20 characters";
+        if (value.length > 50) return "Address cannot exceed 50 characters";
         break;
       case "ALTelefono":
-        if (value && value.length > 14)
-          return "Phone number cannot exceed 6 characters";
-        break;
-      case "ALCuentaContable":
-        if (value && value.length > 10)
-          return "Account number cannot exceed 10 characters";
+        if (value && value.length > 1)
+          return "Phone number cannot exceed 15 characters";
         break;
     }
     return null;

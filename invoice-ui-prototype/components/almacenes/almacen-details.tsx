@@ -75,11 +75,6 @@ export function AlmacenDetails({ almacenSequence }: AlmacenDetailsProps) {
           icon: <Warehouse className="h-5 w-5" />,
           fields: [
             {
-              label: "Sequence",
-              value: almacen.ALOrgSecuencia.toString(),
-              icon: <Hash className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
               label: "Name",
               value: almacen.ALNombre,
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
@@ -98,11 +93,6 @@ export function AlmacenDetails({ almacenSequence }: AlmacenDetailsProps) {
               label: "Phone",
               value: almacen.ALTelefono || "Not specified",
               icon: <Phone className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Account Number",
-              value: almacen.ALCuentaContable || "Not specified",
-              icon: <Building className="h-4 w-4 text-muted-foreground" />,
             },
           ],
         },
