@@ -6,7 +6,7 @@ const axios = require("axios");
 const KEYCLOAK_URL = "http://localhost:8080";
 // const KEYCLOAK_URL = "https://0c9e-38-191-209-18.ngrok-free.app";
 const ADMIN_USERNAME = "admin";
-const ADMIN_PASSWORD = "Ao2kF98NS4p!";
+const ADMIN_PASSWORD = "admin";
 const REALM_NAME = "cima";
 
 class KeycloakInitializer {
