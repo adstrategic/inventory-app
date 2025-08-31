@@ -40,7 +40,7 @@ export function useCrearProducto() {
   return useMutation({
     mutationFn: (data: CrearProductoData) => productosApi.crearProducto(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({ queryKey: queries.keys.all });
     },
   });
 }

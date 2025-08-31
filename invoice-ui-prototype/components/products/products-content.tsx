@@ -11,7 +11,7 @@ import { ProductTable } from "./product-table";
 import { ProductFilters } from "./product-filters";
 import { ProductActions } from "./product-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 
 export function ProductsContent() {
   const searchParams = useSearchParams();

@@ -11,7 +11,7 @@ import {
 import { Layers, Hash, FileText, Package, BarChart3, Plus } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { GroupForm } from "./group-form";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 import { GroupProductsList } from "./group-products-list";
 import { SuspenseFallback } from "../loading-component";
 import { Suspense } from "react";

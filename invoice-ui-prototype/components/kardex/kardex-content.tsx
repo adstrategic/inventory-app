@@ -106,7 +106,7 @@ export function KardexContent() {
           </p>
         </div>
 
-        <KardexActions onOpenCreateModal={openCreateModal} />
+        {/* <KardexActions onOpenCreateModal={openCreateModal} /> */}
       </div>
 
       {/* Main Content */}

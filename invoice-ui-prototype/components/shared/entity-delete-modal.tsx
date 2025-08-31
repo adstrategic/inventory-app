@@ -32,7 +32,7 @@ export function EntityDeleteModal({
     try {
       await onConfirm();
     } catch (error) {
-      console.error(`Error al eliminar ${entity}:`, error);
+      console.error(`Error deleting ${entity}:`, error);
     }
   };
 

@@ -157,7 +157,7 @@ export function EntityDetails({
                     <div className="flex-1">
                       <p className="text-sm font-medium">{field.label}</p>
                       <p className="text-sm text-muted-foreground">
-                        {field.value || "No especificado"}
+                        {field.value || "N/A"}
                       </p>
                     </div>
                   </div>
