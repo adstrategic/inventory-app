@@ -21,7 +21,7 @@ export function handlePrismaError(error: any): PrismaErrorInfo {
           isUniqueConstraintViolation: false,
           isRecordNotFound: false,
           message:
-            "No se puede eliminar porque está siendo utilizado por otro elemento registrado.",
+            "Could not delete entity because it is being used by another registered item.",
         };
 
       case "P2002":
@@ -30,7 +30,7 @@ export function handlePrismaError(error: any): PrismaErrorInfo {
           isForeignKeyViolation: false,
           isUniqueConstraintViolation: true,
           isRecordNotFound: false,
-          message: "Ya existe un elemento con estos datos únicos.",
+          message: "A unique item with these data already exists.",
         };
 
       case "P2025":
@@ -39,7 +39,7 @@ export function handlePrismaError(error: any): PrismaErrorInfo {
           isForeignKeyViolation: false,
           isUniqueConstraintViolation: false,
           isRecordNotFound: true,
-          message: "El elemento no fue encontrado.",
+          message: "Item not found.",
         };
 
       default:
@@ -47,7 +47,7 @@ export function handlePrismaError(error: any): PrismaErrorInfo {
           isForeignKeyViolation: false,
           isUniqueConstraintViolation: false,
           isRecordNotFound: false,
-          message: "Error en la base de datos.",
+          message: "Database error.",
         };
     }
   }

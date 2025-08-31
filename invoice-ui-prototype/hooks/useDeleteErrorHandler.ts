@@ -29,27 +29,27 @@ export const useDeleteErrorHandler = (options: DeleteErrorHandlerOptions) => {
         errorMessage = error.response.data.message;
       } else {
         // Mensaje genérico
-        errorMessage = `No se pudo eliminar el ${entityName}. Verifique que no tenga elementos relacionados.`;
+        errorMessage = `Could not delete ${entityName}. Verify that it has no related items.`;
       }
     }
 
     // Mostrar toast de error
     toast({
       variant: "destructive",
-      title: `Error al eliminar ${entityName}`,
+      title: `Error deleting ${entityName}`,
       description: errorMessage,
     });
   };
 
   const handleDeleteSuccess = (entityDescription?: string) => {
     const description = entityDescription
-      ? `"${entityDescription}" ha sido eliminado exitosamente.`
-      : `El ${entityName} ha sido eliminado exitosamente.`;
+      ? `"${entityDescription}" has been deleted successfully.`
+      : `${entityName} has been deleted successfully.`;
 
     toast({
       title: `${
         entityName.charAt(0).toUpperCase() + entityName.slice(1)
-      } eliminado`,
+      } deleted`,
       description: description,
     });
   };
