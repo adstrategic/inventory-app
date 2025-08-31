@@ -82,6 +82,8 @@ export const MovementTypeTable = ({
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead>Type</TableHead>
+              <TableHead>Class</TableHead>
               <TableHead>Description</TableHead>
               <TableHead>Abbreviation</TableHead>
               <TableHead>Affects</TableHead>
@@ -94,6 +96,10 @@ export const MovementTypeTable = ({
           <TableBody>
             {tiposMovimiento.map((tipoMovimiento) => (
               <TableRow key={tipoMovimiento.TId}>
+                <TableCell>
+                  {tipoMovimiento.TTipo === 1 ? "1 - Entry" : "2 - Exit"}
+                </TableCell>
+                <TableCell>{tipoMovimiento.TClase}</TableCell>
                 <TableCell>{tipoMovimiento.TDescripcion}</TableCell>
                 <TableCell>{tipoMovimiento.TAbreviatura}</TableCell>
                 <TableCell>

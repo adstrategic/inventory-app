@@ -109,8 +109,8 @@ export const MovementTypeForm = ({
                 <SelectValue placeholder="Select type" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1">1 - Entrada</SelectItem>
-                <SelectItem value="2">2 - Salida</SelectItem>
+                <SelectItem value="1">1 - Entry</SelectItem>
+                <SelectItem value="2">2 - Exit</SelectItem>
               </SelectContent>
             </Select>
             {getFieldErrorMessage("TTipo") && (
@@ -122,7 +122,7 @@ export const MovementTypeForm = ({
 
           {/* Numeric Field */}
           <div className="space-y-2">
-            <Label htmlFor="TClase">Movement Code *</Label>
+            <Label htmlFor="TClase">Movement Class *</Label>
             <Input
               id="TClase"
               type="number"

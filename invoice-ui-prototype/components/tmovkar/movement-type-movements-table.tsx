@@ -17,6 +17,7 @@ import { MoreHorizontal, Eye, Edit, Trash2 } from "lucide-react";
 import { TipoMovimiento } from "@/lib/api/tmovkar";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { Card, CardTitle, CardHeader, CardContent } from "../ui/card";
 
 interface MovementTypeMovementsTableProps {
   sequence: number;
@@ -83,33 +84,38 @@ export function MovementTypeMovementsTable({
 
   if (movements.length === 0) {
     return (
-      <div className="text-center py-12">
-        <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4">
-          <svg
-            className="w-12 h-12 text-gray-400"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-            />
-          </svg>
-        </div>
-        <h3 className="text-lg font-medium text-gray-900 mb-2">
-          No movements found
-        </h3>
-        <p className="text-gray-500 mb-4">
-          There are no movements associated with this movement type yet.
-        </p>
-        <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
-          <span>Movement Type:</span>
-          <Badge variant="outline">{tipoMovimiento.TDescripcion}</Badge>
-        </div>
-      </div>
+      <Card className="m-4">
+        <CardHeader>
+          <CardTitle>No movements found</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="mx-auto w-24 h-24 bg-gray-100 rounded-full flex items-center justify-center mb-4 text-center">
+            <svg
+              className="w-12 h-12 text-gray-400"
+              fill="none"
+              stroke="currentColor"
+              viewBox="0 0 24 24"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                strokeWidth={2}
+                d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
+              />
+            </svg>
+          </div>
+          <h3 className="text-lg font-medium text-gray-900 mb-2 text-center">
+            No movements found
+          </h3>
+          <p className="text-gray-500 mb-4 text-center">
+            There are no movements associated with this movement type yet.
+          </p>
+          <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
+            <span>Movement Type:</span>
+            <Badge variant="outline">{tipoMovimiento.TDescripcion}</Badge>
+          </div>
+        </CardContent>
+      </Card>
     );
   }
 
