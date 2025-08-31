@@ -123,6 +123,7 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/measurement-types", label: "Measurement types", icon: Gauge },
       { path: "/catalog", label: "Catalog", icon: NotepadText },
       { path: "/movement-types", label: "Movement types", icon: Truck },
+      // { path: "/movements", label: "Movements", icon: TrendingUp },
       { path: "/suppliers", label: "Suppliers", icon: FileUser },
       { path: "/kardex", label: "Kardex", icon: Forklift },
       { path: "/inventory", label: "Inventory", icon: Package },
