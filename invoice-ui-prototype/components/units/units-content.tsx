@@ -11,7 +11,7 @@ import { UnitTable } from "./unit-table";
 import { UnitFilters } from "./unit-filters";
 import { UnitActions } from "./unit-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 
 export function UnitsContent() {
   const searchParams = useSearchParams();

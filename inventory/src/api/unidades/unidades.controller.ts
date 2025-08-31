@@ -4,14 +4,19 @@ import { listProductos } from "../productos/productos.service";
 
 export const listUnidadesHandler = async (req: Request, res: Response) => {
   try {
+    const organizacionId = (
+      Object.values(req.organizationId)[0] as { id: string }
+    ).id;
+
     const { page = 1, search } = req.query;
     const limit = 10;
 
-    const { unidades, total } = await service.listUnidades(
-      Number(page),
-      Number(limit),
-      search as string | undefined
-    );
+    const { unidades, total } = await service.listUnidades({
+      page: Number(page),
+      limit: Number(limit),
+      search: search as string | undefined,
+      organizacionId,
+    });
 
     res.status(200).json({
       data: unidades,

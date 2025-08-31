@@ -19,7 +19,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { UnitForm } from "./unit-form";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 import { UnitProductsList } from "./unit-products-list";
 import { Suspense } from "react";
 import { PageLoading, SuspenseFallback } from "../loading-component";

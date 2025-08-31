@@ -6,21 +6,29 @@ import {
 import { prisma } from "../../server";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 
+interface ListUnidadesOptions {
+  page: number;
+  limit: number;
+  search?: string;
+  organizacionId: string;
+}
+
 // Lista, pagina y busca unidades de medida
-export const listUnidades = async (
-  page: number,
-  limit: number,
-  search?: string
-) => {
+export const listUnidades = async (options: ListUnidadesOptions) => {
+  const { page, limit, search, organizacionId } = options;
+
   const skip = (page - 1) * limit;
-  const where: Prisma.UnidadMedidaWhereInput = search
-    ? {
-        OR: [
-          { UMNombre: { contains: search, mode: "insensitive" as const } },
-          { UMDescripcion: { contains: search, mode: "insensitive" as const } },
-        ],
-      }
-    : {};
+
+  const where: Prisma.UnidadMedidaWhereInput = {
+    UMOrganizacionId: organizacionId,
+  };
+
+  if (search) {
+    where.OR = [
+      { UMNombre: { contains: search, mode: "insensitive" as const } },
+      { UMDescripcion: { contains: search, mode: "insensitive" as const } },
+    ];
+  }
 
   // Transacción para obtener datos y conteo total de forma eficiente
   const [unidades, total] = await prisma.$transaction([

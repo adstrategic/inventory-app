@@ -13,9 +13,11 @@ export interface Proveedor {
   MPDescripcion: string;
   MPResponsable: string;
   MPDireccion: string;
-  MPTelefono: string;
+  MPTelefono1: string;
+  MPTelefono2: string;
+  MPCorreo1: string;
+  MPCorreo2: string;
   MPRetencion: string;
-  MPCorreo: string;
   ciudad: {
     id: number;
     estadoId: number;
@@ -35,8 +37,10 @@ export interface CrearProveedorData {
   MPResponsable: string;
   MPDireccion: string;
   MPCiudadId: number;
-  MPTelefono: string;
-  MPCorreo: string;
+  MPTelefono1: string;
+  MPTelefono2?: string;
+  MPCorreo1: string;
+  MPCorreo2?: string;
   MPRetencion?: string;
 }
 
