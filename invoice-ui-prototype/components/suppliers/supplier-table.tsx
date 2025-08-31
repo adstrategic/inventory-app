@@ -98,8 +98,8 @@ export const SupplierTable = ({
                 </TableCell>
                 <TableCell>{proveedor.MPDescripcion}</TableCell>
                 <TableCell>{proveedor.ciudad.estado.pais.nombre}</TableCell>
-                <TableCell>{proveedor.MPTelefono}</TableCell>
-                <TableCell>{proveedor.MPCorreo}</TableCell>
+                <TableCell>{proveedor.MPTelefono1}</TableCell>
+                <TableCell>{proveedor.MPCorreo1}</TableCell>
                 <TableCell>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>

@@ -21,9 +21,6 @@ model Organizacion {
   invcaruni       Invcaruni[]
   invgrupos       Invgrupos[]
   kardex          Kardex[]
-  kardexDet       KardexDet[]
-  kardexLote      KardexLote[]
-  movkar          Movkar[]
   mproved         Mproved[]
   cltemae         Cltemae[]
   pclteg          Pclteg[]
@@ -51,8 +48,10 @@ model Organizacion {
   organizacionCiudad OrganizacionCiudad[]
   almacen            Almacen[]
   pdsucu             Pdsucu[]
-  lote               Lote[]
   claseAlmacen       ClaseAlmacen[]
+  Movkar             Movkar[]
+  KardexLote         KardexLote[]
+  KardexDet          KardexDet[]
 
   // @@index([keycloakId])
   @@map("organizaciones")
@@ -99,41 +98,44 @@ model Ciudad {
   nombre         String
 
   // Relaciones
-  estado                Estado               @relation(fields: [estadoId], references: [id])
+  estado       Estado        @relation(fields: [estadoId], references: [id])
+  Organizacion Organizacion? @relation(fields: [organizacionId], references: [id])
+
   acumulados            AcumuladoCiudad[]
   Mproved               Mproved[]
   clientes              Cltemae[]
   // almacenes   Almacen[]
   Pclteg                Pclteg[]
-  Lote                  Lote[]
   comprasProveedor      Proved[]
   organizacionesActivas OrganizacionCiudad[]
-  Organizacion          Organizacion?        @relation(fields: [organizacionId], references: [id])
   Almacen               Almacen[]
+  KardexLote            KardexLote[]
+  Movkar                Movkar[]
+  KardexDet             KardexDet[]
 
   @@unique([nombre, estadoId], name: "nombre_estadoId")
   @@map("ciudades")
 }
 
 // Tabla de Lotes: en este sistema, un lote se asocia a una ciudad de origen por producto
-model Lote {
-  id             Int    @id @default(autoincrement())
-  organizacionId String
-  invcaruniId    Int
-  ciudadId       Int
+// model Lote {
+//   id             Int    @id @default(autoincrement())
+//   organizacionId String
+//   invcaruniId    Int
+//   ciudadId       Int
 
-  codigo String? @db.VarChar(30)
+//   codigo String? @db.VarChar(30)
 
-  Organizacion Organizacion @relation(fields: [organizacionId], references: [id])
-  producto     Invcaruni    @relation(fields: [invcaruniId], references: [CKId])
-  ciudad       Ciudad       @relation(fields: [ciudadId], references: [id])
+//   Organizacion Organizacion @relation(fields: [organizacionId], references: [id])
+//   producto     Invcaruni    @relation(fields: [invcaruniId], references: [CKId])
+//   ciudad       Ciudad       @relation(fields: [ciudadId], references: [id])
 
-  kardexLotes KardexLote[]
-  movimientos Movkar[]
+//   kardexLotes KardexLote[]
+//   movimientos Movkar[]
 
-  @@unique([organizacionId, invcaruniId, ciudadId])
-  @@map("lotes")
-}
+//   @@unique([organizacionId, invcaruniId, ciudadId])
+//   @@map("lotes")
+// }
 
 model OrganizacionCiudad {
   organizacionId String
@@ -277,13 +279,13 @@ model Almacen {
   organizacion Organizacion @relation(fields: [ALOrganizacionId], references: [id])
   ciudad       Ciudad       @relation(fields: [ALCiudadId], references: [id])
 
-  movimientos Movkar[]
-  kardex      Kardex[]
-  kardexDet   KardexDet[]
-  kardexLote  KardexLote[]
-  pdsucu      Pdsucu[]
+  kardex     Kardex[]
+  pdsucu     Pdsucu[]
   // pedidosSucursal PDSUCU[]
   // ClaseAlmacen ClaseAlmacen @relation(fields: [ALClaseId], references: [CAId])
+  Movkar     Movkar[]
+  KardexLote KardexLote[]
+  KardexDet  KardexDet[]
 
   // @@unique([organizacionId, codigo])
   @@unique([ALOrganizacionId, ALOrgSecuencia])
@@ -347,17 +349,16 @@ model Invcaruni {
   grupo          Invgrupos    @relation(fields: [CKGrupoId], references: [GId])
   unidadDeMedida UnidadMedida @relation(fields: [CKUnidadMedidaId], references: [UMId])
 
-  proved     Proved[]
-  pclteu     Pclteu[]
-  facturau   Facturau[]
-  kardex     Kardex[]
-  kardexDet  KardexDet[]
-  kardexLote KardexLote[]
-  lotes      Lote[]
-  pdsucu     Pdsucu[]
-  movkar     Movkar[]
+  proved   Proved[]
+  pclteu   Pclteu[]
+  facturau Facturau[]
+  kardex   Kardex[]
+  pdsucu   Pdsucu[]
 
   // cambiosPrecios   CTPRECAR[]
+  Movkar     Movkar[]
+  KardexLote KardexLote[]
+  KardexDet  KardexDet[]
 
   // @@unique([CKGrupo, CKCodigo])
   @@unique([CKOrganizacionId, CKGrupoId, CKCodigo])
@@ -391,28 +392,25 @@ model Invgrupos {
 }
 
 // 5. KARDEX - Control de Inventario
+// 1. KARDEX - Tabla padre (nivel producto-almacén)
 model Kardex {
   KId             Int    @id @default(autoincrement())
   KInvcaruniId    Int
   KOrganizacionId String
   KAlmacenId      Int
 
-  // KGrupo            Decimal @db.Decimal(3, 0)
-  // KCodigo           Int // Changed from Decimal to Int to match INVCARUNI
-
-  KExistenciaInicial Decimal @default(0) @db.Decimal(9, 2)
-  KEntradas          Decimal @default(0) @db.Decimal(7, 2)
-  KValorEntradas     Decimal @default(0) @db.Decimal(9, 2)
-  KSalidas           Decimal @default(0) @db.Decimal(7, 2)
-  KValorSalidas      Decimal @default(0) @db.Decimal(9, 2)
-  KExistenciaFin     Decimal @default(0) @db.Decimal(9, 2)
-  KCostoUltimo       Decimal @default(0) @db.Decimal(9, 2)
-  KCostoPromedio     Decimal @default(0) @db.Decimal(9, 2)
-  KUltimoConteo      Decimal @default(0) @db.Decimal(9, 2)
-
-  // KExistenciaMin    Decimal @db.Decimal(5, 0)
-  // KExistenciaMax    Decimal @db.Decimal(5, 0)
-  // KTiempoReposicion Decimal @db.Decimal(3, 0)
+  KExistenciaInicial   Decimal  @default(0) @db.Decimal(9, 2)
+  KEntradas            Decimal  @default(0) @db.Decimal(7, 2)
+  KValorEntradas       Decimal  @default(0) @db.Decimal(9, 2)
+  KSalidas             Decimal  @default(0) @db.Decimal(7, 2)
+  KValorSalidas        Decimal  @default(0) @db.Decimal(9, 2)
+  KExistenciaFin       Decimal  @default(0) @db.Decimal(9, 2)
+  KCostoUltimo         Decimal  @default(0) @db.Decimal(9, 2)
+  KCostoPromedio       Decimal  @default(0) @db.Decimal(9, 2)
+  KLValorCostoUltimo   Decimal  @default(0) @db.Decimal(9, 2)
+  KLValorCostoPromedio Decimal  @default(0) @db.Decimal(9, 2)
+  KFechaUltimoConteo   DateTime @db.Date
+  KUltimoConteo        Decimal  @default(0) @db.Decimal(9, 2)
 
   KExistenciaMin    Int    @default(0)
   KExistenciaMax    Int    @default(0)
@@ -425,65 +423,80 @@ model Kardex {
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
-  // INVCaruni INVCARUNI @relation(fields: [KGrupo, KCodigo], references: [CKGrupo, CKCodigo])
+  // Relaciones
   invcaruni    Invcaruni    @relation(fields: [KInvcaruniId], references: [CKId])
   organizacion Organizacion @relation(fields: [KOrganizacionId], references: [id])
   almacen      Almacen      @relation(fields: [KAlmacenId], references: [ALId])
 
-  // Movimientos se relacionan al kardex detallado, no al total
+  // Hijos
+  kardexLotes KardexLote[]
   paprovee    Paprovee[]
   rotado      Rotado[]
   karrev      Karrev[]
-  kardexLotes KardexLote[]
 
-  @@unique([KOrganizacionId, KOrgSecuencia])
-  @@unique([KOrganizacionId, KInvcaruniId, KAlmacenId])
+  // CONSTRAINT PRINCIPAL: Replica KTORGANIZACION + KTID + KTGRUPO + KTCODIGO
+  // En nuestro caso: ORGANIZACION + PRODUCTO + ALMACEN (GRUPO y CODIGO están en el producto)
+  @@unique([KOrganizacionId, KInvcaruniId, KAlmacenId], name: "kardex_business_key")
+  @@unique([KOrganizacionId, KOrgSecuencia], name: "kardex_sequence")
   @@index([KOrganizacionId, KExistenciaFin])
   @@map("kardex")
 }
 
+// 2. KARDEX_LOTE - Nivel intermedio (producto-almacén-lote-ciudad)
+// AQUÍ VA ciudadId porque el lote está asociado a una ciudad específica
 model KardexLote {
   KLId             Int    @id @default(autoincrement())
-  KLInvcaruniId    Int
+  KLKardexId       Int // Solo referencia al padre
+  KLCiudadId       Int // ÚNICA ubicación donde debe estar ciudadId
   KLOrganizacionId String
-  KLAlmacenId      Int
-  KLLoteId         Int
-  KLKardexId       Int
+  KLInvcaruniId    Int
+  KAlmacenId       Int
 
-  KLExistenciaInicial Decimal @default(0) @db.Decimal(9, 2)
-  KLEntradas          Decimal @default(0) @db.Decimal(7, 2)
-  KLValorEntradas     Decimal @default(0) @db.Decimal(9, 2)
-  KLSalidas           Decimal @default(0) @db.Decimal(7, 2)
-  KLValorSalidas      Decimal @default(0) @db.Decimal(9, 2)
-  KLExistenciaFin     Decimal @default(0) @db.Decimal(9, 2)
-  KLCostoUltimo       Decimal @default(0) @db.Decimal(9, 2)
-  KLCostoPromedio     Decimal @default(0) @db.Decimal(9, 2)
-  KLUltimoConteo      Decimal @default(0) @db.Decimal(9, 2)
+  KLLote               Int
+  KLExistenciaInicial  Decimal  @default(0) @db.Decimal(9, 2)
+  KLEntradas           Decimal  @default(0) @db.Decimal(7, 2)
+  KLValorEntradas      Decimal  @default(0) @db.Decimal(9, 2)
+  KLSalidas            Decimal  @default(0) @db.Decimal(7, 2)
+  KLValorSalidas       Decimal  @default(0) @db.Decimal(9, 2)
+  KLExistenciaFin      Decimal  @default(0) @db.Decimal(9, 2)
+  KLCostoUltimo        Decimal  @default(0) @db.Decimal(9, 2)
+  KLCostoPromedio      Decimal  @default(0) @db.Decimal(9, 2)
+  KLValorCostoUltimo   Decimal  @default(0) @db.Decimal(9, 2)
+  KLValorCostoPromedio Decimal  @default(0) @db.Decimal(9, 2)
+  KFechaUltimoConteo   DateTime @db.Date
+  KUltimoConteo        Decimal  @default(0) @db.Decimal(9, 2)
 
   // Auditoria
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
-  invcaruni    Invcaruni    @relation(fields: [KLInvcaruniId], references: [CKId])
-  organizacion Organizacion @relation(fields: [KLOrganizacionId], references: [id])
-  almacen      Almacen      @relation(fields: [KLAlmacenId], references: [ALId])
-  lote         Lote         @relation(fields: [KLLoteId], references: [id])
+  // Relaciones - Solo las necesarias
   kardex       Kardex       @relation(fields: [KLKardexId], references: [KId])
+  ciudad       Ciudad       @relation(fields: [KLCiudadId], references: [id])
+  organizacion Organizacion @relation(fields: [KLOrganizacionId], references: [id])
+  invcaruni    Invcaruni    @relation(fields: [KLInvcaruniId], references: [CKId])
+  almacen      Almacen      @relation(fields: [KAlmacenId], references: [ALId])
 
+  // Hijos
   kardexDet KardexDet[]
 
-  @@unique([KLOrganizacionId, KLInvcaruniId, KLAlmacenId, KLLoteId])
-  @@index([KLOrganizacionId, KLExistenciaFin])
+  // CONSTRAINT PRINCIPAL: Replica KLORGANIZACION + KLID + KLGRUPO + KLCODIGO + KLORIGENPAIS + KLLOTE
+  // En nuestro caso: ORGANIZACION + PRODUCTO + ALMACEN + CIUDAD + LOTE
+  @@unique([KLKardexId, KLCiudadId, KLLote], name: "kardex_lote_business_key")
+  @@index([KLExistenciaFin])
   @@map("kardex_lote")
 }
 
-// KARDEXDet - Kardex detallado por fecha (estilo 01KARDEX en COBOL)
+// 3. KARDEX_DET - Nivel más específico (por fecha)
+// SIN ciudadId - se obtiene a través de KardexLote
 model KardexDet {
   KDId             Int    @id @default(autoincrement())
+  KDKardexLoteId   Int // Solo referencia al padre KardexLote
   KDOrganizacionId String
-  KDInvcaruniId    Int
   KDAlmacenId      Int
-  KDKardexLoteId   Int
+  KDInvcaruniId    Int
+  KDCiudadId       Int
+  KDLote           Int // Agregamos el lote para el constraint completo
 
   KDFecha             DateTime @db.Date
   KDExistenciaInicial Decimal  @default(0) @db.Decimal(9, 2)
@@ -498,31 +511,38 @@ model KardexDet {
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
+  // Relaciones - Solo la necesaria
+  kardexLote   KardexLote   @relation(fields: [KDKardexLoteId], references: [KLId])
   organizacion Organizacion @relation(fields: [KDOrganizacionId], references: [id])
   invcaruni    Invcaruni    @relation(fields: [KDInvcaruniId], references: [CKId])
   almacen      Almacen      @relation(fields: [KDAlmacenId], references: [ALId])
-  kardexLote   KardexLote   @relation(fields: [KDKardexLoteId], references: [KLId])
-  movkar       Movkar[]
+  ciudad       Ciudad       @relation(fields: [KDCiudadId], references: [id])
 
-  @@unique([KDKardexLoteId, KDFecha])
-  @@index([KDOrganizacionId, KDFecha])
+  // Hijos
+  movkar Movkar[]
+
+  // CONSTRAINT OPTIMIZADO: KDKardexLoteId ya contiene toda la jerarquía
+  // Solo necesitamos agregar KDFecha para garantizar unicidad por fecha
+  @@unique([KDKardexLoteId, KDFecha], name: "kardex_det_fecha_key")
+  // INDICES DE PERFORMANCE para queries directas
+  @@index([KDFecha], name: "idx_kardex_det_fecha")
   @@map("kardex_det")
 }
 
-// 6. MOVKAR - Movimientos de Kardex
+// 4. MOVKAR - Movimientos individuales (nivel transacción)
 model Movkar {
   MVId               Int    @id @default(autoincrement())
-  MVKardexDetId      Int
+  MVKardexDetId      Int // Solo referencia al padre KardexDet
   MVTipoMovimientoId Int
-  MVOrganizacionId   String
-  MVLoteId           Int
+  MVLote             Int
   MVProveedorId      Int?
   MVClienteId        Int?
   MVAlmacenId        Int
   MVInvcaruniId      Int
+  MVOrganizacionId   String
+  MVCiudadId         Int
 
-  // MVCentro          Int      @db.SmallInt
-  // MVCuentas         Decimal  @db.Decimal(10, 3)
+  MVSecuencial   Int
   MVFecha        DateTime @db.Date
   MVPedido       Decimal  @db.Decimal(3, 0)
   MVNroDocumento Decimal  @db.Decimal(7, 0)
@@ -536,21 +556,29 @@ model Movkar {
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
-  // Relación al kardex detallado por fecha (no al total)
+  // Relaciones - Optimizadas
   kardexDet    KardexDet    @relation(fields: [MVKardexDetId], references: [KDId])
   tmovkar      Tmovkar      @relation(fields: [MVTipoMovimientoId], references: [TId])
-  organizacion Organizacion @relation(fields: [MVOrganizacionId], references: [id])
   mproved      Mproved?     @relation(fields: [MVProveedorId], references: [MPId])
   cltemae      Cltemae?     @relation(fields: [MVClienteId], references: [CId])
-  lote         Lote         @relation(fields: [MVLoteId], references: [id])
-  almacen      Almacen      @relation(fields: [MVAlmacenId], references: [ALId])
+  organizacion Organizacion @relation(fields: [MVOrganizacionId], references: [id])
   invcaruni    Invcaruni    @relation(fields: [MVInvcaruniId], references: [CKId])
+  almacen      Almacen      @relation(fields: [MVAlmacenId], references: [ALId])
+  ciudad       Ciudad       @relation(fields: [MVCiudadId], references: [id])
 
-  // @@index([MVGrupo, MVCodigo, MVFecha, MVTipoIO])
-  // @@index([MVTipoIO1, MVNroDocumento])
-  @@unique([MVOrganizacionId, MVOrgSecuencia])
-  @@index([MVTipoMovimientoId, MVFecha])
-  @@index([MVTipoMovimientoId, MVNroDocumento])
+  // NOTA: MVSecuencial único por organización ya garantiza unicidad total
+  // No necesitamos constraint operacional adicional - Performance optimizado
+
+  // CONSTRAINTS OPTIMIZADOS:
+  // 1. URL/API: Secuencia única para referencias externas
+  @@unique([MVOrganizacionId, MVOrgSecuencia], name: "movkar_sequence_key")
+  // 2. BUSINESS: Secuencial único por organización (COBOL compatible)
+  @@unique([MVOrganizacionId, MVSecuencial], name: "movkar_business_sequence")
+  // INDICES DE PERFORMANCE para queries directas
+  @@index([MVTipoMovimientoId, MVFecha], name: "idx_movkar_tipo_fecha")
+  @@index([MVTipoMovimientoId, MVNroDocumento], name: "idx_movkar_tipo_doc")
+  @@index([MVOrganizacionId, MVFecha], name: "idx_movkar_org_fecha")
+  @@index([MVOrganizacionId, MVInvcaruniId, MVAlmacenId], name: "idx_movkar_org_inventario")
   @@map("movkar")
 }
 
@@ -674,13 +702,14 @@ model Mproved {
   MPCiudadId       Int
 
   // MPNro         Decimal @db.Decimal(13, 0)
-  MPNro         String @db.VarChar(13)
-  MPDescripcion String @db.VarChar(40)
-  MPResponsable String @db.VarChar(30)
-  MPDireccion   String @db.VarChar(50)
-
-  MPTelefono     String
-  MPCorreo       String
+  MPNro          String   @db.VarChar(13)
+  MPDescripcion  String   @db.VarChar(40)
+  MPResponsable  String   @db.VarChar(30)
+  MPDireccion    String   @db.VarChar(50)
+  MPTelefono1    String
+  MPTelefono2    String?
+  MPCorreo1      String
+  MPCorreo2      String?
   MPRetencion    String   @db.VarChar(2)
   MPFechaCreado  DateTime @default(now()) @db.Date
   MPOrgSecuencia Int
@@ -689,12 +718,13 @@ model Mproved {
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
 
-  ciudad       Ciudad        @relation(fields: [MPCiudadId], references: [id])
-  proved       Proved[]
-  paprovee     Paprovee[]
-  mprovedAcum  MprovedAcum[]
-  movkar       Movkar[]
-  organizacion Organizacion  @relation(fields: [MPOrganizacionId], references: [id])
+  ciudad       Ciudad       @relation(fields: [MPCiudadId], references: [id])
+  organizacion Organizacion @relation(fields: [MPOrganizacionId], references: [id])
+
+  proved      Proved[]
+  paprovee    Paprovee[]
+  mprovedAcum MprovedAcum[]
+  movkar      Movkar[]
 
   @@unique([MPNro, MPOrganizacionId])
   @@unique([MPOrganizacionId, MPOrgSecuencia])
@@ -904,9 +934,10 @@ model Cltemae {
   CRazonSocial             String   @db.VarChar(30)
   CNombreCliente           String
   CDireccion               String   @db.VarChar(30)
-  CTelefono                Decimal  @db.Decimal(11, 0)
+  CTelefono1               Decimal  @db.Decimal(11, 0)
+  CTelefono2               Decimal  @db.Decimal(11, 0)
   CCorreo1                 String
-  CCorreo2                 String
+  CCorreo2                 String?
   CDiasParaVencerFactura   Decimal  @db.Decimal(2, 0)
   CRecordatorioPostVencido Decimal  @db.Decimal(2, 0)
   CFechaIngreso            DateTime @db.Date

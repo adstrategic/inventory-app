@@ -53,6 +53,7 @@ export const SupplierForm = ({
 
     setIsSubmitting(true);
     try {
+      // Send form data as-is - undefined values are handled automatically
       await onSubmit(formData);
       resetForm();
       onClose();
@@ -171,15 +172,64 @@ export const SupplierForm = ({
 
           {/* Phone */}
           <div className="space-y-2">
-            <Label htmlFor="telefono">Phone *</Label>
+            <Label htmlFor="telefono">Main Phone *</Label>
             <PhoneInputField
-              value={formData.MPTelefono}
-              onChange={(value) => handleFieldChange("MPTelefono", value)}
+              value={formData.MPTelefono1}
+              onChange={(value) => handleFieldChange("MPTelefono1", value)}
               placeholder="Ej: +57 301 123 4567"
-              error={getFieldErrorMessage("MPTelefono")}
+              error={getFieldErrorMessage("MPTelefono1")}
               disabled={isSubmitting || isLoading}
             />
             <PhoneHelp />
+          </div>
+
+          {/* Phone 2 */}
+          <div className="space-y-2">
+            <Label htmlFor="telefono">Phone 2</Label>
+            <PhoneInputField
+              value={formData.MPTelefono2}
+              onChange={(value) => handleFieldChange("MPTelefono2", value)}
+              placeholder="Ej: +57 301 123 4567"
+              error={getFieldErrorMessage("MPTelefono2")}
+              disabled={isSubmitting || isLoading}
+            />
+            <PhoneHelp />
+          </div>
+
+          {/* Email */}
+          <div className="space-y-2">
+            <Label htmlFor="email">Main Email *</Label>
+            <Input
+              id="email"
+              type="email"
+              required
+              value={formData.MPCorreo1}
+              onChange={(e) => handleFieldChange("MPCorreo1", e.target.value)}
+              placeholder="correo@ejemplo.com"
+              className={getFieldClassName("MPCorreo1")}
+            />
+            {getFieldErrorMessage("MPCorreo1") && (
+              <p className="text-sm text-red-600 mt-1">
+                {getFieldErrorMessage("MPCorreo1")}
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="email">Email 2</Label>
+            <Input
+              id="email"
+              type="email"
+              value={formData.MPCorreo2}
+              onChange={(e) => handleFieldChange("MPCorreo2", e.target.value)}
+              placeholder="correo@ejemplo.com"
+              className={getFieldClassName("MPCorreo2")}
+            />
+            {getFieldErrorMessage("MPCorreo2") && (
+              <p className="text-sm text-red-600 mt-1">
+                {getFieldErrorMessage("MPCorreo2")}
+              </p>
+            )}
           </div>
 
           {/* Retention */}
@@ -200,25 +250,6 @@ export const SupplierForm = ({
             {getFieldErrorMessage("MPRetencion") && (
               <p className="text-sm text-red-600 mt-1">
                 {getFieldErrorMessage("MPRetencion")}
-              </p>
-            )}
-          </div>
-
-          {/* Email */}
-          <div className="col-span-2 space-y-2">
-            <Label htmlFor="email">Email</Label>
-            <Input
-              id="email"
-              type="email"
-              required
-              value={formData.MPCorreo}
-              onChange={(e) => handleFieldChange("MPCorreo", e.target.value)}
-              placeholder="correo@ejemplo.com"
-              className={getFieldClassName("MPCorreo")}
-            />
-            {getFieldErrorMessage("MPCorreo") && (
-              <p className="text-sm text-red-600 mt-1">
-                {getFieldErrorMessage("MPCorreo")}
               </p>
             )}
           </div>

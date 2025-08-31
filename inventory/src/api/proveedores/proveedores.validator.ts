@@ -1,5 +1,12 @@
 import { z } from "zod";
 
+// Generic helper for nullable optional fields that converts empty strings to null
+const nullableOptional = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (val) => (val === "" || val === undefined ? null : val),
+    schema.nullable().optional()
+  );
+
 // Esquema para la creación de un proveedor
 export const crearProveedorSchema = z.object({
   // Basado en tu esquema original
@@ -13,19 +20,28 @@ export const crearProveedorSchema = z.object({
     })
     .int()
     .positive("The selected city isn't valid"),
-  MPTelefono: z
+  MPTelefono1: z
     .string()
     .min(1, "The phone is required")
     .regex(
       /^\+[1-9]\d{1,14}$/,
       "The phone must have a valid international format (e.g. +573011234567)"
     ),
+  MPTelefono2: nullableOptional(
+    z
+      .string()
+      .regex(
+        /^\+[1-9]\d{1,14}$/,
+        "The phone must have a valid international format (e.g. +573011234567)"
+      )
+  ),
+  MPCorreo1: z.string().email("The email format is invalid"),
+  MPCorreo2: nullableOptional(z.string().email("The email format is invalid")),
   MPNro: z.string().regex(/^\d+$/, "Must be a number").min(6).max(13),
-  MPCorreo: z.string().email("The email format is invalid"),
   MPRetencion: z.string().max(2).optional().default(""),
 });
 
-// Esquema para la actualización (todos los campos son opcionales)
+// Esquema para la actualización - inherits all the same behavior from create schema
 export const actualizarProveedorSchema = crearProveedorSchema.partial();
 
 // Tipos inferidos para usarlos en el servicio y controlador

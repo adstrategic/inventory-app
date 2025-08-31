@@ -7,6 +7,7 @@ import {
   useEliminarProveedor,
 } from "./useSuppliers";
 import { useDeleteErrorHandler } from "@/hooks/useDeleteErrorHandler";
+import { buildDelta } from "@/lib/api/buildDelta";
 
 // Hook base genérico para acciones de proveedores
 export const useSupplierActions = (options?: {
@@ -14,7 +15,7 @@ export const useSupplierActions = (options?: {
   description?: string;
 }) => {
   const router = useRouter();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [proveedorAEliminar, setProveedorAEliminar] = useState<{
@@ -44,36 +45,25 @@ export const useSupplierActions = (options?: {
     }
   };
 
-  // Función para editar proveedor (desde lista)
-  const handleEditarProveedorFromList = async (data: any): Promise<void> => {
+  // Función unificada para editar proveedor
+  const handleEditarProveedor = async (data: any): Promise<void> => {
     if (!proveedorAEditar) {
       throw new Error("No hay proveedor seleccionado para editar");
+    }
+    const delta = buildDelta<Proveedor>(proveedorAEditar, data);
+    if (Object.keys(delta).length === 0) {
+      console.log("No changes detected, skipping update");
+      return; // nada cambió
     }
 
     try {
       await editarMutation.mutateAsync({
         id: proveedorAEditar.MPId,
-        data,
+        data: delta,
       });
+
+      // Cerrar modales apropiados
       setProveedorAEditar(null);
-      setIsDialogOpen(false);
-    } catch (error) {
-      console.error("Error al editar proveedor:", error);
-      throw error;
-    }
-  };
-
-  // Función para editar proveedor (desde detalles)
-  const handleEditarProveedorFromDetails = async (data: any): Promise<void> => {
-    if (!options?.supplierId) {
-      throw new Error("No supplier ID provided for editing");
-    }
-
-    try {
-      await editarMutation.mutateAsync({
-        id: options.supplierId,
-        data,
-      });
       setIsEditModalOpen(false);
     } catch (error) {
       console.error("Error al editar proveedor:", error);
@@ -106,27 +96,23 @@ export const useSupplierActions = (options?: {
   // Funciones para modales de creación
   const openCreateModal = () => {
     setProveedorAEditar(null);
-    setIsDialogOpen(true);
+    setIsCreateModalOpen(true);
   };
 
-  const closeModal = () => {
-    setIsDialogOpen(false);
+  const closeCreateModal = () => {
+    setIsCreateModalOpen(false);
     setProveedorAEditar(null);
   };
 
-  // Funciones para modales de edición (desde lista)
-  const openEditModalFromList = (proveedor: Proveedor) => {
+  // Función unificada para abrir modal de edición
+  const openEditModal = (proveedor: Proveedor) => {
     setProveedorAEditar(proveedor);
-    setIsDialogOpen(true);
-  };
-
-  // Funciones para modales de edición (desde detalles)
-  const openEditModalFromDetails = () => {
     setIsEditModalOpen(true);
   };
 
   const closeEditModal = () => {
     setIsEditModalOpen(false);
+    setProveedorAEditar(null);
   };
 
   // Funciones para modales de eliminación
@@ -144,7 +130,7 @@ export const useSupplierActions = (options?: {
 
   return {
     // Estados
-    isDialogOpen,
+    isCreateModalOpen,
     isEditModalOpen,
     isDeleteModalOpen,
     proveedorAEliminar,
@@ -152,13 +138,11 @@ export const useSupplierActions = (options?: {
 
     // Acciones
     handleCrearProveedor,
-    handleEditarProveedorFromList,
-    handleEditarProveedorFromDetails,
+    handleEditarProveedor,
     handleEliminarProveedor,
     openCreateModal,
-    closeModal,
-    openEditModalFromList,
-    openEditModalFromDetails,
+    closeCreateModal,
+    openEditModal,
     closeEditModal,
     openDeleteModal,
     closeDeleteModal,

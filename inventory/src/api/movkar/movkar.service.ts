@@ -1,302 +1,784 @@
-// import { CrearMovimientoDto, listMovimientosSchema } from "./movkar.validator";
-// import { prisma } from "../../server";
+import { Prisma } from "@prisma/client";
+import { prisma } from "../../server";
+import {
+  BuscarMovimientosOptions,
+  MovimientoKardexDto,
+  ValidarExistenciasDto,
+} from "./movkar.validator";
 
-// export const createMovimiento = async (
-//   data: CrearMovimientoDto,
-//   organizacionId: string,
-//   usuario: string
-// ) => {
-//   return prisma.$transaction(async (tx) => {
-//     // 1. Validar tipo de movimiento
-//     const tipoMovimiento = await tx.tmovkar.findUnique({
-//       where: { id: data.tipoMovimientoId },
-//     });
-//     if (!tipoMovimiento) throw new Error("Tipo de movimiento no válido.");
+// ===============================================
+// SERVICIOS DE CONSULTA
+// ===============================================
 
-//     const esEntrada = tipoMovimiento.TAfecta;
+export const listarMovimientos = async (
+  options: BuscarMovimientosOptions & { organizacionId: string }
+) => {
+  const {
+    page,
+    limit,
+    search,
+    organizacionId,
+    tipoMovimiento,
+    fechaInicio,
+    fechaFin,
+    kardexLoteId,
+    proveedorId,
+    clienteId,
+    nroDocumento,
+  } = options;
 
-//     // 1.1 Validaciones de negocio según tipo
-//     if (tipoMovimiento.TProv && !data.proveedorId) {
-//       throw new Error(
-//         "Este tipo de movimiento requiere proveedor (TProv=true)."
-//       );
-//     }
-//     if (tipoMovimiento.TFactura && !data.clienteId) {
-//       throw new Error(
-//         "Este tipo de movimiento requiere cliente (TFactura=true)."
-//       );
-//     }
-//     // Lote obligatorio: buscamos/creamos el lote por (org, producto, ciudad)
-//     if (!data.ciudadId) {
-//       throw new Error("El campo ciudadId (origen del lote) es obligatorio.");
-//     }
+  const skip = (page - 1) * limit;
 
-//     // 2. BUSCAR O CREAR EL KARDEX (Total por almacén)
-//     let kardex = await tx.kardex.findFirst({
-//       where: {
-//         productoId: data.productoId,
-//         almacenId: data.almacenId,
-//         organizacionId,
-//       },
-//     });
+  const where: Prisma.MovkarWhereInput = {
+    MVOrganizacionId: organizacionId,
+  };
 
-//     // Si el Kardex no existe...
-//     if (!kardex) {
-//       if (esEntrada) {
-//         // ...y es una entrada, lo creamos. Esto sucede en el primer movimiento de un producto en un almacén.
-//         kardex = await tx.kardex.create({
-//           data: {
-//             productoId: data.productoId,
-//             almacenId: data.almacenId,
-//             organizacionId,
-//             // Inicializamos los valores numéricos
-//             KExistenciaInicial: 0,
-//             KEntradas: 0,
-//             KValorEntradas: 0,
-//             KSalidas: 0,
-//             KValorSalidas: 0,
-//             KExistenciaFin: 0,
-//             KExistenciaMin: 0,
-//             KExistenciaMax: 0,
-//             KTiempoReposicion: 0,
-//             KCostoUltimo: 0,
-//             KCostoPromedio: 0,
-//             KUltimoConteo: 0,
-//             KNroTarjeta: "",
-//             KUltimoDetalle: "",
-//             usuario,
-//             // TODO: QUITAR ESTE CAMPO:
-//             orgSecuencia: 0,
-//           },
-//         });
-//       } else {
-//         // ...y es una salida, es un error porque no se puede dar salida a algo que nunca ha entrado.
-//         throw new Error(
-//           "No existe registro de Kardex para este producto en el almacén especificado."
-//         );
-//       }
-//     }
+  // Filtros opcionales
+  if (tipoMovimiento) {
+    where.MVTipoMovimientoId = Number(tipoMovimiento);
+  }
 
-//     // 2.1 BUSCAR/CREAR LOTE y KARDEX POR LOTE
-//     const lote = await tx.lote.upsert({
-//       where: {
-//         organizacionId_productoId_ciudadId: {
-//           organizacionId,
-//           productoId: data.productoId,
-//           ciudadId: data.ciudadId,
-//         },
-//       },
-//       create: {
-//         organizacionId,
-//         productoId: data.productoId,
-//         ciudadId: data.ciudadId,
-//       },
-//       update: {},
-//     });
+  if (fechaInicio && fechaFin) {
+    where.MVFecha = {
+      gte: fechaInicio,
+      lte: fechaFin,
+    };
+  }
 
-//     let kardexLote = await tx.kardexLote.findFirst({
-//       where: {
-//         productoId: data.productoId,
-//         almacenId: data.almacenId,
-//         loteId: lote.id,
-//         organizacionId,
-//       },
-//     });
+  if (proveedorId) {
+    where.MVProveedorId = proveedorId;
+  }
 
-//     if (!kardexLote) {
-//       if (esEntrada) {
-//         kardexLote = await tx.kardexLote.create({
-//           data: {
-//             productoId: data.productoId,
-//             almacenId: data.almacenId,
-//             loteId: lote.id,
-//             organizacionId,
-//             KExistenciaInicial: 0,
-//             KEntradas: 0,
-//             KValorEntradas: 0,
-//             KSalidas: 0,
-//             KValorSalidas: 0,
-//             KExistenciaFin: 0,
-//             KCostoUltimo: 0,
-//             KCostoPromedio: 0,
-//             KUltimoConteo: 0,
-//             usuario,
-//             orgSecuencia: 0,
-//           },
-//         });
-//       } else {
-//         throw new Error(
-//           "No existe registro de Kardex por lote (ciudad) para este producto en el almacén especificado."
-//         );
-//       }
-//     }
+  if (clienteId) {
+    where.MVClienteId = clienteId;
+  }
 
-//     // 3. Lógica de validación de existencias y actualización del Kardex (como antes)
-//     // Se utiliza el 'kardex' que encontramos o acabamos de crear.
-//     const KExistenciaFin = Number(kardex.KExistenciaFin);
-//     const KCostoPromedio = Number(kardex.KCostoPromedio);
+  if (nroDocumento) {
+    where.MVNroDocumento = nroDocumento;
+  }
 
-//     const KLExistenciaFin = Number(kardexLote.KExistenciaFin);
-//     const KLCostoPromedio = Number(kardexLote.KCostoPromedio);
+  if (search && search.trim()) {
+    where.OR = [
+      {
+        invcaruni: {
+          CKDescripcion: { contains: search, mode: "insensitive" },
+        },
+      },
+      {
+        mproved: {
+          MPDescripcion: { contains: search, mode: "insensitive" },
+        },
+      },
+      {
+        cltemae: {
+          CNombreCliente: { contains: search, mode: "insensitive" },
+        },
+      },
+    ];
+  }
 
-//     if (
-//       !esEntrada &&
-//       (KExistenciaFin < data.cantidad || KLExistenciaFin < data.cantidad)
-//     ) {
-//       throw new Error(
-//         `No hay existencias suficientes. Stock actual almacén: ${KExistenciaFin}, por lote: ${KLExistenciaFin}`
-//       );
-//     }
+  const [items, total] = await prisma.$transaction([
+    prisma.movkar.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { MVFecha: "desc" },
+      include: {
+        tmovkar: {
+          select: {
+            TDescripcion: true,
+            TAbreviatura: true,
+            TTipo: true,
+            TClase: true,
+            TAfecta: true,
+          },
+        },
+        invcaruni: {
+          select: {
+            CKDescripcion: true,
+            CKReferencia: true,
+            CKCodigo: true,
+          },
+        },
+        almacen: {
+          select: {
+            ALNombre: true,
+          },
+        },
+        mproved: {
+          select: {
+            MPDescripcion: true,
+            MPNro: true,
+          },
+        },
+        cltemae: {
+          select: {
+            CNombreCliente: true,
+            CNitCedula: true,
+          },
+        },
+      },
+    }),
+    prisma.movkar.count({ where }),
+  ]);
 
-//     const qty = Number(data.cantidad);
-//     const unit = Number(data.costoPrecio ?? 0);
+  return { movimientos: items, total };
+};
 
-//     // 4. Actualización de saldos por almacén (KARDEX)
-//     if (esEntrada) {
-//       // COBOL: costo último se actualiza con el costo de la transacción
-//       const nuevoCostoUltimo = unit;
+export const obtenerMovimientoPorId = async (
+  id: number,
+  organizacionId: string
+) => {
+  return prisma.movkar.findFirst({
+    where: {
+      MVId: id,
+      MVOrganizacionId: organizacionId,
+    },
+    include: {
+      tmovkar: true,
+      invcaruni: true,
+      almacen: true,
+      organizacion: true,
+      mproved: true,
+      cltemae: true,
+      ciudad: true,
+    },
+  });
+};
 
-//       await tx.kardex.update({
-//         where: { id: kardex.id },
-//         data: {
-//           KEntradas: { increment: qty },
-//           KValorEntradas: { increment: qty * unit },
-//           KExistenciaFin: { increment: qty },
-//           KCostoUltimo: nuevoCostoUltimo,
-//           KCostoPromedio: nuevoCostoUltimo,
-//           KMes: new Date(data.fecha).getMonth() + 1,
-//           KAno: new Date(data.fecha).getFullYear(),
-//           usuario,
-//         },
-//       });
+export const obtenerMovimientoPorSecuencial = async (
+  secuencial: number,
+  organizacionId: string
+) => {
+  const movimiento = await prisma.movkar.findFirst({
+    where: {
+      MVOrgSecuencia: secuencial,
+      MVOrganizacionId: organizacionId,
+    },
+    include: {
+      tmovkar: {
+        select: {
+          TId: true,
+          TDescripcion: true,
+          TTipo: true,
+          TAfecta: true,
+          TProv: true,
+          TPedido: true,
+          TFactura: true,
+        },
+      },
+      invcaruni: {
+        select: {
+          CKId: true,
+          CKDescripcion: true,
+          CKReferencia: true,
+          CKPrecioPublico: true,
+        },
+      },
+      almacen: {
+        select: {
+          ALId: true,
+          ALNombre: true,
+          ALTelefono: true,
+        },
+      },
+      organizacion: {
+        select: {
+          id: true,
+          nombre: true,
+        },
+      },
+      mproved: {
+        select: {
+          MPId: true,
+          MPDescripcion: true,
+          MPNro: true,
+        },
+      },
+      cltemae: {
+        select: {
+          CId: true,
+          CNombreCliente: true,
+          CNitCedula: true,
+        },
+      },
+      kardexDet: {
+        select: {
+          KDId: true,
+          KDFecha: true,
+          KDExistenciaFin: true,
+        },
+      },
+    },
+  });
 
-//       const nuevoCostoUltimoLote = unit;
+  return movimiento;
+};
 
-//       await tx.kardexLote.update({
-//         where: { id: kardexLote.id },
-//         data: {
-//           KEntradas: { increment: qty },
-//           KValorEntradas: { increment: qty * unit },
-//           KExistenciaFin: { increment: qty },
-//           KCostoUltimo: nuevoCostoUltimoLote,
-//           KCostoPromedio: nuevoCostoUltimoLote,
-//           KMes: new Date(data.fecha).getMonth() + 1,
-//           KAno: new Date(data.fecha).getFullYear(),
-//           usuario,
-//         },
-//       });
-//     } else {
-//       await tx.kardex.update({
-//         where: { id: kardex.id },
-//         data: {
-//           KSalidas: { increment: qty },
-//           // COBOL: valora con costo promedio/último actual
-//           KValorSalidas: { increment: qty * KCostoPromedio },
-//           KExistenciaFin: { decrement: qty },
-//           KMes: new Date(data.fecha).getMonth() + 1,
-//           KAno: new Date(data.fecha).getFullYear(),
-//           usuario,
-//         },
-//       });
+// ===============================================
+// VALIDACIONES DE NEGOCIO (Basadas en COBOL)
+// ===============================================
 
-//       await tx.kardexLote.update({
-//         where: { id: kardexLote.id },
-//         data: {
-//           KSalidas: { increment: qty },
-//           KValorSalidas: { increment: qty * KLCostoPromedio },
-//           KExistenciaFin: { decrement: qty },
-//           KMes: new Date(data.fecha).getMonth() + 1,
-//           KAno: new Date(data.fecha).getFullYear(),
-//           usuario,
-//         },
-//       });
-//     }
+export const validarTipoMovimiento = async (
+  tipoMovimientoId: number,
+  organizacionId: string
+) => {
+  const tipoMovimiento = await prisma.tmovkar.findFirst({
+    where: {
+      TId: tipoMovimientoId,
+      TOrganizacionId: organizacionId,
+    },
+  });
 
-//     // 5. Conseguir siguiente orgSecuencia para MOVKAR
-//     const maxSeq = await tx.movkar.aggregate({
-//       where: { organizacionId },
-//       _max: { orgSecuencia: true },
-//     });
-//     const nextSeq = Number(maxSeq._max.orgSecuencia || 0) + 1;
+  if (!tipoMovimiento) {
+    throw new Error("Transacción no registrada");
+  }
 
-//     // 6. Crear el registro de movimiento en MOVKAR
-//     const nuevoMovimiento = await tx.movkar.create({
-//       data: {
-//         kardexId: kardex.id,
-//         tipoMovimientoId: data.tipoMovimientoId,
-//         organizacionId,
-//         loteId: lote.id,
-//         proveedorId: data.proveedorId ?? null,
-//         clienteId: data.clienteId ?? null,
-//         almacenId: data.almacenId,
-//         MVTipoIO: esEntrada ? 1 : 2,
-//         MVClase: 0,
-//         MVFecha: new Date(data.fecha),
-//         MVPedido: 0,
-//         MVNroDocumento: data.nroDocumento,
-//         orgSecuencia: nextSeq,
-//         MVCodigoProveedor: 0,
-//         MVCantidad: qty,
-//         MVCostoPrecio: unit,
-//         MVDescuento: 0,
-//         MVImpuesto: 0,
-//         usuario,
-//       },
-//     });
+  return tipoMovimiento;
+};
 
-//     return nuevoMovimiento;
-//   });
-// };
+export const validarExistencias = async (
+  data: ValidarExistenciasDto & {
+    organizacionId: string;
+    invcaruniId: number;
+    almacenId: number;
+  }
+) => {
+  const { tipoMovimiento, organizacionId, invcaruniId, almacenId } = data;
 
-// export const listMovimientos = async (params: {
-//   page?: number;
-//   limit?: number;
-//   productoId?: number;
-//   tipoMovimientoId?: number;
-//   nroDocumento?: number;
-//   organizacionId: string;
-// }) => {
-//   const parsed = listMovimientosSchema.parse({
-//     page: params.page,
-//     limit: params.limit,
-//     productoId: params.productoId,
-//     tipoMovimientoId: params.tipoMovimientoId,
-//     nroDocumento: params.nroDocumento,
-//   });
+  // Solo validar para salidas (tipo 2)
+  if (tipoMovimiento !== 2) {
+    return { valido: true, existenciaActual: 0 };
+  }
 
-//   const skip = (parsed.page - 1) * parsed.limit;
+  // Buscar en KardexDet para obtener existencias (optimizado con campos desnormalizados)
+  const kardexDet = await prisma.kardexDet.findFirst({
+    where: {
+      KDOrganizacionId: organizacionId,
+      KDInvcaruniId: invcaruniId,
+      KDAlmacenId: almacenId,
+    },
+    orderBy: {
+      creadoOModificado: "desc",
+    },
+  });
 
-//   // Filtro por producto se hace via relación KARDEX -> productoId
-//   const where: any = { organizacionId: params.organizacionId };
-//   if (parsed.tipoMovimientoId) where.tipoMovimientoId = parsed.tipoMovimientoId;
-//   if (parsed.nroDocumento) where.MVNroDocumento = parsed.nroDocumento as any;
+  if (!kardexDet) {
+    throw new Error("No se encontró registro en kardex - verifique");
+  }
 
-//   const [items, total] = await prisma.$transaction([
-//       prisma.movkar.findMany({
-//       where,
-//       include: {
-//         TMovkar: true,
-//         kardex: true,
-//         proveedor: true,
-//         cliente: true,
-//         Almacen: true,
-//       },
-//       orderBy: { MVFecha: "desc" },
-//       skip,
-//       take: parsed.limit,
-//     }),
-//     prisma.movkar.count({ where }),
-//   ]);
+  const existenciaActual = Number(kardexDet.KDExistenciaFin);
 
-//   // Si filtran por producto, filtramos en memoria por el producto del kardex
-//   const filtered = parsed.productoId
-//     ? items.filter((m) => m.kardex.productoId === parsed.productoId)
-//     : items;
+  // Validaciones como en COBOL líneas 545-565
+  if (existenciaActual <= 0) {
+    throw new Error("No puede hacer salidas con existencias en cero");
+  }
 
-//   return {
-//     movimientos: filtered,
-//     total: parsed.productoId ? filtered.length : total,
-//     page: parsed.page,
-//     limit: parsed.limit,
-//   };
-// };
+  if (data.cantidad > existenciaActual) {
+    throw new Error("No hay existencias suficientes");
+  }
+
+  return { valido: true, existenciaActual };
+};
+
+export const validarMesCerrado = async (
+  fecha: Date,
+  organizacionId: string
+) => {
+  // Validación del mes cerrado similar a líneas 314-318 del COBOL
+  const mes = fecha.getMonth() + 1;
+  const ano = fecha.getFullYear() % 100;
+
+  // Por ahora retorna true, implementar lógica de CONTMS cuando esté disponible
+  return true;
+};
+
+export const validarProveedorCliente = async (
+  tipoMovimiento: any,
+  proveedorId: number | null,
+  clienteId: number | null,
+  organizacionId: string
+) => {
+  // Validación según TRequiere y TTipo (líneas 615-629 del COBOL)
+  if (tipoMovimiento.TTipo === 1) {
+    // Es entrada, requiere proveedor
+    if (!proveedorId) {
+      throw new Error("Requiere proveedor para este tipo de movimiento");
+    }
+
+    const proveedor = await prisma.mproved.findFirst({
+      where: {
+        MPId: proveedorId,
+        MPOrganizacionId: organizacionId,
+      },
+    });
+
+    if (!proveedor) {
+      throw new Error("Proveedor no registrado");
+    }
+  } else {
+    // Es salida, requiere cliente
+    if (!clienteId) {
+      throw new Error("Requiere cliente para este tipo de movimiento");
+    }
+
+    const cliente = await prisma.cltemae.findFirst({
+      where: {
+        CId: clienteId,
+        COrganizacionId: organizacionId,
+      },
+    });
+
+    if (!cliente) {
+      throw new Error("Cliente no registrado");
+    }
+  }
+};
+
+// ===============================================
+// OPERACIONES PRINCIPALES
+// ===============================================
+
+export const crearMovimiento = async (
+  data: MovimientoKardexDto & {
+    invcaruniId: number;
+    almacenId: number;
+    organizacionId: string;
+    ciudadId: number; // Necesario para el lote
+  },
+  usuario: string
+) => {
+  return prisma.$transaction(async (tx) => {
+    const { organizacionId, invcaruniId, almacenId, ciudadId } = data;
+
+    // 1. Validar tipo de movimiento (líneas 348-356 del COBOL)
+    const tipoMovimiento = await validarTipoMovimiento(
+      data.MVTipoMovimientoId,
+      organizacionId
+    );
+
+    // 2. Validar mes cerrado (líneas 314-318 del COBOL)
+    await validarMesCerrado(data.MVFecha, organizacionId);
+
+    // 3. Obtener o crear jerarquía completa de kardex
+    // 3.1 Kardex padre (producto-almacén)
+    const kardex = await obtenerOCrearKardex(
+      tx,
+      organizacionId,
+      invcaruniId,
+      almacenId,
+      usuario
+    );
+
+    // 3.2 Kardex lote (producto-almacén-lote-ciudad)
+    const kardexLote = await obtenerOCrearKardexLote(
+      tx,
+      kardex.KId,
+      data.MVLote,
+      ciudadId,
+      usuario
+    );
+
+    // 4. Validar existencias para salidas (usando kardex lote)
+    if (tipoMovimiento.TTipo === 2 && tipoMovimiento.TAfecta) {
+      const existenciaLote = Number(kardexLote.KLExistenciaFin);
+
+      if (existenciaLote <= 0) {
+        throw new Error(
+          "No puede hacer salidas con existencias en cero en este lote"
+        );
+      }
+
+      if (data.MVCantidad > existenciaLote) {
+        throw new Error("No hay existencias suficientes en este lote");
+      }
+    }
+
+    // 5. Validar proveedor/cliente según tipo
+    await validarProveedorCliente(
+      tipoMovimiento,
+      data.MVProveedorId || null,
+      data.MVClienteId || null,
+      organizacionId
+    );
+
+    // 6. Obtener o crear KardexDet (por fecha)
+    let kardexDet = await obtenerOCrearKardexDet(
+      tx,
+      kardexLote.KLId,
+      organizacionId,
+      invcaruniId,
+      almacenId,
+      ciudadId,
+      data.MVLote,
+      data.MVFecha,
+      usuario
+    );
+
+    // 7. Generar secuencias para el movimiento (separadas)
+    const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
+      tx,
+      organizacionId
+    );
+    const siguienteSecuencial = await obtenerSiguienteSecuencial(
+      tx,
+      organizacionId
+    );
+
+    // 8. Crear el movimiento
+    const nuevoMovimiento = await tx.movkar.create({
+      data: {
+        MVKardexDetId: kardexDet.KDId,
+        MVTipoMovimientoId: data.MVTipoMovimientoId,
+        MVLote: data.MVLote,
+        MVProveedorId: data.MVProveedorId,
+        MVClienteId: data.MVClienteId,
+        MVAlmacenId: almacenId,
+        MVInvcaruniId: invcaruniId,
+        MVOrganizacionId: organizacionId,
+        MVFecha: data.MVFecha,
+        MVPedido: data.MVPedido,
+        MVNroDocumento: data.MVNroDocumento,
+        MVCantidad: data.MVCantidad,
+        MVCostoPrecio: data.MVCostoPrecio,
+        MVDescuento: data.MVDescuento || 0,
+        MVImpuesto: data.MVImpuesto || 0,
+        MVOrgSecuencia: siguienteOrgSecuencia,
+        MVCiudadId: ciudadId,
+        MVSecuencial: siguienteSecuencial,
+        usuario,
+      },
+    });
+
+    // 9. Actualizar toda la jerarquía de kardex (solo si afecta inventario)
+    if (tipoMovimiento.TAfecta) {
+      // 9.1 Actualizar KardexDet (por fecha)
+      await actualizarKardexDet(
+        tx,
+        kardexDet.KDId,
+        tipoMovimiento.TTipo,
+        data.MVCantidad,
+        data.MVCostoPrecio
+      );
+
+      // 9.2 Actualizar KardexLote (por lote) - NUEVO
+      await actualizarKardexLote(
+        tx,
+        kardexLote.KLId,
+        tipoMovimiento.TTipo,
+        data.MVCantidad,
+        data.MVCostoPrecio
+      );
+
+      // 9.3 Actualizar Kardex padre (totales) - NUEVO
+      await actualizarKardexPadre(tx, kardex.KId);
+    }
+
+    return nuevoMovimiento;
+  });
+};
+
+// ===============================================
+// FUNCIONES AUXILIARES
+// ===============================================
+
+async function obtenerOCrearKardex(
+  tx: any,
+  organizacionId: string,
+  invcaruniId: number,
+  almacenId: number,
+  usuario: string
+) {
+  // Buscar kardex padre existente
+  let kardex = await tx.kardex.findFirst({
+    where: {
+      KOrganizacionId: organizacionId,
+      KInvcaruniId: invcaruniId,
+      KAlmacenId: almacenId,
+    },
+  });
+
+  if (!kardex) {
+    // Crear kardex padre si no existe (líneas 887-894 del COBOL)
+    const siguienteSecuencia = await obtenerSiguienteSecuenciaKardex(
+      tx,
+      organizacionId
+    );
+
+    kardex = await tx.kardex.create({
+      data: {
+        KOrganizacionId: organizacionId,
+        KInvcaruniId: invcaruniId,
+        KAlmacenId: almacenId,
+        KNroTarjeta: "000001", // Valor por defecto
+        KUltimoDetalle: "INICIAL",
+        KOrgSecuencia: siguienteSecuencia,
+        usuario,
+      },
+    });
+  }
+
+  return kardex;
+}
+
+async function obtenerOCrearKardexLote(
+  tx: any,
+  kardexId: number,
+  lote: number,
+  ciudadId: number,
+  usuario: string
+) {
+  // Buscar kardex lote existente
+  let kardexLote = await tx.kardexLote.findFirst({
+    where: {
+      KLKardexId: kardexId,
+      KLLote: lote,
+      KLCiudadId: ciudadId,
+    },
+  });
+
+  if (!kardexLote) {
+    // Crear kardex lote si no existe (líneas 923-934 del COBOL)
+    kardexLote = await tx.kardexLote.create({
+      data: {
+        KLKardexId: kardexId,
+        KLCiudadId: ciudadId,
+        KLLote: lote,
+        usuario,
+      },
+    });
+  }
+
+  return kardexLote;
+}
+
+async function obtenerSiguienteSecuenciaKardex(
+  tx: any,
+  organizacionId: string
+): Promise<number> {
+  const ultimoKardex = await tx.kardex.findFirst({
+    where: { KOrganizacionId: organizacionId },
+    orderBy: { KOrgSecuencia: "desc" },
+  });
+
+  return (ultimoKardex?.KOrgSecuencia || 0) + 1;
+}
+
+async function obtenerSiguienteOrgSecuencia(
+  tx: any,
+  organizacionId: string
+): Promise<number> {
+  const ultimoMovimiento = await tx.movkar.findFirst({
+    where: { MVOrganizacionId: organizacionId },
+    orderBy: { MVOrgSecuencia: "desc" },
+  });
+
+  return (ultimoMovimiento?.MVOrgSecuencia || 0) + 1;
+}
+
+async function obtenerSiguienteSecuencial(
+  tx: any,
+  organizacionId: string
+): Promise<number> {
+  const ultimoMovimiento = await tx.movkar.findFirst({
+    where: { MVOrganizacionId: organizacionId },
+    orderBy: { MVSecuencial: "desc" },
+  });
+
+  return (ultimoMovimiento?.MVSecuencial || 0) + 1;
+}
+
+async function obtenerOCrearKardexDet(
+  tx: any,
+  kardexLoteId: number,
+  organizacionId: string,
+  invcaruniId: number,
+  almacenId: number,
+  ciudadId: number,
+  lote: number,
+  fecha: Date,
+  usuario: string
+) {
+  // Buscar kardex detallado existente para la fecha (optimizado con nuevo constraint)
+  // TODO: use unique constraint instead of findFirst
+  let kardexDet = await tx.kardexDet.findFirst({
+    where: {
+      KDKardexLoteId: kardexLoteId,
+      KDFecha: fecha,
+    },
+  });
+
+  if (!kardexDet) {
+    // Crear nuevo registro siguiendo lógica del COBOL con campos desnormalizados
+    kardexDet = await tx.kardexDet.create({
+      data: {
+        KDKardexLoteId: kardexLoteId,
+        KDOrganizacionId: organizacionId,
+        KDInvcaruniId: invcaruniId,
+        KDAlmacenId: almacenId,
+        KDCiudadId: ciudadId,
+        KDLote: lote,
+        KDFecha: fecha,
+        KDExistenciaInicial: 0,
+        KDCostoPromedio: 0,
+        usuario,
+      },
+    });
+  }
+
+  return kardexDet;
+}
+
+async function actualizarKardexLote(
+  tx: any,
+  kardexLoteId: number,
+  tipoMovimiento: number,
+  cantidad: number,
+  costo: number
+) {
+  const kardexLote = await tx.kardexLote.findUnique({
+    where: { KLId: kardexLoteId },
+  });
+
+  if (!kardexLote) {
+    throw new Error("Kardex lote no encontrado");
+  }
+
+  const existenciaActual = Number(kardexLote.KLExistenciaFin);
+  const entradasActuales = Number(kardexLote.KLEntradas);
+  const salidasActuales = Number(kardexLote.KLSalidas);
+  const valorEntradasActual = Number(kardexLote.KLValorEntradas);
+  const valorSalidasActual = Number(kardexLote.KLValorSalidas);
+  const costoPromedioActual = Number(kardexLote.KLCostoPromedio);
+
+  if (tipoMovimiento === 1) {
+    // Entrada (líneas 937-948 del COBOL - ACTU-KARL)
+    const nuevaExistencia = existenciaActual + cantidad;
+    const nuevoValorEntradas = valorEntradasActual + cantidad * costo;
+
+    // Calcular costo promedio ponderado
+    const costoPromedio =
+      nuevaExistencia > 0
+        ? (existenciaActual * costoPromedioActual + cantidad * costo) /
+          nuevaExistencia
+        : costo;
+
+    await tx.kardexLote.update({
+      where: { KLId: kardexLoteId },
+      data: {
+        KLExistenciaFin: nuevaExistencia,
+        KLEntradas: entradasActuales + cantidad,
+        KLValorEntradas: nuevoValorEntradas,
+        KLCostoUltimo: costo,
+        KLCostoPromedio: costoPromedio,
+      },
+    });
+  } else {
+    // Salida (líneas 949-960 del COBOL)
+    const nuevaExistencia = existenciaActual - cantidad;
+    const nuevoValorSalidas =
+      valorSalidasActual + cantidad * costoPromedioActual;
+
+    await tx.kardexLote.update({
+      where: { KLId: kardexLoteId },
+      data: {
+        KLExistenciaFin: nuevaExistencia,
+        KLSalidas: salidasActuales + cantidad,
+        KLValorSalidas: nuevoValorSalidas,
+      },
+    });
+  }
+}
+
+async function actualizarKardexPadre(tx: any, kardexId: number) {
+  // Sumar todos los lotes para actualizar el kardex padre
+  const totales = await tx.kardexLote.aggregate({
+    where: { KLKardexId: kardexId },
+    _sum: {
+      KLExistenciaFin: true,
+      KLEntradas: true,
+      KLSalidas: true,
+      KLValorEntradas: true,
+      KLValorSalidas: true,
+    },
+    _avg: {
+      KLCostoPromedio: true,
+    },
+  });
+
+  await tx.kardex.update({
+    where: { KId: kardexId },
+    data: {
+      KExistenciaFin: totales._sum.KLExistenciaFin || 0,
+      KEntradas: totales._sum.KLEntradas || 0,
+      KSalidas: totales._sum.KLSalidas || 0,
+      KValorEntradas: totales._sum.KLValorEntradas || 0,
+      KValorSalidas: totales._sum.KLValorSalidas || 0,
+      KCostoPromedio: totales._avg.KLCostoPromedio || 0,
+    },
+  });
+}
+
+async function actualizarKardexDet(
+  tx: any,
+  kardexDetId: number,
+  tipoMovimiento: number,
+  cantidad: number,
+  costo: number
+) {
+  const kardexDet = await tx.kardexDet.findUnique({
+    where: { KDId: kardexDetId },
+  });
+
+  if (!kardexDet) {
+    throw new Error("Kardex detallado no encontrado");
+  }
+
+  const existenciaActual = Number(kardexDet.KDExistenciaFin);
+  const entradasActuales = Number(kardexDet.KDEntradas);
+  const salidasActuales = Number(kardexDet.KDSalidas);
+  const valorEntradasActual = Number(kardexDet.KDValorEntradas);
+  const valorSalidasActual = Number(kardexDet.KDValorSalidas);
+
+  if (tipoMovimiento === 1) {
+    // Entrada (líneas 897-908 del COBOL)
+    const nuevaExistencia = existenciaActual + cantidad;
+    const nuevasEntradas = entradasActuales + cantidad;
+    const nuevoValorEntradas = valorEntradasActual + cantidad * costo;
+
+    // Calcular costo promedio
+    const costoPromedio =
+      nuevaExistencia > 0
+        ? (Number(kardexDet.KDExistenciaInicial) *
+            Number(kardexDet.KDCostoPromedio) +
+            cantidad * costo) /
+          nuevaExistencia
+        : costo;
+
+    await tx.kardexDet.update({
+      where: { KDId: kardexDetId },
+      data: {
+        KDExistenciaFin: nuevaExistencia,
+        KDEntradas: nuevasEntradas,
+        KDValorEntradas: nuevoValorEntradas,
+        KDCostoUltimo: costo,
+        KDCostoPromedio: costoPromedio,
+      },
+    });
+  } else {
+    // Salida (líneas 910-920 del COBOL)
+    const nuevaExistencia = existenciaActual - cantidad;
+    const nuevasSalidas = salidasActuales + cantidad;
+    const nuevoValorSalidas =
+      valorSalidasActual + cantidad * Number(kardexDet.KDCostoPromedio);
+
+    await tx.kardexDet.update({
+      where: { KDId: kardexDetId },
+      data: {
+        KDExistenciaFin: nuevaExistencia,
+        KDSalidas: nuevasSalidas,
+        KDValorSalidas: nuevoValorSalidas,
+      },
+    });
+  }
+}

@@ -9,6 +9,7 @@ import unidadesRoutes from "../api/unidades/unidades.routes";
 import geographyRoutes from "../api/locations/locations.routes";
 import almacenesRoutes from "../api/almacenes/almacenes.routes";
 import tmovkarRoutes from "../api/tmovkar/tmovkar.routes";
+import movkarRoutes from "../api/movkar/movkar.routes";
 import kardexRoutes from "../api/kardex/kardex.routes";
 
 const router = Router();
@@ -21,6 +22,7 @@ router.use("/grupos", gruposRoutes);
 router.use("/unidades", unidadesRoutes);
 router.use("/almacenes", almacenesRoutes);
 router.use("/tmovkar", tmovkarRoutes);
+router.use("/movkar", movkarRoutes);
 router.use("/kardex", kardexRoutes);
 router.use("/geography", geographyRoutes);
 
@@ -71,7 +73,7 @@ router.get("/search/ciudades", async (req, res) => {
 router.get("/", (req, res) => {
   res.json({
     message: "API de Inventario SICOM",
-    modules: ["proveedores", "productos", "kardex", "movimientos"],
+    modules: ["proveedores", "productos", "kardex", "tmovkar", "movkar"],
     version: "1.0.0",
   });
 });

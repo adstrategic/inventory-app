@@ -11,7 +11,7 @@ import { SupplierTable } from "./supplier-table";
 import { SupplierFilters } from "./supplier-filter";
 import { SupplierActions } from "./supplier-actions";
 import { ErrorBoundary } from "../error-boundary";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 
 export function ProveedoresContent() {
   const searchParams = useSearchParams();
@@ -27,15 +27,17 @@ export function ProveedoresContent() {
 
   // Hook para acciones de proveedores
   const {
-    isDialogOpen,
+    isCreateModalOpen,
+    isEditModalOpen,
     proveedorAEliminar,
     proveedorAEditar,
     handleCrearProveedor,
-    handleEditarProveedorFromList,
+    handleEditarProveedor,
     handleEliminarProveedor,
-    openEditModalFromList,
+    openEditModal,
     openCreateModal,
-    closeModal,
+    closeCreateModal,
+    closeEditModal,
     isCreating,
     isUpdating,
     isDeleting,
@@ -77,8 +79,8 @@ export function ProveedoresContent() {
       proveedor.MPResponsable.toLowerCase().includes(
         searchTerm.toLowerCase()
       ) ||
-      proveedor.MPTelefono.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.MPCorreo.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      proveedor.MPTelefono1.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      proveedor.MPCorreo1.toLowerCase().includes(searchTerm.toLowerCase()) ||
       proveedor.MPDescripcion.toLowerCase().includes(searchTerm.toLowerCase());
 
     if (selectedTab === "todos") return matchesSearch;
@@ -138,7 +140,7 @@ export function ProveedoresContent() {
                 proveedores={filteredProveedores || []}
                 isLoading={isLoading}
                 onDelete={openDeleteModal}
-                onEdit={openEditModalFromList}
+                onEdit={openEditModal}
                 currentPage={currentPage}
                 totalPages={data?.pagination.totalPages || 1}
                 totalItems={data?.pagination.totalItems || 0}
@@ -149,17 +151,22 @@ export function ProveedoresContent() {
         </CardContent>
       </Card>
 
-      {/* Form Modal */}
+      {/* Create Modal */}
       <SupplierForm
-        isDialogOpen={isDialogOpen}
-        onClose={closeModal}
+        isDialogOpen={isCreateModalOpen}
+        onClose={closeCreateModal}
+        proveedorAEditar={null}
+        onSubmit={handleCrearProveedor}
+        isLoading={isCreating}
+      />
+
+      {/* Edit Modal */}
+      <SupplierForm
+        isDialogOpen={isEditModalOpen}
+        onClose={closeEditModal}
         proveedorAEditar={proveedorAEditar}
-        onSubmit={
-          proveedorAEditar
-            ? handleEditarProveedorFromList
-            : handleCrearProveedor
-        }
-        isLoading={isCreating || isUpdating}
+        onSubmit={handleEditarProveedor}
+        isLoading={isUpdating}
       />
 
       {/* Modal de Eliminación */}

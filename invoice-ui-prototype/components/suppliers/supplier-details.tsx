@@ -17,9 +17,8 @@ import {
   FileText,
   ArrowLeft,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { SupplierForm } from "./supplier-form";
-import { EntityDeleteModal } from "../entity-delete-modal";
+import { EntityDeleteModal } from "../shared/entity-delete-modal";
 
 interface SupplierDetailsProps {
   supplierSequence: string;
@@ -36,9 +35,9 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
   const {
     isEditModalOpen,
     isDeleteModalOpen,
-    handleEditarProveedorFromDetails,
+    handleEditarProveedor,
     handleEliminarProveedor,
-    openEditModalFromDetails,
+    openEditModal,
     closeEditModal,
     openDeleteModal,
     closeDeleteModal,
@@ -82,13 +81,23 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
               icon: <MapPin className="h-4 w-4 text-muted-foreground" />,
             },
             {
-              label: "Phone",
-              value: supplier.MPTelefono,
+              label: "Main Phone",
+              value: supplier.MPTelefono1,
               icon: <Phone className="h-4 w-4 text-muted-foreground" />,
             },
             {
-              label: "Email",
-              value: supplier.MPCorreo,
+              label: "Main Email",
+              value: supplier.MPCorreo1,
+              icon: <Mail className="h-4 w-4 text-muted-foreground" />,
+            },
+            {
+              label: "Phone 2",
+              value: supplier.MPTelefono2,
+              icon: <Phone className="h-4 w-4 text-muted-foreground" />,
+            },
+            {
+              label: "Email 2",
+              value: supplier.MPCorreo2,
               icon: <Mail className="h-4 w-4 text-muted-foreground" />,
             },
             {
@@ -149,7 +158,7 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
         sections={sections}
         isLoading={isLoading}
         error={error}
-        onEdit={openEditModalFromDetails}
+        onEdit={() => supplier && openEditModal(supplier)}
         onDelete={openDeleteModal}
         quickActions={quickActions}
         notFoundMessage="The supplier you are looking for does not exist or has been deleted."
@@ -161,7 +170,7 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
         <SupplierForm
           isDialogOpen={isEditModalOpen}
           onClose={closeEditModal}
-          onSubmit={handleEditarProveedorFromDetails}
+          onSubmit={handleEditarProveedor}
           proveedorAEditar={supplier}
           isLoading={isUpdating}
         />

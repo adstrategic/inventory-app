@@ -3,18 +3,6 @@ import { CrearProveedorData, Proveedor } from "@/lib/api/proveedores";
 import { useValidation } from "@/hooks/useValidation";
 import { isValidPhoneNumber } from "react-phone-number-input";
 
-// Tipo para los datos del formulario
-export interface SupplierFormData {
-  MPDescripcion: string;
-  MPResponsable: string;
-  MPDireccion: string;
-  MPCiudadId: number;
-  MPTelefono: string;
-  MPCorreo: string;
-  MPNro: string;
-  MPRetencion: string;
-}
-
 // Tipo para errores de validación
 export interface FieldErrors {
   [key: string]: string;
@@ -26,8 +14,10 @@ const baseFormData: CrearProveedorData = {
   MPResponsable: "",
   MPDireccion: "",
   MPCiudadId: 0,
-  MPTelefono: "",
-  MPCorreo: "",
+  MPTelefono1: "",
+  MPTelefono2: "", // Mantener como cadena vacía para inputs controlados
+  MPCorreo1: "",
+  MPCorreo2: "", // Mantener como cadena vacía para inputs controlados
   MPNro: "",
   MPRetencion: "NO",
 };
@@ -50,8 +40,10 @@ export const useSupplierForm = (
         MPResponsable: proveedorAEditar.MPResponsable || "",
         MPDireccion: proveedorAEditar.MPDireccion || "",
         MPCiudadId: proveedorAEditar.ciudad.id,
-        MPTelefono: proveedorAEditar.MPTelefono || "",
-        MPCorreo: proveedorAEditar.MPCorreo || "",
+        MPTelefono1: proveedorAEditar.MPTelefono1 || "",
+        MPTelefono2: proveedorAEditar.MPTelefono2 || "",
+        MPCorreo1: proveedorAEditar.MPCorreo1 || "",
+        MPCorreo2: proveedorAEditar.MPCorreo2 || "",
         MPNro: proveedorAEditar.MPNro || "",
         MPRetencion: proveedorAEditar.MPRetencion || "NO",
       });
@@ -62,7 +54,7 @@ export const useSupplierForm = (
   }, [proveedorAEditar, isModalOpen]);
 
   // Función para actualizar un campo específico
-  const handleFieldChange = (field: keyof SupplierFormData, value: any) => {
+  const handleFieldChange = (field: keyof CrearProveedorData, value: any) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
 
     // Limpiar error del campo cuando el usuario empieza a escribir
@@ -84,42 +76,51 @@ export const useSupplierForm = (
 
   // Función para validar un campo específico
   const validateField = (
-    field: keyof SupplierFormData,
+    field: keyof CrearProveedorData,
     value: any
   ): string | null => {
     switch (field) {
       case "MPDescripcion":
-        if (!value.trim()) return "La descripción es requerida";
-        if (value.length > 40)
-          return "La descripción no puede exceder 40 caracteres";
+        if (!value.trim()) return "Description is required";
+        if (value.length > 40) return "Description cannot exceed 40 characters";
         break;
       case "MPResponsable":
-        if (!value.trim()) return "El responsable es requerido";
-        if (value.length > 30)
-          return "El responsable no puede exceder 30 caracteres";
+        if (!value.trim()) return "Responsible is required";
+        if (value.length > 30) return "Responsible cannot exceed 30 characters";
         break;
       case "MPDireccion":
-        if (!value.trim()) return "La dirección es requerida";
-        if (value.length > 50)
-          return "La dirección no puede exceder 50 caracteres";
+        if (!value.trim()) return "Address is required";
+        if (value.length > 50) return "Address cannot exceed 50 characters";
         break;
       case "MPCiudadId":
-        if (!value || value === 0) return "Debe seleccionar una ciudad";
+        if (!value || value === 0) return "Must select a city";
         break;
-      case "MPTelefono":
-        if (!value.trim()) return "El teléfono es requerido";
-        if (!isValidPhoneNumber(value)) return "Formato de teléfono inválido";
+      case "MPTelefono1":
+        if (!value.trim()) return "Phone is required";
+        if (!isValidPhoneNumber(value)) return "Phone number is invalid";
         break;
-      case "MPCorreo":
-        if (!value.trim()) return "El correo es requerido";
+      case "MPTelefono2":
+        if (value && value.length > 0 && !isValidPhoneNumber(value))
+          return "Phone number is invalid";
+        break;
+      case "MPCorreo1":
+        if (!value.trim()) return "Email is required";
         if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
-          return "Formato de correo inválido";
+          return "Email is invalid";
+        break;
+      case "MPCorreo2":
+        if (
+          value &&
+          value.length > 0 &&
+          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
+        )
+          return "Email is invalid";
         break;
       case "MPNro":
-        if (!value.trim()) return "El número de proveedor es requerido";
-        if (!/^\d+$/.test(value)) return "Debe ser un número";
+        if (!value.trim()) return "Supplier number is required";
+        if (!/^\d+$/.test(value)) return "Must be a number";
         if (value.length < 6 || value.length > 13)
-          return "Debe tener entre 6 y 13 dígitos";
+          return "Must have between 6 and 13 digits";
         break;
     }
     return null;
