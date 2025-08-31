@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Almacen, CrearAlmacenData } from "@/lib/api/almacenes";
 import { useValidation } from "@/hooks/useValidation";
+import { isValidPhoneNumber } from "react-phone-number-input";
 
 // Tipo para errores de validación
 export interface FieldErrors {
@@ -86,8 +87,8 @@ export const useAlmacenForm = (
         if (value.length > 50) return "Address cannot exceed 50 characters";
         break;
       case "ALTelefono":
-        if (value && value.length > 1)
-          return "Phone number cannot exceed 15 characters";
+        if (!value.trim()) return "Phone is required";
+        if (!isValidPhoneNumber(value)) return "Phone number is invalid";
         break;
     }
     return null;

@@ -106,7 +106,7 @@ export const useAlmacenActions = (options?: {
 
       // Si estamos en la página de detalles, redirigir a la lista
       if (options?.ALId) {
-        router.push("/almacenes");
+        router.push("/warehouses");
       }
     } catch (error: any) {
       handleDeleteError(error);
