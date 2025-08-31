@@ -60,7 +60,7 @@ export const getKardexBySequence = async (
 ) => {
   return prisma.kardex.findUnique({
     where: {
-      KOrganizacionId_KOrgSecuencia: {
+      kardex_sequence: {
         KOrganizacionId: organizacionId,
         KOrgSecuencia: sequence,
       },
