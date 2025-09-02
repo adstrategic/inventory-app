@@ -140,14 +140,14 @@ export const SupplierForm = ({
 
           {/* Direction */}
           <div className="space-y-2">
-            <Label htmlFor="direccion">Direction *</Label>
+            <Label htmlFor="direccion">Address *</Label>
             <Input
               id="direccion"
               type="text"
               required
               value={formData.MPDireccion}
               onChange={(e) => handleFieldChange("MPDireccion", e.target.value)}
-              placeholder="Ej: Calle 72 # 15-45"
+              placeholder="Ex: 123 Main St"
               className={getFieldClassName("MPDireccion")}
             />
             {getFieldErrorMessage("MPDireccion") && (

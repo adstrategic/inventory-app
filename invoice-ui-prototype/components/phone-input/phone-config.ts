@@ -19,7 +19,7 @@ export const PHONE_COUNTRIES = [
 export type CountryCode = (typeof PHONE_COUNTRIES)[number]["code"];
 
 // País por defecto
-export const DEFAULT_COUNTRY: CountryCode = "CO";
+export const DEFAULT_COUNTRY: CountryCode = "US";
 
 // Función para obtener el nombre del país por código
 export const getCountryName = (code: CountryCode): string => {
