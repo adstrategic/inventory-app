@@ -148,6 +148,13 @@ export const updateProducto = async (
     throw new Error("You cannot change the group of a product.");
   }
 
+  if (
+    data.CKUnidadMedidaId &&
+    data.CKUnidadMedidaId !== productoActual.CKUnidadMedidaId
+  ) {
+    throw new Error("You cannot change the unit of measure of a product.");
+  }
+
   return prisma.invcaruni.update({
     where: { CKId: id },
     data,

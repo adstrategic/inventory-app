@@ -112,6 +112,7 @@ export const ProductForm = ({
                 handleFieldChange("CKUnidadMedidaId", CKUnidadMedidaId)
               }
               error={getFieldErrorMessage("CKUnidadMedidaId")}
+              disabled={!!productoAEditar}
             />
           </div>
 
