@@ -100,7 +100,7 @@ export const GroupForm = ({
               placeholder={isLoadingSiguienteNumero ? "Loading..." : "Ex: 1"}
               className={getFieldClassName("GNro")}
               min="1"
-              disabled={isLoadingSiguienteNumero}
+              disabled={isLoadingSiguienteNumero || !!grupoAEditar}
             />
             {isLoadingSiguienteNumero && (
               <p className="text-sm text-blue-600 mt-1">

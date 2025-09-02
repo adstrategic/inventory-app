@@ -115,17 +115,18 @@ export const updateGrupo = async (
   organizacionId: string
 ) => {
   if (data.GNro) {
-    const nroEnUso = await prisma.invgrupos.findUnique({
-      where: {
-        GNro_GOrganizacionId: {
-          GOrganizacionId: organizacionId,
-          GNro: data.GNro,
-        },
-      },
-    });
-    if (nroEnUso) {
-      throw new Error(`The group number ${data.GNro} is already in use.`);
-    }
+    throw new Error("Can't change group number");
+    // const nroEnUso = await prisma.invgrupos.findUnique({
+    //   where: {
+    //     GNro_GOrganizacionId: {
+    //       GOrganizacionId: organizacionId,
+    //       GNro: data.GNro,
+    //     },
+    //   },
+    // });
+    // if (nroEnUso) {
+    //   throw new Error(`The group number ${data.GNro} is already in use.`);
+    // }
   }
 
   // Actualizar SOLO si pertenece a la organización
