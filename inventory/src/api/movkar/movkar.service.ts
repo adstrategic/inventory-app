@@ -1,4 +1,4 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, PrismaClient } from "@prisma/client";
 import { prisma } from "../../server";
 import {
   BuscarMovimientosOptions,
@@ -376,12 +376,15 @@ export const crearMovimiento = async (
       kardex.KId,
       data.MVLote,
       ciudadId,
+      organizacionId,
+      invcaruniId,
+      almacenId,
       usuario
     );
 
     // 4. Validar existencias para salidas (usando kardex lote)
     if (tipoMovimiento.TTipo === 2 && tipoMovimiento.TAfecta) {
-      const existenciaLote = Number(kardexLote.KLExistenciaFin);
+      const existenciaLote = Number(kardex.KExistenciaFin);
 
       if (existenciaLote <= 0) {
         throw new Error(
@@ -438,7 +441,8 @@ export const crearMovimiento = async (
         MVOrganizacionId: organizacionId,
         MVFecha: data.MVFecha,
         MVPedido: data.MVPedido,
-        MVNroDocumento: data.MVNroDocumento,
+        // TODO: usar lote como nro documento por ahora despues cambiar
+        MVNroDocumento: data.MVLote,
         MVCantidad: data.MVCantidad,
         MVCostoPrecio: data.MVCostoPrecio,
         MVDescuento: data.MVDescuento || 0,
@@ -462,13 +466,23 @@ export const crearMovimiento = async (
       );
 
       // 9.2 Actualizar KardexLote (por lote) - NUEVO
-      await actualizarKardexLote(
-        tx,
-        kardexLote.KLId,
-        tipoMovimiento.TTipo,
-        data.MVCantidad,
-        data.MVCostoPrecio
-      );
+      if (tipoMovimiento.TTipo === 1) {
+        await actualizarKardexLote({
+          tx,
+          kardexLoteId: kardexLote.KLId,
+          tipoMovimiento: tipoMovimiento.TTipo,
+          cantidad: data.MVCantidad,
+          costo: data.MVCostoPrecio,
+        });
+      } else {
+        await actualizarKardexLote({
+          tx,
+          kardexLoteId: kardexLote.KLId,
+          tipoMovimiento: tipoMovimiento.TTipo,
+          cantidad: data.MVCantidad,
+          costoPromedio: Number(kardex.KCostoPromedio),
+        });
+      }
 
       // 9.3 Actualizar Kardex padre (totales) - NUEVO
       await actualizarKardexPadre(tx, kardex.KId);
@@ -483,7 +497,7 @@ export const crearMovimiento = async (
 // ===============================================
 
 async function obtenerOCrearKardex(
-  tx: any,
+  tx: Prisma.TransactionClient,
   organizacionId: string,
   invcaruniId: number,
   almacenId: number,
@@ -514,6 +528,8 @@ async function obtenerOCrearKardex(
         KUltimoDetalle: "INICIAL",
         KOrgSecuencia: siguienteSecuencia,
         usuario,
+        // TODO: revisar si se debe setear el valor por defecto
+        KFechaUltimoConteo: new Date(),
       },
     });
   }
@@ -522,10 +538,13 @@ async function obtenerOCrearKardex(
 }
 
 async function obtenerOCrearKardexLote(
-  tx: any,
+  tx: Prisma.TransactionClient,
   kardexId: number,
   lote: number,
   ciudadId: number,
+  organizacionId: string,
+  invcaruniId: number,
+  almacenId: number,
   usuario: string
 ) {
   // Buscar kardex lote existente
@@ -534,6 +553,7 @@ async function obtenerOCrearKardexLote(
       KLKardexId: kardexId,
       KLLote: lote,
       KLCiudadId: ciudadId,
+      KLOrganizacionId: organizacionId,
     },
   });
 
@@ -541,9 +561,14 @@ async function obtenerOCrearKardexLote(
     // Crear kardex lote si no existe (líneas 923-934 del COBOL)
     kardexLote = await tx.kardexLote.create({
       data: {
+        KLOrganizacionId: organizacionId,
         KLKardexId: kardexId,
         KLCiudadId: ciudadId,
+        KLInvcaruniId: invcaruniId,
+        KAlmacenId: almacenId,
         KLLote: lote,
+        // TODO: revisar si se debe setear el valor por defecto
+        KFechaUltimoConteo: new Date(),
         usuario,
       },
     });
@@ -553,7 +578,7 @@ async function obtenerOCrearKardexLote(
 }
 
 async function obtenerSiguienteSecuenciaKardex(
-  tx: any,
+  tx: Prisma.TransactionClient,
   organizacionId: string
 ): Promise<number> {
   const ultimoKardex = await tx.kardex.findFirst({
@@ -565,7 +590,7 @@ async function obtenerSiguienteSecuenciaKardex(
 }
 
 async function obtenerSiguienteOrgSecuencia(
-  tx: any,
+  tx: Prisma.TransactionClient,
   organizacionId: string
 ): Promise<number> {
   const ultimoMovimiento = await tx.movkar.findFirst({
@@ -577,7 +602,7 @@ async function obtenerSiguienteOrgSecuencia(
 }
 
 async function obtenerSiguienteSecuencial(
-  tx: any,
+  tx: Prisma.TransactionClient,
   organizacionId: string
 ): Promise<number> {
   const ultimoMovimiento = await tx.movkar.findFirst({
@@ -589,7 +614,7 @@ async function obtenerSiguienteSecuencial(
 }
 
 async function obtenerOCrearKardexDet(
-  tx: any,
+  tx: Prisma.TransactionClient,
   kardexLoteId: number,
   organizacionId: string,
   invcaruniId: number,
@@ -629,13 +654,21 @@ async function obtenerOCrearKardexDet(
   return kardexDet;
 }
 
-async function actualizarKardexLote(
-  tx: any,
-  kardexLoteId: number,
-  tipoMovimiento: number,
-  cantidad: number,
-  costo: number
-) {
+async function actualizarKardexLote({
+  tx,
+  kardexLoteId,
+  tipoMovimiento,
+  cantidad,
+  costo,
+  costoPromedio,
+}: {
+  tx: Prisma.TransactionClient;
+  kardexLoteId: number;
+  tipoMovimiento: number;
+  cantidad: number;
+  costo?: number;
+  costoPromedio?: number;
+}) {
   const kardexLote = await tx.kardexLote.findUnique({
     where: { KLId: kardexLoteId },
   });
@@ -649,19 +682,20 @@ async function actualizarKardexLote(
   const salidasActuales = Number(kardexLote.KLSalidas);
   const valorEntradasActual = Number(kardexLote.KLValorEntradas);
   const valorSalidasActual = Number(kardexLote.KLValorSalidas);
+  const valorInvCostoUltimo = Number(kardexLote.KLValorCostoUltimo);
+  const valorInvCostoPromedio = Number(kardexLote.KLValorCostoPromedio);
   const costoPromedioActual = Number(kardexLote.KLCostoPromedio);
 
-  if (tipoMovimiento === 1) {
+  if (tipoMovimiento === 1 && costo) {
     // Entrada (líneas 937-948 del COBOL - ACTU-KARL)
     const nuevaExistencia = existenciaActual + cantidad;
     const nuevoValorEntradas = valorEntradasActual + cantidad * costo;
 
-    // Calcular costo promedio ponderado
-    const costoPromedio =
-      nuevaExistencia > 0
-        ? (existenciaActual * costoPromedioActual + cantidad * costo) /
-          nuevaExistencia
-        : costo;
+    // En el kardex lote, el valor costo promedio es el mismo que el costo ultimo, que seria el costo de la entrada que da el usuario
+
+    // Calcular valor costo promedio
+    const nuevoValorCostoPromedio = nuevaExistencia * costo;
+    const nuevoValorCostoUltimo = nuevaExistencia * costo;
 
     await tx.kardexLote.update({
       where: { KLId: kardexLoteId },
@@ -670,14 +704,19 @@ async function actualizarKardexLote(
         KLEntradas: entradasActuales + cantidad,
         KLValorEntradas: nuevoValorEntradas,
         KLCostoUltimo: costo,
-        KLCostoPromedio: costoPromedio,
+        KLCostoPromedio: costo,
+        KLValorCostoUltimo: nuevoValorCostoUltimo,
+        KLValorCostoPromedio: nuevoValorCostoPromedio,
       },
     });
   } else {
     // Salida (líneas 949-960 del COBOL)
     const nuevaExistencia = existenciaActual - cantidad;
-    const nuevoValorSalidas =
-      valorSalidasActual + cantidad * costoPromedioActual;
+    const nuevoValorSalidas = valorSalidasActual + cantidad * costoPromedio!;
+
+    // Calcular valor costo promedio
+    const nuevoValorCostoPromedio = nuevaExistencia * costoPromedio!;
+    const nuevoValorCostoUltimo = nuevaExistencia * costoPromedio!;
 
     await tx.kardexLote.update({
       where: { KLId: kardexLoteId },
@@ -685,12 +724,17 @@ async function actualizarKardexLote(
         KLExistenciaFin: nuevaExistencia,
         KLSalidas: salidasActuales + cantidad,
         KLValorSalidas: nuevoValorSalidas,
+        KLValorCostoUltimo: nuevoValorCostoUltimo,
+        KLValorCostoPromedio: nuevoValorCostoPromedio,
       },
     });
   }
 }
 
-async function actualizarKardexPadre(tx: any, kardexId: number) {
+async function actualizarKardexPadre(
+  tx: Prisma.TransactionClient,
+  kardexId: number
+) {
   // Sumar todos los lotes para actualizar el kardex padre
   const totales = await tx.kardexLote.aggregate({
     where: { KLKardexId: kardexId },
@@ -720,7 +764,7 @@ async function actualizarKardexPadre(tx: any, kardexId: number) {
 }
 
 async function actualizarKardexDet(
-  tx: any,
+  tx: Prisma.TransactionClient,
   kardexDetId: number,
   tipoMovimiento: number,
   cantidad: number,
@@ -746,15 +790,6 @@ async function actualizarKardexDet(
     const nuevasEntradas = entradasActuales + cantidad;
     const nuevoValorEntradas = valorEntradasActual + cantidad * costo;
 
-    // Calcular costo promedio
-    const costoPromedio =
-      nuevaExistencia > 0
-        ? (Number(kardexDet.KDExistenciaInicial) *
-            Number(kardexDet.KDCostoPromedio) +
-            cantidad * costo) /
-          nuevaExistencia
-        : costo;
-
     await tx.kardexDet.update({
       where: { KDId: kardexDetId },
       data: {
@@ -762,7 +797,7 @@ async function actualizarKardexDet(
         KDEntradas: nuevasEntradas,
         KDValorEntradas: nuevoValorEntradas,
         KDCostoUltimo: costo,
-        KDCostoPromedio: costoPromedio,
+        KDCostoPromedio: costo,
       },
     });
   } else {

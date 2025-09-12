@@ -453,18 +453,19 @@ model KardexLote {
   KAlmacenId       Int
 
   KLLote               Int
-  KLExistenciaInicial  Decimal  @default(0) @db.Decimal(9, 2)
-  KLEntradas           Decimal  @default(0) @db.Decimal(7, 2)
-  KLValorEntradas      Decimal  @default(0) @db.Decimal(9, 2)
-  KLSalidas            Decimal  @default(0) @db.Decimal(7, 2)
-  KLValorSalidas       Decimal  @default(0) @db.Decimal(9, 2)
-  KLExistenciaFin      Decimal  @default(0) @db.Decimal(9, 2)
-  KLCostoUltimo        Decimal  @default(0) @db.Decimal(9, 2)
-  KLCostoPromedio      Decimal  @default(0) @db.Decimal(9, 2)
-  KLValorCostoUltimo   Decimal  @default(0) @db.Decimal(9, 2)
-  KLValorCostoPromedio Decimal  @default(0) @db.Decimal(9, 2)
-  KFechaUltimoConteo   DateTime @db.Date
-  KUltimoConteo        Decimal  @default(0) @db.Decimal(9, 2)
+  KLExistenciaInicial  Decimal   @default(0) @db.Decimal(9, 2)
+  KLEntradas           Decimal   @default(0) @db.Decimal(7, 2)
+  KLValorEntradas      Decimal   @default(0) @db.Decimal(9, 2)
+  KLSalidas            Decimal   @default(0) @db.Decimal(7, 2)
+  KLValorSalidas       Decimal   @default(0) @db.Decimal(9, 2)
+  KLExistenciaFin      Decimal   @default(0) @db.Decimal(9, 2)
+  KLCostoUltimo        Decimal   @default(0) @db.Decimal(9, 2)
+  KLCostoPromedio      Decimal   @default(0) @db.Decimal(9, 2)
+  KLValorCostoUltimo   Decimal   @default(0) @db.Decimal(9, 2)
+  KLValorCostoPromedio Decimal   @default(0) @db.Decimal(9, 2)
+  KLFechaUltimaEntrada DateTime  @db.Date
+  KLFechaUltimoConteo  DateTime? @db.Date
+  KUltimoConteo        Decimal   @default(0) @db.Decimal(9, 2)
 
   // Auditoria
   creadoOModificado DateTime @default(now()) @db.Date
