@@ -1174,3 +1174,270 @@ model Rclteu {
 //   @@index([codigoProveedor, tipoIO, clase, nroDocumento])
 //   @@map("movimientos_kardex_1")
 // }
+
+// DASHBOARD MODELS
+
+// Accounts Receivable Model - Based on Excel structure
+model AccountsReceivable {
+  id                             Int      @id @default(autoincrement())
+  date                           DateTime @db.Date
+  customer                       String   @db.VarChar(50)
+  country                        String   @db.VarChar(50)
+  seller                         String   @db.VarChar(50)
+  upcoming_amount_receivable_usd Decimal? @db.Decimal(12, 2)
+  due_date                       DateTime @db.Date
+  method_of_payment              String   @db.VarChar(10)
+  upcoming_due_days              Int?
+  days_expired_31_a_60           Decimal? @db.Decimal(12, 2)
+  days_expired_1_a_30            Decimal? @db.Decimal(12, 2)
+  days_expired_61_a_90           Decimal? @db.Decimal(12, 2)
+  days_expired_mas_de_90         Decimal? @db.Decimal(12, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("accounts_receivable")
+}
+
+// DSO (Days Sales Outstanding) Model - Based on Excel structure
+model DSO {
+  id                 Int      @id @default(autoincrement())
+  fecha_periodo      DateTime @db.Date
+  cuentas_por_cobrar Decimal  @db.Decimal(12, 2)
+  ventas_a_credito   Decimal  @db.Decimal(12, 2)
+  periodo            Int
+  dso                Decimal  @db.Decimal(8, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("dso")
+}
+
+// InventoryFis Models - Based on Excel structure
+
+// Caruni (Product Catalog) Model
+model InventoryFisCaruni {
+  id           Int     @id @default(autoincrement())
+  cgrupo       Int
+  ccodigo      Int
+  cdescripcion String  @db.VarChar(50)
+  cunidad      String  @db.VarChar(20)
+  cprecio_pub  Decimal @db.Decimal(8, 2)
+  cmargen      Decimal @db.Decimal(4, 2)
+  ctope_desc   Decimal @db.Decimal(4, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("inventory_fis_caruni")
+}
+
+// Kardex (Inventory Control) Model
+model InventoryFisKardex {
+  id                Int     @id @default(autoincrement())
+  ckgrupo           Int
+  ckcodigo          Int
+  cdescripcion      String  @db.VarChar(50)
+  kexistencia_fis_i Decimal @db.Decimal(9, 2)
+  kentradas         Decimal @db.Decimal(9, 2)
+  kvalor_entradas   Decimal @db.Decimal(12, 2)
+  ksalidas          Decimal @db.Decimal(9, 2)
+  kvalor_salidas    Decimal @db.Decimal(12, 2)
+  kexistencia_fis_f Decimal @db.Decimal(9, 2)
+  kcosto_ult        Decimal @db.Decimal(8, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("inventory_fis_kardex")
+}
+
+// KardexLote (Inventory by Lot) Model
+model InventoryFisKardexLote {
+  id                  Int     @id @default(autoincrement())
+  cklgrupo            Int
+  cklcodigo           Int
+  ckldescripcion      String  @db.VarChar(50)
+  cklpaisorigen       Int
+  cklpaisorigenn      String  @db.VarChar(30)
+  ckllote             Int
+  cklexistencia_fis_i Decimal @db.Decimal(9, 2)
+  cklentradas         Decimal @db.Decimal(9, 2)
+  cklvalor_entradas   Decimal @db.Decimal(12, 2)
+  cklsalidas          Decimal @db.Decimal(9, 2)
+  cklvalor_salidas    Decimal @db.Decimal(12, 2)
+  cklexistencia_fis_f Decimal @db.Decimal(9, 2)
+  cklcosto_ult        Decimal @db.Decimal(8, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("inventory_fis_kardex_lote")
+}
+
+// Movkar (Inventory Movements) Model
+model InventoryFisMovkar {
+  id             Int      @id @default(autoincrement())
+  mvseq          Int
+  mvgrupo        Int
+  mvcodigo       Int
+  cdescripcion   String   @db.VarChar(50)
+  mvfecha        DateTime @db.Date
+  mvpedido_fac   Int
+  mvtipo         Int
+  mvclase        Int
+  mvdesctm       String   @db.VarChar(30)
+  mvnro_doc      Int
+  mvpaisorigen   Int
+  mvpaisorigenn  String   @db.VarChar(30)
+  mvprov_cliente Int
+  mvdescprov     String   @db.VarChar(50)
+  mvcantidad     Decimal  @db.Decimal(9, 2)
+  mvcosto        Decimal  @db.Decimal(8, 2)
+  mvprecio       Decimal  @db.Decimal(8, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("inventory_fis_movkar")
+}
+
+// InventoryRotacion (Inventory Rotation) Model
+model InventoryRotacion {
+  id                Int      @id @default(autoincrement())
+  purchase_date     DateTime @db.Date
+  product           String   @db.VarChar(50)
+  country_of_origin String   @db.VarChar(30)
+  stock_ini         Decimal  @db.Decimal(9, 2)
+  ending_stocks     Decimal  @db.Decimal(9, 2)
+  days_of_period    Int
+  cost_mont         Decimal  @db.Decimal(12, 2)
+  inv_prom          Decimal  @db.Decimal(9, 2)
+  rotacion          Decimal  @db.Decimal(8, 2)
+  year              Int
+  month             Int
+  year_mont         String   @db.VarChar(10)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("inventory_rotacion")
+}
+
+// Liquidaciones Models - Based on Excel structure
+
+// LiquidacionesEncabezado (Header) Model
+model LiquidacionesEncabezado {
+  id       Int      @id @default(autoincrement())
+  nro_lote String   @db.VarChar(20)
+  date     DateTime @db.Date
+  stock    Decimal  @db.Decimal(9, 2)
+  supplier String   @db.VarChar(50)
+  origen   String   @db.VarChar(30)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("liquidaciones_encabezado")
+}
+
+// Gastos (Expenses) Model
+model LiquidacionesGastos {
+  id              Int     @id @default(autoincrement())
+  nro_lote        String  @db.VarChar(20)
+  transaction_gto String  @db.VarChar(30)
+  cod_concep_gto  Int
+  description_gto String  @db.VarChar(50)
+  nro_dcto_gto    Int
+  amount_gtos     Decimal @db.Decimal(12, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("liquidaciones_gastos")
+}
+
+// Costos (Costs) Model
+model LiquidacionesCostos {
+  id              Int     @id @default(autoincrement())
+  nro_lote        String  @db.VarChar(20)
+  transaction_cto String  @db.VarChar(30)
+  cod_concep_cto  Int
+  description_cto String  @db.VarChar(50)
+  nro_dcto_cto    Int
+  amount_ctos     Decimal @db.Decimal(12, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("liquidaciones_costos")
+}
+
+// Ventas (Sales) Model
+model LiquidacionesVentas {
+  id              Int     @id @default(autoincrement())
+  nro_lote        String  @db.VarChar(20)
+  transaction_vta String  @db.VarChar(30)
+  cod_concep_vta  Int
+  description_vta String  @db.VarChar(50)
+  nro_dcto_vta    Int
+  amount_vtas     Decimal @db.Decimal(12, 2)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("liquidaciones_ventas")
+}
+
+// Resumen (Summary) Model
+model LiquidacionesResumen {
+  id               Int     @id @default(autoincrement())
+  nro_lote         String  @db.VarChar(20)
+  t_amount_gtos    Decimal @db.Decimal(12, 2)
+  t_amount_ctos    Decimal @db.Decimal(12, 2)
+  t_sum_gtos_ctos  Decimal @db.Decimal(12, 2)
+  t_amount_vtas    Decimal @db.Decimal(12, 2)
+  t_amount_rta     Decimal @db.Decimal(12, 2)
+  t_amount_rta_pct Decimal @db.Decimal(8, 4)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("liquidaciones_resumen")
+}
+
+// SalesAc Model - Based on Excel structure
+model SalesAc {
+  id              Int      @id @default(autoincrement())
+  date            DateTime @db.Date
+  customer        String   @db.VarChar(50)
+  invoice_number  Int
+  product         String   @db.VarChar(100)
+  region          String   @db.VarChar(30)
+  seller          String   @db.VarChar(30)
+  units_sold      Int
+  unit_price_usd  Decimal  @db.Decimal(10, 2)
+  total_sales_usd Decimal  @db.Decimal(12, 2)
+  year            Int
+  month           Int
+  year_month      String   @db.VarChar(10)
+
+  // Auditoria
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("sales_ac")
+}
