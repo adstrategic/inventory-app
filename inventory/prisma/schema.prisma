@@ -598,6 +598,7 @@ model Tmovkar {
   TPedido       Boolean @default(false)
   TFactura      Boolean @default(false)
   TProv         Boolean @default(false)
+  TRecalcular   Boolean @default(false)
   TOrgSecuencia Int
 
   // Auditoria
