@@ -11,8 +11,8 @@ router.get("/", controller.listGruposHandler);
 // GET /api/v1/grupos/siguiente-numero - Obtener el siguiente número de grupo disponible
 router.get("/siguiente-numero", controller.getSiguienteNumeroGrupoHandler);
 
-// GET /api/v1/grupos/:id - Obtener un grupo por su ID
-router.get("/:secuencia", controller.getGrupoByIdHandler);
+// GET /api/v1/grupos/:secuencia - Obtener un grupo por su ID
+router.get("/:secuencia", controller.getGrupoBySecuenciaHandler);
 
 // POST /api/v1/grupos - Crear un nuevo grupo
 router.post(

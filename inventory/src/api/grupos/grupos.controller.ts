@@ -1,12 +1,11 @@
 import { Request, Response } from "express";
 import * as service from "./grupos.service";
 import { listProductos } from "../productos/productos.service";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listGruposHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -33,15 +32,15 @@ export const listGruposHandler = async (req: Request, res: Response) => {
   }
 };
 
-export const getGrupoByIdHandler = async (req: Request, res: Response) => {
+export const getGrupoBySecuenciaHandler = async (
+  req: Request,
+  res: Response
+) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const grupo = await service.getGrupoById(
-      parseInt(req.params.secuencia),
-      organizacionId
-    );
+    const { organizacionId, usuario } = getContext(req);
+    const { secuencia } = req.params;
+
+    const grupo = await service.getGrupoById(Number(secuencia), organizacionId);
     if (!grupo) return res.status(404).json({ message: "Group not found." });
     res.status(200).json(grupo);
   } catch (error: any) {
@@ -54,9 +53,7 @@ export const getSiguienteNumeroGrupoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     const siguienteNumero = await service.getSiguienteNumeroGrupo(
       organizacionId
     );
@@ -68,10 +65,7 @@ export const getSiguienteNumeroGrupoHandler = async (
 
 export const createGrupoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const usuario = req.user.email;
+    const { organizacionId, usuario } = getContext(req);
 
     const grupo = await service.createGrupo(req.body, organizacionId, usuario);
     res.status(201).json(grupo);
@@ -82,9 +76,7 @@ export const createGrupoHandler = async (req: Request, res: Response) => {
 
 export const updateGrupoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     const grupo = await service.updateGrupo(
       parseInt(req.params.id),
       req.body,
@@ -98,9 +90,7 @@ export const updateGrupoHandler = async (req: Request, res: Response) => {
 
 export const deleteGrupoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     await service.deleteGrupo(parseInt(req.params.id), organizacionId);
     res.status(204).send();
   } catch (error: any) {
@@ -113,9 +103,7 @@ export const getProductosByGrupoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
