@@ -161,7 +161,7 @@ export const updateProducto = async (
   });
 };
 
-export const findProductoBySecuencia = async (
+export const getProductoBySecuencia = async (
   organizacionId: string,
   orgSecuencia: number
 ) => {

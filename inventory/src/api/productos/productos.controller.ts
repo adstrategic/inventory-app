@@ -1,12 +1,11 @@
 import { Request, Response } from "express";
 import * as service from "./productos.service";
 import { CrearProductoDto, ActualizarProductoDto } from "./productos.validator";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listProductosHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     const { page = 1, search, grupoId, unidadMedidaId } = req.query;
     const limit = 10;
 
@@ -36,13 +35,12 @@ export const listProductosHandler = async (req: Request, res: Response) => {
 
 export const getProductoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
+    const { secuencia } = req.params;
 
-    const producto = await service.findProductoBySecuencia(
+    const producto = await service.getProductoBySecuencia(
       organizacionId,
-      parseInt(req.params.secuencia)
+      Number(secuencia)
     );
 
     console.log(producto);
@@ -61,10 +59,7 @@ export const createProductoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const usuario = req.user.email;
+    const { organizacionId, usuario } = getContext(req);
 
     const producto = await service.createProducto(
       req.body,
@@ -82,9 +77,7 @@ export const updateProductoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const producto = await service.updateProducto(
       parseInt(req.params.id),
@@ -99,9 +92,7 @@ export const updateProductoHandler = async (
 
 export const deleteProductoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     await service.deleteProducto(parseInt(req.params.id), organizacionId);
     res.status(204).send();
