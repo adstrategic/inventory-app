@@ -10,22 +10,58 @@ export const movimientoKardexSchema = z
     MVLote: z
       .number({ required_error: "El número de lote es requerido." })
       .int()
-      .min(1, { message: "El lote debe ser mayor a 0." }),
+      .min(0, { message: "El lote debe ser mayor o igual a 0." })
+      .optional(), // Ahora es opcional para soportar salidas manuales (puede ser 0)
 
     MVProveedorId: z.number().int().optional().nullable(),
 
     MVClienteId: z.number().int().optional().nullable(),
 
+    // Nuevos campos para selección manual de lotes
+    modoSalida: z
+      .enum(["automatico", "manual"])
+      .optional()
+      .default("automatico"),
+
+    lotesManual: z
+      .array(
+        z.object({
+          lote: z
+            .number()
+            .int()
+            .min(1, { message: "El lote debe ser mayor a 0." }),
+          cantidad: z
+            .number()
+            .min(0.01, { message: "La cantidad debe ser mayor a 0." }),
+        })
+      )
+      .optional(),
+
     MVFecha: z
-      .date({ required_error: "La fecha es requerida." })
-      .refine((fecha) => fecha <= new Date(), {
-        message: "La fecha no puede ser futura.",
-      }),
+      .string({ required_error: "La fecha es requerida." })
+      .transform((str) => new Date(str))
+      .refine((fecha) => !isNaN(fecha.getTime()), {
+        message: "Formato de fecha inválido.",
+      })
+      .refine(
+        (fecha) => {
+          const hoy = new Date();
+          const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+
+          // Validar que la fecha esté entre el inicio del mes actual y hoy
+          return fecha >= inicioMes && fecha <= hoy;
+        },
+        {
+          message:
+            "La fecha debe estar entre el inicio del mes actual y la fecha de hoy.",
+        }
+      ),
 
     MVPedido: z
       .number({ required_error: "El número de pedido es requerido." })
       .min(0, { message: "El pedido debe ser mayor o igual a 0." })
-      .max(999, { message: "El pedido no puede exceder 999." }),
+      .max(999, { message: "El pedido no puede exceder 999." })
+      .default(0),
 
     MVNroDocumento: z
       .number({ required_error: "El número de documento es requerido." })
@@ -43,6 +79,12 @@ export const movimientoKardexSchema = z
       .number({ required_error: "El costo/precio es requerido." })
       .min(0, { message: "El costo/precio debe ser mayor o igual a 0." })
       .max(999999999.99, { message: "El costo/precio es demasiado alto." }),
+
+    MVCostoSalida: z
+      .number()
+      .min(0, { message: "El costo de salida debe ser mayor o igual a 0." })
+      .max(9999999.99, { message: "El costo de salida es demasiado alto." })
+      .optional(),
 
     MVDescuento: z
       .number()
@@ -72,12 +114,36 @@ export const movimientoKardexSchema = z
   })
   .refine(
     (data) => {
-      // Validación condicional: Si requiere proveedor o cliente según el tipo
-      // Esta validación se complementará en el service con datos de TMOVKAR
+      // Validación: Si es salida manual, lotesManual es requerido
+      if (
+        data.modoSalida === "manual" &&
+        (!data.lotesManual || data.lotesManual.length === 0)
+      ) {
+        return false;
+      }
       return true;
     },
     {
-      message: "Validación de proveedor/cliente según tipo de movimiento.",
+      message:
+        "Debe especificar al menos un lote cuando el modo de salida es manual.",
+    }
+  )
+  .refine(
+    (data) => {
+      // Validación: Si NO es salida manual, MVLote debe ser mayor a 0
+      if (
+        data.modoSalida !== "manual" &&
+        data.modoSalida !== "automatico" &&
+        (!data.MVLote || data.MVLote <= 0)
+      ) {
+        return false;
+      }
+      // Si es salida manual, MVLote puede ser 0
+      return true;
+    },
+    {
+      message:
+        "El número de lote debe ser mayor a 0 cuando no se usa el modo manual.",
     }
   );
 
@@ -86,11 +152,30 @@ export const actualizarMovimientoKardexSchema = z.object({
   MVLote: z.number().int().min(1).optional(),
   MVProveedorId: z.number().int().optional().nullable(),
   MVClienteId: z.number().int().optional().nullable(),
-  MVFecha: z.date().optional(),
+  MVFecha: z
+    .string()
+    .transform((str) => new Date(str))
+    .refine((fecha) => !isNaN(fecha.getTime()), {
+      message: "Formato de fecha inválido.",
+    })
+    .refine(
+      (fecha) => {
+        const hoy = new Date();
+        const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+
+        return fecha >= inicioMes && fecha <= hoy;
+      },
+      {
+        message:
+          "La fecha debe estar entre el inicio del mes actual y la fecha de hoy.",
+      }
+    )
+    .optional(),
   MVPedido: z.number().min(0).max(999).optional(),
   MVNroDocumento: z.number().min(1).max(9999999).optional(),
   MVCantidad: z.number().min(0.01).max(9999999).optional(),
   MVCostoPrecio: z.number().min(0).max(999999999.99).optional(),
+  MVCostoSalida: z.number().min(0).max(9999999.99).optional(),
   MVDescuento: z.number().min(0).max(999999.99).optional(),
   MVImpuesto: z.number().min(0).max(999999.99).optional(),
 });
@@ -122,7 +207,7 @@ export const crearMovimientoCompletoSchema = z.object({
   almacenId: z.number().int().min(1),
   ciudadId: z.number().int().min(1), // Requerido para KardexLote
   // Control de fecha para kardex detallado
-  fechaKardex: z.date(),
+  fechaKardex: z.string().transform((str) => new Date(str)),
 });
 
 export type MovimientoKardexDto = z.infer<typeof movimientoKardexSchema>;
@@ -141,8 +226,14 @@ export const consultarKardexSchema = z.object({
   almacenId: z.number().int().min(1),
   lote: z.number().int().min(1),
   ciudadId: z.number().int().min(1),
-  fechaInicio: z.date().optional(),
-  fechaFin: z.date().optional(),
+  fechaInicio: z
+    .string()
+    .transform((str) => new Date(str))
+    .optional(),
+  fechaFin: z
+    .string()
+    .transform((str) => new Date(str))
+    .optional(),
 });
 
 export const calcularCostoPromedioSchema = z.object({

@@ -15,6 +15,9 @@ router.get(
   controller.listarMovimientosHandler
 );
 
+// GET /api/movkar/costo-promedio - Obtener costo promedio del kardex
+router.get("/costo-promedio", controller.obtenerCostoPromedioHandler);
+
 // GET /api/movkar/:secuencial - Obtener movimiento por secuencial
 router.get("/:secuencial", controller.obtenerMovimientoPorSecuencialHandler);
 

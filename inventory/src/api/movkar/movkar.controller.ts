@@ -4,12 +4,11 @@ import {
   buscarMovimientosSchema,
   crearMovimientoCompletoSchema,
 } from "./movkar.validator";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listarMovimientosHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     // Validar parámetros de consulta
     const validatedQuery = buscarMovimientosSchema.parse(req.query);
@@ -45,9 +44,7 @@ export const obtenerMovimientoPorSecuencialHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const secuencial = Number(req.params.secuencial);
 
@@ -77,21 +74,16 @@ export const obtenerMovimientoPorSecuencialHandler = async (
 
 export const crearMovimientoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const usuario = req.user.email;
+    const { organizacionId, usuario } = getContext(req);
 
-    // Validar datos de entrada
-    const validatedData = crearMovimientoCompletoSchema.parse(req.body);
-
+    // Los datos ya están validados y transformados por el middleware validate
     const nuevoMovimiento = await service.crearMovimiento(
       {
-        ...validatedData.movimiento,
-        invcaruniId: validatedData.invcaruniId,
-        almacenId: validatedData.almacenId,
+        ...req.body.movimiento,
+        invcaruniId: req.body.invcaruniId,
+        almacenId: req.body.almacenId,
         organizacionId,
-        ciudadId: validatedData.ciudadId,
+        ciudadId: req.body.ciudadId,
       },
       usuario
     );
@@ -101,6 +93,8 @@ export const crearMovimientoHandler = async (req: Request, res: Response) => {
       data: nuevoMovimiento,
     });
   } catch (error: any) {
+    console.error("Error en crearMovimientoHandler:", error);
+
     if (error.name === "ZodError") {
       return res.status(400).json({
         message: "Datos de entrada inválidos",
@@ -150,6 +144,37 @@ export const crearMovimientoHandler = async (req: Request, res: Response) => {
     }
 
     console.error("Error en crearMovimientoHandler:", error);
+    res.status(500).json({
+      message: "Error interno del servidor",
+      code: "INTERNAL_ERROR",
+    });
+  }
+};
+
+export const obtenerCostoPromedioHandler = async (
+  req: Request,
+  res: Response
+) => {
+  try {
+    const { organizacionId, usuario } = getContext(req);
+
+    const { invcaruniId, almacenId } = req.query;
+
+    if (!invcaruniId || !almacenId) {
+      return res.status(400).json({
+        message: "invcaruniId y almacenId son requeridos",
+      });
+    }
+
+    const resultado = await service.obtenerCostoPromedio(
+      organizacionId,
+      Number(invcaruniId),
+      Number(almacenId)
+    );
+
+    res.status(200).json(resultado);
+  } catch (error: any) {
+    console.error("Error en obtenerCostoPromedioHandler:", error);
     res.status(500).json({
       message: "Error interno del servidor",
       code: "INTERNAL_ERROR",
