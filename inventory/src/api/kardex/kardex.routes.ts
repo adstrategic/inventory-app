@@ -1,9 +1,12 @@
 import { Router } from "express";
 import { validate } from "../../middleware/validate";
 import {
-  getKardexBySequenceSchema,
+  getKardexBySecuenciaSchema,
   listKardexSchema,
   updateKardexSettingsSchema,
+  listKardexLotesSchema,
+  getKardexLotesByKardexIdSchema,
+  getLotesDisponiblesSchema,
 } from "./kardex.validator";
 import * as controller from "./kardex.controller";
 
@@ -14,20 +17,33 @@ router.get(
   validate({ query: listKardexSchema }),
   controller.listKardexHandler
 );
-// router.get(
-//   "/by-key/:productoId/:almacenId",
-//   validate({ params: getKardexByKeySchema }),
-//   controller.getKardexByKeyHandler
-// );
+
+// Nuevo endpoint para obtener lotes disponibles por producto y almacén
 router.get(
-  "/:sequence",
-  validate({ params: getKardexBySequenceSchema }),
-  controller.getKardexBySequenceHandler
+  "/lotes-disponibles",
+  validate({ query: getLotesDisponiblesSchema }),
+  controller.getLotesDisponiblesHandler
 );
+
+router.get(
+  "/:secuencia",
+  validate({ params: getKardexBySecuenciaSchema }),
+  controller.getKardexBySecuenciaHandler
+);
+
 router.patch(
   "/:id",
   validate({ body: updateKardexSettingsSchema }),
   controller.updateKardexSettingsHandler
+);
+
+router.get(
+  "/:id/lotes",
+  validate({
+    params: getKardexLotesByKardexIdSchema,
+    query: listKardexLotesSchema,
+  }),
+  controller.listKardexLotesHandler
 );
 
 export default router;

@@ -1,6 +1,11 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "../../server";
-import { ListKardexDto, UpdateKardexSettingsDto } from "./kardex.validator";
+import {
+  ListKardexDto,
+  UpdateKardexSettingsDto,
+  ListKardexLotesDto,
+  GetLotesDisponiblesDto,
+} from "./kardex.validator";
 
 export const listKardex = async (
   params: ListKardexDto & { organizacionId: string }
@@ -43,7 +48,10 @@ export const listKardex = async (
   const [items, total] = await prisma.$transaction([
     prisma.kardex.findMany({
       where,
-      include: { invcaruni: true, almacen: true },
+      include: {
+        invcaruni: { include: { grupo: true, unidadDeMedida: true } },
+        almacen: true,
+      },
       orderBy: { KInvcaruniId: "asc" },
       skip,
       take: limit,
@@ -54,7 +62,7 @@ export const listKardex = async (
   return { kardex: items, total };
 };
 
-export const getKardexBySequence = async (
+export const getKardexBySecuencia = async (
   organizacionId: string,
   sequence: number
 ) => {
@@ -65,7 +73,14 @@ export const getKardexBySequence = async (
         KOrgSecuencia: sequence,
       },
     },
-    include: { invcaruni: true, almacen: true },
+    include: {
+      invcaruni: { include: { grupo: true, unidadDeMedida: true } },
+      almacen: {
+        include: {
+          ciudad: { include: { estado: { include: { pais: true } } } },
+        },
+      },
+    },
   });
 };
 
@@ -83,4 +98,102 @@ export const updateKardexSettings = async (
     where: { KId: id },
     data: { ...data },
   });
+};
+
+export const listKardexLotes = async (
+  kardexId: number,
+  params: ListKardexLotesDto & { organizacionId: string }
+) => {
+  const { page = 1, limit = 10, search, ciudadId, organizacionId } = params;
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.KardexLoteWhereInput = {
+    KLKardexId: kardexId,
+    KLOrganizacionId: organizacionId,
+  };
+
+  if (ciudadId) where.KLCiudadId = ciudadId;
+
+  if (search) {
+    where.OR = [
+      {
+        ciudad: {
+          nombre: { contains: search, mode: "insensitive" },
+        },
+      },
+    ];
+  }
+
+  const [items, total] = await prisma.$transaction([
+    prisma.kardexLote.findMany({
+      where,
+      include: {
+        invcaruni: { include: { grupo: true, unidadDeMedida: true } },
+        ciudad: { include: { estado: { include: { pais: true } } } },
+      },
+      orderBy: { KLFechaUltimaEntrada: "desc" },
+      skip,
+      take: limit,
+    }),
+    prisma.kardexLote.count({ where }),
+  ]);
+
+  return { kardexLotes: items, total };
+};
+
+export const getLotesDisponiblesByProductoAlmacen = async (
+  params: GetLotesDisponiblesDto & { organizacionId: string }
+) => {
+  const { productoId, almacenId, ciudadId, organizacionId } = params;
+
+  // Primero buscar el kardex padre para este producto y almacén
+  const kardex = await prisma.kardex.findFirst({
+    where: {
+      KOrganizacionId: organizacionId,
+      KInvcaruniId: productoId,
+      KAlmacenId: almacenId,
+    },
+    select: {
+      KId: true,
+    },
+  });
+
+  if (!kardex) {
+    return { lotes: [] };
+  }
+
+  // Buscar lotes con inventario disponible
+  const where: Prisma.KardexLoteWhereInput = {
+    KLKardexId: kardex.KId,
+    KLOrganizacionId: organizacionId,
+    KLExistenciaFin: {
+      gt: 0, // Solo lotes con inventario disponible
+    },
+  };
+
+  if (ciudadId) {
+    where.KLCiudadId = ciudadId;
+  }
+
+  const lotes = await prisma.kardexLote.findMany({
+    where,
+    select: {
+      KLId: true,
+      KLLote: true,
+      KLExistenciaFin: true,
+      KLCostoPromedio: true,
+      KLFechaUltimaEntrada: true,
+      ciudad: {
+        select: {
+          id: true,
+          nombre: true,
+        },
+      },
+    },
+    orderBy: {
+      KLFechaUltimaEntrada: "asc", // FIFO: más antiguo primero
+    },
+  });
+
+  return { lotes };
 };
