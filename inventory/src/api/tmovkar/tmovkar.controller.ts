@@ -1,14 +1,14 @@
 import { Request, Response } from "express";
 import * as service from "./tmovkar.service";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listTiposMovimientoHandler = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
+
     const { page = 1, search } = req.query;
     const limit = 10;
 
@@ -33,17 +33,17 @@ export const listTiposMovimientoHandler = async (
   }
 };
 
-export const getTipoMovimientoBySequenceHandler = async (
+export const getTipoMovimientoBySecuenciaHandler = async (
   req: Request,
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const tipo = await service.getTipoMovimientoBySequence(
+    const { organizacionId, usuario } = getContext(req);
+    const { secuencia } = req.params;
+
+    const tipo = await service.getTipoMovimientoBySecuencia(
       organizacionId,
-      Number(req.params.sequence)
+      Number(secuencia)
     );
     if (!tipo) return res.status(404).json({ message: "Tipo no encontrado." });
     res.status(200).json(tipo);
@@ -57,10 +57,7 @@ export const createTipoMovimientoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const usuario = req.user.email;
+    const { organizacionId, usuario } = getContext(req);
 
     const created = await service.createTipoMovimiento(
       req.body,
@@ -78,9 +75,8 @@ export const updateTipoMovimientoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
+
     const updated = await service.updateTipoMovimiento(
       Number(req.params.id),
       req.body,
@@ -97,9 +93,8 @@ export const deleteTipoMovimientoHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
+
     await service.deleteTipoMovimiento(Number(req.params.id), organizacionId);
     res.status(204).send();
   } catch (error: any) {

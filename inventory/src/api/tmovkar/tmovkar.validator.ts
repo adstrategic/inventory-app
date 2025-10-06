@@ -39,6 +39,9 @@ export const tipoMovimientoSchema = z.object({
   TProv: z.boolean({
     required_error: "You must indicate if it requires a provider.",
   }),
+  TRecalcular: z.boolean({
+    required_error: "You must indicate if it requires a recalculation.",
+  }),
 });
 
 export const actualizarTipoMovimientoSchema = tipoMovimientoSchema.partial();

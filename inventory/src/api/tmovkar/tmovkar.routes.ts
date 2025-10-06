@@ -14,7 +14,7 @@ router.get(
   validate({ query: listTiposMovimientoSchema }),
   controller.listTiposMovimientoHandler
 );
-router.get("/:sequence", controller.getTipoMovimientoBySequenceHandler);
+router.get("/:secuencia", controller.getTipoMovimientoBySecuenciaHandler);
 router.post(
   "/",
   validate({ body: tipoMovimientoSchema }),

@@ -33,7 +33,7 @@ export const listTiposMovimiento = async (
   return { tipos: items, total };
 };
 
-export const getTipoMovimientoBySequence = async (
+export const getTipoMovimientoBySecuencia = async (
   organizacionId: string,
   orgSecuencia: number
 ) => {
