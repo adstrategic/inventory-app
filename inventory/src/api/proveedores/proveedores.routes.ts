@@ -4,15 +4,20 @@ import { validate } from "../../middleware/validate"; // Middleware de validaci√
 import {
   crearProveedorSchema,
   actualizarProveedorSchema,
+  listProveedoresSchema,
 } from "./proveedores.validator";
 
 const router = Router();
 
 // GET /api/v1/proveedores - Obtener lista paginada de proveedores
-router.get("/", controller.listProveedoresHandler);
+router.get(
+  "/",
+  validate({ query: listProveedoresSchema }),
+  controller.listProveedoresHandler
+);
 
 // GET /api/v1/proveedores/:id - Obtener un proveedor por su ID (NIT)
-router.get("/:secuencia", controller.getProveedorByIdHandler);
+router.get("/:secuencia", controller.getProveedorBySecuenciaHandler);
 
 // POST /api/v1/proveedores - Crear un nuevo proveedor
 router.post(

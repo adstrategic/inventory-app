@@ -7,6 +7,27 @@ const nullableOptional = <T extends z.ZodTypeAny>(schema: T) =>
     schema.nullable().optional()
   );
 
+// ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
+
+// Esquema para listado de proveedores
+export const listProveedoresSchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  search: z.string().optional(),
+});
+
+// Esquema para obtener proveedor por secuencia
+export const getProveedorBySecuenciaSchema = z.object({
+  secuencia: z.coerce
+    .number()
+    .int()
+    .positive("La secuencia debe ser un número positivo"),
+});
+
+// Esquema para obtener proveedor por ID
+export const getProveedorByIdSchema = z.object({
+  id: z.coerce.number().int().positive("El ID debe ser un número positivo"),
+});
+
 // Esquema para la creación de un proveedor
 export const crearProveedorSchema = z.object({
   // Basado en tu esquema original
@@ -44,6 +65,12 @@ export const crearProveedorSchema = z.object({
 // Esquema para la actualización - inherits all the same behavior from create schema
 export const actualizarProveedorSchema = crearProveedorSchema.partial();
 
-// Tipos inferidos para usarlos en el servicio y controlador
+// ===== DTOs TYPESCRIPT (para tipado en controllers) =====
+
+export type ListProveedoresDto = z.infer<typeof listProveedoresSchema>;
+export type GetProveedorBySecuenciaDto = z.infer<
+  typeof getProveedorBySecuenciaSchema
+>;
+export type GetProveedorByIdDto = z.infer<typeof getProveedorByIdSchema>;
 export type CrearProveedorDto = z.infer<typeof crearProveedorSchema>;
 export type ActualizarProveedorDto = z.infer<typeof actualizarProveedorSchema>;

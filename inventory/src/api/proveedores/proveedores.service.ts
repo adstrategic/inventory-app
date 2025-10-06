@@ -105,7 +105,7 @@ export const updateProveedor = async (
 /**
  * Obtiene un proveedor por su Nro/NIT.
  */
-export const getProveedorBySequence = async (
+export const getProveedorBySecuencia = async (
   orgSecuencia: number,
   organizacionId: string
 ) => {
