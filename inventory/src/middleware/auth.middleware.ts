@@ -11,6 +11,13 @@ declare global {
       user?: any;
       organizationId?: any;
       modules?: string[];
+      // Propiedades estandarizadas (definidas en context.middleware.ts)
+      context?: {
+        organizacionId: string;
+        usuario: string;
+        organizacionIdRaw: any;
+        usuarioRaw: any;
+      };
     }
   }
 }
