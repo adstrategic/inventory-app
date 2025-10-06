@@ -12,7 +12,7 @@ const router = Router();
 router.get("/", controller.listUnidadesHandler);
 
 // GET /api/v1/unidades/:id - Obtener una unidad por su ID
-router.get("/:secuencia", controller.getUnidadByIdHandler);
+router.get("/:secuencia", controller.getUnidadBySecuenciaHandler);
 
 // POST /api/v1/unidades - Crear una nueva unidad
 router.post(

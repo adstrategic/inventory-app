@@ -45,7 +45,7 @@ export const listUnidades = async (options: ListUnidadesOptions) => {
 };
 
 // Obtiene un grupo por su ID
-export const getUnidadBySequence = async (
+export const getUnidadBySecuencia = async (
   orgSecuencia: number,
   organizacionId: string
 ) => {

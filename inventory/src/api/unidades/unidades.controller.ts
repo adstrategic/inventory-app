@@ -1,12 +1,11 @@
 import { Request, Response } from "express";
 import * as service from "./unidades.service";
 import { listProductos } from "../productos/productos.service";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listUnidadesHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -32,14 +31,16 @@ export const listUnidadesHandler = async (req: Request, res: Response) => {
   }
 };
 
-export const getUnidadByIdHandler = async (req: Request, res: Response) => {
+export const getUnidadBySecuenciaHandler = async (
+  req: Request,
+  res: Response
+) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
+    const { secuencia } = req.params;
 
-    const unidad = await service.getUnidadBySequence(
-      parseInt(req.params.secuencia),
+    const unidad = await service.getUnidadBySecuencia(
+      Number(secuencia),
       organizacionId
     );
 
@@ -52,11 +53,8 @@ export const getUnidadByIdHandler = async (req: Request, res: Response) => {
 
 export const createUnidadHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
-    const usuario = req.user.email;
     const unidad = await service.createUnidad(
       req.body,
       organizacionId,
@@ -94,9 +92,7 @@ export const getProductosByUnidadHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
