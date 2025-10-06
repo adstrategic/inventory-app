@@ -38,7 +38,7 @@ export const listAlmacenes = async (options: ListAlmacenesOptions) => {
   return { almacenes, total };
 };
 
-export const getAlmacenBySequence = (
+export const getAlmacenBySecuencia = (
   sequence: number,
   organizacionId: string
 ) => {

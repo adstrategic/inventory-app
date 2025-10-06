@@ -16,7 +16,7 @@ router.post(
 );
 
 // Ruta para obtener un almacén por su secuencia
-router.get("/:sequence", controller.getAlmacenBySequenceHandler);
+router.get("/:secuencia", controller.getAlmacenBySecuenciaHandler);
 
 // Ruta para actualizar un almacén
 router.put(

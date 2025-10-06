@@ -1,12 +1,11 @@
 import { Request, Response } from "express";
 import * as service from "./almacenes.service";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
+import { getContext } from "../../middleware/context.middleware";
 
 export const listAlmacenesHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -31,17 +30,16 @@ export const listAlmacenesHandler = async (req: Request, res: Response) => {
   }
 };
 
-export const getAlmacenBySequenceHandler = async (
+export const getAlmacenBySecuenciaHandler = async (
   req: Request,
   res: Response
 ) => {
-  const organizacionId = (
-    Object.values(req.organizationId)[0] as { id: string }
-  ).id;
+  const { organizacionId } = getContext(req);
+  const { secuencia } = req.params;
 
   try {
-    const almacen = await service.getAlmacenBySequence(
-      parseInt(req.params.sequence),
+    const almacen = await service.getAlmacenBySecuencia(
+      Number(secuencia),
       organizacionId
     );
     if (!almacen)
@@ -54,10 +52,7 @@ export const getAlmacenBySequenceHandler = async (
 
 export const createAlmacenHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
-    const usuario = req.user.email;
+    const { organizacionId, usuario } = getContext(req);
 
     const almacen = await service.createAlmacen(
       req.body,
@@ -72,9 +67,7 @@ export const createAlmacenHandler = async (req: Request, res: Response) => {
 
 export const updateAlmacenHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const almacen = await service.updateAlmacen(
       parseInt(req.params.id),
@@ -89,9 +82,7 @@ export const updateAlmacenHandler = async (req: Request, res: Response) => {
 
 export const deleteAlmacenHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     await service.deleteAlmacen(parseInt(req.params.id), organizacionId);
     res.status(204).send();
