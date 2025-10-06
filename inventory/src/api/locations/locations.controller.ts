@@ -1,12 +1,11 @@
 import { Request, Response } from "express";
 import * as service from "./locations.service";
+import { getContext } from "../../middleware/context.middleware";
 
 // --- Handlers de Países ---
 export const createPaisHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const pais = await service.createPais(req.body, organizacionId);
     res.status(201).json(pais);
@@ -17,9 +16,7 @@ export const createPaisHandler = async (req: Request, res: Response) => {
 // handlers para update y delete de países:
 export const updatePaisHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const pais = await service.updatePais(
       parseInt(req.params.id),
@@ -36,9 +33,7 @@ export const updatePaisHandler = async (req: Request, res: Response) => {
 // --- Handlers de Estados ---
 export const createEstadoHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const estado = await service.createEstado(
       req.body,
@@ -55,9 +50,7 @@ export const createEstadoHandler = async (req: Request, res: Response) => {
 // --- Handlers de Ciudades ---
 export const createCiudadHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const ciudad = await service.createCiudad(
       req.body,
@@ -97,9 +90,7 @@ export const searchCiudadesHandler = async (req: Request, res: Response) => {
 // --- Handler de Búsqueda de Estados ---
 export const searchPaisesHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     const { q } = req.query;
     const query = q ? String(q) : "";
 
@@ -115,9 +106,7 @@ export const searchPaisesHandler = async (req: Request, res: Response) => {
 // --- Handler de Búsqueda de Estados ---
 export const searchEstadosHandler = async (req: Request, res: Response) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
     const { q } = req.query;
     const query = q ? String(q) : "";
 
@@ -143,9 +132,7 @@ export const listCiudadesConRelacionesHandler = async (
   res: Response
 ) => {
   try {
-    const organizacionId = (
-      Object.values(req.organizationId)[0] as { id: string }
-    ).id;
+    const { organizacionId, usuario } = getContext(req);
 
     const { page = 1, limit = 10, search } = req.query;
 
