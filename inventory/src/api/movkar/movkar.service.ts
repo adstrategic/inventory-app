@@ -981,6 +981,7 @@ async function procesarEntrada(
       MVOrgSecuencia: siguienteOrgSecuencia,
       MVCiudadId: ciudadId,
       MVSecuencial: siguienteSecuencial,
+      MVEsCostoTemporalCero: data.MVEsCostoTemporalCero || false,
       usuario,
     },
   });
@@ -1008,10 +1009,13 @@ async function procesarEntrada(
     });
 
     // 5.3 Actualizar Kardex padre (totales) - Es entrada que afecta inventario
+    // IMPORTANTE: NO recalcular costo promedio si es costo temporal cero
+    const debeRecalcularCosto =
+      calcularCostoPromedio && !data.MVEsCostoTemporalCero;
     await actualizarKardexPadre(
       tx,
       kardex.KId,
-      calcularCostoPromedio,
+      debeRecalcularCosto,
       data.MVCostoPrecio
     );
   }
@@ -1197,6 +1201,7 @@ async function crearMovimientoSinAfectarInventario(
       MVOrgSecuencia: siguienteOrgSecuencia,
       MVCiudadId: ciudadId,
       MVSecuencial: siguienteSecuencial,
+      MVEsCostoTemporalCero: data.MVEsCostoTemporalCero || false,
       usuario,
     },
   });

@@ -80,6 +80,8 @@ export const movimientoKardexSchema = z
       .min(0, { message: "El costo/precio debe ser mayor o igual a 0." })
       .max(999999999.99, { message: "El costo/precio es demasiado alto." }),
 
+    MVEsCostoTemporalCero: z.boolean().optional().default(false),
+
     MVCostoSalida: z
       .number()
       .min(0, { message: "El costo de salida debe ser mayor o igual a 0." })
@@ -144,6 +146,35 @@ export const movimientoKardexSchema = z
     {
       message:
         "El número de lote debe ser mayor a 0 cuando no se usa el modo manual.",
+    }
+  )
+  .refine(
+    (data) => {
+      // Validación: Si MVEsCostoTemporalCero = true, entonces MVCostoPrecio debe ser 0
+      if (data.MVEsCostoTemporalCero === true && data.MVCostoPrecio !== 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message:
+        "El costo/precio debe ser 0 cuando se marca como costo temporal cero.",
+      path: ["MVCostoPrecio"],
+    }
+  )
+  .refine(
+    (data) => {
+      // Validación: Si MVEsCostoTemporalCero = false y el costo es 0, debe fallar
+      // (solo para entradas, ya que las salidas pueden tener costo 0)
+      if (data.MVEsCostoTemporalCero === false && data.MVCostoPrecio === 0) {
+        return false;
+      }
+      return true;
+    },
+    {
+      message:
+        "El costo/precio debe ser mayor a 0 o debe marcar la opción de costo temporal cero.",
+      path: ["MVCostoPrecio"],
     }
   );
 
