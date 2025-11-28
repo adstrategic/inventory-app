@@ -1,0 +1,165 @@
+import { nullableOptional } from "@/lib/utils";
+import { z } from "zod";
+
+// Dispatch order item schema (matches server request DTO)
+export const dispatchOrderItemSchema = z.object({
+  DOUInvcaruniId: z.coerce
+    .number({
+      required_error: "Product is required",
+    })
+    .int()
+    .positive("Product is required"),
+  DOUCantidad: z.coerce
+    .number({
+      required_error: "Quantity is required",
+    })
+    .positive("Quantity must be greater than 0")
+    .max(999999, "Quantity cannot exceed 999999"),
+  DOUVrUnitario: z.coerce
+    .number({
+      required_error: "Unit price is required",
+    })
+    .nonnegative("Unit price cannot be negative")
+    .max(9999999.99, "Unit price cannot exceed 9999999.99"),
+  DOUDescuento: z.coerce
+    .number()
+    .min(0, "Discount cannot be negative")
+    .max(100, "Discount cannot exceed 100%")
+    .default(0),
+  DOUTieneImpuesto: z.boolean(),
+  // Optional field for manual lot selection (lot ID)
+  DOULote: nullableOptional(z.coerce.number().int().positive()),
+  // Optional field for reservation checkbox
+  DOUReservar: z.boolean().optional().default(false),
+});
+
+// Base dispatch order schema (matches server request DTO)
+const dispatchOrderBaseSchema = z.object({
+  // Vendor data (nullable)
+  DOGVendedorId: nullableOptional(
+    z.coerce
+      .number({ required_error: "Vendor ID is required" })
+      .int()
+      .positive("Vendor ID must be a positive number")
+  ),
+
+  // Customer data
+  DOGClienteId: z.coerce
+    .number({ required_error: "Customer ID is required" })
+    .int()
+    .positive("Customer ID must be a positive number"),
+
+  // Payment type (CONTADO, CANJE, CREDITO)
+  DOGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
+
+  // Payment conditions (required if DOGPago = CREDITO)
+  DOGCondicion1: z
+    .string()
+    .max(40, "Condition must be 40 characters or less")
+    .optional(),
+  DOGCondicion2: z
+    .string()
+    .max(40, "Condition must be 40 characters or less")
+    .optional(),
+  DOGCondicion3: z
+    .string()
+    .max(40, "Condition must be 40 characters or less")
+    .optional(),
+
+  // Other header fields
+  DOGTipo: z.number().int().default(1),
+  DOGZona: z.number().int().default(0),
+  DOGTelefono1: z
+    .string()
+    .min(1, "Phone is required")
+    .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
+  DOGTelefono2: nullableOptional(
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+  ),
+  DOGCorreo1: z
+    .string({ required_error: "Email 1 is required" })
+    .email("Email 1 must be a valid email"),
+
+  DOGCorreo2: nullableOptional(
+    z.string().email("Email 2 must be a valid email")
+  ),
+  DOGDireccionEntrega: z
+    .string()
+    .max(100, "Delivery address must be 100 characters or less")
+    .default(""),
+  DOGCiudadId: z
+    .number({
+      required_error: "Delivery city is required",
+    })
+    .int()
+    .positive("Please select a delivery city"),
+  DOGFechaCreado: z.date({ required_error: "Issue date is required" }),
+  // Server expects 'dispatchOrderU' array in request
+  dispatchOrderU: z
+    .array(dispatchOrderItemSchema)
+    .min(1, "At least one item is required")
+    .max(999, "Cannot exceed 999 dispatchOrderU"),
+});
+
+// Schema for creating dispatch order (DRAFT) - with refinements
+export const createDispatchOrderSchema = dispatchOrderBaseSchema.refine(
+  (data) => {
+    // If credit (DOGPago = CREDITO), must have at least one condition
+    if (data.DOGPago === "CREDITO") {
+      return data.DOGCondicion1 || data.DOGCondicion2 || data.DOGCondicion3;
+    }
+    return true;
+  },
+  {
+    message:
+      "At least one payment condition is required for credit dispatch orders",
+    path: ["DOGCondicion1"],
+  }
+);
+
+// Schema for updating dispatch order (DRAFT only)
+export const updateDispatchOrderSchema = dispatchOrderBaseSchema
+  .partial()
+  .extend({
+    dispatchOrderU: z
+      .array(dispatchOrderItemSchema)
+      .min(1, "At least one item is required")
+      .max(999, "Cannot exceed 999 dispatchOrderU")
+      .optional(),
+  });
+
+// Schema for creating dispatch order header only (without items)
+export const createDispatchOrderHeaderSchema = dispatchOrderBaseSchema.omit({
+  dispatchOrderU: true,
+});
+
+// Schema for form submission (header only, items are managed separately in real-time)
+// This schema is used when the user clicks "Save Dispatch Order" button
+// Items are validated individually when added/updated via the items API
+const dispatchOrderHeaderOnlySchema = dispatchOrderBaseSchema.omit({
+  dispatchOrderU: true,
+});
+
+export const submitDispatchOrderSchema = dispatchOrderHeaderOnlySchema.refine(
+  (data) => {
+    // If credit (DOGPago = CREDITO), must have at least one condition
+    if (data.DOGPago === "CREDITO") {
+      return data.DOGCondicion1 || data.DOGCondicion2 || data.DOGCondicion3;
+    }
+    return true;
+  },
+  {
+    message:
+      "At least one payment condition is required for credit dispatch orders",
+    path: ["DOGCondicion1"],
+  }
+);
+
+// Generate all TypeScript types from Zod schemas (single source of truth)
+export type DispatchOrderItem = z.infer<typeof dispatchOrderItemSchema>;
+export type CreateDispatchOrderData = z.infer<typeof createDispatchOrderSchema>;
+export type UpdateDispatchOrderData = z.infer<typeof updateDispatchOrderSchema>;
+export type CreateDispatchOrderHeaderData = z.infer<
+  typeof createDispatchOrderHeaderSchema
+>;
+export type SubmitDispatchOrderData = z.infer<typeof submitDispatchOrderSchema>;

@@ -1,0 +1,82 @@
+"use client";
+
+import { Control, FieldArrayWithId, UseFormSetValue } from "react-hook-form";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import { DispatchOrder } from "../../types/server-types";
+import { DispatchOrderItemRow } from "./DispatchOrderItemRow";
+
+interface DispatchOrderItemsTableProps {
+  orderId: number;
+  fields: FieldArrayWithId<CreateDispatchOrderData, "dispatchOrderU", "id">[];
+  control: Control<CreateDispatchOrderData>;
+  setValue: UseFormSetValue<CreateDispatchOrderData>;
+  onRemove: (index: number) => void;
+  DOGPago: "CONTADO" | "CANJE" | "CREDITO";
+  details?: DispatchOrder["dispatchOrderU"];
+  manualLotSelection: "MANUAL" | "AUTOMATICO";
+}
+
+export function DispatchOrderItemsTable({
+  orderId,
+  fields,
+  control,
+  setValue,
+  onRemove,
+  DOGPago,
+  details,
+  manualLotSelection,
+}: DispatchOrderItemsTableProps) {
+  return (
+    <div className="overflow-x-auto">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="w-[250px]">Product</TableHead>
+            <TableHead className="w-[200px]">Lot</TableHead>
+            <TableHead className="w-[100px]">Quantity</TableHead>
+            <TableHead className="w-[120px]">Unit Price</TableHead>
+            <TableHead className="w-[100px]">Discount (%)</TableHead>
+            <TableHead className="w-[80px]">Has VAT</TableHead>
+            <TableHead className="w-[80px]">Reserve</TableHead>
+            <TableHead className="w-[80px]"></TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {fields.length === 0 ? (
+            <TableRow>
+              <TableCell
+                colSpan={8}
+                className="text-center text-muted-foreground"
+              >
+                No items added yet
+              </TableCell>
+            </TableRow>
+          ) : (
+            fields.map((field, index) => (
+              <DispatchOrderItemRow
+                key={field.id}
+                orderId={orderId}
+                field={field}
+                index={index}
+                control={control}
+                setValue={setValue}
+                onRemove={onRemove}
+                DOGPago={DOGPago}
+                details={details}
+                manualLotSelection={manualLotSelection}
+              />
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
+  );
+}

@@ -1,0 +1,140 @@
+// Types for what the server actually returns (Prisma responses)
+
+import type { Cliente } from "@/lib/api/clientes";
+import type { Vendedor } from "@/lib/api/vendedores";
+import type { Ciudad } from "@/lib/api/geography";
+import type { Producto } from "@/lib/api/productos";
+import type {
+  DispatchOrderItem,
+  CreateDispatchOrderData,
+} from "../schemas/dispatch-order-schema";
+
+/**
+ * Server response for a dispatch order item
+ * This matches what Prisma returns from dispatchOrderU table
+ * Extends DispatchOrderItem from schema to keep types in sync
+ */
+export interface ServerDispatchOrderItem extends DispatchOrderItem {
+  // Server-specific fields (not in form schema)
+  DOUId: number;
+  DOUOrganizacionId: string;
+  DOUDispatchOrderGId: number;
+  DOUNro: number;
+  // Server returns calculated values instead of unit price
+  DOUVrNeto: number;
+  DOUVrBruto: number;
+  DOUDetalle: string;
+  DOUReservado: boolean;
+  creadoOModificado: string;
+  DOULote: number | null; // From DispatchOrderItem
+  DOUModoSalida: "MANUAL" | "AUTOMATICO"; // Mode when item was created
+  usuario: string;
+  // Explicitly show inherited field for clarity
+  // Relations
+  invcaruni?: Producto;
+}
+
+/**
+ * Server response for a dispatch order
+ * This matches what Prisma returns from dispatchOrderG table
+ * Extends CreateDispatchOrderData from schema to keep types in sync
+ */
+export interface ServerDispatchOrder
+  extends Omit<CreateDispatchOrderData, "DOGFechaCreado" | "dispatchOrderU"> {
+  // Server-specific fields (not in form schema)
+  DOGId: number;
+  DOGOrganizacionId: string;
+  DOGPurchaseOrderId: number | null;
+
+  // Numeración
+  DOGNro: number;
+  DOGOrgSecuencia: number;
+
+  // Información comercial (calculated by server)
+  DOGValorTotalNeto: number;
+  DOGValorTotalBruto: number;
+
+  // Estados y aprobaciones
+  DOGEstado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "CANCELLED";
+  DOGModoSalida: "MANUAL" | "AUTOMATICO";
+  DOGAprobado: string;
+  DOGDespachado: string;
+
+  // Fechas del ciclo de vida (server returns as strings)
+  DOGFechaCreado: string;
+  DOGFechaEmision: string | null;
+  DOGFechaDespacho: string | null;
+  DOGFechaFacturacion: string | null;
+  DOGFechaVencimiento: string | null;
+
+  // Auditoría
+  creadoOModificado: string;
+  usuario: string;
+
+  // Relations
+  ciudad: Ciudad;
+  cltemae: Cliente;
+  vendedor?: Vendedor;
+  dispatchOrderU: ServerDispatchOrderItem[];
+  dispatchOrderDocuments?: Array<{
+    DODId: number;
+    DODOrganizacionId: string;
+    DODDispatchOrderGId: number;
+    DODFileName: string;
+    DODFileKey: string;
+    DODFileSize: number;
+    DODMimeType: string;
+    DODUploadedAt: string;
+    DODUploadedBy: string;
+  }>;
+}
+
+export type DispatchOrder = ServerDispatchOrder;
+
+/**
+ * Server response for list of dispatch orders
+ */
+export interface ServerDispatchOrdersResponse {
+  data: ServerDispatchOrder[];
+  pagination: {
+    page: number;
+    limit: number;
+    totalItems: number;
+    totalPages: number;
+  };
+}
+
+/**
+ * Server response for next number
+ */
+export interface ServerNextNumberResponse {
+  siguienteNumero: number;
+}
+
+/**
+ * Server response for create dispatch order
+ */
+export interface ServerCreateDispatchOrderResponse {
+  message: string;
+  factura: ServerDispatchOrder;
+  totals: {
+    bruto: number;
+    neto: number;
+  };
+}
+
+/**
+ * Server response for update dispatch order
+ */
+export interface ServerUpdateDispatchOrderResponse {
+  message: string;
+  factura: ServerDispatchOrder;
+}
+
+/**
+ * Server response for emit dispatch order
+ */
+export interface ServerEmitDispatchOrderResponse {
+  message: string;
+  factura: ServerDispatchOrder;
+}
