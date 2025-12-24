@@ -1,5 +1,5 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { AlmacenDetails } from "@/components/almacenes/almacen-details";
+import { AlmacenDetail } from "@/features/almacenes";
 import { notFound } from "next/navigation";
 
 interface AlmacenPageProps {
@@ -17,7 +17,7 @@ export default async function AlmacenPage({ params }: AlmacenPageProps) {
 
   return (
     <LayoutWrapper pageTitle="Warehouse details">
-      <AlmacenDetails almacenSequence={sequence} />
+      <AlmacenDetail almacenSequence={sequence} />
     </LayoutWrapper>
   );
 }

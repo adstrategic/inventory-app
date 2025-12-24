@@ -1,4 +1,4 @@
-import { AlmacenesContent } from "@/components/almacenes/almacenes-content";
+import { AlmacenContent } from "@/features/almacenes";
 import { LayoutWrapper } from "@/components/layout-wrapper";
 import { SuspenseFallback } from "@/components/loading-component";
 import { Suspense } from "react";
@@ -15,7 +15,7 @@ export default async function AlmacenesPage() {
   return (
     <LayoutWrapper pageTitle="Warehouses">
       <Suspense fallback={<SuspenseFallback />}>
-        <AlmacenesContent />
+        <AlmacenContent />
       </Suspense>
     </LayoutWrapper>
   );
