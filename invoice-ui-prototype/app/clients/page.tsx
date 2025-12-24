@@ -1,10 +1,14 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { ClientsContent } from "@/components/clients-content";
+import { SuspenseFallback } from "@/components/loading-component";
+import { ClientsContent } from "@/features/clients";
+import { Suspense } from "react";
 
 export default function ClientsPage() {
   return (
     <LayoutWrapper pageTitle="Clients">
-      <ClientsContent />
+      <Suspense fallback={<SuspenseFallback />}>
+        <ClientsContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }
