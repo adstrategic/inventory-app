@@ -1,5 +1,5 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { DispatchOrdersContent } from "@/components/dispatch-orders-content";
+import { DispatchOrdersContent } from "@/features/dispatch-orders";
 
 export default function DispatchOrders() {
   return (

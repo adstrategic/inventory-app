@@ -1,39 +1,34 @@
 "use client";
 
 import { useState } from "react";
-import { Download, Trash2, FileText, Image, File, Loader2 } from "lucide-react";
+import {
+  Download,
+  Trash2,
+  FileText,
+  Image,
+  File,
+  Loader2,
+  Eye,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { useDocumentDownloadUrl, useDeleteDocument } from "../hooks/useDispatchOrderDocuments";
 import type { DispatchOrderDocument } from "../services/dispatch-order-documents.service";
 import { useToast } from "@/hooks/use-toast";
+import { DocumentViewerDialog } from "./DocumentViewerDialog";
+import { useDocumentDownloadUrl } from "@/features/documents/hooks/useDocuments";
 
 interface DispatchOrderDocumentListProps {
   documents: DispatchOrderDocument[];
-  dispatchOrderSequence: number;
-  onDocumentDeleted?: () => void;
 }
 
 export function DispatchOrderDocumentList({
   documents,
-  dispatchOrderSequence,
-  onDocumentDeleted,
 }: DispatchOrderDocumentListProps) {
   const { toast } = useToast();
-  const [documentToDelete, setDocumentToDelete] = useState<number | null>(null);
-  
+  const [documentToView, setDocumentToView] =
+    useState<DispatchOrderDocument | null>(null);
+
   const downloadMutation = useDocumentDownloadUrl();
-  const deleteMutation = useDeleteDocument();
 
   const formatFileSize = (bytes: number): string => {
     if (bytes < 1024) return bytes + " B";
@@ -63,37 +58,21 @@ export function DispatchOrderDocumentList({
 
   const handleDownload = async (documentId: number) => {
     try {
-      const result = await downloadMutation.mutateAsync(documentId);
-      // Open the presigned URL in a new tab
+      const result = await downloadMutation.mutateAsync({
+        documentId,
+        download: true,
+      });
+      // Open download URL in new tab - it will trigger download due to Content-Disposition header
       window.open(result.url, "_blank");
+      toast({
+        title: "Download started",
+        description: "The document has been downloaded successfully",
+      });
     } catch (error: any) {
       toast({
         variant: "destructive",
         title: "Error downloading document",
         description: error.message || "Failed to download document",
-      });
-    }
-  };
-
-  const handleDelete = async () => {
-    if (!documentToDelete) return;
-
-    try {
-      await deleteMutation.mutateAsync({
-        documentId: documentToDelete,
-        dispatchOrderSequence,
-      });
-      toast({
-        title: "Document deleted",
-        description: "The document has been deleted successfully",
-      });
-      setDocumentToDelete(null);
-      onDocumentDeleted?.();
-    } catch (error: any) {
-      toast({
-        variant: "destructive",
-        title: "Error deleting document",
-        description: error.message || "Failed to delete document",
       });
     }
   };
@@ -111,19 +90,19 @@ export function DispatchOrderDocumentList({
     <>
       <div className="space-y-2">
         {documents.map((doc) => (
-          <Card key={doc.DODId}>
+          <Card key={doc.DOCId}>
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3 flex-1 min-w-0">
-                  {getFileIcon(doc.DODMimeType)}
+                  {getFileIcon(doc.DOCMimeType)}
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium truncate">
-                      {doc.DODFileName}
+                      {doc.DOCOriginalFileName || doc.DOCFileName}
                     </p>
                     <div className="flex gap-4 text-xs text-gray-500">
-                      <span>{formatFileSize(doc.DODFileSize)}</span>
-                      <span>Uploaded {formatDate(doc.DODUploadedAt)}</span>
-                      <span>By {doc.DODUploadedBy}</span>
+                      <span>{formatFileSize(doc.DOCFileSize)}</span>
+                      <span>Uploaded {formatDate(doc.DOCUploadedAt)}</span>
+                      <span>By {doc.DOCUploadedBy}</span>
                     </div>
                   </div>
                 </div>
@@ -132,23 +111,24 @@ export function DispatchOrderDocumentList({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => handleDownload(doc.DODId)}
+                    onClick={() => setDocumentToView(doc)}
+                    title="View document"
+                  >
+                    <Eye className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleDownload(doc.DOCId)}
                     disabled={downloadMutation.isPending}
+                    title="Download document"
                   >
                     {downloadMutation.isPending ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : (
                       <Download className="h-4 w-4" />
                     )}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setDocumentToDelete(doc.DODId)}
-                    disabled={deleteMutation.isPending}
-                  >
-                    <Trash2 className="h-4 w-4 text-red-500" />
                   </Button>
                 </div>
               </div>
@@ -157,32 +137,11 @@ export function DispatchOrderDocumentList({
         ))}
       </div>
 
-      <AlertDialog
-        open={documentToDelete !== null}
-        onOpenChange={(open) => !open && setDocumentToDelete(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete Document</AlertDialogTitle>
-            <AlertDialogDescription>
-              Are you sure you want to delete this document? This action cannot
-              be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleDelete}
-              className="bg-red-600 hover:bg-red-700"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <DocumentViewerDialog
+        document={documentToView}
+        open={documentToView !== null}
+        onOpenChange={(open) => !open && setDocumentToView(null)}
+      />
     </>
   );
 }
-
-
-

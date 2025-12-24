@@ -4,13 +4,13 @@ import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schem
 
 type FieldName = "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento";
 
-interface UseDebouncedFieldUpdateOptions {
+interface UseDebouncedFieldUpdateOptions<T = any> {
   control: Control<CreateDispatchOrderData>;
   index: number;
   fieldName: FieldName;
-  serverValue: number | undefined;
+  serverValue: T | undefined;
   itemExistsInDb: boolean;
-  onUpdate: (fieldName: FieldName, value: number) => Promise<void>;
+  onUpdate: (fieldName: FieldName, value: T) => Promise<void>;
   delayMs?: number;
 }
 
@@ -18,7 +18,7 @@ interface UseDebouncedFieldUpdateOptions {
  * Hook that watches a form field and triggers an update callback after a debounce delay.
  * Skips update if value hasn't changed from server value or if item doesn't exist in DB.
  */
-export function useDebouncedFieldUpdate({
+export function useDebouncedFieldUpdate<T = any>({
   control,
   index,
   fieldName,
@@ -26,9 +26,9 @@ export function useDebouncedFieldUpdate({
   itemExistsInDb,
   onUpdate,
   delayMs = 600,
-}: UseDebouncedFieldUpdateOptions) {
+}: UseDebouncedFieldUpdateOptions<T>) {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const lastServerValueRef = useRef<number | undefined>(serverValue);
+  const lastServerValueRef = useRef<T | undefined>(serverValue);
   const isFirstRenderRef = useRef(true);
   // Store onUpdate in a ref to avoid re-triggering effect when callback reference changes
   const onUpdateRef = useRef(onUpdate);
@@ -59,13 +59,11 @@ export function useDebouncedFieldUpdate({
     }
 
     // Parse current value as number
-    const numericValue =
-      typeof currentValue === "number"
-        ? currentValue
-        : parseFloat(String(currentValue)) || 0;
+    // Use current value directly without forced parsing
+    const valueToUpdate = currentValue as T;
 
     // Skip if value is same as last known server value
-    if (numericValue === lastServerValueRef.current) {
+    if (valueToUpdate === lastServerValueRef.current) {
       return;
     }
 
@@ -76,9 +74,9 @@ export function useDebouncedFieldUpdate({
 
     // Set new timeout for debounced update
     timeoutRef.current = setTimeout(() => {
-      onUpdateRef.current(fieldName, numericValue);
+      onUpdateRef.current(fieldName, valueToUpdate);
       // Update ref to prevent re-triggering
-      lastServerValueRef.current = numericValue;
+      lastServerValueRef.current = valueToUpdate;
     }, delayMs);
 
     // Cleanup on unmount or value change

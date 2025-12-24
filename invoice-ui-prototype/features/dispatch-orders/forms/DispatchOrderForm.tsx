@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Form } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2 } from "lucide-react";
+import { Loader2, Download, Link, ArrowLeft } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { useDispatchOrderFormLogic } from "./hooks/useDispatchOrderFormLogic";
@@ -17,6 +17,8 @@ import { FormHeader, FormErrorAlert, FormActions } from "@/components/forms";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { createDispatchOrderHeaderSchema } from "../schemas/dispatch-order-schema";
 import type { CreateDispatchOrderHeaderData } from "../schemas/dispatch-order-schema";
+import { dispatchOrderApi } from "../services/dispatch-order-api";
+import { toast } from "sonner";
 
 interface DispatchOrderFormProps {
   mode: "create" | "edit" | "emit";
@@ -30,6 +32,7 @@ interface DispatchOrderFormProps {
  */
 export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   const router = useRouter();
+  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   // Real-time operations hook (fetching, header creation)
   // This hook handles data fetching and header creation
@@ -124,6 +127,7 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
       const headerData: CreateDispatchOrderHeaderData = {
         DOGClienteId: formValues.DOGClienteId,
         DOGVendedorId: formValues.DOGVendedorId,
+        DOGPurchaseOrder: formValues.DOGPurchaseOrder,
         DOGPago: formValues.DOGPago,
         DOGTipo: formValues.DOGTipo,
         DOGZona: formValues.DOGZona,
@@ -141,7 +145,9 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
 
       try {
         // Create header (this will update isHeaderCreated and currentOrderId)
-        await handleCreateHeader(headerData);
+        const sequence = await handleCreateHeader(headerData);
+        // Redirect to edit page so the user can reload without losing data
+        router.push(`/dispatch-orders/edit/${sequence}`);
       } catch (error) {
         // Use the same error handler as form submission
         // This will set form errors (field-specific or root) and show toast notification
@@ -153,6 +159,36 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   };
 
   const DOGPago = form.watch("DOGPago") || "CONTADO";
+
+  // Handle PDF download
+  const handleDownloadPDF = async () => {
+    if (!sequence && !currentOrderId) {
+      toast.error("Dispatch order sequence is required to download PDF");
+      return;
+    }
+
+    const orderSequence = sequence || currentOrderId;
+    if (!orderSequence) {
+      toast.error("Dispatch order sequence is required to download PDF");
+      return;
+    }
+
+    setIsDownloadingPDF(true);
+    try {
+      await dispatchOrderApi.downloadDispatchOrderPDF(orderSequence);
+      toast.success("PDF downloaded successfully");
+    } catch (error: any) {
+      console.error("Error downloading PDF:", error);
+      toast.error(error.message || "Error downloading PDF");
+    } finally {
+      setIsDownloadingPDF(false);
+    }
+  };
+
+  // Check if PDF download should be available
+  const canDownloadPDF = !!(
+    currentDispatchOrder?.DOGEstado === "DRAFT" && sequence
+  );
 
   // Form header configuration
   const formTitle =
@@ -205,7 +241,9 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
         <FormHeader
           title={formTitle}
           description={formDescription}
-          backHref="/dispatch-orders"
+          canDownloadPDF={canDownloadPDF}
+          handleDownloadPDF={handleDownloadPDF}
+          isDownloadingPDF={isDownloadingPDF}
         />
 
         <Separator />
@@ -269,6 +307,7 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
                 DOUDescuento: 0,
                 DOUTieneImpuesto: true,
                 DOULote: null,
+                DOUReservar: false,
               })
             }
             onRemove={remove}

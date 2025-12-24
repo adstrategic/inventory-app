@@ -4,17 +4,19 @@ import handleApiResponse from "@/lib/api/handleApiResponse";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
-// Types
+// Types - Updated to match the new unified Document model
 export interface DispatchOrderDocument {
-  DODId: number;
-  DODOrganizacionId: string;
-  DODDispatchOrderGId: number;
-  DODFileName: string;
-  DODFileKey: string;
-  DODFileSize: number;
-  DODMimeType: string;
-  DODUploadedAt: string;
-  DODUploadedBy: string;
+  DOCId: number;
+  DOCOrganizacionId: string;
+  DOCDocumentType: "DISPATCH_ORDER" | "PURCHASE_ORDER" | "INVOICE";
+  DOCDocumentId: number;
+  DOCFileName: string; // System-generated filename
+  DOCOriginalFileName: string; // Original uploaded filename
+  DOCFileKey: string;
+  DOCFileSize: number;
+  DOCMimeType: string;
+  DOCUploadedAt: string;
+  DOCUploadedBy: string;
 }
 
 export interface DocumentsResponse {
@@ -68,7 +70,7 @@ export const dispatchOrderDocumentsApi = {
     });
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${sequence}/dispatch`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/dispatch`,
       {
         method: "POST",
         headers: await getAuthHeaders("multipart/form-data"),
@@ -84,7 +86,7 @@ export const dispatchOrderDocumentsApi = {
     sequence: number
   ): Promise<DocumentsResponse> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${sequence}/documents`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/documents`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -96,10 +98,13 @@ export const dispatchOrderDocumentsApi = {
 
   // Get presigned URL for downloading a document
   async getDocumentDownloadUrl(
-    documentId: number
+    documentId: number,
+    download: boolean = false
   ): Promise<DocumentDownloadResponse> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/documents/${documentId}/download`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/documents/${documentId}/download?download=${
+        download ? "true" : "false"
+      }`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -112,7 +117,7 @@ export const dispatchOrderDocumentsApi = {
   // Delete a document
   async deleteDocument(documentId: number): Promise<void> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/documents/${documentId}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/documents/${documentId}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
@@ -124,4 +129,3 @@ export const dispatchOrderDocumentsApi = {
 };
 
 export default dispatchOrderDocumentsApi;
-

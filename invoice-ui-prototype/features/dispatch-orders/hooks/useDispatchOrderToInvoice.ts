@@ -1,0 +1,114 @@
+"use client";
+
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
+import { useCreateFacturaFromDispatchOrder } from "./useDispatchOrders";
+import { DispatchOrder } from "../types/server-types";
+
+/**
+ * Custom hook that encapsulates dispatch order to invoice conversion logic:
+ * - Modal state management
+ * - Mutation logic for creating invoice from dispatch order
+ * - Toast notifications
+ * - Navigation to invoice details page
+ *
+ * @example
+ * ```tsx
+ * const invoiceConversion = useDispatchOrderToInvoice();
+ *
+ * // In your component:
+ * <Button onClick={() => invoiceConversion.openModal(dispatchOrder)}>
+ *   Convert to Invoice
+ * </Button>
+ *
+ * <DispatchOrderToInvoiceModal
+ *   isOpen={invoiceConversion.isModalOpen}
+ *   onClose={invoiceConversion.closeModal}
+ *   onConfirm={invoiceConversion.handleConfirm}
+ *   dispatchOrder={invoiceConversion.selectedDispatchOrder}
+ *   isCreating={invoiceConversion.isCreating}
+ * />
+ * ```
+ */
+export function useDispatchOrderToInvoice() {
+  const router = useRouter();
+  const { toast } = useToast();
+  const createFacturaMutation = useCreateFacturaFromDispatchOrder();
+
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [selectedDispatchOrder, setSelectedDispatchOrder] =
+    useState<DispatchOrder | null>(null);
+
+  // Handle invoice creation
+  const handleCreateInvoice = async (
+    dispatchOrderId: number
+  ): Promise<{ success: boolean }> => {
+    try {
+      const result = await createFacturaMutation.mutateAsync(dispatchOrderId);
+
+      toast({
+        title: "Invoice created successfully",
+        description: "The dispatch order has been converted to an invoice",
+      });
+
+      // Navigate to invoice details page
+      router.push(`/invoices/${result.FGOrgSecuencia}`);
+      return { success: true };
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Error creating invoice",
+        description:
+          error.message ||
+          "An error occurred while converting the dispatch order to an invoice",
+      });
+      return { success: false };
+    }
+  };
+
+  // Modal control functions
+  const openModal = (dispatchOrder: DispatchOrder) => {
+    setSelectedDispatchOrder(dispatchOrder);
+    setIsModalOpen(true);
+  };
+
+  const closeModal = () => {
+    setIsModalOpen(false);
+    // Don't clear dispatchOrder immediately to allow for smooth modal close animation
+    setTimeout(() => {
+      setSelectedDispatchOrder(null);
+    }, 200);
+  };
+
+  const handleConfirm = async () => {
+    if (!selectedDispatchOrder) return;
+
+    const result = await handleCreateInvoice(selectedDispatchOrder.DOGId);
+
+    if (result.success) {
+      closeModal();
+    }
+  };
+
+  // Computed loading state
+  const isCreating = createFacturaMutation.isPending;
+
+  return {
+    // Modal state
+    isModalOpen,
+    selectedDispatchOrder,
+
+    // Handlers
+    handleCreateInvoice,
+    handleConfirm,
+
+    // Modal controls
+    openModal,
+    closeModal,
+
+    // Loading state
+    isCreating,
+  };
+}

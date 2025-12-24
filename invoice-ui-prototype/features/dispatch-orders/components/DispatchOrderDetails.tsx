@@ -1,10 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useDispatchOrder } from "../hooks/useDispatchOrders";
 import { useDispatchOrderModal } from "../hooks/useDispatchOrderModal";
 import { useDispatchOrderDocuments } from "../hooks/useDispatchOrderDocuments";
 import { DispatchOrderEmitModal } from "./DispatchOrderEmitModal";
 import { DispatchOrderDocumentList } from "./DispatchOrderDocumentList";
+import { DispatchOrderReturnDialog } from "./DispatchOrderReturnDialog";
+import { DispatchOrderDialog } from "./DispatchOrderDialog";
+import { DispatchOrderToInvoiceModal } from "./DispatchOrderToInvoiceModal";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import {
   EntityDetails,
@@ -26,9 +30,12 @@ import {
   Trash2,
   Package,
   Mail,
+  RotateCcw,
+  Truck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { dispatchOrderUtils } from "../services/dispatch-order-api";
+import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import {
   Table,
   TableBody,
@@ -37,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatearFecha, formatearMoneda } from "@/lib/utils";
 
 interface DispatchOrderDetailsProps {
   dispatchOrderSequence: string;
@@ -55,7 +63,16 @@ export function DispatchOrderDetails({
   const dispatchOrderModal = useDispatchOrderModal();
   const router = useRouter();
   const isDraft = dispatchOrder?.DOGEstado === "DRAFT";
+  const isEmitted = dispatchOrder?.DOGEstado === "EMITTED";
   const isDispatched = dispatchOrder?.DOGEstado === "DISPATCHED";
+
+  // State for return dialog
+  const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
+  // State for dispatch dialog
+  const [isDispatchDialogOpen, setIsDispatchDialogOpen] = useState(false);
+  
+  // Hook for invoice conversion
+  const invoiceConversion = useDispatchOrderToInvoice();
 
   // Fetch documents if dispatched
   const { data: documentsData, isLoading: isLoadingDocuments } =
@@ -77,6 +94,11 @@ export function DispatchOrderDetails({
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
             {
+              label: "Purchase Order",
+              value: dispatchOrder.DOGPurchaseOrder || "N/A",
+              icon: <FileText className="h-4 w-4 text-muted-foreground" />,
+            },
+            {
               label: "Status",
               value: dispatchOrderUtils.obtenerEstadoLabel(
                 dispatchOrder.DOGEstado
@@ -85,25 +107,19 @@ export function DispatchOrderDetails({
             },
             {
               label: "Created Date",
-              value: dispatchOrderUtils.formatearFecha(
-                dispatchOrder.DOGFechaCreado
-              ),
+              value: formatearFecha(dispatchOrder.DOGFechaCreado),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
               label: "Issue Date",
-              value: dispatchOrderUtils.formatearFecha(
-                dispatchOrder.DOGFechaEmision
-              ),
+              value: formatearFecha(dispatchOrder.DOGFechaEmision),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             ...(dispatchOrder.DOGFechaDespacho
               ? [
                   {
                     label: "Dispatch Date",
-                    value: dispatchOrderUtils.formatearFecha(
-                      dispatchOrder.DOGFechaDespacho
-                    ),
+                    value: formatearFecha(dispatchOrder.DOGFechaDespacho),
                     icon: (
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -112,9 +128,7 @@ export function DispatchOrderDetails({
               : []),
             {
               label: "Due Date",
-              value: dispatchOrderUtils.formatearFecha(
-                dispatchOrder.DOGFechaVencimiento
-              ),
+              value: formatearFecha(dispatchOrder.DOGFechaVencimiento),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
@@ -256,10 +270,15 @@ export function DispatchOrderDetails({
                     <TableHead>Product</TableHead>
                     <TableHead>Lot #</TableHead>
                     <TableHead>Quantity</TableHead>
-                    <TableHead>Unit Price</TableHead>
-                    <TableHead>Discount</TableHead>
-                    <TableHead>IVA</TableHead>
-                    <TableHead>Total</TableHead>
+
+                    {dispatchOrder.DOGEstado != "EMITTED" && (
+                      <>
+                        <TableHead>Unit Price</TableHead>
+                        <TableHead>Discount</TableHead>
+                        <TableHead>IVA</TableHead>
+                        <TableHead>Total</TableHead>
+                      </>
+                    )}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -277,72 +296,76 @@ export function DispatchOrderDetails({
                       <TableRow key={index}>
                         <TableCell>
                           {item.invcaruni?.CKDescripcion || "N/A"}
-                          {item.invcaruni?.CKReferencia && (
+                          {item.invcaruni?.CKOrigen && (
                             <div className="text-xs text-muted-foreground">
-                              Ref: {item.invcaruni.CKReferencia}
+                              Ref: {item.invcaruni.CKOrigen}
                             </div>
                           )}
                         </TableCell>
                         <TableCell>{item.DOULote}</TableCell>
                         <TableCell>{item.DOUCantidad}</TableCell>
-                        <TableCell>
-                          {dispatchOrderUtils.formatearMoneda(
-                            Number(item.DOUVrUnitario || 0)
-                          )}
-                        </TableCell>
-                        <TableCell>{item.DOUDescuento}%</TableCell>
-                        <TableCell>
-                          {item.DOUTieneImpuesto
-                            ? dispatchOrderUtils.formatearMoneda(iva)
-                            : "N/A"}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {dispatchOrderUtils.formatearMoneda(total)}
-                        </TableCell>
+                        {dispatchOrder.DOGEstado != "EMITTED" && (
+                          <>
+                            <TableCell>
+                              {formatearMoneda(Number(item.DOUVrUnitario || 0))}
+                            </TableCell>
+                            <TableCell>{item.DOUDescuento}%</TableCell>
+                            <TableCell>
+                              {item.DOUTieneImpuesto
+                                ? formatearMoneda(iva)
+                                : "N/A"}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              {formatearMoneda(total)}
+                            </TableCell>
+                          </>
+                        )}
                       </TableRow>
                     );
                   })}
                 </TableBody>
               </Table>
-              <div className="mt-4 flex justify-end">
-                <div className="w-64 space-y-2">
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal:</span>
-                    <span className="font-medium">
-                      {dispatchOrderUtils.formatearMoneda(
-                        dispatchOrderUtils.calcularTotalDispatchOrder(
-                          dispatchOrder
-                        ) -
-                          (dispatchOrder.dispatchOrderU?.reduce(
+              {dispatchOrder.DOGEstado != "EMITTED" && (
+                <div className="mt-4 flex justify-end">
+                  <div className="w-64 space-y-2">
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Subtotal:</span>
+                      <span className="font-medium">
+                        {formatearMoneda(
+                          dispatchOrderUtils.calcularTotalDispatchOrder(
+                            dispatchOrder
+                          ) -
+                            (dispatchOrder.dispatchOrderU?.reduce(
+                              (sum, item) => sum + Number(item.DOUDetalle),
+                              0
+                            ) || 0)
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">IVA:</span>
+                      <span className="font-medium">
+                        {formatearMoneda(
+                          dispatchOrder.dispatchOrderU?.reduce(
                             (sum, item) => sum + Number(item.DOUDetalle),
                             0
-                          ) || 0)
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">IVA:</span>
-                    <span className="font-medium">
-                      {dispatchOrderUtils.formatearMoneda(
-                        dispatchOrder.dispatchOrderU?.reduce(
-                          (sum, item) => sum + Number(item.DOUDetalle),
-                          0
-                        ) || 0
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between border-t pt-2">
-                    <span className="font-semibold">Total:</span>
-                    <span className="font-bold text-lg">
-                      {dispatchOrderUtils.formatearMoneda(
-                        dispatchOrderUtils.calcularTotalDispatchOrder(
-                          dispatchOrder
-                        )
-                      )}
-                    </span>
+                          ) || 0
+                        )}
+                      </span>
+                    </div>
+                    <div className="flex justify-between border-t pt-2">
+                      <span className="font-semibold">Total:</span>
+                      <span className="font-bold text-lg">
+                        {formatearMoneda(
+                          dispatchOrderUtils.calcularTotalDispatchOrder(
+                            dispatchOrder
+                          )
+                        )}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           ),
         },
@@ -356,11 +379,6 @@ export function DispatchOrderDetails({
                   <div className="mt-4">
                     <DispatchOrderDocumentList
                       documents={documentsData.documents}
-                      dispatchOrderSequence={parseInt(dispatchOrderSequence)}
-                      onDocumentDeleted={() => {
-                        // Refetch documents
-                        window.location.reload();
-                      }}
                     />
                   </div>
                 ),
@@ -385,7 +403,7 @@ export function DispatchOrderDetails({
             label: "Emit Dispatch Order",
             icon: <Send className="h-6 w-6" />,
             onClick: () => {
-              dispatchOrder && dispatchOrderModal.openEmitModal(dispatchOrder);
+              router.push(`/dispatch-orders/emit/${dispatchOrderSequence}`);
             },
           },
           {
@@ -397,6 +415,35 @@ export function DispatchOrderDetails({
                   sequence: dispatchOrder.DOGOrgSecuencia,
                   number: dispatchOrder.DOGNro,
                 });
+            },
+          },
+        ]
+      : []),
+    ...(isEmitted && dispatchOrder
+      ? [
+          {
+            label: "Dispatch",
+            icon: <Truck className="h-6 w-6" />,
+            onClick: () => {
+              setIsDispatchDialogOpen(true);
+            },
+          },
+        ]
+      : []),
+    ...(isDispatched && dispatchOrder
+      ? [
+          {
+            label: "Convert to Invoice",
+            icon: <FileText className="h-6 w-6" />,
+            onClick: () => {
+              dispatchOrder && invoiceConversion.openModal(dispatchOrder);
+            },
+          },
+          {
+            label: "Return Inventory",
+            icon: <RotateCcw className="h-6 w-6" />,
+            onClick: () => {
+              setIsReturnDialogOpen(true);
             },
           },
         ]
@@ -433,6 +480,27 @@ export function DispatchOrderDetails({
         isEmitting={dispatchOrderModal.isEmitting}
       />
 
+      {/* Return Inventory Dialog */}
+      {dispatchOrder && (
+        <DispatchOrderReturnDialog
+          open={isReturnDialogOpen}
+          onOpenChange={setIsReturnDialogOpen}
+          dispatchOrder={dispatchOrder}
+        />
+      )}
+
+      {/* Dispatch Dialog */}
+      {dispatchOrder && isEmitted && (
+        <DispatchOrderDialog
+          open={isDispatchDialogOpen}
+          onOpenChange={setIsDispatchDialogOpen}
+          dispatchOrderSequence={dispatchOrder.DOGOrgSecuencia}
+          onSuccess={() => {
+            // Optionally refresh or navigate
+          }}
+        />
+      )}
+
       {/* Delete Confirmation Modal */}
       <EntityDeleteModal
         isOpen={dispatchOrderModal.isDeleteModalOpen}
@@ -449,6 +517,17 @@ export function DispatchOrderDetails({
         }
         isDeleting={dispatchOrderModal.isDeleting}
       />
+
+      {/* Convert to Invoice Modal */}
+      {invoiceConversion.selectedDispatchOrder && (
+        <DispatchOrderToInvoiceModal
+          isOpen={invoiceConversion.isModalOpen}
+          onClose={invoiceConversion.closeModal}
+          onConfirm={invoiceConversion.handleConfirm}
+          dispatchOrder={invoiceConversion.selectedDispatchOrder}
+          isCreating={invoiceConversion.isCreating}
+        />
+      )}
     </>
   );
 }

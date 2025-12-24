@@ -59,7 +59,7 @@ export function DispatchOrderTotals({ items }: DispatchOrderTotalsProps) {
   }, [items]);
 
   const formatCurrency = (amount: number) => {
-    return new Intl.NumberFormat("es-CO", {
+    return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: "COP",
       minimumFractionDigits: 0,

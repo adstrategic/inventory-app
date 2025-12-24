@@ -19,7 +19,7 @@ export const dispatchOrderItemSchema = z.object({
     .number({
       required_error: "Unit price is required",
     })
-    .nonnegative("Unit price cannot be negative")
+    .positive("Unit price must be greater than 0")
     .max(9999999.99, "Unit price cannot exceed 9999999.99"),
   DOUDescuento: z.coerce
     .number()
@@ -36,18 +36,18 @@ export const dispatchOrderItemSchema = z.object({
 // Base dispatch order schema (matches server request DTO)
 const dispatchOrderBaseSchema = z.object({
   // Vendor data (nullable)
-  DOGVendedorId: nullableOptional(
-    z.coerce
-      .number({ required_error: "Vendor ID is required" })
-      .int()
-      .positive("Vendor ID must be a positive number")
-  ),
-
+  DOGVendedorId: z.coerce
+    .number({ required_error: "Vendor ID is required" })
+    .int()
+    .positive("Vendor ID must be a positive number"),
   // Customer data
   DOGClienteId: z.coerce
     .number({ required_error: "Customer ID is required" })
     .int()
     .positive("Customer ID must be a positive number"),
+  DOGPurchaseOrder: nullableOptional(
+    z.string().max(50, "Purchase order must be 50 characters or less")
+  ),
 
   // Payment type (CONTADO, CANJE, CREDITO)
   DOGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),

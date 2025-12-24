@@ -11,6 +11,7 @@ import {
 import type { DispatchOrder } from "../../types/server-types";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormReset } from "@/lib/hooks/useFormReset";
+import { parsearFechaSinZonaHoraria } from "@/lib/utils";
 
 interface UseDispatchOrderFormProps {
   initialData?: DispatchOrder;
@@ -60,7 +61,8 @@ export function useDispatchOrderForm({
   // Items are included for useFieldArray but NOT validated on submit
   const defaultValues: DispatchOrderFormData = {
     DOGClienteId: 0,
-    DOGVendedorId: null,
+    DOGVendedorId: 0,
+    DOGPurchaseOrder: null,
     DOGPago: "CONTADO",
     DOGTipo: 1,
     DOGZona: 0,
@@ -81,8 +83,9 @@ export function useDispatchOrderForm({
   // Transform API data to form format (for editing)
   const transformFromApi = (apiData: DispatchOrder): DispatchOrderFormData => {
     return {
-      DOGVendedorId: apiData.DOGVendedorId || null,
+      DOGVendedorId: apiData.DOGVendedorId,
       DOGClienteId: apiData.DOGClienteId,
+      DOGPurchaseOrder: apiData.DOGPurchaseOrder,
       DOGPago: apiData.DOGPago,
       DOGTipo: apiData.DOGTipo,
       DOGZona: apiData.DOGZona,
@@ -92,7 +95,7 @@ export function useDispatchOrderForm({
       DOGCorreo2: apiData.DOGCorreo2 || null,
       DOGDireccionEntrega: apiData.DOGDireccionEntrega,
       DOGCiudadId: apiData.DOGCiudadId,
-      DOGFechaCreado: new Date(apiData.DOGFechaCreado),
+      DOGFechaCreado: parsearFechaSinZonaHoraria(apiData.DOGFechaCreado),
       DOGCondicion1: apiData.DOGCondicion1 || "",
       DOGCondicion2: apiData.DOGCondicion2 || "",
       DOGCondicion3: apiData.DOGCondicion3 || "",
@@ -103,8 +106,8 @@ export function useDispatchOrderForm({
         DOUVrUnitario: Number(item.DOUVrUnitario), // Use unit price from response
         DOUDescuento: Number(item.DOUDescuento),
         DOUTieneImpuesto: item.DOUTieneImpuesto, // Already boolean in server response
-        DOULote: item.DOULote || null, // Include DOULote if present in API response
-        DOUReservar: item.DOUReservado ?? false, // Map DOUReservado from API to DOUReservar in form
+        DOULote: item.DOULote, // Include DOULote if present in API response
+        DOUReservar: item.DOUReservado, // Map DOUReservado from API to DOUReservar in form
       })),
     };
   };

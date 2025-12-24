@@ -18,12 +18,25 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { Eye, MoreHorizontal, Edit, Trash2, Send, Truck } from "lucide-react";
+import {
+  Eye,
+  MoreHorizontal,
+  Edit,
+  Trash2,
+  Send,
+  Truck,
+  RotateCcw,
+  FileText,
+} from "lucide-react";
 import { dispatchOrderUtils } from "../services/dispatch-order-api";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { DispatchOrder } from "../types/server-types";
 import { DispatchOrderDialog } from "./DispatchOrderDialog";
+import { DispatchOrderReturnDialog } from "./DispatchOrderReturnDialog";
+import { DispatchOrderToInvoiceModal } from "./DispatchOrderToInvoiceModal";
 import { useState } from "react";
+import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 
 interface DispatchOrdersTableProps {
   dispatchOrders: DispatchOrder[];
@@ -55,6 +68,11 @@ export const DispatchOrdersTable = ({
   const [dispatchDialogOpen, setDispatchDialogOpen] = useState(false);
   const [selectedDispatchOrderSequence, setSelectedDispatchOrderSequence] =
     useState<number | null>(null);
+  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
+  const [selectedDispatchOrderForReturn, setSelectedDispatchOrderForReturn] =
+    useState<DispatchOrder | null>(null);
+
+  const invoiceConversion = useDispatchOrderToInvoice();
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -88,6 +106,7 @@ export const DispatchOrdersTable = ({
           <TableHeader>
             <TableRow>
               <TableHead>Dispatch Order Number</TableHead>
+              <TableHead>Purchase Order</TableHead>
               <TableHead>Client</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Vendor</TableHead>
@@ -125,10 +144,13 @@ export const DispatchOrdersTable = ({
                     #{dispatchOrder.DOGNro}
                   </TableCell>
                   <TableCell>
+                    {dispatchOrder.DOGPurchaseOrder || "N/A"}
+                  </TableCell>
+                  <TableCell>
                     {dispatchOrder.cltemae.CRazonSocial || "N/A"}
                   </TableCell>
                   <TableCell>
-                    {dispatchOrderUtils.formatearFecha(
+                    {formatearFecha(
                       isDraft
                         ? dispatchOrder.DOGFechaCreado
                         : dispatchOrder.DOGFechaEmision ||
@@ -141,7 +163,7 @@ export const DispatchOrdersTable = ({
                   {dispatchOrder.DOGEstado !== "EMITTED" && (
                     <TableCell>
                       <span className="text-muted-foreground">
-                        {dispatchOrderUtils.formatearMoneda(total)}
+                        {formatearMoneda(total)}
                       </span>
                     </TableCell>
                   )}
@@ -207,6 +229,29 @@ export const DispatchOrdersTable = ({
                             Dispatch
                           </DropdownMenuItem>
                         )}
+                        {isDispatched && (
+                          <DropdownMenuItem
+                            className="text-blue-600"
+                            onClick={() => {
+                              invoiceConversion.openModal(dispatchOrder);
+                            }}
+                          >
+                            <FileText className="h-4 w-4 mr-2" />
+                            Convert to Invoice
+                          </DropdownMenuItem>
+                        )}
+                        {isDispatched && (
+                          <DropdownMenuItem
+                            className="text-orange-600"
+                            onClick={() => {
+                              setSelectedDispatchOrderForReturn(dispatchOrder);
+                              setReturnDialogOpen(true);
+                            }}
+                          >
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Return Inventory
+                          </DropdownMenuItem>
+                        )}
                         {isDraft && onDelete && (
                           <DropdownMenuItem
                             className="text-red-600"
@@ -255,6 +300,31 @@ export const DispatchOrdersTable = ({
           onSuccess={() => {
             onDispatch?.();
           }}
+        />
+      )}
+
+      {/* Return Inventory Dialog */}
+      {selectedDispatchOrderForReturn && (
+        <DispatchOrderReturnDialog
+          open={returnDialogOpen}
+          onOpenChange={(open) => {
+            setReturnDialogOpen(open);
+            if (!open) {
+              setSelectedDispatchOrderForReturn(null);
+            }
+          }}
+          dispatchOrder={selectedDispatchOrderForReturn}
+        />
+      )}
+
+      {/* Convert to Invoice Modal */}
+      {invoiceConversion.selectedDispatchOrder && (
+        <DispatchOrderToInvoiceModal
+          isOpen={invoiceConversion.isModalOpen}
+          onClose={invoiceConversion.closeModal}
+          onConfirm={invoiceConversion.handleConfirm}
+          dispatchOrder={invoiceConversion.selectedDispatchOrder}
+          isCreating={invoiceConversion.isCreating}
         />
       )}
     </div>

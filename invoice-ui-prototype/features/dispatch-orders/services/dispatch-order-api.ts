@@ -57,7 +57,7 @@ export const dispatchOrderApi = {
     if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas?${searchParams}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders?${searchParams}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -70,7 +70,7 @@ export const dispatchOrderApi = {
   // Get dispatch order by sequence
   async obtenerDispatchOrder(secuencia: number): Promise<ServerDispatchOrder> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${secuencia}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -83,7 +83,7 @@ export const dispatchOrderApi = {
   // Get next dispatch order number
   async obtenerSiguienteNumero(): Promise<number> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/siguiente-numero`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/siguiente-numero`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -99,7 +99,7 @@ export const dispatchOrderApi = {
     data: Omit<CreateDispatchOrderData, "dispatchOrderU">
   ): Promise<ServerDispatchOrder> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/headers`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/headers`,
       {
         method: "POST",
         headers: await getAuthHeaders(),
@@ -117,11 +117,14 @@ export const dispatchOrderApi = {
   async crearDispatchOrder(
     data: CreateDispatchOrderData
   ): Promise<ServerCreateDispatchOrderResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/facturas`, {
-      method: "POST",
-      headers: await getAuthHeaders(),
-      body: JSON.stringify(data),
-    });
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders`,
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify(data),
+      }
+    );
 
     return handleApiResponse<ServerCreateDispatchOrderResponse>(response);
   },
@@ -133,7 +136,7 @@ export const dispatchOrderApi = {
   ): Promise<ServerUpdateDispatchOrderResponse> {
     console.log("data", data);
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${id}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
       {
         method: "PUT",
         headers: await getAuthHeaders(),
@@ -150,7 +153,7 @@ export const dispatchOrderApi = {
     data: UpdateDispatchOrderData
   ): Promise<ServerEmitDispatchOrderResponse> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${id}/emit`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${id}/emit`,
       {
         method: "PATCH",
         headers: await getAuthHeaders(),
@@ -164,7 +167,7 @@ export const dispatchOrderApi = {
   // Delete dispatch order (DRAFT only)
   async eliminarDispatchOrder(id: number): Promise<void> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${id}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
@@ -189,7 +192,7 @@ export const dispatchOrderApi = {
     }
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${orderId}/items`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items`,
       {
         method: "POST",
         headers: await getAuthHeaders(),
@@ -218,7 +221,7 @@ export const dispatchOrderApi = {
     }
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${orderId}/items/${itemId}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
         method: "PUT",
         headers: await getAuthHeaders(),
@@ -238,7 +241,7 @@ export const dispatchOrderApi = {
     itemId: number
   ): Promise<void> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas/${orderId}/items/${itemId}`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
@@ -246,6 +249,191 @@ export const dispatchOrderApi = {
     );
 
     return handleApiResponse<void>(response);
+  },
+
+  // Get exit movements (Movkar) for a dispatch order
+  async obtenerMovimientosSalida(secuencia: number): Promise<
+    Array<{
+      MVId: number;
+      MVInvcaruniId: number;
+      MVLote: number;
+      MVCantidad: number;
+      MVCostoPrecio: number;
+      invcaruni: {
+        CKId: number;
+        CKDescripcion: string;
+      };
+    }>
+  > {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/movimientos-salida`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      movimientos: Array<{
+        MVId: number;
+        MVInvcaruniId: number;
+        MVLote: number;
+        MVCantidad: number;
+        MVCostoPrecio: number;
+        invcaruni: {
+          CKId: number;
+          CKDescripcion: string;
+        };
+      }>;
+    }>(response);
+    return result.movimientos;
+  },
+
+  // Update returned quantity for a dispatch order item (real-time update)
+  async actualizarCantidadDevuelta(
+    secuencia: number,
+    itemId: number,
+    DOUCantidadDevuelta: number
+  ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/items/${itemId}/cantidad-devuelta`,
+      {
+        method: "PATCH",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ DOUCantidadDevuelta }),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      items: ServerDispatchOrder["dispatchOrderU"];
+    }>(response);
+    return result.items;
+  },
+
+  // Download dispatch order PDF
+  async downloadDispatchOrderPDF(secuencia: number): Promise<void> {
+    const session = await getSession();
+
+    if (!session?.accessToken) {
+      throw new Error("No active session");
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/pdf`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${session.accessToken}`,
+        },
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({
+        message: "Error downloading PDF",
+      }));
+      throw new Error(error.message || "Error downloading PDF");
+    }
+
+    // Get the blob and trigger download
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `dispatch-order-${secuencia}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  // Get available items for return
+  async obtenerItemsDisponiblesParaDevolucion(secuencia: number): Promise<
+    Array<{
+      DOUId: number;
+      producto: {
+        CKId: number;
+        CKDescripcion: string;
+        grupo?: any;
+        unidadDeMedida?: any;
+      };
+      lote: number;
+      cantidadOriginal: number;
+      cantidadYaDevuelta: number;
+      cantidadDisponible: number;
+      precioUnitario: number;
+      tieneImpuesto: boolean;
+    }>
+  > {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/devoluciones/items-disponibles`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      items: Array<{
+        DOUId: number;
+        producto: {
+          CKId: number;
+          CKDescripcion: string;
+          grupo?: any;
+          unidadDeMedida?: any;
+        };
+        lote: number;
+        cantidadOriginal: number;
+        cantidadYaDevuelta: number;
+        cantidadDisponible: number;
+        precioUnitario: number;
+        tieneImpuesto: boolean;
+      }>;
+    }>(response);
+    return result.items;
+  },
+
+  // Create returns
+  async crearDevoluciones(
+    secuencia: number,
+    devoluciones: Array<{
+      DOUId: number;
+      DOUCantidad: number;
+    }>
+  ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/devoluciones`,
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ devoluciones }),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      items: ServerDispatchOrder["dispatchOrderU"];
+    }>(response);
+    return result.items;
+  },
+
+  // Create invoice from dispatch order
+  async crearFacturaDesdeDispatchOrder(
+    dispatchOrderId: number
+  ): Promise<{ FGOrgSecuencia: number }> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/facturas`,
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ dispatchOrderId }),
+      }
+    );
+
+    const factura = await handleApiResponse<{
+      FGOrgSecuencia: number;
+      [key: string]: any;
+    }>(response);
+    return { FGOrgSecuencia: factura.FGOrgSecuencia };
   },
 };
 
@@ -272,25 +460,6 @@ export const useDispatchOrderQueries = () => {
 
 // Utility functions
 export const dispatchOrderUtils = {
-  // Format currency
-  formatearMoneda: (valor: number): string => {
-    return new Intl.NumberFormat("es-CO", {
-      style: "currency",
-      currency: "COP",
-      minimumFractionDigits: 0,
-    }).format(valor);
-  },
-
-  // Format date
-  formatearFecha: (fecha: string | null): string => {
-    if (!fecha) return "N/A";
-    return new Date(fecha).toLocaleDateString("en-US", {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-    });
-  },
-
   // Get status label in English
   obtenerEstadoLabel: (
     estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "CANCELLED"

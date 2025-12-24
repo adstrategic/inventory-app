@@ -233,3 +233,18 @@ export function useDeleteDispatchOrderItem() {
     },
   });
 }
+
+// Hook to create invoice from dispatch order
+export function useCreateFacturaFromDispatchOrder() {
+  const queryClient = useQueryClient();
+  const queries = useDispatchOrderQueries();
+
+  return useMutation({
+    mutationFn: (dispatchOrderId: number) =>
+      dispatchOrderApi.crearFacturaDesdeDispatchOrder(dispatchOrderId),
+    onSuccess: () => {
+      // Invalidate dispatch order lists to reflect the change
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+    },
+  });
+}

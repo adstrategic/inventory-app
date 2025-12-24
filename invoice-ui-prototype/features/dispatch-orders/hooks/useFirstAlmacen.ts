@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { useAlmacenes } from "@/components/almacenes/hooks/useAlmacenes";
+import { useAlmacenes } from "@/features/almacenes";
 
 /**
  * Hook to get the first almacen of the organization

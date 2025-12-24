@@ -1,7 +1,7 @@
 // Types for what the server actually returns (Prisma responses)
 
-import type { Cliente } from "@/lib/api/clientes";
-import type { Vendedor } from "@/lib/api/vendedores";
+import type { Cliente } from "@/features/clients";
+import type { Vendedor } from "@/features/vendedores";
 import type { Ciudad } from "@/lib/api/geography";
 import type { Producto } from "@/lib/api/productos";
 import type {
@@ -25,6 +25,7 @@ export interface ServerDispatchOrderItem extends DispatchOrderItem {
   DOUVrBruto: number;
   DOUDetalle: string;
   DOUReservado: boolean;
+  DOUCantidadDevuelta: number; // Returned quantity
   creadoOModificado: string;
   DOULote: number | null; // From DispatchOrderItem
   DOUModoSalida: "MANUAL" | "AUTOMATICO"; // Mode when item was created
@@ -137,4 +138,33 @@ export interface ServerUpdateDispatchOrderResponse {
 export interface ServerEmitDispatchOrderResponse {
   message: string;
   factura: ServerDispatchOrder;
+}
+
+/**
+ * Exit movement (Movkar) for a dispatch order
+ */
+export interface MovkarSalida {
+  MVId: number;
+  MVInvcaruniId: number;
+  MVLote: number;
+  MVCantidad: number;
+  MVCostoPrecio: number;
+  invcaruni: {
+    CKId: number;
+    CKDescripcion: string;
+  };
+}
+
+/**
+ * Return item for the return dialog
+ */
+export interface ReturnItem {
+  DOUId: number;
+  productoId: number;
+  productoNombre: string;
+  lote: number;
+  cantidadDespachada: number;
+  cantidadYaDevuelta: number;
+  cantidadADevolver: number; // editable
+  costoSalida: number;
 }

@@ -96,18 +96,23 @@ export function useDispatchOrderRealTime({
    *
    * Note: Error handling is done in DispatchOrderForm via useDispatchOrderFormLogic
    * which has access to the form instance for proper error display
+   *
+   * @returns The sequence number of the created dispatch order
    */
   const handleCreateHeader = async (
     headerData: CreateDispatchOrderHeaderData
-  ): Promise<void> => {
+  ): Promise<number> => {
     const createdOrder = await createHeaderMutation.mutateAsync(headerData);
-    setCurrentOrderId(createdOrder.DOGOrgSecuencia);
+    const sequence = createdOrder.DOGOrgSecuencia;
+    setCurrentOrderId(sequence);
     setIsHeaderCreated(true);
 
     toast({
       title: "Order created",
       description: "You can now add items to the order",
     });
+
+    return sequence;
   };
 
   return {

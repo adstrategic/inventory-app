@@ -19,7 +19,9 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Trash2, Loader2 } from "lucide-react";
+import { z } from "zod";
 import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import { dispatchOrderItemSchema } from "../../schemas/dispatch-order-schema";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector } from "@/components/shared/selectors/LotSelector";
 import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
@@ -102,14 +104,6 @@ export function DispatchOrderItemRow({
   // Track if item is being added/updated
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [updatingFields, setUpdatingFields] = useState<Set<string>>(new Set());
-  const previousValuesRef = useRef<{
-    DOUCantidad?: number;
-    DOUVrUnitario?: number;
-    DOUDescuento?: number;
-    DOUTieneImpuesto?: boolean;
-    DOULote?: number | null;
-    DOUReservar?: boolean;
-  }>({});
 
   // Mutations
   const addItemMutation = useAddDispatchOrderItem();
@@ -138,9 +132,23 @@ export function DispatchOrderItemRow({
     precio: number;
   } | null>(null);
 
+  // Helper to validate field value using Zod schema
+  const validateField = useCallback((fieldName: string, value: any) => {
+    try {
+      const fieldSchema =
+        dispatchOrderItemSchema.shape[
+          fieldName as keyof typeof dispatchOrderItemSchema.shape
+        ];
+      if (!fieldSchema) return { success: true, data: value }; // No schema for this field
+
+      const result = fieldSchema.safeParse(value);
+      return result;
+    } catch (error) {
+      return { success: false, error };
+    }
+  }, []);
+
   // Handle product selection
-  // In AUTOMATIC mode: add item to DB immediately
-  // In MANUAL mode: just save product info, wait for lot selection
   const handleProductSelect = useCallback(
     async (producto: any) => {
       if (!producto || !producto.CKId) return;
@@ -159,7 +167,6 @@ export function DispatchOrderItemRow({
       // In manual mode, just save product info and wait for lot selection
       if (manualLotSelection === "MANUAL") {
         selectedProductRef.current = { CKId: producto.CKId, precio };
-        // Don't add to DB yet - wait for lot selection
         return;
       }
 
@@ -185,7 +192,6 @@ export function DispatchOrderItemRow({
           },
         });
 
-        // Refresh dispatch order to get updated items
         await queryClient.invalidateQueries({
           queryKey: queries.keys.detail(orderId),
         });
@@ -196,13 +202,10 @@ export function DispatchOrderItemRow({
         });
       } catch (error: any) {
         const errorMessage = error.message || "Failed to add item";
-
-        // Set error on the product field
         form.setError(`dispatchOrderU.${index}.DOUInvcaruniId`, {
           type: "server",
           message: errorMessage,
         });
-
         toast({
           title: "Error adding item",
           description: errorMessage,
@@ -230,12 +233,11 @@ export function DispatchOrderItemRow({
     ]
   );
 
-  // Handle lot selection in manual mode - add item to DB when lot is selected
+  // Handle lot selection in manual mode
   const handleLotSelectInManualMode = useCallback(
     async (selectedLote: number | null) => {
-      // Only proceed if we have product info saved and a lot is selected
       if (!selectedProductRef.current || !selectedLote) return;
-      if (itemExistsInDb) return; // Item already in DB, use regular update
+      if (itemExistsInDb) return;
 
       setIsAddingItem(true);
       try {
@@ -258,10 +260,8 @@ export function DispatchOrderItemRow({
           },
         });
 
-        // Clear the saved product info
         selectedProductRef.current = null;
 
-        // Refresh dispatch order to get updated items
         await queryClient.invalidateQueries({
           queryKey: queries.keys.detail(orderId),
         });
@@ -272,13 +272,10 @@ export function DispatchOrderItemRow({
         });
       } catch (error: any) {
         const errorMessage = error.message || "Failed to add item";
-
-        // Set error on the lot field
         form.setError(`dispatchOrderU.${index}.DOULote`, {
           type: "server",
           message: errorMessage,
         });
-
         toast({
           title: "Error adding item",
           description: errorMessage,
@@ -293,6 +290,7 @@ export function DispatchOrderItemRow({
       cantidad,
       descuento,
       tieneImpuesto,
+      reservar,
       addItemMutation,
       orderId,
       queryClient,
@@ -303,7 +301,7 @@ export function DispatchOrderItemRow({
     ]
   );
 
-  // Handle field update (called by debounce hook or immediately for checkbox/lot)
+  // Unified update handler
   const handleFieldUpdate = useCallback(
     async (
       fieldName:
@@ -311,49 +309,52 @@ export function DispatchOrderItemRow({
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
-        | "DOULote"
         | "DOUReservar",
-      newValue: number | boolean | null
+      newValue: any
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
 
-      // Get server value to compare and for revert
+      // 0. Check for empty value explicitly (to prevent Zod coercing "" to 0)
+      if (newValue === "" || newValue === null || newValue === undefined)
+        return;
+
+      // 1. Zod Validation & Parsing
+      const validation = validateField(fieldName, newValue);
+      if (!validation.success) {
+        // If invalid, just return (don't mutate).
+        // The form already has the invalid value, so user sees what they typed.
+        // We could optionally set an error state here if we wanted to show it immediately.
+        return;
+      }
+      const parsedValue = validation.data;
+
+      // 2. Business Logic Checks
+      if (fieldName === "DOUCantidad") {
+        // If quantity is 0 or undefined, DO NOT mutate
+        if (!parsedValue || parsedValue <= 0) return;
+      }
+
+      // For other numeric fields, if they are undefined/NaN (empty string input), DO NOT mutate
+      // But 0 IS allowed for Price/Discount
+      if (fieldName === "DOUVrUnitario" || fieldName === "DOUDescuento") {
+        if (
+          parsedValue === undefined ||
+          parsedValue === null ||
+          isNaN(parsedValue)
+        )
+          return;
+      }
+
+      // 3. Check if value actually changed from server
       const serverValue = existingItem[fieldName as keyof typeof existingItem];
-
-      // Handle boolean fields differently (DOUTieneImpuesto, DOUReservar)
-      if (fieldName === "DOUTieneImpuesto" || fieldName === "DOUReservar") {
-        const serverBooleanValue = serverValue as boolean | undefined;
-        // Skip if value hasn't changed from server
-        if (serverBooleanValue === newValue) return;
-      } else {
-        const serverNumericValue =
-          serverValue !== null && serverValue !== undefined
-            ? Number(serverValue)
-            : null;
-        // Skip if value hasn't changed from server
-        if (serverNumericValue === newValue) return;
-      }
-
-      // Store server value for revert (not form value, since form already has new value)
-      if (fieldName === "DOUTieneImpuesto" || fieldName === "DOUReservar") {
-        previousValuesRef.current[
-          fieldName as keyof typeof previousValuesRef.current
-        ] = serverValue as boolean | undefined as any;
-      } else {
-        const serverNumericValue =
-          serverValue !== null && serverValue !== undefined
-            ? Number(serverValue)
-            : null;
-        previousValuesRef.current[
-          fieldName as keyof typeof previousValuesRef.current
-        ] = serverNumericValue as any;
-      }
+      // Simple equality check (works for primitives)
+      if (serverValue === parsedValue) return;
 
       setUpdatingFields((prev) => new Set(prev).add(fieldName));
 
       try {
         const updateData: any = {};
-        updateData[fieldName] = newValue;
+        updateData[fieldName] = parsedValue;
 
         await updateItemMutation.mutateAsync({
           orderId,
@@ -361,37 +362,22 @@ export function DispatchOrderItemRow({
           updateData,
         });
 
-        // Clear any existing error on successful update
         form.clearErrors(`dispatchOrderU.${index}.${fieldName}` as any);
 
-        // Refresh dispatch order
         await queryClient.invalidateQueries({
           queryKey: queries.keys.detail(orderId),
         });
       } catch (error: any) {
-        // Revert to previous value
-        const previousValue =
-          previousValuesRef.current[
-            fieldName as keyof typeof previousValuesRef.current
-          ];
-        if (previousValue !== undefined) {
-          setValue(
-            `dispatchOrderU.${index}.${fieldName}` as any,
-            previousValue as any,
-            {
-              shouldValidate: false,
-            }
-          );
-        }
+        // Revert logic could go here, but since we are using form state,
+        // we might just want to show the error.
+        // If we want to revert, we'd need the previous value.
 
-        // Set error on the specific field so it shows under the input
         const errorMessage = error.message || "Failed to update field";
         form.setError(`dispatchOrderU.${index}.${fieldName}` as any, {
           type: "server",
           message: errorMessage,
         });
 
-        // Also show toast for visibility
         toast({
           title: "Error updating field",
           description: errorMessage,
@@ -408,21 +394,62 @@ export function DispatchOrderItemRow({
     [
       itemExistsInDb,
       existingItem,
+      validateField,
       updateItemMutation,
       orderId,
       queryClient,
       queries,
-      setValue,
+      form,
       index,
       toast,
-      form,
     ]
   );
+
+  // Debounced update for numeric fields
+  const handleDebouncedUpdate = useCallback(
+    async (
+      fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
+      value: any
+    ) => {
+      await handleFieldUpdate(fieldName, value);
+    },
+    [handleFieldUpdate]
+  );
+
+  // Setup debounced updates
+  useDebouncedFieldUpdate({
+    control,
+    index,
+    fieldName: "DOUCantidad",
+    serverValue: existingItem?.DOUCantidad,
+    itemExistsInDb,
+    onUpdate: handleDebouncedUpdate,
+    delayMs: 600,
+  });
+
+  useDebouncedFieldUpdate({
+    control,
+    index,
+    fieldName: "DOUVrUnitario",
+    serverValue: existingItem?.DOUVrUnitario,
+    itemExistsInDb,
+    onUpdate: handleDebouncedUpdate,
+    delayMs: 600,
+  });
+
+  useDebouncedFieldUpdate({
+    control,
+    index,
+    fieldName: "DOUDescuento",
+    serverValue: existingItem?.DOUDescuento,
+    itemExistsInDb,
+    onUpdate: handleDebouncedUpdate,
+    delayMs: 600,
+  });
 
   // Handle item deletion
   const handleDelete = useCallback(async () => {
     if (!itemExistsInDb || !existingItem?.DOUId) {
-      // If not in DB, just remove from form
       onRemove(index);
       return;
     }
@@ -433,7 +460,6 @@ export function DispatchOrderItemRow({
         itemId: existingItem.DOUId,
       });
 
-      // Refresh dispatch order
       await queryClient.invalidateQueries({
         queryKey: queries.keys.detail(orderId),
       });
@@ -461,60 +487,18 @@ export function DispatchOrderItemRow({
     toast,
   ]);
 
-  // Check if field is updating
   const isFieldUpdating = (fieldName: string) => updatingFields.has(fieldName);
 
-  // Debounced update handler for numeric fields
-  const handleDebouncedUpdate = useCallback(
-    async (
-      fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
-      value: number
-    ) => {
-      await handleFieldUpdate(fieldName, value);
-    },
-    [handleFieldUpdate]
-  );
-
-  // Setup debounced updates for numeric fields (600ms delay)
-  useDebouncedFieldUpdate({
-    control,
-    index,
-    fieldName: "DOUCantidad",
-    serverValue: existingItem?.DOUCantidad
-      ? Number(existingItem.DOUCantidad)
-      : undefined,
-    itemExistsInDb,
-    onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
-  });
-
-  useDebouncedFieldUpdate({
-    control,
-    index,
-    fieldName: "DOUVrUnitario",
-    serverValue: existingItem?.DOUVrUnitario
-      ? Number(existingItem.DOUVrUnitario)
-      : undefined,
-    itemExistsInDb,
-    onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
-  });
-
-  useDebouncedFieldUpdate({
-    control,
-    index,
-    fieldName: "DOUDescuento",
-    serverValue: existingItem?.DOUDescuento
-      ? Number(existingItem.DOUDescuento)
-      : undefined,
-    itemExistsInDb,
-    onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
-  });
+  // Determinar qué mostrar según el modo y si está en DB
+  // Modo automático: solo selector de productos (si no está en DB)
+  // Modo manual: selector de productos + selector de lote (si no está en DB)
+  // Si está en DB: mostrar todos los campos editables
+  const showLotSelector = !itemExistsInDb && manualLotSelection === "MANUAL";
+  const showEditableFields = itemExistsInDb;
 
   return (
     <TableRow key={field.id}>
-      {/* Product Field - Show selector if new, show name if exists */}
+      {/* Product Field */}
       <TableCell>
         {itemExistsInDb ? (
           <div className="flex items-center gap-2">
@@ -536,23 +520,18 @@ export function DispatchOrderItemRow({
         )}
       </TableCell>
 
-      {/* Lot Field - Show selector if manual (and not yet in DB), show text if auto or already saved */}
+      {/* Lot Field */}
       <TableCell>
-        {itemModoSalida === "MANUAL" && !itemExistsInDb ? (
-          // Manual mode and item not yet in DB - show selector
+        {showLotSelector ? (
           <FormField
             control={control}
             name={`dispatchOrderU.${index}.DOULote`}
             render={({ field: formField }) => {
-              // Convert null to undefined for LotSelector
               const lotField = {
                 value: formField.value ?? undefined,
                 onChange: (value: number | undefined) => {
                   formField.onChange(value ?? null);
-
                   if (value && selectedProductRef.current) {
-                    // Item doesn't exist yet but we have product selected
-                    // Add the item to DB now that we have both product and lot
                     handleLotSelectInManualMode(value);
                   }
                 },
@@ -570,162 +549,164 @@ export function DispatchOrderItemRow({
               );
             }}
           />
-        ) : (
-          // Item exists in DB (manual or auto) - show lot as read-only text
+        ) : itemExistsInDb ? (
           <div className="text-sm text-muted-foreground">
             {existingItem?.DOULote ? `Lot ${existingItem.DOULote}` : "-"}
           </div>
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
         )}
       </TableCell>
 
-      {/* Quantity Input */}
+      {/* Quantity Input - Solo visible si está en DB */}
       <TableCell>
-        <FormField
-          control={control}
-          name={`dispatchOrderU.${index}.DOUCantidad`}
-          render={({ field: formField }) => (
-            <FormItem>
-              <FormControl>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0.01"
-                    step="0.01"
-                    placeholder="0.00"
-                    {...formField}
-                    disabled={isFieldUpdating("DOUCantidad")}
-                    onChange={(e) => {
-                      formField.onChange(parseFloat(e.target.value) || 0);
-                      // Clear any existing server error when user types
-                      form.clearErrors(`dispatchOrderU.${index}.DOUCantidad`);
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUCantidad`}
+            render={({ field: formField }) => (
+              <FormItem>
+                <FormControl>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0.01"
+                      step="0.01"
+                      placeholder="0.00"
+                      {...formField}
+                      disabled={isFieldUpdating("DOUCantidad")}
+                    />
+                    {isFieldUpdating("DOUCantidad") && (
+                      <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
+                    )}
+                  </div>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
+      </TableCell>
+
+      {/* Unit Price Input - Solo visible si está en DB */}
+      <TableCell>
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUVrUnitario`}
+            render={({ field: formField }) => (
+              <FormItem>
+                <FormControl>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      placeholder="0.00"
+                      {...formField}
+                      disabled={isFieldUpdating("DOUVrUnitario")}
+                    />
+                    {isFieldUpdating("DOUVrUnitario") && (
+                      <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
+                    )}
+                  </div>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
+      </TableCell>
+
+      {/* Discount Input - Solo visible si está en DB */}
+      <TableCell>
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUDescuento`}
+            render={({ field: formField }) => (
+              <FormItem>
+                <FormControl>
+                  <div className="relative">
+                    <Input
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      {...formField}
+                      disabled={isFieldUpdating("DOUDescuento")}
+                    />
+                    {isFieldUpdating("DOUDescuento") && (
+                      <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
+                    )}
+                  </div>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
+      </TableCell>
+
+      {/* Has VAT Checkbox - Solo visible si está en DB */}
+      <TableCell>
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUTieneImpuesto`}
+            render={({ field: formField }) => (
+              <FormItem className="flex items-center justify-center">
+                <FormControl>
+                  <Checkbox
+                    checked={formField.value}
+                    disabled={isFieldUpdating("DOUTieneImpuesto")}
+                    onCheckedChange={(checked) => {
+                      formField.onChange(checked);
+                      if (itemExistsInDb && existingItem?.DOUId) {
+                        handleFieldUpdate("DOUTieneImpuesto", checked);
+                      }
                     }}
                   />
-                  {isFieldUpdating("DOUCantidad") && (
-                    <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
-                  )}
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
       </TableCell>
 
-      {/* Unit Price Input */}
+      {/* Reserve Checkbox - Solo visible si está en DB */}
       <TableCell>
-        <FormField
-          control={control}
-          name={`dispatchOrderU.${index}.DOUVrUnitario`}
-          render={({ field: formField }) => (
-            <FormItem>
-              <FormControl>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="0.00"
-                    {...formField}
-                    disabled={isFieldUpdating("DOUVrUnitario")}
-                    onChange={(e) => {
-                      formField.onChange(parseFloat(e.target.value) || 0);
-                      // Clear any existing server error when user types
-                      form.clearErrors(`dispatchOrderU.${index}.DOUVrUnitario`);
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUReservar`}
+            render={({ field: formField }) => (
+              <FormItem className="flex items-center justify-center">
+                <FormControl>
+                  <Checkbox
+                    checked={formField.value ?? false}
+                    disabled={isFieldUpdating("DOUReservar")}
+                    onCheckedChange={(checked) => {
+                      formField.onChange(checked);
+                      if (itemExistsInDb && existingItem?.DOUId) {
+                        handleFieldUpdate("DOUReservar", checked);
+                      }
                     }}
                   />
-                  {isFieldUpdating("DOUVrUnitario") && (
-                    <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
-                  )}
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </TableCell>
-
-      {/* Discount Input */}
-      <TableCell>
-        <FormField
-          control={control}
-          name={`dispatchOrderU.${index}.DOUDescuento`}
-          render={({ field: formField }) => (
-            <FormItem>
-              <FormControl>
-                <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    max="100"
-                    step="0.01"
-                    {...formField}
-                    disabled={isFieldUpdating("DOUDescuento")}
-                    onChange={(e) => {
-                      formField.onChange(parseFloat(e.target.value) || 0);
-                      // Clear any existing server error when user types
-                      form.clearErrors(`dispatchOrderU.${index}.DOUDescuento`);
-                    }}
-                  />
-                  {isFieldUpdating("DOUDescuento") && (
-                    <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
-                  )}
-                </div>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </TableCell>
-
-      {/* Has VAT Checkbox */}
-      <TableCell>
-        <FormField
-          control={control}
-          name={`dispatchOrderU.${index}.DOUTieneImpuesto`}
-          render={({ field: formField }) => (
-            <FormItem className="flex items-center justify-center">
-              <FormControl>
-                <Checkbox
-                  checked={formField.value}
-                  disabled={isFieldUpdating("DOUTieneImpuesto")}
-                  onCheckedChange={(checked) => {
-                    formField.onChange(checked);
-                    if (itemExistsInDb && existingItem?.DOUId) {
-                      handleFieldUpdate("DOUTieneImpuesto", checked as boolean);
-                    }
-                  }}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
-      </TableCell>
-
-      {/* Reserve Checkbox */}
-      <TableCell>
-        <FormField
-          control={control}
-          name={`dispatchOrderU.${index}.DOUReservar`}
-          render={({ field: formField }) => (
-            <FormItem className="flex items-center justify-center">
-              <FormControl>
-                <Checkbox
-                  checked={formField.value ?? false}
-                  disabled={
-                    isFieldUpdating("DOUReservar") ||
-                    !lote ||
-                    (!itemExistsInDb && !selectedProductRef.current)
-                  }
-                  onCheckedChange={(checked) => {
-                    formField.onChange(checked);
-                    if (itemExistsInDb && existingItem?.DOUId) {
-                      handleFieldUpdate("DOUReservar", checked as boolean);
-                    }
-                  }}
-                />
-              </FormControl>
-            </FormItem>
-          )}
-        />
+                </FormControl>
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
       </TableCell>
 
       {/* Remove Button */}
