@@ -1,12 +1,19 @@
 import { Request, Response } from "express";
 import * as service from "./movkar.service";
 import {
+  actualizarCostoCeroSchema,
   buscarMovimientosSchema,
-  crearMovimientoCompletoSchema,
+  crearMovimientoSchema,
+  obtenerUltimoLoteSchema,
 } from "./movkar.validator";
 import { getContext } from "../../middleware/context.middleware";
+import { TypedRequest } from "zod-express-middleware";
+import { prisma } from "../../core/db";
 
-export const listarMovimientosHandler = async (req: Request, res: Response) => {
+export const listarMovimientosHandler = async (
+  req: TypedRequest<any, typeof buscarMovimientosSchema, any>,
+  res: Response,
+) => {
   try {
     const { organizacionId, usuario } = getContext(req);
 
@@ -30,18 +37,18 @@ export const listarMovimientosHandler = async (req: Request, res: Response) => {
   } catch (error: any) {
     if (error.name === "ZodError") {
       return res.status(400).json({
-        message: "Parámetros de consulta inválidos",
+        message: "Invalid query parameters",
         errors: error.errors,
       });
     }
     console.error("Error en listarMovimientosHandler:", error);
-    res.status(500).json({ message: "Error interno del servidor" });
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 
 export const obtenerMovimientoPorSecuencialHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -50,110 +57,69 @@ export const obtenerMovimientoPorSecuencialHandler = async (
 
     if (isNaN(secuencial) || secuencial <= 0) {
       return res.status(400).json({
-        message: "El secuencial debe ser un número válido mayor a 0",
+        message: "Sequence must be a valid number greater than 0",
       });
     }
 
     const movimiento = await service.obtenerMovimientoPorSecuencial(
       secuencial,
-      organizacionId
+      organizacionId,
     );
 
     if (!movimiento) {
       return res.status(404).json({
-        message: "Movimiento no encontrado",
+        message: "Movement not found",
       });
     }
 
     res.status(200).json(movimiento);
   } catch (error: any) {
     console.error("Error en obtenerMovimientoPorSecuencialHandler:", error);
-    res.status(500).json({ message: "Error interno del servidor" });
+    res.status(500).json({ message: "Internal server error" });
   }
 };
 
-export const crearMovimientoHandler = async (req: Request, res: Response) => {
+export const crearMovimientoHandler = async (
+  req: TypedRequest<any, any, typeof crearMovimientoSchema>,
+  res: Response,
+) => {
   try {
     const { organizacionId, usuario } = getContext(req);
+    const data = req.body;
 
     // Los datos ya están validados y transformados por el middleware validate
     const nuevoMovimiento = await service.crearMovimiento(
       {
-        ...req.body.movimiento,
-        invcaruniId: req.body.invcaruniId,
-        almacenId: req.body.almacenId,
+        ...data,
         organizacionId,
-        ciudadId: req.body.ciudadId,
       },
-      usuario
+      usuario,
+      false,
     );
 
     res.status(201).json({
-      message: "Movimiento creado exitosamente",
+      message: "Movement created successfully",
       data: nuevoMovimiento,
     });
   } catch (error: any) {
-    console.error("Error en crearMovimientoHandler:", error);
-
     if (error.name === "ZodError") {
       return res.status(400).json({
-        message: "Datos de entrada inválidos",
+        message: "Invalid input data",
         errors: error.errors,
       });
     }
 
     // Errores de negocio específicos
-    if (
-      error.message.includes("no registrada") ||
-      error.message.includes("no encontrado") ||
-      error.message.includes("no existe")
-    ) {
-      return res.status(422).json({
-        message: error.message,
-        code: "BUSINESS_RULE_VIOLATION",
-      });
-    }
-
-    if (
-      error.message.includes("existencias") ||
-      error.message.includes("stock") ||
-      error.message.includes("suficientes")
-    ) {
-      return res.status(422).json({
-        message: error.message,
-        code: "INSUFFICIENT_STOCK",
-      });
-    }
-
-    if (error.message.includes("cerrado")) {
-      return res.status(422).json({
-        message: error.message,
-        code: "PERIOD_CLOSED",
-      });
-    }
-
-    if (
-      error.message.includes("Requiere") ||
-      error.message.includes("proveedor") ||
-      error.message.includes("cliente")
-    ) {
-      return res.status(422).json({
-        message: error.message,
-        code: "MISSING_REQUIRED_RELATION",
-      });
-    }
-
-    console.error("Error en crearMovimientoHandler:", error);
-    res.status(500).json({
-      message: "Error interno del servidor",
-      code: "INTERNAL_ERROR",
+    return res.status(422).json({
+      message: error.message,
+      code: "VALIDATION_ERROR",
     });
   }
 };
 
 export const obtenerCostoPromedioHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -162,21 +128,114 @@ export const obtenerCostoPromedioHandler = async (
 
     if (!invcaruniId || !almacenId) {
       return res.status(400).json({
-        message: "invcaruniId y almacenId son requeridos",
+        message: "invcaruniId and almacenId are required",
       });
     }
 
-    const resultado = await service.obtenerCostoPromedio(
+    const resultado = await service.obtenerCostoPromedioProducto(
+      prisma,
       organizacionId,
       Number(invcaruniId),
-      Number(almacenId)
+      Number(almacenId),
     );
 
     res.status(200).json(resultado);
   } catch (error: any) {
     console.error("Error en obtenerCostoPromedioHandler:", error);
     res.status(500).json({
-      message: "Error interno del servidor",
+      message: "Internal server error",
+      code: "INTERNAL_ERROR",
+    });
+  }
+};
+
+export const obtenerUltimoLoteHandler = async (
+  req: TypedRequest<any, typeof obtenerUltimoLoteSchema, any>,
+  res: Response,
+) => {
+  try {
+    const { organizacionId } = getContext(req);
+    const { invcaruniId, almacenId, nroDocumento } = req.query;
+
+    if (!invcaruniId || !almacenId) {
+      return res.status(400).json({
+        message: "invcaruniId and almacenId are required",
+      });
+    }
+
+    const ultimoLote = await service.obtenerUltimoLoteDisponible(
+      organizacionId,
+      Number(invcaruniId),
+      Number(almacenId),
+      nroDocumento as string | undefined,
+    );
+
+    res.status(200).json({ ultimoLote });
+  } catch (error: any) {
+    console.error("Error en obtenerUltimoLoteHandler:", error);
+    res.status(500).json({
+      message: "Internal server error",
+      code: "INTERNAL_ERROR",
+    });
+  }
+};
+
+export const actualizarCostoCeroHandler = async (
+  req: TypedRequest<any, any, typeof actualizarCostoCeroSchema>,
+  res: Response,
+) => {
+  try {
+    const { organizacionId, usuario } = getContext(req);
+    const movimientoId = Number(req.params.id);
+
+    if (isNaN(movimientoId) || movimientoId <= 0) {
+      return res.status(400).json({
+        message: "Movement ID must be a valid number greater than 0",
+      });
+    }
+
+    // El body ya está validado por el middleware
+    const { nuevoCosto } = req.body;
+
+    const resultado = await service.actualizarCostoEntradaCero(
+      organizacionId,
+      movimientoId,
+      nuevoCosto,
+      // usuario
+    );
+
+    res.status(200).json({
+      message: "Cost updated successfully",
+      data: resultado,
+    });
+  } catch (error: any) {
+    console.error("Error en actualizarCostoCeroHandler:", error);
+
+    // Errores de validación de negocio
+    if (
+      error.message.includes("no encontrado") ||
+      error.message.includes("No encontrado")
+    ) {
+      return res.status(404).json({
+        message: error.message,
+        code: "NOT_FOUND",
+      });
+    }
+
+    if (
+      error.message.includes("Debe actualizar primero") ||
+      error.message.includes("Solo se pueden actualizar") ||
+      error.message.includes("no es una entrada") ||
+      error.message.includes("ya tiene un costo")
+    ) {
+      return res.status(422).json({
+        message: error.message,
+        code: "BUSINESS_RULE_VIOLATION",
+      });
+    }
+
+    res.status(500).json({
+      message: "Internal server error",
       code: "INTERNAL_ERROR",
     });
   }

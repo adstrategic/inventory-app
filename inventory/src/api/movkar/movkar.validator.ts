@@ -1,16 +1,16 @@
 import { z } from "zod";
 
-export const movimientoKardexSchema = z
+export const crearMovimientoSchema = z
   .object({
     MVTipoMovimientoId: z
-      .number({ required_error: "El tipo de movimiento es requerido." })
+      .number({ required_error: "Movement type is required." })
       .int()
-      .min(1, { message: "El tipo de movimiento debe ser válido." }),
+      .min(1, { message: "Movement type must be valid." }),
 
     MVLote: z
-      .number({ required_error: "El número de lote es requerido." })
+      .number({ required_error: "Lot number is required." })
       .int()
-      .min(0, { message: "El lote debe ser mayor o igual a 0." })
+      .min(0, { message: "Lot must be greater than or equal to 0." })
       .optional(), // Ahora es opcional para soportar salidas manuales (puede ser 0)
 
     MVProveedorId: z.number().int().optional().nullable(),
@@ -18,10 +18,7 @@ export const movimientoKardexSchema = z
     MVClienteId: z.number().int().optional().nullable(),
 
     // Nuevos campos para selección manual de lotes
-    modoSalida: z
-      .enum(["automatico", "manual"])
-      .optional()
-      .default("automatico"),
+    modoSalida: z.enum(["automatico", "manual"]).optional(),
 
     lotesManual: z
       .array(
@@ -29,90 +26,82 @@ export const movimientoKardexSchema = z
           lote: z
             .number()
             .int()
-            .min(1, { message: "El lote debe ser mayor a 0." }),
+            .min(1, { message: "Lot number required." }),
+          nroDocumento: z
+            .string()
+            .min(1, { message: "Document number required." }),
           cantidad: z
             .number()
-            .min(0.01, { message: "La cantidad debe ser mayor a 0." }),
+            .min(0.01, { message: "Quantity must be greater than 0." }),
         })
       )
       .optional(),
 
-    MVFecha: z
-      .string({ required_error: "La fecha es requerida." })
-      .transform((str) => new Date(str))
-      .refine((fecha) => !isNaN(fecha.getTime()), {
-        message: "Formato de fecha inválido.",
-      })
-      .refine(
-        (fecha) => {
-          const hoy = new Date();
-          const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    MVFecha: z.coerce.date({ required_error: "Date is required." }).refine(
+      (fecha) => {
+        const hoy = new Date();
+        const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
 
-          // Validar que la fecha esté entre el inicio del mes actual y hoy
-          return fecha >= inicioMes && fecha <= hoy;
-        },
-        {
-          message:
-            "La fecha debe estar entre el inicio del mes actual y la fecha de hoy.",
-        }
-      ),
+        // Validar que la fecha esté entre el inicio del mes actual y hoy
+        return fecha >= inicioMes && fecha <= hoy;
+      },
+      {
+        message:
+          "Date must be between the start of the current month and today.",
+      }
+    ),
 
     MVPedido: z
-      .number({ required_error: "El número de pedido es requerido." })
-      .min(0, { message: "El pedido debe ser mayor o igual a 0." })
-      .max(999, { message: "El pedido no puede exceder 999." })
+      .number({ required_error: "Order number is required." })
+      .min(0, { message: "Order must be greater than or equal to 0." })
+      .max(999, { message: "Order cannot exceed 999." })
       .default(0),
 
     MVNroDocumento: z
-      .number({ required_error: "El número de documento es requerido." })
-      .min(1, { message: "El número de documento debe ser mayor a 0." })
-      .max(9999999, {
-        message: "El número de documento no puede exceder 7 dígitos.",
-      }),
+      .string({ required_error: "Document number is required." }).trim().max(100, { message: "Document number cannot exceed 100 characters." }),
 
     MVCantidad: z
-      .number({ required_error: "La cantidad es requerida." })
-      .min(0.01, { message: "La cantidad debe ser mayor a 0." })
-      .max(9999999, { message: "La cantidad no puede exceder 7 dígitos." }),
+      .number({ required_error: "Quantity is required." })
+      .min(0.01, { message: "Quantity must be greater than 0." })
+      .max(9999999, { message: "Quantity cannot exceed 7 digits." }),
 
     MVCostoPrecio: z
-      .number({ required_error: "El costo/precio es requerido." })
-      .min(0, { message: "El costo/precio debe ser mayor o igual a 0." })
-      .max(999999999.99, { message: "El costo/precio es demasiado alto." }),
+      .number({ required_error: "Cost/price is required." })
+      .min(0, { message: "Cost/price must be greater than or equal to 0." })
+      .max(999999999.99, { message: "Cost/price is too high." }),
 
     MVEsCostoTemporalCero: z.boolean().optional().default(false),
 
     MVCostoSalida: z
       .number()
-      .min(0, { message: "El costo de salida debe ser mayor o igual a 0." })
-      .max(9999999.99, { message: "El costo de salida es demasiado alto." })
+      .min(0, { message: "Exit cost must be greater than or equal to 0." })
+      .max(9999999.99, { message: "Exit cost is too high." })
       .optional(),
 
     MVDescuento: z
       .number()
-      .min(0, { message: "El descuento debe ser mayor o igual a 0." })
-      .max(999999.99, { message: "El descuento es demasiado alto." })
+      .min(0, { message: "Discount must be greater than or equal to 0." })
+      .max(999999.99, { message: "Discount is too high." })
       .optional()
       .default(0),
 
     MVImpuesto: z
       .number()
-      .min(0, { message: "El impuesto debe ser mayor o igual a 0." })
-      .max(999999.99, { message: "El impuesto es demasiado alto." })
+      .min(0, { message: "Tax must be greater than or equal to 0." })
+      .max(999999.99, { message: "Tax is too high." })
       .optional()
       .default(0),
-
-    // Campos requeridos para la lógica de negocio
-    kardexLoteId: z
-      .number({ required_error: "El ID del kardex lote es requerido." })
-      .int()
-      .min(1, { message: "El ID del kardex lote debe ser válido." }),
 
     // Campos opcionales para el frontend
     descripcionProducto: z.string().optional(),
     referenciaProducto: z.string().optional(),
     nombreProveedor: z.string().optional(),
     nombreCliente: z.string().optional(),
+
+    // Información adicional para validaciones
+    invcaruniId: z.number().int().min(1),
+    almacenId: z.number().int().min(1),
+    ciudadId: z.number().int().min(1), // Requerido para KardexLote
   })
   .refine(
     (data) => {
@@ -126,8 +115,7 @@ export const movimientoKardexSchema = z
       return true;
     },
     {
-      message:
-        "Debe especificar al menos un lote cuando el modo de salida es manual.",
+      message: "You must specify at least one lot when exit mode is manual.",
     }
   )
   .refine(
@@ -145,20 +133,20 @@ export const movimientoKardexSchema = z
     },
     {
       message:
-        "El número de lote debe ser mayor a 0 cuando no se usa el modo manual.",
+        "Lot number must be greater than 0 when manual mode is not used.",
     }
   )
   .refine(
     (data) => {
       // Validación: Si MVEsCostoTemporalCero = true, entonces MVCostoPrecio debe ser 0
+      // (solo aplica para entradas, pero validamos aquí ya que el campo es requerido)
       if (data.MVEsCostoTemporalCero === true && data.MVCostoPrecio !== 0) {
         return false;
       }
       return true;
     },
     {
-      message:
-        "El costo/precio debe ser 0 cuando se marca como costo temporal cero.",
+      message: "Cost/price must be 0 when marked as temporary zero cost.",
       path: ["MVCostoPrecio"],
     }
   )
@@ -173,44 +161,10 @@ export const movimientoKardexSchema = z
     },
     {
       message:
-        "El costo/precio debe ser mayor a 0 o debe marcar la opción de costo temporal cero.",
+        "Cost/price must be greater than 0 or you must check the temporary zero cost option.",
       path: ["MVCostoPrecio"],
     }
   );
-
-export const actualizarMovimientoKardexSchema = z.object({
-  MVTipoMovimientoId: z.number().int().min(1).optional(),
-  MVLote: z.number().int().min(1).optional(),
-  MVProveedorId: z.number().int().optional().nullable(),
-  MVClienteId: z.number().int().optional().nullable(),
-  MVFecha: z
-    .string()
-    .transform((str) => new Date(str))
-    .refine((fecha) => !isNaN(fecha.getTime()), {
-      message: "Formato de fecha inválido.",
-    })
-    .refine(
-      (fecha) => {
-        const hoy = new Date();
-        const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-
-        return fecha >= inicioMes && fecha <= hoy;
-      },
-      {
-        message:
-          "La fecha debe estar entre el inicio del mes actual y la fecha de hoy.",
-      }
-    )
-    .optional(),
-  MVPedido: z.number().min(0).max(999).optional(),
-  MVNroDocumento: z.number().min(1).max(9999999).optional(),
-  MVCantidad: z.number().min(0.01).max(9999999).optional(),
-  MVCostoPrecio: z.number().min(0).max(999999999.99).optional(),
-  MVCostoSalida: z.number().min(0).max(9999999.99).optional(),
-  MVDescuento: z.number().min(0).max(999999.99).optional(),
-  MVImpuesto: z.number().min(0).max(999999.99).optional(),
-});
-
 export const buscarMovimientosSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(10),
@@ -230,26 +184,16 @@ export const validarExistenciasSchema = z.object({
   tipoMovimiento: z.number().int().min(1).max(2), // 1=Entrada, 2=Salida
 });
 
-export const crearMovimientoCompletoSchema = z.object({
-  // Datos del movimiento
-  movimiento: movimientoKardexSchema,
-  // Información adicional para validaciones
-  invcaruniId: z.number().int().min(1),
-  almacenId: z.number().int().min(1),
-  ciudadId: z.number().int().min(1), // Requerido para KardexLote
-  // Control de fecha para kardex detallado
-  fechaKardex: z.string().transform((str) => new Date(str)),
-});
+// export const crearMovimientoCompletoSchema = z.object({
+//   // Datos del movimiento
+//   movimiento: movimientoKardexSchema,
 
-export type MovimientoKardexDto = z.infer<typeof movimientoKardexSchema>;
-export type ActualizarMovimientoKardexDto = z.infer<
-  typeof actualizarMovimientoKardexSchema
->;
+// });
+
+// export type MovimientoKardexDto = z.infer<typeof movimientoKardexSchema>;
 export type BuscarMovimientosOptions = z.infer<typeof buscarMovimientosSchema>;
 export type ValidarExistenciasDto = z.infer<typeof validarExistenciasSchema>;
-export type CrearMovimientoCompletoDto = z.infer<
-  typeof crearMovimientoCompletoSchema
->;
+export type CrearMovimientoDto = z.infer<typeof crearMovimientoSchema>;
 
 // Schemas auxiliares para operaciones específicas
 export const consultarKardexSchema = z.object({
@@ -274,7 +218,21 @@ export const calcularCostoPromedioSchema = z.object({
   tipoOperacion: z.enum(["entrada", "salida"]),
 });
 
+export const actualizarCostoCeroSchema = z.object({
+  nuevoCosto: z
+    .number({ required_error: "New cost is required." })
+    .min(0.01, { message: "New cost must be greater than 0." })
+    .max(999999999.99, { message: "New cost is too high." }),
+});
+
+export const obtenerUltimoLoteSchema = z.object({
+  invcaruniId: z.coerce.number().int().min(1),
+  almacenId: z.coerce.number().int().min(1),
+  nroDocumento: z.string().trim().max(100).optional(), // Optional for backward compatibility
+});
+
 export type ConsultarKardexDto = z.infer<typeof consultarKardexSchema>;
 export type CalcularCostoPromedioDto = z.infer<
   typeof calcularCostoPromedioSchema
 >;
+export type ActualizarCostoCeroDto = z.infer<typeof actualizarCostoCeroSchema>;

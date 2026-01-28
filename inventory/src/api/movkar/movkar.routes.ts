@@ -1,30 +1,46 @@
 import { Router } from "express";
 import * as controller from "./movkar.controller";
-import { validate } from "../../middleware/validate";
 import {
   buscarMovimientosSchema,
-  crearMovimientoCompletoSchema,
+  crearMovimientoSchema,
+  actualizarCostoCeroSchema,
+  obtenerUltimoLoteSchema,
 } from "./movkar.validator";
+import { processRequest } from "zod-express-middleware";
 
 const router = Router();
 
 // GET /api/movkar - Listar movimientos con filtros y paginación
 router.get(
   "/",
-  validate({ query: buscarMovimientosSchema }),
+  processRequest({ query: buscarMovimientosSchema }),
   controller.listarMovimientosHandler
 );
 
 // GET /api/movkar/costo-promedio - Obtener costo promedio del kardex
 router.get("/costo-promedio", controller.obtenerCostoPromedioHandler);
 
+// GET /api/movkar/ultimo-lote - Obtener último lote disponible
+router.get(
+  "/ultimo-lote",
+  processRequest({ query: obtenerUltimoLoteSchema }),
+  controller.obtenerUltimoLoteHandler
+);
+
 // GET /api/movkar/:secuencial - Obtener movimiento por secuencial
 router.get("/:secuencial", controller.obtenerMovimientoPorSecuencialHandler);
+
+// PATCH /api/movkar/:id - Actualizar costo de entrada temporal cero
+router.patch(
+  "/:id",
+  processRequest({ body: actualizarCostoCeroSchema }),
+  controller.actualizarCostoCeroHandler
+);
 
 // POST /api/movkar - Crear nuevo movimiento
 router.post(
   "/",
-  validate({ body: crearMovimientoCompletoSchema }),
+  processRequest({ body: crearMovimientoSchema }),
   controller.crearMovimientoHandler
 );
 
