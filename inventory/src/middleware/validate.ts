@@ -7,7 +7,7 @@ type Schema = {
   query?: ZodTypeAny;
 };
 
-export function validate(schema: Schema) {
+export function validate<S extends Schema>(schema: S) {
   return (req: Request, res: Response, next: NextFunction) => {
     try {
       if (schema.body) req.body = schema.body.parse(req.body);
