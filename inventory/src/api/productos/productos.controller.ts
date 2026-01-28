@@ -1,20 +1,41 @@
 import { Request, Response } from "express";
 import * as service from "./productos.service";
-import { CrearProductoDto, ActualizarProductoDto } from "./productos.validator";
+import {
+  listProductosSchema,
+  actualizarProductoSchema,
+  getProductoBySecuenciaSchema,
+  crearProductoSchema,
+  eliminarProductoSchema,
+} from "./productos.validator";
 import { getContext } from "../../middleware/context.middleware";
+import { TypedRequest } from "zod-express-middleware";
 
-export const listProductosHandler = async (req: Request, res: Response) => {
+export const listProductosHandler = async (
+  req: TypedRequest<any, typeof listProductosSchema, any>,
+  res: Response
+) => {
   try {
     const { organizacionId, usuario } = getContext(req);
-    const { page = 1, search, grupoId, unidadMedidaId } = req.query;
+    const {
+      page = 1,
+      search,
+      grupoId,
+      grupoNro,
+      unidadMedidaId,
+      excludeGrupoNro,
+      parentOnly,
+    } = req.query;
     const limit = 10;
 
     const { productos, total } = await service.listProductos({
-      page: Number(page),
-      limit: Number(limit),
-      search: search as string | undefined,
-      grupoId: grupoId ? Number(grupoId) : undefined,
-      unidadMedidaId: unidadMedidaId ? Number(unidadMedidaId) : undefined,
+      page: page,
+      limit: limit,
+      search: search,
+      grupoId: grupoId,
+      grupoNro: grupoNro,
+      unidadMedidaId: unidadMedidaId,
+      excludeGrupoNro: excludeGrupoNro,
+      parentOnly: parentOnly,
       organizacionId,
     });
 
@@ -33,7 +54,10 @@ export const listProductosHandler = async (req: Request, res: Response) => {
   }
 };
 
-export const getProductoHandler = async (req: Request, res: Response) => {
+export const getProductoHandler = async (
+  req: TypedRequest<typeof getProductoBySecuenciaSchema, any, any>,
+  res: Response
+) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const { secuencia } = req.params;
@@ -55,7 +79,7 @@ export const getProductoHandler = async (req: Request, res: Response) => {
 };
 
 export const createProductoHandler = async (
-  req: Request<{}, {}, CrearProductoDto>,
+  req: TypedRequest<any, any, typeof crearProductoSchema>,
   res: Response
 ) => {
   try {
@@ -73,28 +97,34 @@ export const createProductoHandler = async (
 };
 
 export const updateProductoHandler = async (
-  req: Request<{ id: string }, {}, ActualizarProductoDto>,
+  req: TypedRequest<
+    typeof actualizarProductoSchema.params,
+    typeof actualizarProductoSchema.body,
+    any
+  >,
   res: Response
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
+    const { id } = req.params;
+    const data = req.body;
 
-    const producto = await service.updateProducto(
-      parseInt(req.params.id),
-      req.body,
-      organizacionId
-    );
+    const producto = await service.updateProducto(id, data, organizacionId);
     res.status(200).json(producto);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
   }
 };
 
-export const deleteProductoHandler = async (req: Request, res: Response) => {
+export const deleteProductoHandler = async (
+  req: TypedRequest<typeof eliminarProductoSchema, any, any>,
+  res: Response
+) => {
   try {
     const { organizacionId, usuario } = getContext(req);
+    const { id } = req.params;
 
-    await service.deleteProducto(parseInt(req.params.id), organizacionId);
+    await service.deleteProducto(id, organizacionId);
     res.status(204).send();
   } catch (error: any) {
     res.status(400).json({ message: error.message });

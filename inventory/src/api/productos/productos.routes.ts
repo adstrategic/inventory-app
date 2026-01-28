@@ -4,36 +4,49 @@ import {
   crearProductoSchema,
   actualizarProductoSchema,
   listProductosSchema,
+  getProductoBySecuenciaSchema,
+  eliminarProductoSchema,
 } from "./productos.validator";
-import { validate } from "../../middleware/validate";
+import { processRequest } from "zod-express-middleware";
 
 const router = Router();
 
 // GET /api/v1/productos - Listar todos los productos con paginación y búsqueda
 router.get(
   "/",
-  validate({ query: listProductosSchema }),
+  processRequest({ query: listProductosSchema }),
   controller.listProductosHandler
 );
 
 // Endpoint para obtener un producto por su ID de base de datos
-router.get("/:secuencia", controller.getProductoHandler);
+router.get(
+  "/:secuencia",
+  processRequest({ params: getProductoBySecuenciaSchema }),
+  controller.getProductoHandler
+);
 
 // Endpoint para crear un nuevo producto
 router.post(
   "/",
-  validate({ body: crearProductoSchema }),
+  processRequest({ body: crearProductoSchema }),
   controller.createProductoHandler
 );
 
 // Endpoint para actualizar un producto existente
 router.put(
   "/:id",
-  validate({ body: actualizarProductoSchema }),
+  processRequest({
+    params: actualizarProductoSchema.params,
+    body: actualizarProductoSchema.body,
+  }),
   controller.updateProductoHandler
 );
 
 // Endpoint para eliminar un producto
-router.delete("/:id", controller.deleteProductoHandler);
+router.delete(
+  "/:id",
+  processRequest({ params: eliminarProductoSchema }),
+  controller.deleteProductoHandler
+);
 
 export default router;

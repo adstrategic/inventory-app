@@ -1,20 +1,32 @@
 import { CrearProductoDto, ActualizarProductoDto } from "./productos.validator";
-import { prisma } from "../../server";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import { Prisma } from "@prisma/client";
+import { prisma } from "../../core/db";
+import { Prisma } from "../../generated/prisma/client";
 
 interface ListProductosOptions {
   page: number;
   limit: number;
   search?: string;
   grupoId?: number;
+  grupoNro?: number;
   unidadMedidaId?: number;
+  excludeGrupoNro?: number;
+  parentOnly?: boolean; // Only return products without a parent (standalone products)
   organizacionId: string;
 }
 
 export const listProductos = async (options: ListProductosOptions) => {
-  const { page, limit, search, grupoId, unidadMedidaId, organizacionId } =
-    options;
+  const {
+    page,
+    limit,
+    search,
+    grupoId,
+    grupoNro,
+    unidadMedidaId,
+    excludeGrupoNro,
+    parentOnly,
+    organizacionId,
+  } = options;
 
   const skip = (page - 1) * limit;
 
@@ -26,15 +38,29 @@ export const listProductos = async (options: ListProductosOptions) => {
   if (search) {
     where.OR = [
       { CKDescripcion: { contains: search, mode: "insensitive" } },
-      { CKReferencia: { contains: search, mode: "insensitive" } },
+      { CKOrigen: { contains: search, mode: "insensitive" } },
     ];
   }
 
   if (grupoId) {
     where.CKGrupoId = grupoId;
   }
+  if (grupoNro) {
+    // Filtrar por número de grupo específico
+    where.grupo = {
+      GNro: grupoNro,
+    };
+  } else if (excludeGrupoNro) {
+    // Excluir productos de un grupo específico (solo si no se está filtrando por grupoNro)
+    where.grupo = {
+      GNro: { not: excludeGrupoNro },
+    };
+  }
   if (unidadMedidaId) {
     where.CKUnidadMedidaId = unidadMedidaId;
+  }
+  if (parentOnly) {
+    where.CKProductoPadreId = null;
   }
 
   // Ejecutar ambas consultas (obtener datos y contar total) en una transacción
@@ -43,12 +69,26 @@ export const listProductos = async (options: ListProductosOptions) => {
       where,
       skip,
       take: limit,
-      orderBy: {
-        CKDescripcion: "asc",
-      },
+      orderBy: [
+        {
+          grupo: {
+            GNro: "asc",
+          },
+        },
+        {
+          CKCodigo: "asc",
+        },
+      ],
+
       include: {
         grupo: true,
         unidadDeMedida: true,
+        productoPadre: {
+          select: { CKId: true, CKDescripcion: true, CKOrigen: true, CKOrgSecuencia: true }
+        },
+        variantes: {
+          select: { CKId: true, CKDescripcion: true, CKOrigen: true, CKOrgSecuencia: true }
+        },
       },
     }),
     prisma.invcaruni.count({ where }),
@@ -78,8 +118,29 @@ export const createProducto = async (
         `The unit of measure with ID ${data.CKUnidadMedidaId} does not exist.`
       );
 
-    if (data.CKExento && data.CKIva !== 0) {
-      throw new Error("The product cannot be exempt and have VAT.");
+    // 2. Validar parent product si se proporciona
+    if (data.CKProductoPadreId) {
+      const parentProduct = await tx.invcaruni.findUnique({
+        where: { CKId: data.CKProductoPadreId },
+        select: { CKId: true, CKOrganizacionId: true, CKProductoPadreId: true },
+      });
+
+      if (!parentProduct) {
+        throw new Error(`The parent product with ID ${data.CKProductoPadreId} does not exist.`);
+      }
+
+      if (parentProduct.CKOrganizacionId !== organizacionId) {
+        throw new Error("The parent product does not belong to the same organization.");
+      }
+
+      // Prevenir referencias circulares: el parent no puede ser una variante
+      if (parentProduct.CKProductoPadreId) {
+        throw new Error("Cannot assign a variant product as parent. Only standalone products can be parents.");
+      }
+    }
+
+    if (data.CKExento) {
+      data.CKIva = 0;
     }
 
     if (data.CKPorcenMargenTopeDesc > 0 && data.CKTopeDescuento > 0) {
@@ -88,7 +149,7 @@ export const createProducto = async (
       );
     }
 
-    // 2. Calcular el siguiente CKCodigo POR CKGrupo disponible (lógica de TRAER-CODIGO)
+    // 3. Calcular el siguiente CKCodigo POR CKGrupo disponible (lógica de TRAER-CODIGO)
     const ultimoProducto = await tx.invcaruni.findFirst({
       where: { CKGrupoId: data.CKGrupoId, CKOrganizacionId: organizacionId },
       orderBy: { CKCodigo: "desc" },
@@ -98,7 +159,7 @@ export const createProducto = async (
       ? Number(ultimoProducto.CKCodigo) + 1
       : 1;
 
-    // 3. Calcular el siguiente orgSecuencia disponible
+    // 4. Calcular el siguiente orgSecuencia disponible
     const ultimoSecuencial = await tx.invcaruni.findFirst({
       where: { CKOrganizacionId: organizacionId },
       orderBy: { CKOrgSecuencia: "desc" },
@@ -106,7 +167,7 @@ export const createProducto = async (
 
     const siguienteSecuencial = (ultimoSecuencial?.CKOrgSecuencia || 0) + 1;
 
-    // 3. Crear el nuevo producto con el código calculado
+    // 5. Crear el nuevo producto con el código calculado
     return tx.invcaruni.create({
       data: {
         ...data,
@@ -126,6 +187,13 @@ export const updateProducto = async (
 ) => {
   const productoActual = await prisma.invcaruni.findUnique({
     where: { CKId: id },
+    select: {
+      CKId: true,
+      CKOrganizacionId: true,
+      CKGrupoId: true,
+      CKUnidadMedidaId: true,
+      CKProductoPadreId: true,
+    },
   });
 
   if (!productoActual || productoActual.CKOrganizacionId !== organizacionId) {
@@ -140,8 +208,8 @@ export const updateProducto = async (
     );
   }
 
-  if (data.CKExento && data.CKIva !== 0) {
-    throw new Error("The product cannot be exempt and have VAT.");
+  if (data.CKExento) {
+    data.CKIva = 0;
   }
 
   if (data.CKGrupoId && data.CKGrupoId !== productoActual.CKGrupoId) {
@@ -153,6 +221,42 @@ export const updateProducto = async (
     data.CKUnidadMedidaId !== productoActual.CKUnidadMedidaId
   ) {
     throw new Error("You cannot change the unit of measure of a product.");
+  }
+
+  // Validar parent product si se está actualizando
+  if (data.CKProductoPadreId !== undefined) {
+    if (data.CKProductoPadreId === id) {
+      throw new Error("A product cannot be its own parent.");
+    }
+
+    if (data.CKProductoPadreId !== null) {
+      const parentProduct = await prisma.invcaruni.findUnique({
+        where: { CKId: data.CKProductoPadreId },
+        select: { CKId: true, CKOrganizacionId: true, CKProductoPadreId: true },
+      });
+
+      if (!parentProduct) {
+        throw new Error(`The parent product with ID ${data.CKProductoPadreId} does not exist.`);
+      }
+
+      if (parentProduct.CKOrganizacionId !== organizacionId) {
+        throw new Error("The parent product does not belong to the same organization.");
+      }
+
+      // Prevenir referencias circulares
+      if (parentProduct.CKProductoPadreId) {
+        throw new Error("Cannot assign a variant product as parent. Only standalone products can be parents.");
+      }
+
+      // Prevenir que un producto con variantes se convierta en variante
+      const existingVariants = await prisma.invcaruni.count({
+        where: { CKProductoPadreId: id },
+      });
+
+      if (existingVariants > 0) {
+        throw new Error("Cannot convert a product with variants into a variant. Remove all variants first.");
+      }
+    }
   }
 
   return prisma.invcaruni.update({
@@ -172,7 +276,45 @@ export const getProductoBySecuencia = async (
         CKOrgSecuencia: orgSecuencia,
       },
     },
-    include: { grupo: true, unidadDeMedida: true },
+    include: {
+      grupo: true,
+      unidadDeMedida: true,
+      productoPadre: {
+        select: { CKId: true, CKDescripcion: true, CKOrigen: true, CKOrgSecuencia: true }
+      },
+      variantes: {
+        select: { CKId: true, CKDescripcion: true, CKOrigen: true, CKOrgSecuencia: true }
+      },
+    },
+  });
+};
+
+export const getProductVariants = async (
+  productoId: number,
+  organizacionId: string
+) => {
+  const producto = await prisma.invcaruni.findUnique({
+    where: { CKId: productoId },
+    select: { CKOrganizacionId: true },
+  });
+
+  if (!producto || producto.CKOrganizacionId !== organizacionId) {
+    throw new Error("Product not found or does not belong to the organization.");
+  }
+
+  return prisma.invcaruni.findMany({
+    where: {
+      CKProductoPadreId: productoId,
+      CKOrganizacionId: organizacionId,
+    },
+    select: {
+      CKId: true,
+      CKDescripcion: true,
+      CKOrigen: true,
+      CKCodigo: true,
+      CKOrgSecuencia: true,
+    },
+    orderBy: { CKCodigo: "asc" },
   });
 };
 
