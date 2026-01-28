@@ -5,14 +5,13 @@ import express, { Request, Response } from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
-import {
-  authenticate,
-  requireOrganization,
-  requireModule,
-} from "./middleware/auth.middleware";
+import session from "express-session";
+import { keycloak, memoryStore } from "./config/keycloak";
+import { requireOrganization } from "./middleware/auth.middleware";
 import inventarioRoutes from "./routes/inventario.routes";
 import organizationRoutes from "./routes/organization.routes";
-import { PrismaClient } from "@prisma/client";
+import { extractContext } from "./middleware/context.middleware";
+import { errorHandler } from "./middleware/errMiddleware";
 // import { restResponseTimeHistogram, startMetricsServer } from "./utils/metrics";
 // import responseTime from "response-time";
 
@@ -20,7 +19,6 @@ dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 4000;
-export const prisma = new PrismaClient();
 
 // Middlewares globales
 app.use(helmet());
@@ -32,51 +30,44 @@ app.use(
 );
 app.use(express.json());
 
-// app.use(
-//   responseTime((req: Request, res: Response, time: number) => {
-//     if (req?.route?.path) {
-//       restResponseTimeHistogram.observe(
-//         {
-//           method: req.method,
-//           route: req.route.path,
-//           status_code: res.statusCode,
-//         },
-//         time / 1000
-//       );
-//     }
-//   })
-// );
+// Session middleware (required by keycloak-connect)
+if (!process.env.SESSION_SECRET) {
+  throw new Error("SESSION_SECRET environment variable is required");
+}
+
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET,
+    resave: false,
+    saveUninitialized: false,
+    store: memoryStore,
+  })
+);
+
+// Keycloak middleware (must be after session middleware)
+app.use(keycloak.middleware());
 
 // Rutas públicas (health check)
 app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
-// Rutas de organización (requieren autenticación)
-app.use("/api/organizations", authenticate, organizationRoutes);
+// Rutas de organización
+// Algunas rutas requieren autenticación, otras son públicas (como verificar código)
+app.use("/api/organizations", organizationRoutes);
 
 // Rutas protegidas por módulo
 app.use(
   "/api/inventario",
-  authenticate,
+  keycloak.protect(),
   requireOrganization,
-  // requireModule("inventario"),
+  extractContext,
   inventarioRoutes
+  // requireModule("inventario"),
 );
 
 // Manejo de errores
-app.use(
-  (
-    err: any,
-    req: express.Request,
-    res: express.Response,
-    next: express.NextFunction
-  ) => {
-    console.error(err.stack);
-    console.log(err);
-    res.status(500).json({ error: "Error interno del servidor" });
-  }
-);
+app.use(errorHandler);
 
 app.listen(PORT, () => {
   console.log(`🚀 Servidor Express corriendo en puerto ${PORT}`);
