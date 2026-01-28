@@ -20,7 +20,7 @@ export const dispatchOrderItemSchema = z.object({
     .number({
       required_error: "Unit price is required",
     })
-    .nonnegative("Unit price cannot be negative")
+    .positive("Unit price must be greater than 0")
     .max(9999999.99, "Unit price cannot exceed 9999999.99"),
   DOUDescuento: z
     .number()
@@ -29,8 +29,9 @@ export const dispatchOrderItemSchema = z.object({
     .default(0),
   DOUTieneImpuesto: z.boolean(),
 
-  // Optional lot number for manual selection
+  // Optional lot number and document number for manual selection
   DOULote: nullableOptional(z.coerce.number().int().positive()),
+  DOUNroDocumento: nullableOptional(z.string().min(1)),
 });
 
 // Esquema para listado de dispatch orders
@@ -38,7 +39,7 @@ export const listDispatchOrdersSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
   estado: z
-    .enum(["DRAFT", "EMITTED", "DISPATCHED", "INVOICED", "CANCELLED"])
+    .enum(["DRAFT", "EMITTED", "DISPATCHED", "INVOICED", "ANULATED"])
     .optional(),
   clienteId: z.coerce.number().int().positive().optional(),
   vendedorId: z.coerce.number().int().positive().optional(),
@@ -70,13 +71,10 @@ export const getDispatchOrderItemByIdSchema = z.object({
 // Base schema for dispatch orders (without refinements)
 const dispatchOrderBaseSchema = z.object({
   // Vendor data (nullable)
-  DOGVendedorId: nullableOptional(
-    z.coerce
-      .number({ required_error: "Vendor ID is required" })
-      .int()
-      .positive("Vendor ID must be a positive number")
-  ),
-
+  DOGVendedorId: z.coerce
+    .number({ required_error: "Vendor ID is required" })
+    .int()
+    .positive("Vendor ID must be a positive number"),
   // Customer data
   DOGClienteId: z.coerce
     .number({ required_error: "Customer ID is required" })
@@ -117,6 +115,7 @@ const dispatchOrderBaseSchema = z.object({
   DOGCorreo2: nullableOptional(
     z.string().email("Email 2 must be a valid email")
   ),
+  DOGPurchaseOrder: z.string().nullish(),
   DOGDireccionEntrega: z
     .string()
     .max(100, "Delivery address must be 100 characters or less")
@@ -243,6 +242,7 @@ export const agregarDispatchOrderItemSchema = z.object({
     .default(0),
   DOUTieneImpuesto: z.boolean(),
   DOULote: nullableOptional(z.coerce.number().int().positive()),
+  DOUNroDocumento: nullableOptional(z.string().min(1)),
   DOUModoSalida: z.enum(["MANUAL", "AUTOMATICO"]),
   DOUReservar: z.boolean().optional().default(false),
 });
@@ -266,7 +266,6 @@ export const actualizarDispatchOrderItemSchema = z
       .max(100, "Discount cannot exceed 100%")
       .optional(),
     DOUTieneImpuesto: z.boolean().optional(),
-    DOULote: nullableOptional(z.coerce.number().int().positive()),
     DOUDetalle: z.string().optional(),
     DOUReservar: z.boolean().optional(),
   })
@@ -278,7 +277,6 @@ export const actualizarDispatchOrderItemSchema = z
         data.DOUVrUnitario !== undefined ||
         data.DOUDescuento !== undefined ||
         data.DOUTieneImpuesto !== undefined ||
-        data.DOULote !== undefined ||
         data.DOUDetalle !== undefined ||
         data.DOUReservar !== undefined
       );
@@ -287,6 +285,40 @@ export const actualizarDispatchOrderItemSchema = z
       message: "At least one field must be provided for update",
     }
   );
+
+// Esquema para actualizar cantidad devuelta (temporal para tiempo real)
+export const actualizarCantidadDevueltaSchema = z.object({
+  DOUCantidadDevuelta: z
+    .number()
+    .int()
+    .min(0, "Returned quantity cannot be negative")
+    .max(999999, "Returned quantity cannot exceed 999999"),
+});
+
+// Esquema para obtener items disponibles para devolución
+export const getItemsDisponiblesDevolucionSchema =
+  getDispatchOrderBySecuenciaSchema;
+
+// Esquema para crear devoluciones
+export const crearDevolucionesSchema = z.object({
+  devoluciones: z
+    .array(
+      z.object({
+        DOUId: z.number().int().positive("Item ID is required"),
+        DOUCantidad: z
+          .number()
+          .int()
+          .positive("Quantity must be greater than 0")
+          .max(999999, "Quantity cannot exceed 999999"),
+      })
+    )
+    .min(1, "At least one return item is required"),
+});
+
+// Esquema para anular dispatch order
+export const anularDispatchOrderSchema = z.object({
+  razonAnulacion: z.string().optional(), // Optional reason for audit trail
+});
 
 // Tipos para usar en el resto de la aplicación
 export type CrearDispatchOrderDto = z.infer<typeof crearDispatchOrderSchema>;
@@ -305,3 +337,22 @@ export type AgregarDispatchOrderItemDto = z.infer<
 export type ActualizarDispatchOrderItemDto = z.infer<
   typeof actualizarDispatchOrderItemSchema
 >;
+export type ActualizarCantidadDevueltaDto = z.infer<
+  typeof actualizarCantidadDevueltaSchema
+>;
+export type CrearDevolucionesDto = z.infer<typeof crearDevolucionesSchema>;
+export type GetItemsDisponiblesDevolucionQuery = z.infer<
+  typeof getItemsDisponiblesDevolucionSchema
+>;
+export type AnularDispatchOrderDto = z.infer<typeof anularDispatchOrderSchema>;// ===== TYPES FOR WARNINGS =====
+
+export interface FieldWarning {
+  field: string;
+  message: string;
+  type: "price_below_cost" | "discount_high" | string;
+}
+
+export interface UpdateItemResponse {
+  items: any[];
+  warnings?: FieldWarning[];
+}

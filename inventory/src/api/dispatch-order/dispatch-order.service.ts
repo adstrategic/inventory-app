@@ -1,4 +1,11 @@
-import { Prisma, EstadoDispatchOrder } from "@prisma/client";
+import { prisma } from "../../core/db";
+import {
+  Prisma,
+  EstadoDispatchOrder,
+  DocumentType,
+  EstadoReserva,
+} from "../../generated/prisma/client";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums";
 import {
   CrearDispatchOrderDto,
   ActualizarDispatchOrderDto,
@@ -6,19 +13,18 @@ import {
   ListDispatchOrdersQuery,
   EmitirDispatchOrderDto,
 } from "./dispatch-order.validator";
-import { prisma } from "../../server";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 import {
   crearMovimientoConTx,
+  obtenerCostoPromedioProducto,
   obtenerLotesParaSalida,
 } from "../movkar/movkar.service";
-import { uploadDocuments } from "../dispatch-order-documents/dispatch-order-documents.service";
+import { uploadDocument } from "../documents/documents.service";
 import { Express } from "express-serve-static-core";
 import {
   getReservedQuantityByLote,
   consumeReservationsForDispatchOrder,
 } from "../reservations/reservations.service";
-import { EstadoReserva } from "@prisma/client";
 
 // ===== INTERFACES =====
 
@@ -47,7 +53,7 @@ interface ListDispatchOrdersOptions extends ListDispatchOrdersQuery {
  * Lista todas las dispatch orders con paginación y filtros
  */
 export const listDispatchOrders = async (
-  options: ListDispatchOrdersOptions
+  options: ListDispatchOrdersOptions,
 ) => {
   const {
     page,
@@ -92,7 +98,14 @@ export const listDispatchOrders = async (
   if (search) {
     const searchNumber = parseInt(search);
     const isNumber = !isNaN(searchNumber);
-    where.OR = [...(isNumber ? [{ DOGNro: searchNumber }] : [])];
+    where.OR = [
+      { DOGPurchaseOrder: { contains: search, mode: "insensitive" } },
+      { cltemae: { CRazonSocial: { contains: search, mode: "insensitive" } } },
+      {
+        vendedor: { VNombre: { contains: search, mode: "insensitive" } },
+      },
+      ...(isNumber ? [{ DOGNro: searchNumber }] : []),
+    ];
   }
 
   const [dispatchOrders, total] = await prisma.$transaction([
@@ -123,12 +136,14 @@ export const listDispatchOrders = async (
 
 /**
  * Obtiene una dispatch order por su secuencia en la organización
+ * Resta las cantidades de devoluciones de los items originales para evitar duplicados
  */
 export const getDispatchOrderBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
-  return prisma.dispatchOrderG.findUnique({
+  // 1. Obtener dispatch order con todos los items
+  const dispatchOrder = await prisma.dispatchOrderG.findUnique({
     where: {
       DOGOrganizacionId_DOGOrgSecuencia: {
         DOGOrganizacionId: organizacionId,
@@ -149,6 +164,7 @@ export const getDispatchOrderBySecuencia = async (
       },
       dispatchOrderU: {
         include: {
+          tipoMovimiento: true,
           invcaruni: {
             include: {
               grupo: true,
@@ -158,28 +174,80 @@ export const getDispatchOrderBySecuencia = async (
         },
         orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
       },
-      dispatchOrderDocuments: {
-        orderBy: {
-          DODUploadedAt: "desc",
-        },
-      },
     },
   });
-};
 
-/**
- * Obtiene el siguiente número de dispatch order disponible
- * Basado en COBOL lines 174-180
- */
-export const getSiguienteNumeroDispatchOrder = async (
-  organizacionId: string
-) => {
-  const ultimoDispatchOrder = await prisma.dispatchOrderG.findFirst({
-    where: { DOGOrganizacionId: organizacionId },
-    orderBy: { DOGNro: "desc" },
+  if (!dispatchOrder) {
+    throw new Error("Dispatch order not found");
+  }
+
+  // 3. Separar items originales (salida) de devoluciones (entrada)
+  const itemsOriginales = dispatchOrder.dispatchOrderU.filter(
+    (item) => item.tipoMovimiento && item.tipoMovimiento.TTipo === 2,
+  );
+  const itemsDevolucion = dispatchOrder.dispatchOrderU.filter(
+    (item) =>
+      item.tipoMovimiento &&
+      item.tipoMovimiento.TProposito ===
+        TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
+  );
+
+  // 4. Agrupar devoluciones por producto+lote+documento para calcular cantidad devuelta
+  const devolucionesPorItem = new Map<string, number>();
+  for (const devolucion of itemsDevolucion) {
+    if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+      const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
+      const cantidadActual = devolucionesPorItem.get(key) || 0;
+      devolucionesPorItem.set(
+        key,
+        cantidadActual + Number(devolucion.DOUCantidad),
+      );
+    }
+  }
+
+  // 5. Ajustar cantidades de items originales restando devoluciones
+  const itemsAjustados = itemsOriginales.map((item) => {
+    if (!item.DOULote || !item.DOUNroDocumento) {
+      // Si no tiene lote o documento, retornar sin cambios
+      return item;
+    }
+
+    const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
+    const cantidadDevuelta = devolucionesPorItem.get(key) || 0;
+    const cantidadOriginal = Number(item.DOUCantidad);
+    const cantidadNeta = cantidadOriginal - cantidadDevuelta;
+
+    // Si la cantidad neta es 0 o negativa, retornar el item con cantidad 0
+    if (cantidadNeta <= 0) {
+      return {
+        ...item,
+        DOUCantidad: cantidadNeta,
+        DOUVrBruto: 0,
+        DOUVrNeto: 0,
+      };
+    }
+
+    // Ajustar valores financieros proporcionalmente
+    // Calcular el factor de proporción: cantidadNeta / cantidadOriginal
+    const factorProporcion = cantidadNeta / cantidadOriginal;
+    const vrBrutoAjustado = Number(item.DOUVrBruto) * factorProporcion;
+    const vrNetoAjustado = Number(item.DOUVrNeto) * factorProporcion;
+
+    return {
+      ...item,
+      DOUCantidad: cantidadNeta,
+      DOUVrBruto: vrBrutoAjustado,
+      DOUVrNeto: vrNetoAjustado,
+    };
   });
 
-  return (ultimoDispatchOrder?.DOGNro || 0) + 1;
+  // 6. Retornar dispatch order con items ajustados (solo items originales con cantidades netas)
+  // y items de devolución para mostrar en el frontend
+  return {
+    ...dispatchOrder,
+    dispatchOrderU: itemsAjustados,
+    dispatchOrderReturns: itemsDevolucion, // Return items for informational display
+  };
 };
 
 // ===== FUNCIONES AUXILIARES PARA MOVKAR =====
@@ -189,19 +257,46 @@ export const getSiguienteNumeroDispatchOrder = async (
  */
 const obtenerTipoMovimientoFactura = async (
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
       TOrganizacionId: organizacionId,
-      TTipo: 2, // Salida
-      TFactura: true,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
     },
   });
 
   if (!tipoMovimiento) {
     throw new Error(
-      "No se encontró un tipo de movimiento de salida configurado para facturas. Por favor, configure un tipo de movimiento con TFactura=true."
+      "No outbound movement type configured for invoices was found. Please configure a movement type with purpose DISPATCH_ORDER or with TFactura=true.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento de salida configurado para facturas/dispatch orders
+ */
+const obtenerTipoMovimientoDispatchOrder = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
+    },
+    orderBy: {
+      TOrgSecuencia: "asc",
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new Error(
+      "No outbound movement type configured for invoices/dispatch orders was found. Please configure a movement type with purpose DISPATCH_ORDER.",
     );
   }
 
@@ -213,7 +308,7 @@ const obtenerTipoMovimientoFactura = async (
  */
 const obtenerAlmacenParaFactura = async (
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) => {
   const almacen = await tx.almacen.findFirst({
     where: {
@@ -226,11 +321,91 @@ const obtenerAlmacenParaFactura = async (
 
   if (!almacen) {
     throw new Error(
-      "No se encontró ningún almacén registrado para la organización. Por favor, registre al menos un almacén."
+      "No warehouse registered for the organization was found. Please register at least one warehouse.",
     );
   }
 
   return almacen;
+};
+
+/**
+ * Calculates all order totals from items
+ * Returns: { valorTotalBruto, totalDescuento, totalIVA, valorTotalNeto }
+ *
+ * IMPORTANT: This must match the exact calculation logic used when creating/updating items
+ * The calculation matches the pattern used in addDispatchOrderItem (lines 1324-1342)
+ */
+function calculateOrderTotalsFromItems(
+  items: Array<{
+    DOUVrBruto: number | any; // Pre-calculated value with correct sign (negative for returns)
+    DOUDescuento: number | any;
+    DOUTieneImpuesto: boolean;
+    invcaruni: { CKIva: number | any };
+  }>,
+): {
+  valorTotalBruto: number;
+  totalDescuento: number;
+  totalIVA: number;
+  valorTotalNeto: number;
+} {
+  let valorTotalBruto = 0;
+  let totalDescuento = 0;
+  let totalIVA = 0;
+
+  for (const item of items) {
+    // Use pre-calculated DOUVrBruto which already has correct sign
+    // (positive for original items, negative for return items)
+    const itemBruto = Number(item.DOUVrBruto);
+    const descuento = Number(item.DOUDescuento);
+    const ivaRate = Number(item.invcaruni.CKIva);
+
+    valorTotalBruto += itemBruto;
+
+    // Descuento = bruto × (descuento / 100)
+    // For returns, itemBruto is negative, so itemDescuento will be negative too
+    // This correctly "returns" the discount amount
+    const itemDescuento = itemBruto * (descuento / 100);
+    totalDescuento += itemDescuento;
+
+    // IVA = (bruto - descuento) × (ivaRate / 100) if item has tax
+    // For returns, subtotal is negative, so IVA will be negative too
+    if (item.DOUTieneImpuesto && ivaRate > 0) {
+      const subtotalAfterDiscount = itemBruto - itemDescuento;
+      const itemIVA = subtotalAfterDiscount * (ivaRate / 100);
+      totalIVA += itemIVA;
+    }
+  }
+
+  // Neto = (bruto - descuento) + IVA
+  const valorTotalNeto = valorTotalBruto - totalDescuento + totalIVA;
+
+  return { valorTotalBruto, totalDescuento, totalIVA, valorTotalNeto };
+}
+
+/**
+ * Obtiene el tipo de movimiento de entrada configurado para devoluciones
+ * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
+ */
+const obtenerTipoMovimientoDevolucion = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new Error(
+      "No inbound movement type configured for returns was found. " +
+        "Please configure a movement type with purpose DISPATCH_ORDER_DEVOLUCION or with TTipo=1 (Inbound) and TAfecta=true.",
+    );
+  }
+
+  return tipoMovimiento;
 };
 
 // ===== HELPER FUNCTIONS PARA RESERVAS =====
@@ -243,7 +418,7 @@ async function getKardexLoteIdByLoteNumber(
   invcaruniId: number,
   almacenId: number,
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ): Promise<number> {
   // 1. Buscar kardex
   const kardex = await tx.kardex.findFirst({
@@ -279,7 +454,7 @@ async function getKardexLoteIdByLoteNumber(
  */
 async function getOrCreateReservationConfig(
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) {
   let config = await tx.reservationConfig.findUnique({
     where: { RCOrganizacionId: organizacionId },
@@ -312,7 +487,7 @@ async function createReservationForItem(
   almacenId: number,
   organizacionId: string,
   usuario: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) {
   // 1. Obtener kardexLoteId
   const kardexLoteId = await getKardexLoteIdByLoteNumber(
@@ -320,7 +495,7 @@ async function createReservationForItem(
     invcaruniId,
     almacenId,
     organizacionId,
-    tx
+    tx,
   );
 
   // 2. Obtener o crear config
@@ -339,13 +514,13 @@ async function createReservationForItem(
     kardexLoteId,
     organizacionId,
     tx,
-    dispatchOrderUId // Excluir reserva actual si existe
+    dispatchOrderUId, // Excluir reserva actual si existe
   );
 
   const existenciaDisponible = Number(kardexLote.KLExistenciaFin) - reservedQty;
   if (cantidad > existenciaDisponible) {
     throw new Error(
-      `Insufficient available stock for reservation. Available: ${existenciaDisponible}, Requested: ${cantidad}`
+      `Insufficient available stock for reservation. Available: ${existenciaDisponible}, Requested: ${cantidad}`,
     );
   }
 
@@ -392,7 +567,7 @@ async function createReservationForItem(
  */
 export const validateStockAvailability = async (
   items: DispatchOrderItemDto[],
-  organizacionId: string
+  organizacionId: string,
 ) => {
   const stockErrors: string[] = [];
 
@@ -407,7 +582,7 @@ export const validateStockAvailability = async (
 
     if (!producto) {
       stockErrors.push(
-        `Product with ID ${item.DOUInvcaruniId} not found in organization`
+        `Product with ID ${item.DOUInvcaruniId} not found in organization`,
       );
       continue;
     }
@@ -422,14 +597,14 @@ export const validateStockAvailability = async (
 
     const existenciaTotal = kardexRecords.reduce(
       (sum, k) => sum + Number(k.KExistenciaFin),
-      0
+      0,
     );
 
     // Validar stock disponible (excepto grupo 999, código 00009)
     if (producto.CKGrupoId !== 999 || producto.CKCodigo !== 9) {
       if (item.DOUCantidad > existenciaTotal) {
         stockErrors.push(
-          `Insufficient stock for ${producto.CKDescripcion}. Available: ${existenciaTotal}, Requested: ${item.DOUCantidad}`
+          `Insufficient stock for ${producto.CKDescripcion}. Available: ${existenciaTotal}, Requested: ${item.DOUCantidad}`,
         );
       }
     }
@@ -451,7 +626,7 @@ export const calculateInvoiceTotals = async (
   tx: Prisma.TransactionClient,
   items: DispatchOrderItemDto[],
   organizacionId: string,
-  isManual: boolean
+  isManual: boolean,
 ): Promise<CalculatedTotals> => {
   const calculatedItems = [];
   let valorTotalNeto = 0;
@@ -484,7 +659,7 @@ export const calculateInvoiceTotals = async (
 
     if (cantidadProducto === 0) {
       throw new Error(
-        `Quantity is required for product ${producto.CKDescripcion}`
+        `Quantity is required for product ${producto.CKDescripcion}`,
       );
     }
 
@@ -492,7 +667,7 @@ export const calculateInvoiceTotals = async (
     if (Number(producto.CKPorcenMargenTopeDesc) > 0) {
       if (item.DOUDescuento > Number(producto.CKPorcenMargenTopeDesc)) {
         throw new Error(
-          `Discount ${item.DOUDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`
+          `Discount ${item.DOUDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`,
         );
       }
     }
@@ -548,7 +723,7 @@ export const calculateInvoiceTotals = async (
 export const createDispatchOrder = async (
   data: CrearDispatchOrderDto,
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   // return prisma.$transaction(async (tx) => {
   //   // 1. Validar que el cliente existe
@@ -659,7 +834,7 @@ export const createDispatchOrder = async (
 export const updateDispatchOrder = async (
   id: number,
   data: ActualizarDispatchOrderDto,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
@@ -718,9 +893,9 @@ export const updateDispatchOrder = async (
 export const emitInvoice = async (
   sequence: number,
   organizacionId: string,
-  data: EmitirDispatchOrderDto
+  data: EmitirDispatchOrderDto,
 ) => {
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
@@ -760,11 +935,19 @@ export const emitInvoice = async (
       throw new Error("Dispatch order has no items");
     }
 
+    if (
+      dispatchOrder.dispatchOrderU.some(
+        (item) => Number(item.DOUVrUnitario) === 0,
+      )
+    ) {
+      throw new Error("Unit price cannot be 0");
+    }
+
     // 3. Validar que todos los items tengan DOULote asignado
     for (const item of dispatchOrder.dispatchOrderU) {
       if (!item.DOULote) {
         throw new Error(
-          `Item ${item.invcaruni.CKDescripcion} does not have a lot assigned. All items must have a lot before emitting.`
+          `Item ${item.invcaruni.CKDescripcion} does not have a lot assigned. All items must have a lot before emitting.`,
         );
       }
     }
@@ -773,7 +956,7 @@ export const emitInvoice = async (
     const fechaEmision = new Date();
     const tipoMovimientoFactura = await obtenerTipoMovimientoFactura(
       organizacionId,
-      tx
+      tx,
     );
     const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
 
@@ -809,7 +992,7 @@ export const emitInvoice = async (
       // Validar que el item tenga DOULote
       if (!item.DOULote) {
         throw new Error(
-          `Item ${item.invcaruni.CKDescripcion} does not have a lot assigned`
+          `Item ${item.invcaruni.CKDescripcion} does not have a lot assigned`,
         );
       }
 
@@ -829,7 +1012,7 @@ export const emitInvoice = async (
 
       if (!kardex) {
         throw new Error(
-          `No kardex found for product ${item.invcaruni.CKDescripcion}`
+          `No kardex found for product ${item.invcaruni.CKDescripcion}`,
         );
       }
 
@@ -838,29 +1021,39 @@ export const emitInvoice = async (
         where: {
           KLKardexId: kardex.KId,
           KLLote: item.DOULote,
+          KLNroDocumento: item.DOUNroDocumento,
           KLOrganizacionId: organizacionId,
         },
       });
 
       if (!kardexLote) {
         throw new Error(
-          `Lot ${item.DOULote} not found for product ${item.invcaruni.CKDescripcion}`
+          `Lot ${item.DOULote} (Doc: ${item.DOUNroDocumento}) not found for product ${item.invcaruni.CKDescripcion}`,
         );
       }
 
       // Calculate available stock considering reservations
+      // Exclude reservations from this dispatch order since they will be consumed upon emission
       const reservedQty = await getReservedQuantityByLote(
         kardexLote.KLId,
         organizacionId,
-        tx
+        tx,
+        dispatchOrder.DOGId, // excludeDispatchOrderGId - exclude all reservations from this dispatch order
       );
       const existenciaDisponible =
         Number(kardexLote.KLExistenciaFin) - reservedQty;
-      if (item.DOUCantidad > existenciaDisponible) {
+      if (Number(item.DOUCantidad) > existenciaDisponible) {
         throw new Error(
-          `Insufficient stock in lot ${item.DOULote} for product ${item.invcaruni.CKDescripcion}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`
+          `Insufficient stock in lot ${item.DOULote} for product ${item.invcaruni.CKDescripcion}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`,
         );
       }
+
+      const costoPromedio = await obtenerCostoPromedioProducto(
+        tx,
+        organizacionId,
+        item.DOUInvcaruniId,
+        almacen.ALId,
+      );
 
       try {
         // Crear movimiento en modo manual usando el lote del item
@@ -871,29 +1064,35 @@ export const emitInvoice = async (
             MVCantidad: Number(item.DOUCantidad),
             MVClienteId: dispatchOrderEmitida.DOGClienteId,
             MVProveedorId: null,
-            MVNroDocumento: dispatchOrderEmitida.DOGNro,
+            MVNroDocumento: dispatchOrderEmitida.DOGNro.toString(),
             MVFecha: fechaEmision,
             MVPedido: 0,
-            MVCostoPrecio: 0, // Se calcula automáticamente para salidas
+            MVCostoPrecio: Number(item.DOUVrUnitario),
+            MVCostoSalida: costoPromedio.costoPromedio,
             MVDescuento: Number(item.DOUDescuento),
             MVImpuesto: mvImpuesto,
             MVEsCostoTemporalCero: false,
             modoSalida: "manual", // Siempre manual porque cada item ya tiene su lote
             lotesManual: [
-              { lote: item.DOULote, cantidad: Number(item.DOUCantidad) },
+              {
+                lote: item.DOULote,
+                nroDocumento: item.DOUNroDocumento,
+                cantidad: Number(item.DOUCantidad),
+              },
             ],
-            kardexLoteId: 1, // Valor dummy requerido por el validador
+            // kardexLoteId: 1, // Valor dummy requerido por el validador
             invcaruniId: item.DOUInvcaruniId,
             almacenId: almacen.ALId,
             organizacionId: organizacionId,
             ciudadId: dispatchOrderEmitida.DOGCiudadId,
           },
-          dispatchOrderEmitida.usuario
+          dispatchOrderEmitida.usuario,
+          false,
         );
       } catch (error: any) {
         // Si falla por stock insuficiente u otro error, hacer rollback
         throw new Error(
-          `Error al crear movimiento de inventario para el producto ${item.invcaruni.CKDescripcion}: ${error.message}`
+          `Error creating inventory movement for product ${item.invcaruni.CKDescripcion}: ${error.message}`,
         );
       }
     }
@@ -902,11 +1101,31 @@ export const emitInvoice = async (
     await consumeReservationsForDispatchOrder(
       dispatchOrder.DOGId,
       organizacionId,
-      tx
+      tx,
     );
+
+    // Create outbox event for async processing (PDF, S3, Email)
+    await tx.outboxEvent.create({
+      data: {
+        organizacionId: organizacionId,
+        eventType: "DISPATCH_ORDER_EMITTED",
+        aggregateType: "DISPATCH_ORDER",
+        aggregateId: dispatchOrderEmitida.DOGId,
+        payload: {
+          secuencia: dispatchOrderEmitida.DOGOrgSecuencia,
+          nro: dispatchOrderEmitida.DOGNro,
+          usuario: dispatchOrderEmitida.usuario,
+          organizacionId: organizacionId,
+        },
+        status: "PENDING",
+        maxAttempts: 3,
+      },
+    });
 
     return dispatchOrderEmitida;
   });
+
+  return result;
 };
 
 /**
@@ -917,7 +1136,7 @@ export const dispatchOrder = async (
   sequence: number,
   files: Express.Multer.File[],
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
@@ -937,7 +1156,7 @@ export const dispatchOrder = async (
     // 2. Validar que esté en EMITTED
     if (dispatchOrder.DOGEstado !== EstadoDispatchOrder.EMITTED) {
       throw new Error(
-        `Cannot dispatch order in ${dispatchOrder.DOGEstado} state. Order must be EMITTED.`
+        `Cannot dispatch order in ${dispatchOrder.DOGEstado} state. Order must be EMITTED.`,
       );
     }
 
@@ -949,11 +1168,12 @@ export const dispatchOrder = async (
     // 4. Subir documentos a S3 y guardar metadata
     // Note: This happens outside the transaction since S3 operations are not transactional
     // If S3 upload fails, the transaction will rollback
-    const uploadedDocuments = await uploadDocuments(
+    const uploadedDocuments = await uploadDocument(
       files,
-      dispatchOrder.DOGId, // use sequence instead of id
+      DocumentType.DISPATCH_ORDER,
+      dispatchOrder.DOGId,
       organizacionId,
-      usuario
+      usuario,
     );
 
     // 5. Cambiar estado a DISPATCHED y actualizar fecha de despacho
@@ -981,7 +1201,6 @@ export const dispatchOrder = async (
             { DOULote: "asc" },
           ],
         },
-        dispatchOrderDocuments: true,
       },
     });
 
@@ -1000,7 +1219,7 @@ export const dispatchOrder = async (
 export const createDispatchOrderHeader = async (
   data: Omit<CrearDispatchOrderDto, "dispatchOrderU">,
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que el cliente existe
@@ -1021,11 +1240,6 @@ export const createDispatchOrderHeader = async (
       }
     }
 
-    // 3. Obtener siguiente número de dispatch order
-    const siguienteNumero = await getSiguienteNumeroDispatchOrder(
-      organizacionId
-    );
-
     // 4. Calcular siguiente secuencia
     const ultimoSecuencial = await tx.dispatchOrderG.findFirst({
       where: { DOGOrganizacionId: organizacionId },
@@ -1037,15 +1251,18 @@ export const createDispatchOrderHeader = async (
     const dispatchOrder = await tx.dispatchOrderG.create({
       data: {
         DOGOrganizacionId: organizacionId,
-        DOGNro: siguienteNumero,
+        DOGNro: siguienteSecuencial,
         DOGOrgSecuencia: siguienteSecuencial,
         DOGClienteId: data.DOGClienteId,
-        DOGVendedorId: data.DOGVendedorId || null,
+        DOGVendedorId: data.DOGVendedorId,
+        DOGPurchaseOrder: data.DOGPurchaseOrder,
         DOGPago: data.DOGPago,
         DOGTipo: data.DOGTipo,
         DOGZona: data.DOGZona,
         DOGValorTotalNeto: 0,
         DOGValorTotalBruto: 0,
+        DOGTotalDescuento: 0,
+        DOGTotalIVA: 0,
         DOGAprobado: "",
         DOGDespachado: "",
         DOGFechaCreado: data.DOGFechaCreado,
@@ -1065,6 +1282,15 @@ export const createDispatchOrderHeader = async (
         cltemae: true,
         vendedor: true,
         dispatchOrderU: true,
+        ciudad: {
+          include: {
+            estado: {
+              include: {
+                pais: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -1086,11 +1312,12 @@ export const addDispatchOrderItem = async (
     DOUDescuento: number;
     DOUTieneImpuesto: boolean;
     DOULote?: number; // Solo para modo manual
+    DOUNroDocumento?: string;
     DOUReservar?: boolean; // Checkbox para reservar
   },
   modoSalida: "MANUAL" | "AUTOMATICO",
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la dispatch order existe y está en DRAFT
@@ -1100,6 +1327,9 @@ export const addDispatchOrderItem = async (
           DOGOrganizacionId: organizacionId,
           DOGOrgSecuencia: dispatchOrderId,
         },
+      },
+      include: {
+        dispatchOrderU: true,
       },
     });
 
@@ -1126,12 +1356,19 @@ export const addDispatchOrderItem = async (
     // 3. Obtener almacén (necesario para validar lotes)
     const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
 
+    // Obtener tipo de movimiento de dispatch order
+    const tipoMovimiento = await obtenerTipoMovimientoDispatchOrder(
+      organizacionId,
+      tx,
+    );
+
     // 4. Procesar según modo
     let itemsACrear: Array<{
       DOUNro: number;
       DOUOrganizacionId: string;
       DOUInvcaruniId: number;
       DOUDispatchOrderGId: number;
+      DOUTipoMovimientoId: number;
       DOUCantidad: number;
       DOUVrBruto: number;
       DOUVrNeto: number;
@@ -1140,7 +1377,8 @@ export const addDispatchOrderItem = async (
       DOUTieneImpuesto: boolean;
       DOUDetalle: string;
       DOUReservado: boolean;
-      DOULote: number | null;
+      DOULote: number;
+      DOUNroDocumento: string;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
       usuario: string;
     }> = [];
@@ -1152,7 +1390,13 @@ export const addDispatchOrderItem = async (
         organizacionId,
         item.DOUInvcaruniId,
         almacen.ALId,
-        item.DOUCantidad
+        item.DOUCantidad,
+        dispatchOrder.dispatchOrderU
+          .filter((item) => item.DOULote && item.DOUNroDocumento)
+          .map((item) => ({
+            lote: item.DOULote!,
+            nroDocumento: item.DOUNroDocumento!,
+          })),
       );
 
       // Calcular valores financieros
@@ -1161,7 +1405,7 @@ export const addDispatchOrderItem = async (
       const descuento = item.DOUDescuento;
 
       // Crear un DispatchOrderU por cada lote usado
-      for (const { lote, cantidad } of distribucionLotes) {
+      for (const { lote, nroDocumento, cantidad } of distribucionLotes) {
         // Calcular net price (before discount and tax)
         const precioBruto = cantidad * precioUnitario;
 
@@ -1187,6 +1431,7 @@ export const addDispatchOrderItem = async (
           DOUOrganizacionId: organizacionId,
           DOUInvcaruniId: item.DOUInvcaruniId,
           DOUDispatchOrderGId: dispatchOrder.DOGId,
+          DOUTipoMovimientoId: tipoMovimiento.TId,
           DOUCantidad: cantidad,
           DOUVrBruto: precioBruto,
           DOUVrNeto: precioNeto,
@@ -1196,29 +1441,31 @@ export const addDispatchOrderItem = async (
           DOUDetalle: "",
           DOUReservado: false,
           DOULote: lote,
+          DOUNroDocumento: nroDocumento || "", // Default to empty string if not provided
           DOUModoSalida: modoSalida,
           usuario,
         });
       }
     } else {
       // Modo manual: validar lote específico
-      if (!item.DOULote) {
-        throw new Error("Lot is required for manual mode");
+      if (!item.DOULote || !item.DOUNroDocumento) {
+        throw new Error("Lot and document number are required for manual mode");
       }
 
-      // Check for duplicate product+lot combination in this dispatch order
+      // Check for duplicate product+lot+document combination in this dispatch order
       const existingDuplicateItem = await tx.dispatchOrderU.findFirst({
         where: {
           DOUNro: dispatchOrder.DOGNro,
           DOUOrganizacionId: organizacionId,
           DOUInvcaruniId: item.DOUInvcaruniId,
           DOULote: item.DOULote,
+          DOUNroDocumento: item.DOUNroDocumento,
         },
       });
 
       if (existingDuplicateItem) {
         throw new Error(
-          `This product with lot ${item.DOULote} is already used in this order. Please select a different lot.`
+          `This product with lot ${item.DOULote} (Doc: ${item.DOUNroDocumento}) is already used in this order. Please select a different lot.`,
         );
       }
 
@@ -1239,13 +1486,14 @@ export const addDispatchOrderItem = async (
         where: {
           KLKardexId: kardex.KId,
           KLLote: item.DOULote,
+          KLNroDocumento: item.DOUNroDocumento,
           KLOrganizacionId: organizacionId,
         },
       });
 
       if (!kardexLote) {
         throw new Error(
-          `Lot ${item.DOULote} not found for product ${producto.CKDescripcion}`
+          `Lot ${item.DOULote} (Doc: ${item.DOUNroDocumento}) not found for product ${producto.CKDescripcion}`,
         );
       }
 
@@ -1253,13 +1501,13 @@ export const addDispatchOrderItem = async (
       const reservedQty = await getReservedQuantityByLote(
         kardexLote.KLId,
         organizacionId,
-        tx
+        tx,
       );
       const existenciaDisponible =
         Number(kardexLote.KLExistenciaFin) - reservedQty;
       if (item.DOUCantidad > existenciaDisponible) {
         throw new Error(
-          `Insufficient stock in lot ${item.DOULote}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`
+          `Insufficient stock in lot ${item.DOULote}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`,
         );
       }
 
@@ -1293,15 +1541,17 @@ export const addDispatchOrderItem = async (
         DOUOrganizacionId: organizacionId,
         DOUInvcaruniId: item.DOUInvcaruniId,
         DOUDispatchOrderGId: dispatchOrder.DOGId,
+        DOUTipoMovimientoId: tipoMovimiento.TId,
         DOUCantidad: item.DOUCantidad,
-        DOUVrBruto: Math.round(precioBruto),
-        DOUVrNeto: Math.round(precioNeto),
+        DOUVrBruto: precioBruto,
+        DOUVrNeto: precioNeto,
         DOUVrUnitario: precioUnitario,
         DOUDescuento: descuento,
         DOUTieneImpuesto: item.DOUTieneImpuesto,
         DOUDetalle: "",
         DOUReservado: false,
         DOULote: item.DOULote,
+        DOUNroDocumento: item.DOUNroDocumento,
         DOUModoSalida: modoSalida,
         usuario,
       });
@@ -1369,14 +1619,7 @@ export const addDispatchOrderItem = async (
       orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
     });
 
-    const valorTotalNeto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrNeto),
-      0
-    );
-    const valorTotalBruto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrBruto),
-      0
-    );
+    const totals = calculateOrderTotalsFromItems(todosLosItems);
 
     await tx.dispatchOrderG.update({
       where: {
@@ -1386,8 +1629,10 @@ export const addDispatchOrderItem = async (
         },
       },
       data: {
-        DOGValorTotalNeto: valorTotalNeto,
-        DOGValorTotalBruto: valorTotalBruto,
+        DOGValorTotalBruto: totals.valorTotalBruto,
+        DOGTotalDescuento: totals.totalDescuento,
+        DOGTotalIVA: totals.totalIVA,
+        DOGValorTotalNeto: totals.valorTotalNeto,
       },
     });
 
@@ -1408,12 +1653,13 @@ export const updateDispatchOrderItem = async (
     DOUVrUnitario?: number;
     DOUDescuento?: number;
     DOUTieneImpuesto?: boolean;
-    DOULote?: number | null;
+    DOULote?: number;
+    DOUNroDocumento?: string;
     DOUDetalle?: string;
     DOUReservar?: boolean;
   },
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
@@ -1491,7 +1737,7 @@ export const updateDispatchOrderItem = async (
       if (Number(producto.CKPorcenMargenTopeDesc) > 0) {
         if (nuevoDescuento > Number(producto.CKPorcenMargenTopeDesc)) {
           throw new Error(
-            `Discount ${nuevoDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`
+            `Discount ${nuevoDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`,
           );
         }
       }
@@ -1499,6 +1745,34 @@ export const updateDispatchOrderItem = async (
 
     // 5. Obtener almacén
     const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+
+    // 5.5. Check for price warning if unit price is being updated
+    const warnings: Array<{ field: string; message: string; type: string }> =
+      [];
+    if (updateData.DOUVrUnitario !== undefined) {
+      const costoPromedioData = await obtenerCostoPromedioProducto(
+        tx,
+        organizacionId,
+        itemActual.DOUInvcaruniId,
+        almacen.ALId,
+      );
+      const costoPromedio = costoPromedioData.costoPromedio;
+
+      // Only show warning if average cost is greater than 0 and price is below cost
+      if (costoPromedio > 0 && nuevoPrecioUnitario < costoPromedio) {
+        warnings.push({
+          field: "DOUVrUnitario",
+          message: "Unit price is less than average cost",
+          type: "price_below_cost",
+        });
+      }
+    }
+
+    // Obtener tipo de movimiento de dispatch order
+    const tipoMovimiento = await obtenerTipoMovimientoDispatchOrder(
+      organizacionId,
+      tx,
+    );
 
     // 6. Manejar validación de lotes según modo
     if (modoSalida === "AUTOMATICO") {
@@ -1510,48 +1784,55 @@ export const updateDispatchOrderItem = async (
           organizacionId,
           itemActual.DOUInvcaruniId,
           almacen.ALId,
-          nuevaCantidad
+          nuevaCantidad,
         );
 
         // 2. Buscar el lote original del item en la distribución
         const loteOriginal = itemActual.DOULote;
-        if (!loteOriginal) {
-          throw new Error("Item does not have a lot assigned");
+        const nroDocumentoOriginal = itemActual.DOUNroDocumento;
+        if (!loteOriginal || !nroDocumentoOriginal) {
+          throw new Error(
+            "Item does not have a lot and document number assigned",
+          );
         }
 
         const distribucionLoteOriginal = distribucionLotes.find(
-          (d) => d.lote === loteOriginal
+          (d) =>
+            d.lote === loteOriginal && d.nroDocumento === nroDocumentoOriginal,
         );
 
         // 3. Si el lote original no está en la distribución, lanzar error
         if (!distribucionLoteOriginal) {
           throw new Error(
-            `El lote ${loteOriginal} ya no tiene stock disponible. Por favor elimine el item y agregue uno nuevo.`
+            `Lot ${loteOriginal} (Doc: ${nroDocumentoOriginal}) no longer has available stock. Please remove the item and add a new one.`,
           );
         }
 
         // 4. Separar la distribución: lote original vs lotes adicionales
         const lotesAdicionales = distribucionLotes.filter(
-          (d) => d.lote !== loteOriginal
+          (d) =>
+            d.lote !== loteOriginal || d.nroDocumento !== nroDocumentoOriginal,
         );
 
         // 5. Calcular valores financieros para el item original
         const productoTieneIva = Number(itemActual.invcaruni.CKIva) > 0;
         const cantidadItemOriginal = distribucionLoteOriginal.cantidad;
 
-        const precioNetoOriginal = cantidadItemOriginal * nuevoPrecioUnitario;
-        let subtotalBrutoOriginal = precioNetoOriginal;
+        // VrBruto = valor antes de descuento (cantidad × precio unitario)
+        const valorBrutoOriginal = cantidadItemOriginal * nuevoPrecioUnitario;
+        // VrNeto = valor después de descuento + IVA
+        let subtotalConDescuento = valorBrutoOriginal;
         if (nuevoDescuento > 0) {
           const valorDescuento = nuevoPrecioUnitario * (nuevoDescuento / 100);
           const precioConDescuento = nuevoPrecioUnitario - valorDescuento;
-          subtotalBrutoOriginal = cantidadItemOriginal * precioConDescuento;
+          subtotalConDescuento = cantidadItemOriginal * precioConDescuento;
         }
         let valorIvaOriginal = 0;
         if (productoTieneIva && nuevoTieneImpuesto) {
           valorIvaOriginal =
-            subtotalBrutoOriginal * (Number(itemActual.invcaruni.CKIva) / 100);
+            subtotalConDescuento * (Number(itemActual.invcaruni.CKIva) / 100);
         }
-        const precioBrutoOriginal = subtotalBrutoOriginal + valorIvaOriginal;
+        const valorNetoOriginal = subtotalConDescuento + valorIvaOriginal;
 
         // 6. ACTUALIZAR el item original (NO eliminarlo)
         const itemActualizado = await tx.dispatchOrderU.update({
@@ -1562,8 +1843,8 @@ export const updateDispatchOrderItem = async (
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
             DOUDetalle: nuevoDetalle,
-            DOUVrBruto: precioBrutoOriginal,
-            DOUVrNeto: precioNetoOriginal,
+            DOUVrBruto: valorBrutoOriginal,
+            DOUVrNeto: valorNetoOriginal,
             // Mantiene DOULote, DOUModoSalida, DOUReservado
           },
           include: { invcaruni: true },
@@ -1572,21 +1853,24 @@ export const updateDispatchOrderItem = async (
         // 7. CREAR items adicionales (si hay más lotes en la distribución)
         if (lotesAdicionales.length > 0) {
           const itemsAdicionalesData = lotesAdicionales.map(
-            ({ lote, cantidad }) => {
-              const precioNeto = cantidad * nuevoPrecioUnitario;
-              let subtotalBruto = precioNeto;
+            ({ lote, nroDocumento, cantidad }) => {
+              // VrBruto = valor antes de descuento (cantidad × precio unitario)
+              const valorBruto = cantidad * nuevoPrecioUnitario;
+              // VrNeto = valor después de descuento + IVA
+              let subtotalConDescuento = valorBruto;
               if (nuevoDescuento > 0) {
                 const valorDescuento =
                   nuevoPrecioUnitario * (nuevoDescuento / 100);
                 const precioConDescuento = nuevoPrecioUnitario - valorDescuento;
-                subtotalBruto = cantidad * precioConDescuento;
+                subtotalConDescuento = cantidad * precioConDescuento;
               }
               let valorIva = 0;
               if (productoTieneIva && nuevoTieneImpuesto) {
                 valorIva =
-                  subtotalBruto * (Number(itemActual.invcaruni.CKIva) / 100);
+                  subtotalConDescuento *
+                  (Number(itemActual.invcaruni.CKIva) / 100);
               }
-              const precioBruto = subtotalBruto + valorIva;
+              const valorNeto = subtotalConDescuento + valorIva;
 
               return {
                 DOUNro: dispatchOrder.DOGNro,
@@ -1594,18 +1878,20 @@ export const updateDispatchOrderItem = async (
                 DOUInvcaruniId: itemActual.DOUInvcaruniId,
                 DOUDispatchOrderGId: itemActual.DOUDispatchOrderGId,
                 DOUCantidad: cantidad,
-                DOUVrBruto: precioBruto,
-                DOUVrNeto: precioNeto,
+                DOUVrBruto: valorBruto,
+                DOUVrNeto: valorNeto,
                 DOUVrUnitario: nuevoPrecioUnitario,
                 DOUDescuento: nuevoDescuento,
                 DOUTieneImpuesto: nuevoTieneImpuesto,
                 DOUDetalle: nuevoDetalle,
                 DOUReservado: false, // Items adicionales nunca tienen reserva
                 DOULote: lote,
+                DOUNroDocumento: nroDocumento || "", // Default to empty string if not provided
                 DOUModoSalida: "MANUAL" as const, // Items adicionales son MANUAL
+                DOUTipoMovimientoId: tipoMovimiento.TId,
                 usuario,
               };
-            }
+            },
           );
 
           await tx.dispatchOrderU.createMany({
@@ -1635,7 +1921,7 @@ export const updateDispatchOrderItem = async (
               almacen.ALId,
               organizacionId,
               usuario,
-              tx
+              tx,
             );
           }
         } else if (!quiereReservar && tieneReserva) {
@@ -1646,7 +1932,7 @@ export const updateDispatchOrderItem = async (
               data: {
                 IREstado: EstadoReserva.RELEASED,
                 IRFechaLiberacion: new Date(),
-                IRMotivo: "Reserva desactivada por usuario",
+                IRMotivo: "Reservation deactivated by user",
               },
             });
           }
@@ -1669,14 +1955,7 @@ export const updateDispatchOrderItem = async (
           ],
         });
 
-        const valorTotalNeto = todosLosItems.reduce(
-          (sum, item) => sum + Number(item.DOUVrNeto),
-          0
-        );
-        const valorTotalBruto = todosLosItems.reduce(
-          (sum, item) => sum + Number(item.DOUVrBruto),
-          0
-        );
+        const totals = calculateOrderTotalsFromItems(todosLosItems);
 
         await tx.dispatchOrderG.update({
           where: {
@@ -1686,8 +1965,10 @@ export const updateDispatchOrderItem = async (
             },
           },
           data: {
-            DOGValorTotalNeto: valorTotalNeto,
-            DOGValorTotalBruto: valorTotalBruto,
+            DOGValorTotalBruto: totals.valorTotalBruto,
+            DOGTotalDescuento: totals.totalDescuento,
+            DOGTotalIVA: totals.totalIVA,
+            DOGValorTotalNeto: totals.valorTotalNeto,
           },
         });
 
@@ -1696,31 +1977,41 @@ export const updateDispatchOrderItem = async (
           (item) =>
             item.DOUId === itemId ||
             (item.DOUInvcaruniId === itemActual.DOUInvcaruniId &&
-              lotesAdicionales.some((l) => l.lote === item.DOULote))
+              lotesAdicionales.some(
+                (l) =>
+                  l.lote === item.DOULote &&
+                  l.nroDocumento === item.DOUNroDocumento,
+              )),
         );
 
-        return itemsResultado;
+        return {
+          items: itemsResultado,
+          warnings: warnings.length > 0 ? warnings : undefined,
+        };
       } else {
         // No cambió cantidad, solo actualizar otros campos
         const productoTieneIva = Number(itemActual.invcaruni.CKIva) > 0;
         const cantidadActual = Number(itemActual.DOUCantidad);
 
         // Recalcular valores financieros
-        const precioNeto = cantidadActual * nuevoPrecioUnitario;
+        // VrBruto = valor antes de descuento (cantidad × precio unitario)
+        const valorBruto = cantidadActual * nuevoPrecioUnitario;
 
-        let subtotalBruto = precioNeto;
+        // VrNeto = valor después de descuento + IVA
+        let subtotalConDescuento = valorBruto;
         if (nuevoDescuento > 0) {
           const valorDescuento = nuevoPrecioUnitario * (nuevoDescuento / 100);
           const precioConDescuento = nuevoPrecioUnitario - valorDescuento;
-          subtotalBruto = cantidadActual * precioConDescuento;
+          subtotalConDescuento = cantidadActual * precioConDescuento;
         }
 
         let valorIva = 0;
         if (productoTieneIva && nuevoTieneImpuesto) {
-          valorIva = subtotalBruto * (Number(itemActual.invcaruni.CKIva) / 100);
+          valorIva =
+            subtotalConDescuento * (Number(itemActual.invcaruni.CKIva) / 100);
         }
 
-        const precioBruto = subtotalBruto + valorIva;
+        const valorNeto = subtotalConDescuento + valorIva;
 
         // Actualizar item
         const itemActualizado = await tx.dispatchOrderU.update({
@@ -1732,8 +2023,8 @@ export const updateDispatchOrderItem = async (
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
             DOUDetalle: nuevoDetalle,
-            DOUVrBruto: precioBruto,
-            DOUVrNeto: precioNeto,
+            DOUVrBruto: valorBruto,
+            DOUVrNeto: valorNeto,
           },
           include: {
             invcaruni: true,
@@ -1749,7 +2040,7 @@ export const updateDispatchOrderItem = async (
               data: {
                 IREstado: EstadoReserva.RELEASED,
                 IRFechaLiberacion: new Date(),
-                IRMotivo: "Reserva desactivada por usuario",
+                IRMotivo: "Reservation deactivated by user",
               },
             });
           }
@@ -1770,7 +2061,7 @@ export const updateDispatchOrderItem = async (
               almacen.ALId,
               organizacionId,
               usuario,
-              tx
+              tx,
             );
           }
         }
@@ -1788,14 +2079,7 @@ export const updateDispatchOrderItem = async (
           ],
         });
 
-        const valorTotalNeto = todosLosItems.reduce(
-          (sum, item) => sum + Number(item.DOUVrNeto),
-          0
-        );
-        const valorTotalBruto = todosLosItems.reduce(
-          (sum, item) => sum + Number(item.DOUVrBruto),
-          0
-        );
+        const totals = calculateOrderTotalsFromItems(todosLosItems);
 
         await tx.dispatchOrderG.update({
           where: {
@@ -1805,34 +2089,44 @@ export const updateDispatchOrderItem = async (
             },
           },
           data: {
-            DOGValorTotalNeto: valorTotalNeto,
-            DOGValorTotalBruto: valorTotalBruto,
+            DOGValorTotalBruto: totals.valorTotalBruto,
+            DOGTotalDescuento: totals.totalDescuento,
+            DOGTotalIVA: totals.totalIVA,
+            DOGValorTotalNeto: totals.valorTotalNeto,
           },
         });
 
-        return [itemActualizado];
+        return {
+          items: [itemActualizado],
+          warnings: warnings.length > 0 ? warnings : undefined,
+        };
       }
     } else {
       // Modo manual: validar lotes
-      const loteAValidar = nuevoLote ?? itemActual.DOULote;
+      // Check for duplicate product+lot+document if the lot or document is being changed
+      const nuevoLote = updateData.DOULote ?? itemActual.DOULote;
+      const nuevoNroDocumento =
+        updateData.DOUNroDocumento ?? itemActual.DOUNroDocumento;
 
-      if (!loteAValidar) {
-        throw new Error(
-          "Item does not have a lot assigned and lot is required for manual mode"
-        );
-      }
-
-      // Check for duplicate product+lot if the lot is being changed
       if (
-        updateData.DOULote !== undefined &&
-        updateData.DOULote !== itemActual.DOULote
+        (updateData.DOULote !== undefined &&
+          updateData.DOULote !== itemActual.DOULote) ||
+        (updateData.DOUNroDocumento !== undefined &&
+          updateData.DOUNroDocumento !== itemActual.DOUNroDocumento)
       ) {
+        if (!nuevoLote || !nuevoNroDocumento) {
+          throw new Error(
+            "Both lot and document number are required when updating lot",
+          );
+        }
+
         const existingDuplicateItem = await tx.dispatchOrderU.findFirst({
           where: {
             DOUNro: dispatchOrder.DOGNro,
             DOUOrganizacionId: organizacionId,
             DOUInvcaruniId: itemActual.DOUInvcaruniId,
-            DOULote: updateData.DOULote,
+            DOULote: nuevoLote,
+            DOUNroDocumento: nuevoNroDocumento,
             NOT: {
               DOUId: itemId, // Exclude current item
             },
@@ -1841,7 +2135,7 @@ export const updateDispatchOrderItem = async (
 
         if (existingDuplicateItem) {
           throw new Error(
-            `This product with lot ${updateData.DOULote} is already used in this order. Please select a different lot.`
+            `This product with lot ${nuevoLote} (Doc: ${nuevoNroDocumento}) is already used in this order. Please select a different lot.`,
           );
         }
       }
@@ -1859,17 +2153,22 @@ export const updateDispatchOrderItem = async (
         throw new Error("No kardex found for this product");
       }
 
+      if (!nuevoLote || !nuevoNroDocumento) {
+        throw new Error("Lot and document number are required for manual mode");
+      }
+
       const kardexLote = await tx.kardexLote.findFirst({
         where: {
           KLKardexId: kardex.KId,
-          KLLote: loteAValidar,
+          KLLote: nuevoLote,
+          KLNroDocumento: nuevoNroDocumento,
           KLOrganizacionId: organizacionId,
         },
       });
 
       if (!kardexLote) {
         throw new Error(
-          `Lot ${loteAValidar} not found for product ${itemActual.invcaruni.CKDescripcion}`
+          `Lot ${nuevoLote} (Doc: ${nuevoNroDocumento}) not found for product ${itemActual.invcaruni.CKDescripcion}`,
         );
       }
 
@@ -1878,33 +2177,36 @@ export const updateDispatchOrderItem = async (
         kardexLote.KLId,
         organizacionId,
         tx,
-        itemActual.DOUId // exclude this item's reservation
+        itemActual.DOUId, // exclude this item's reservation
       );
       const existenciaDisponible =
         Number(kardexLote.KLExistenciaFin) - reservedQty;
       if (nuevaCantidad > existenciaDisponible) {
         throw new Error(
-          `Insufficient stock in lot ${loteAValidar}. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`
+          `Insufficient stock in lot ${nuevoLote}. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
         );
       }
 
       // Recalcular valores financieros
       const productoTieneIva = Number(itemActual.invcaruni.CKIva) > 0;
-      const precioNeto = nuevaCantidad * nuevoPrecioUnitario;
+      // VrBruto = valor antes de descuento (cantidad × precio unitario)
+      const valorBruto = nuevaCantidad * nuevoPrecioUnitario;
 
-      let subtotalBruto = precioNeto;
+      // VrNeto = valor después de descuento + IVA
+      let subtotalConDescuento = valorBruto;
       if (nuevoDescuento > 0) {
         const valorDescuento = nuevoPrecioUnitario * (nuevoDescuento / 100);
         const precioConDescuento = nuevoPrecioUnitario - valorDescuento;
-        subtotalBruto = nuevaCantidad * precioConDescuento;
+        subtotalConDescuento = nuevaCantidad * precioConDescuento;
       }
 
       let valorIva = 0;
       if (productoTieneIva && nuevoTieneImpuesto) {
-        valorIva = subtotalBruto * (Number(itemActual.invcaruni.CKIva) / 100);
+        valorIva =
+          subtotalConDescuento * (Number(itemActual.invcaruni.CKIva) / 100);
       }
 
-      const precioBruto = subtotalBruto + valorIva;
+      const valorNeto = subtotalConDescuento + valorIva;
 
       // Preparar datos de actualización
       const updateDataFinal: any = {
@@ -1913,13 +2215,14 @@ export const updateDispatchOrderItem = async (
         DOUDescuento: nuevoDescuento,
         DOUTieneImpuesto: nuevoTieneImpuesto,
         DOUDetalle: nuevoDetalle,
-        DOUVrBruto: precioBruto,
-        DOUVrNeto: precioNeto,
+        DOUVrBruto: valorBruto,
+        DOUVrNeto: valorNeto,
       };
 
       // En modo MANUAL, siempre preservar el lote (usar nuevoLote que ya tiene el valor correcto)
-      // nuevoLote se calcula en la línea 1463-1466: usa updateData.DOULote si existe, sino itemActual.DOULote
+      // nuevoLote y nuevoNroDocumento se calculan arriba
       updateDataFinal.DOULote = nuevoLote;
+      updateDataFinal.DOUNroDocumento = nuevoNroDocumento;
 
       // Actualizar item
       const itemActualizado = await tx.dispatchOrderU.update({
@@ -1972,7 +2275,7 @@ export const updateDispatchOrderItem = async (
               data: {
                 IREstado: EstadoReserva.RELEASED,
                 IRFechaLiberacion: new Date(),
-                IRMotivo: "Lote cambiado",
+                IRMotivo: "Lot changed",
               },
             });
 
@@ -1985,7 +2288,7 @@ export const updateDispatchOrderItem = async (
               almacen.ALId,
               organizacionId,
               usuario,
-              tx
+              tx,
             );
           } else {
             // Solo actualizar cantidad si cambió
@@ -2004,14 +2307,14 @@ export const updateDispatchOrderItem = async (
                 kardexLoteId,
                 organizacionId,
                 tx,
-                itemId
+                itemId,
               );
               const existenciaDisponible =
                 Number(kardexLote.KLExistenciaFin) - reservedQty;
 
               if (nuevaCantidad > existenciaDisponible) {
                 throw new Error(
-                  `Insufficient available stock for reservation update. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`
+                  `Insufficient available stock for reservation update. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
                 );
               }
 
@@ -2034,7 +2337,7 @@ export const updateDispatchOrderItem = async (
             almacen.ALId,
             organizacionId,
             usuario,
-            tx
+            tx,
           );
         }
       }
@@ -2049,14 +2352,7 @@ export const updateDispatchOrderItem = async (
         orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
       });
 
-      const valorTotalNeto = todosLosItems.reduce(
-        (sum, item) => sum + Number(item.DOUVrNeto),
-        0
-      );
-      const valorTotalBruto = todosLosItems.reduce(
-        (sum, item) => sum + Number(item.DOUVrBruto),
-        0
-      );
+      const totals = calculateOrderTotalsFromItems(todosLosItems);
 
       await tx.dispatchOrderG.update({
         where: {
@@ -2066,12 +2362,17 @@ export const updateDispatchOrderItem = async (
           },
         },
         data: {
-          DOGValorTotalNeto: valorTotalNeto,
-          DOGValorTotalBruto: valorTotalBruto,
+          DOGValorTotalBruto: totals.valorTotalBruto,
+          DOGTotalDescuento: totals.totalDescuento,
+          DOGTotalIVA: totals.totalIVA,
+          DOGValorTotalNeto: totals.valorTotalNeto,
         },
       });
 
-      return [itemActualizado];
+      return {
+        items: [itemActualizado],
+        warnings: warnings.length > 0 ? warnings : undefined,
+      };
     }
   });
 };
@@ -2082,7 +2383,7 @@ export const updateDispatchOrderItem = async (
 export const deleteDispatchOrderItem = async (
   dispatchOrderId: number,
   itemId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
@@ -2146,14 +2447,7 @@ export const deleteDispatchOrderItem = async (
       orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
     });
 
-    const valorTotalNeto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrNeto),
-      0
-    );
-    const valorTotalBruto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrBruto),
-      0
-    );
+    const totals = calculateOrderTotalsFromItems(todosLosItems);
 
     await tx.dispatchOrderG.update({
       where: {
@@ -2163,8 +2457,10 @@ export const deleteDispatchOrderItem = async (
         },
       },
       data: {
-        DOGValorTotalNeto: valorTotalNeto,
-        DOGValorTotalBruto: valorTotalBruto,
+        DOGValorTotalBruto: totals.valorTotalBruto,
+        DOGTotalDescuento: totals.totalDescuento,
+        DOGTotalIVA: totals.totalIVA,
+        DOGValorTotalNeto: totals.valorTotalNeto,
       },
     });
   });
@@ -2175,7 +2471,7 @@ export const deleteDispatchOrderItem = async (
  */
 export const deleteDispatchOrder = async (
   id: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
@@ -2212,5 +2508,977 @@ export const deleteDispatchOrder = async (
         },
       },
     });
+  });
+};
+
+/**
+ * Actualiza la cantidad devuelta de un item (temporal para tiempo real)
+ * Solo permite actualizar cuando el dispatch está en estado DISPATCHED
+ */
+export const updateCantidadDevuelta = async (
+  dispatchOrderId: number,
+  itemId: number,
+  cantidadDevuelta: number,
+  organizacionId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar dispatch order
+    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+      where: {
+        DOGOrganizacionId_DOGOrgSecuencia: {
+          DOGOrganizacionId: organizacionId,
+          DOGOrgSecuencia: dispatchOrderId,
+        },
+      },
+    });
+
+    if (!dispatchOrder) {
+      throw new Error("Dispatch order not found");
+    }
+
+    // 2. Validar que esté en estado DISPATCHED
+    if (dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED) {
+      throw new Error(
+        "Can only update returned quantity for DISPATCHED dispatch orders",
+      );
+    }
+
+    // 3. Obtener item actual
+    const itemActual = await tx.dispatchOrderU.findUnique({
+      where: {
+        DOUId: itemId,
+      },
+    });
+
+    if (!itemActual) {
+      throw new Error("Item not found");
+    }
+
+    if (
+      itemActual.DOUNro !== dispatchOrder.DOGNro ||
+      itemActual.DOUOrganizacionId !== organizacionId
+    ) {
+      throw new Error("Item does not belong to this dispatch order");
+    }
+
+    // 4. Validar que cantidad devuelta no exceda cantidad despachada
+    const cantidadDespachada = Number(itemActual.DOUCantidad);
+    if (cantidadDevuelta > cantidadDespachada) {
+      throw new Error(
+        `Returned quantity (${cantidadDevuelta}) cannot exceed dispatched quantity (${cantidadDespachada})`,
+      );
+    }
+
+    // 5. Actualizar cantidad devuelta
+    await tx.dispatchOrderU.update({
+      where: {
+        DOUId: itemId,
+      },
+      data: {
+        usuario,
+        creadoOModificado: new Date(),
+      },
+    });
+
+    // 6. Obtener items actualizados
+    const items = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+      },
+      include: {
+        invcaruni: {
+          include: {
+            grupo: true,
+            unidadDeMedida: true,
+          },
+        },
+      },
+      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+    });
+
+    return items;
+  });
+};
+
+/**
+ * Obtiene los movimientos de salida (Movkar) para un dispatch order
+ * Estos movimientos se crearon al emitir el dispatch order
+ */
+export const obtenerMovimientosSalida = async (
+  dispatchOrderId: number,
+  organizacionId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Obtener dispatch order
+    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+      where: {
+        DOGOrganizacionId_DOGOrgSecuencia: {
+          DOGOrganizacionId: organizacionId,
+          DOGOrgSecuencia: dispatchOrderId,
+        },
+      },
+    });
+
+    if (!dispatchOrder) {
+      throw new Error("Dispatch order not found");
+    }
+
+    // 2. Obtener tipo de movimiento de salida para facturas
+    const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
+      organizacionId,
+      tx,
+    );
+
+    // 3. Buscar movimientos de salida por número de documento
+    const movimientos = await tx.movkar.findMany({
+      where: {
+        MVOrganizacionId: organizacionId,
+        MVNroDocumento: dispatchOrder.DOGNro.toString(),
+        MVTipoMovimientoId: tipoMovimientoSalida.TId,
+        MVClienteId: dispatchOrder.DOGClienteId,
+      },
+      include: {
+        invcaruni: {
+          select: {
+            CKId: true,
+            CKDescripcion: true,
+          },
+        },
+      },
+      orderBy: { MVSecuencial: "asc" },
+    });
+
+    return movimientos;
+  });
+};
+
+/**
+ * Obtiene los items de un dispatch order que están disponibles para devolución
+ * Solo disponible para dispatch orders en estado DISPATCHED
+ * Calcula: cantidad disponible = cantidad original - cantidad ya devuelta
+ */
+export const obtenerItemsDisponiblesParaDevolucion = async (
+  dispatchOrderId: number,
+  organizacionId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar dispatch order
+    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+      where: {
+        DOGOrganizacionId_DOGOrgSecuencia: {
+          DOGOrganizacionId: organizacionId,
+          DOGOrgSecuencia: dispatchOrderId,
+        },
+      },
+    });
+
+    if (!dispatchOrder) {
+      throw new Error("Dispatch order not found");
+    }
+
+    // 2. Validar que esté en estado DISPATCHED o EMITTED
+    if (
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED &&
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.EMITTED
+    ) {
+      throw new Error(
+        "Returns can only be created for DISPATCHED or EMITTED dispatch orders",
+      );
+    }
+
+    // 3. Obtener tipo de movimiento de salida (para identificar items originales)
+    const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
+      organizacionId,
+      tx,
+    );
+
+    // 4. Obtener items originales (solo items de salida, no devoluciones)
+    const itemsOriginales = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUTipoMovimientoId: tipoMovimientoSalida.TId, // Solo items de salida
+      },
+      include: {
+        invcaruni: {
+          include: {
+            grupo: true,
+            unidadDeMedida: true,
+          },
+        },
+      },
+      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+    });
+
+    // 5. Obtener tipo de movimiento de entrada para devoluciones
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+      organizacionId,
+      tx,
+    );
+
+    // 6. Obtener items de devolución existentes (para calcular cantidad ya devuelta)
+    const itemsDevolucion = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
+      },
+    });
+
+    // 7. Agrupar devoluciones por producto+lote+documento para calcular total devuelto
+    const devolucionesPorItem = new Map<string, number>();
+    for (const devolucion of itemsDevolucion) {
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
+        const cantidadActual = devolucionesPorItem.get(key) || 0;
+        devolucionesPorItem.set(
+          key,
+          cantidadActual + Number(devolucion.DOUCantidad),
+        );
+      }
+    }
+
+    // 8. Calcular cantidad disponible para cada item original
+    const itemsDisponibles = itemsOriginales
+      .map((item) => {
+        if (!item.DOULote || !item.DOUNroDocumento) {
+          return null; // Items sin lote o documento no se pueden devolver
+        }
+
+        const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
+        const cantidadYaDevuelta = devolucionesPorItem.get(key) || 0;
+        const cantidadDisponible =
+          Number(item.DOUCantidad) - cantidadYaDevuelta;
+
+        // Solo incluir items que tienen cantidad disponible > 0
+        if (cantidadDisponible <= 0) {
+          return null;
+        }
+
+        return {
+          DOUId: item.DOUId,
+          producto: {
+            CKId: item.invcaruni.CKId,
+            CKDescripcion: item.invcaruni.CKDescripcion,
+            grupo: item.invcaruni.grupo,
+            unidadDeMedida: item.invcaruni.unidadDeMedida,
+          },
+          lote: item.DOULote,
+          loteDocumento: item.DOUNroDocumento,
+          cantidadOriginal: item.DOUCantidad,
+          cantidadYaDevuelta,
+          cantidadDisponible,
+          precioUnitario: item.DOUVrUnitario,
+          tieneImpuesto: item.DOUTieneImpuesto,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    return itemsDisponibles;
+  });
+};
+
+/**
+ * Crea items de devolución en un dispatch order y crea los movimientos de inventario inmediatamente
+ * Solo disponible para dispatch orders en estado DISPATCHED
+ * Al confirmar se crean los items Y los movimientos de entrada
+ */
+export const crearDevoluciones = async (
+  dispatchOrderId: number,
+  devoluciones: Array<{
+    DOUId: number; // ID del item original
+    DOUCantidad: number; // Cantidad a devolver
+  }>,
+  organizacionId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar dispatch order
+    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+      where: {
+        DOGOrganizacionId_DOGOrgSecuencia: {
+          DOGOrganizacionId: organizacionId,
+          DOGOrgSecuencia: dispatchOrderId,
+        },
+      },
+    });
+
+    if (!dispatchOrder) {
+      throw new Error("Dispatch order not found");
+    }
+
+    // 2. Validar que esté en estado DISPATCHED o EMITTED
+    if (
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED &&
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.EMITTED
+    ) {
+      throw new Error(
+        "Returns can only be created for DISPATCHED or EMITTED dispatch orders",
+      );
+    }
+
+    // 3. Obtener tipos de movimiento
+    const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
+      organizacionId,
+      tx,
+    );
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+      organizacionId,
+      tx,
+    );
+
+    // 4. Obtener almacén
+    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+
+    // 5. Obtener items originales y validar
+    const itemsOriginales = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUId: { in: devoluciones.map((d) => d.DOUId) },
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUTipoMovimientoId: tipoMovimientoSalida.TId,
+      },
+      include: {
+        invcaruni: true,
+      },
+    });
+
+    if (itemsOriginales.length !== devoluciones.length) {
+      throw new Error("Some items were not found or are not valid");
+    }
+
+    // 6. Obtener devoluciones existentes para calcular cantidad disponible
+    const itemsDevolucionExistentes = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
+      },
+    });
+
+    const devolucionesPorItem = new Map<string, number>();
+    for (const devolucion of itemsDevolucionExistentes) {
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
+        const cantidadActual = devolucionesPorItem.get(key) || 0;
+        devolucionesPorItem.set(
+          key,
+          cantidadActual + Number(devolucion.DOUCantidad),
+        );
+      }
+    }
+
+    // 7. Validar y preparar items de devolución
+    const itemsACrear: Array<{
+      DOUNro: number;
+      DOUOrganizacionId: string;
+      DOUInvcaruniId: number;
+      DOUDispatchOrderGId: number;
+      DOUTipoMovimientoId: number;
+      DOUCantidad: number;
+      DOUVrBruto: number;
+      DOUVrNeto: number;
+      DOUVrUnitario: number;
+      DOUDescuento: number;
+      DOUTieneImpuesto: boolean;
+      DOUDetalle: string;
+      DOUReservado: boolean;
+      DOULote: number;
+      DOUNroDocumento: string;
+      DOUModoSalida: "MANUAL";
+      usuario: string;
+    }> = [];
+
+    const movimientosACrear: Array<{
+      itemOriginal: (typeof itemsOriginales)[0];
+      cantidad: number;
+      lote: number;
+    }> = [];
+
+    for (const devolucion of devoluciones) {
+      const itemOriginal = itemsOriginales.find(
+        (item) => item.DOUId === devolucion.DOUId,
+      );
+
+      if (!itemOriginal) {
+        throw new Error(`Original item ${devolucion.DOUId} not found`);
+      }
+
+      if (!itemOriginal.DOULote || !itemOriginal.DOUNroDocumento) {
+        throw new Error(
+          `Item ${itemOriginal.invcaruni.CKDescripcion} does not have a lot and document number assigned`,
+        );
+      }
+
+      // Validar cantidad disponible
+      const key = `${itemOriginal.DOUInvcaruniId}-${itemOriginal.DOULote}-${itemOriginal.DOUNroDocumento}`;
+      const cantidadYaDevuelta = devolucionesPorItem.get(key) || 0;
+      const cantidadDisponible =
+        Number(itemOriginal.DOUCantidad) - cantidadYaDevuelta;
+
+      if (devolucion.DOUCantidad > cantidadDisponible) {
+        throw new Error(
+          `Return quantity (${devolucion.DOUCantidad}) exceeds available quantity (${cantidadDisponible}) for product ${itemOriginal.invcaruni.CKDescripcion}, lot ${itemOriginal.DOULote} (Doc: ${itemOriginal.DOUNroDocumento})`,
+        );
+      }
+
+      if (devolucion.DOUCantidad <= 0) {
+        throw new Error(
+          `Return quantity must be greater than 0 for product ${itemOriginal.invcaruni.CKDescripcion}`,
+        );
+      }
+
+      // Calcular valores financieros (usar los mismos del item original)
+      const precioUnitario = Number(itemOriginal.DOUVrUnitario);
+      const descuento = Number(itemOriginal.DOUDescuento);
+      const productoTieneIva = Number(itemOriginal.invcaruni.CKIva) > 0;
+
+      const precioBruto = devolucion.DOUCantidad * precioUnitario;
+      let subtotalNeto = precioBruto;
+      if (descuento > 0) {
+        const valorDescuento = precioUnitario * (descuento / 100);
+        const precioConDescuento = precioUnitario - valorDescuento;
+        subtotalNeto = devolucion.DOUCantidad * precioConDescuento;
+      }
+
+      let valorIva = 0;
+      if (productoTieneIva && itemOriginal.DOUTieneImpuesto) {
+        valorIva = subtotalNeto * (Number(itemOriginal.invcaruni.CKIva) / 100);
+      }
+
+      const precioNeto = subtotalNeto + valorIva;
+
+      itemsACrear.push({
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUInvcaruniId: itemOriginal.DOUInvcaruniId,
+        DOUDispatchOrderGId: dispatchOrder.DOGId,
+        DOUTipoMovimientoId: tipoMovimientoEntrada.TId, // Tipo de entrada
+        DOUCantidad: devolucion.DOUCantidad,
+        DOUVrBruto: -precioBruto, // NEGATIVO para que reste del total
+        DOUVrNeto: -precioNeto, // NEGATIVO para que reste del total
+        DOUVrUnitario: precioUnitario, // Already converted to number above
+        DOUDescuento: descuento, // Already converted to number above
+        DOUTieneImpuesto: itemOriginal.DOUTieneImpuesto,
+        DOUDetalle: `Return of item ${itemOriginal.invcaruni.CKDescripcion}`,
+        DOUReservado: false,
+        DOULote: itemOriginal.DOULote,
+        DOUNroDocumento: itemOriginal.DOUNroDocumento,
+        DOUModoSalida: "MANUAL",
+        usuario,
+      });
+
+      // Guardar información para crear movimientos
+      movimientosACrear.push({
+        itemOriginal,
+        cantidad: devolucion.DOUCantidad,
+        lote: itemOriginal.DOULote,
+      });
+    }
+
+    // 8. Crear items de devolución
+    await tx.dispatchOrderU.createMany({
+      data: itemsACrear,
+    });
+
+    // 9. Crear movimientos de inventario de ENTRADA inmediatamente
+    const fechaDevolucion = new Date();
+    for (const movimiento of movimientosACrear) {
+      const { itemOriginal, cantidad, lote } = movimiento;
+
+      // Validar kardex y lote
+      const kardex = await tx.kardex.findFirst({
+        where: {
+          KOrganizacionId: organizacionId,
+          KInvcaruniId: itemOriginal.DOUInvcaruniId,
+          KAlmacenId: almacen.ALId,
+        },
+      });
+
+      if (!kardex) {
+        throw new Error(
+          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
+        );
+      }
+
+      // Find KardexLote by lot AND document number (from the original dispatch order item)
+      const kardexLote = await tx.kardexLote.findFirst({
+        where: {
+          KLKardexId: kardex.KId,
+          KLLote: itemOriginal.DOULote,
+          KLNroDocumento: itemOriginal.DOUNroDocumento, // From original dispatch order item
+          KLOrganizacionId: organizacionId,
+        },
+      });
+
+      if (!kardexLote) {
+        throw new Error(
+          `Lot ${lote} not found for product ${itemOriginal.invcaruni.CKDescripcion}`,
+        );
+      }
+
+      // Calcular MVImpuesto
+      const mvImpuesto = itemOriginal.DOUTieneImpuesto
+        ? Number(itemOriginal.invcaruni.CKIva)
+        : 0;
+
+      const costoPromedio = await obtenerCostoPromedioProducto(
+        tx,
+        organizacionId,
+        itemOriginal.DOUInvcaruniId,
+        almacen.ALId,
+      );
+
+      // Crear movimiento de ENTRADA
+      await crearMovimientoConTx(
+        tx,
+        {
+          MVTipoMovimientoId: tipoMovimientoEntrada.TId,
+          MVCantidad: cantidad,
+          MVClienteId: null,
+          MVProveedorId: null,
+          MVNroDocumento: dispatchOrder.DOGNro.toString(),
+          MVFecha: fechaDevolucion,
+          MVPedido: 0,
+          MVCostoPrecio: Number(itemOriginal.DOUVrUnitario),
+          MVCostoSalida: costoPromedio.costoPromedio, // Se calcula automáticamente para entradas
+          MVDescuento: Number(itemOriginal.DOUDescuento),
+          MVImpuesto: mvImpuesto,
+          MVEsCostoTemporalCero: false,
+          MVLote: lote,
+          MVLoteNroDocumento: itemOriginal.DOUNroDocumento,
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          organizacionId: organizacionId,
+          ciudadId: kardexLote.KLCiudadId,
+        },
+        usuario,
+        true, // Activar opcion de devolucion
+      );
+    }
+
+    // 10. Recalcular totales del dispatch order
+    const todosLosItems = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+      },
+      include: { invcaruni: true },
+    });
+
+    const totals = calculateOrderTotalsFromItems(todosLosItems);
+
+    await tx.dispatchOrderG.update({
+      where: { DOGId: dispatchOrder.DOGId },
+      data: {
+        DOGValorTotalBruto: totals.valorTotalBruto,
+        DOGTotalDescuento: totals.totalDescuento,
+        DOGTotalIVA: totals.totalIVA,
+        DOGValorTotalNeto: totals.valorTotalNeto,
+      },
+    });
+
+    // 10.5. Check if all items are fully returned and mark as ANULATED if so
+    // Reuse todosLosItems instead of fetching again
+    const todosLosItemsOriginales = todosLosItems.filter(
+      (item) => item.DOUTipoMovimientoId === tipoMovimientoSalida.TId,
+    );
+
+    const todosLosItemsDevolucion = todosLosItems.filter(
+      (item) => item.DOUTipoMovimientoId === tipoMovimientoEntrada.TId,
+    );
+
+    // Group returns by product+lote+document to calculate total returned per item
+    const devolucionesPorItemCheck = new Map<string, number>();
+    for (const devolucion of todosLosItemsDevolucion) {
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
+        const cantidadActual = devolucionesPorItemCheck.get(key) || 0;
+        devolucionesPorItemCheck.set(
+          key,
+          cantidadActual + Number(devolucion.DOUCantidad),
+        );
+      }
+    }
+
+    // Check if all original items are fully returned
+    let allItemsFullyReturned = true;
+    for (const itemOriginal of todosLosItemsOriginales) {
+      // Skip items without lot/document (they can't be returned)
+      if (!itemOriginal.DOULote || !itemOriginal.DOUNroDocumento) {
+        continue; // These items don't count towards cancellation check
+      }
+
+      const key = `${itemOriginal.DOUInvcaruniId}-${itemOriginal.DOULote}-${itemOriginal.DOUNroDocumento}`;
+      const cantidadDevuelta = devolucionesPorItemCheck.get(key) || 0;
+      const cantidadOriginal = Number(itemOriginal.DOUCantidad);
+
+      // If any item is not fully returned, set flag to false
+      if (cantidadDevuelta < cantidadOriginal) {
+        allItemsFullyReturned = false;
+        break;
+      }
+    }
+
+    // If all items are fully returned, mark dispatch order as ANULATED
+    if (allItemsFullyReturned && todosLosItemsOriginales.length > 0) {
+      await tx.dispatchOrderG.update({
+        where: { DOGId: dispatchOrder.DOGId },
+        data: {
+          DOGEstado: EstadoDispatchOrder.ANULATED,
+        },
+      });
+    }
+
+    // 11. Retornar items creados
+    const itemsCreados = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
+      },
+      include: {
+        invcaruni: true,
+      },
+      orderBy: { DOUId: "desc" },
+      take: itemsACrear.length,
+    });
+
+    return itemsCreados;
+  });
+};
+
+/**
+ * Anula una dispatch order (EMITTED o DISPATCHED -> ANULATED)
+ * Crea movimientos de entrada para revertir todos los movimientos de salida
+ * No recalcula el costo promedio
+ */
+export const anularDispatchOrder = async (
+  dispatchOrderId: number,
+  organizacionId: string,
+  usuario: string,
+  razonAnulacion?: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar dispatch order
+    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+      where: {
+        DOGOrganizacionId_DOGOrgSecuencia: {
+          DOGOrganizacionId: organizacionId,
+          DOGOrgSecuencia: dispatchOrderId,
+        },
+      },
+      include: {
+        dispatchOrderU: {
+          include: {
+            invcaruni: {
+              include: {
+                grupo: true,
+                unidadDeMedida: true,
+              },
+            },
+            tipoMovimiento: true,
+          },
+        },
+      },
+    });
+
+    if (!dispatchOrder) {
+      throw new Error("Dispatch order not found");
+    }
+
+    // 2. Validar que esté en estado EMITTED o DISPATCHED
+    if (
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.EMITTED &&
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED &&
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.ANULATED
+    ) {
+      throw new Error(
+        "Only EMITTED or DISPATCHED dispatch orders can be annulled",
+      );
+    }
+
+    // 4. Obtener tipos de movimiento
+    const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
+      organizacionId,
+      tx,
+    );
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+      organizacionId,
+      tx,
+    );
+
+    // 5. Obtener almacén
+    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+
+    // 6. Obtener items originales (solo items de salida, no devoluciones)
+    const itemsOriginales = dispatchOrder.dispatchOrderU.filter(
+      (item) =>
+        item.tipoMovimiento &&
+        item.tipoMovimiento.TTipo === 2 && // Exit type
+        item.tipoMovimiento.TProposito === TipoPropositoMovkar.DISPATCH_ORDER,
+    );
+
+    if (itemsOriginales.length === 0) {
+      throw new Error("No original items found to annul");
+    }
+
+    // 7. Obtener items de devolución existentes para calcular cantidad ya devuelta
+    const itemsDevolucion = dispatchOrder.dispatchOrderU.filter(
+      (item) =>
+        item.tipoMovimiento &&
+        item.tipoMovimiento.TProposito ===
+          TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
+    );
+
+    // 8. Agrupar devoluciones por producto+lote+documento para calcular cantidad ya devuelta
+    const devolucionesPorItem = new Map<string, number>();
+    for (const devolucion of itemsDevolucion) {
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
+        const cantidadActual = devolucionesPorItem.get(key) || 0;
+        devolucionesPorItem.set(
+          key,
+          cantidadActual + Number(devolucion.DOUCantidad),
+        );
+      }
+    }
+
+    // 9. Calcular items para anular (solo los que tienen cantidad restante)
+    const itemsParaAnular: Array<{
+      itemOriginal: (typeof itemsOriginales)[0];
+      cantidadRestante: number;
+    }> = [];
+
+    for (const item of itemsOriginales) {
+      if (!item.DOULote || !item.DOUNroDocumento) {
+        // Items without lot/document can't be annulled (shouldn't happen for EMITTED/DISPATCHED)
+        continue;
+      }
+
+      const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
+      const cantidadYaDevuelta = devolucionesPorItem.get(key) || 0;
+      const cantidadRestante = Number(item.DOUCantidad) - cantidadYaDevuelta;
+
+      if (cantidadRestante > 0) {
+        itemsParaAnular.push({
+          itemOriginal: item,
+          cantidadRestante,
+        });
+      }
+    }
+
+    if (itemsParaAnular.length === 0) {
+      throw new Error(
+        "All items have already been returned. Nothing to annul.",
+      );
+    }
+
+    // 10. Obtener movimientos de salida originales para obtener el costo
+    const movimientosSalida = await tx.movkar.findMany({
+      where: {
+        MVOrganizacionId: organizacionId,
+        MVNroDocumento: dispatchOrder.DOGNro.toString(),
+        MVTipoMovimientoId: tipoMovimientoSalida.TId,
+        MVClienteId: dispatchOrder.DOGClienteId,
+      },
+    });
+
+    // Crear un mapa de movimientos por producto+lote+documento para obtener el costo
+    const movimientosPorItem = new Map<string, (typeof movimientosSalida)[0]>();
+    for (const movimiento of movimientosSalida) {
+      const key = `${movimiento.MVInvcaruniId}-${movimiento.MVLote}-${movimiento.MVLoteNroDocumento || ""}`;
+      movimientosPorItem.set(key, movimiento);
+    }
+
+    // 11. Crear DispatchOrderU items de devolución (con valores negativos)
+    const itemsACrear = [];
+    const fechaAnulacion = new Date();
+
+    for (const { itemOriginal, cantidadRestante } of itemsParaAnular) {
+      // Calcular valores financieros (similar a crearDevoluciones)
+      const precioUnitario = Number(itemOriginal.DOUVrUnitario);
+      const descuento = Number(itemOriginal.DOUDescuento);
+      const productoTieneIva = Number(itemOriginal.invcaruni.CKIva) > 0;
+
+      const precioBruto = cantidadRestante * precioUnitario;
+      let subtotalNeto = precioBruto;
+      if (descuento > 0) {
+        const valorDescuento = precioUnitario * (descuento / 100);
+        const precioConDescuento = precioUnitario - valorDescuento;
+        subtotalNeto = cantidadRestante * precioConDescuento;
+      }
+
+      let valorIva = 0;
+      if (productoTieneIva && itemOriginal.DOUTieneImpuesto) {
+        valorIva = subtotalNeto * (Number(itemOriginal.invcaruni.CKIva) / 100);
+      }
+
+      const precioNeto = subtotalNeto + valorIva;
+
+      itemsACrear.push({
+        DOUNro: dispatchOrder.DOGNro,
+        DOUOrganizacionId: organizacionId,
+        DOUInvcaruniId: itemOriginal.DOUInvcaruniId,
+        DOUDispatchOrderGId: dispatchOrder.DOGId,
+        DOUTipoMovimientoId: tipoMovimientoEntrada.TId, // Tipo de entrada
+        DOUCantidad: cantidadRestante,
+        DOUVrBruto: -precioBruto, // NEGATIVO para que reste del total
+        DOUVrNeto: -precioNeto, // NEGATIVO para que reste del total
+        DOUVrUnitario: precioUnitario,
+        DOUDescuento: descuento,
+        DOUTieneImpuesto: itemOriginal.DOUTieneImpuesto,
+        DOUDetalle: razonAnulacion
+          ? `Annulment of dispatch order ${dispatchOrder.DOGNro}. Reason: ${razonAnulacion}`
+          : `Annulment of dispatch order ${dispatchOrder.DOGNro}`,
+        DOUReservado: false,
+        DOULote: itemOriginal.DOULote,
+        DOUNroDocumento: itemOriginal.DOUNroDocumento,
+        DOUModoSalida: "MANUAL" as const,
+        usuario,
+      });
+    }
+
+    // 12. Crear items de devolución
+    await tx.dispatchOrderU.createMany({
+      data: itemsACrear,
+    });
+
+    // 13. Crear movimientos de entrada para cada item restante
+    for (const { itemOriginal, cantidadRestante } of itemsParaAnular) {
+      // Validar que el item tenga lote (ya validado arriba, pero por seguridad)
+      if (!itemOriginal.DOULote || !itemOriginal.DOUNroDocumento) {
+        throw new Error(
+          `Item ${itemOriginal.invcaruni.CKDescripcion} does not have a lot and document assigned`,
+        );
+      }
+
+      // Buscar el movimiento de salida original para obtener el costo
+      const key = `${itemOriginal.DOUInvcaruniId}-${itemOriginal.DOULote}-${itemOriginal.DOUNroDocumento}`;
+      const movimientoSalida = movimientosPorItem.get(key);
+
+      if (!movimientoSalida) {
+        throw new Error(
+          `Original exit movement not found for item ${itemOriginal.invcaruni.CKDescripcion}, lot ${itemOriginal.DOULote}`,
+        );
+      }
+
+      // Validar kardex y lote
+      const kardex = await tx.kardex.findFirst({
+        where: {
+          KOrganizacionId: organizacionId,
+          KInvcaruniId: itemOriginal.DOUInvcaruniId,
+          KAlmacenId: almacen.ALId,
+        },
+      });
+
+      if (!kardex) {
+        throw new Error(
+          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
+        );
+      }
+
+      const kardexLote = await tx.kardexLote.findFirst({
+        where: {
+          KLKardexId: kardex.KId,
+          KLLote: itemOriginal.DOULote,
+          KLNroDocumento: itemOriginal.DOUNroDocumento,
+          KLOrganizacionId: organizacionId,
+        },
+      });
+
+      if (!kardexLote) {
+        throw new Error(
+          `Lot ${itemOriginal.DOULote} (Doc: ${itemOriginal.DOUNroDocumento}) not found for product ${itemOriginal.invcaruni.CKDescripcion}`,
+        );
+      }
+
+      // Calcular MVImpuesto
+      const mvImpuesto = itemOriginal.DOUTieneImpuesto
+        ? Number(itemOriginal.invcaruni.CKIva)
+        : 0;
+
+      // Usar el costo de salida original (MVCostoSalida) para la entrada
+      // Esto evita recalcular el costo promedio
+      const costoSalidaOriginal = Number(movimientoSalida.MVCostoSalida);
+
+      // Crear movimiento de ENTRADA usando el mismo costo de salida
+      await crearMovimientoConTx(
+        tx,
+        {
+          MVTipoMovimientoId: tipoMovimientoEntrada.TId,
+          MVCantidad: cantidadRestante, // Usar cantidad restante, no la original
+          MVClienteId: null,
+          MVProveedorId: null,
+          MVNroDocumento: dispatchOrder.DOGNro.toString(),
+          MVFecha: fechaAnulacion,
+          MVPedido: 0,
+          MVCostoPrecio: Number(itemOriginal.DOUVrUnitario),
+          MVCostoSalida: costoSalidaOriginal, // Usar el costo original de salida
+          MVDescuento: Number(itemOriginal.DOUDescuento),
+          MVImpuesto: mvImpuesto,
+          MVEsCostoTemporalCero: false,
+          MVLote: itemOriginal.DOULote,
+          MVLoteNroDocumento: itemOriginal.DOUNroDocumento,
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          organizacionId: organizacionId,
+          ciudadId: kardexLote.KLCiudadId,
+        },
+        usuario,
+        true, // devolucionDeCliente = true para usar DISPATCH_ORDER_DEVOLUCION
+      );
+    }
+
+    // 15. Actualizar estado del dispatch order a ANULATED y recalcular totales
+    await tx.dispatchOrderG.update({
+      where: { DOGId: dispatchOrder.DOGId },
+      data: {
+        DOGEstado: EstadoDispatchOrder.ANULATED,
+        DOGValorTotalBruto: 0,
+        DOGTotalDescuento: 0,
+        DOGTotalIVA: 0,
+        DOGValorTotalNeto: 0,
+        creadoOModificado: fechaAnulacion,
+        usuario,
+      },
+    });
+
+    // 16. Obtener el dispatch order actualizado para retornar
+    const dispatchOrderAnulado = await tx.dispatchOrderG.findUnique({
+      where: { DOGId: dispatchOrder.DOGId },
+      include: {
+        cltemae: true,
+        vendedor: true,
+        ciudad: {
+          include: {
+            estado: {
+              include: {
+                pais: true,
+              },
+            },
+          },
+        },
+        dispatchOrderU: {
+          include: {
+            tipoMovimiento: true,
+            invcaruni: {
+              include: {
+                grupo: true,
+                unidadDeMedida: true,
+              },
+            },
+          },
+          orderBy: [
+            { invcaruni: { CKDescripcion: "asc" } },
+            { DOULote: "asc" },
+          ],
+        },
+      },
+    });
+
+    return dispatchOrderAnulado;
   });
 };
