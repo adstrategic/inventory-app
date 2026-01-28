@@ -1,31 +1,53 @@
 import { Router } from "express";
 import * as controller from "./almacenes.controller";
-import { validate } from "../../middleware/validate";
-import { almacenSchema, actualizarAlmacenSchema } from "./almacenes.validator";
+import {
+  crearAlmacenSchema,
+  actualizarAlmacenSchema,
+  listAlmacenesSchema,
+  getAlmacenBySecuenciaSchema,
+  getAlmacenByIdSchema,
+} from "./almacenes.validator";
+import { processRequest } from "zod-express-middleware";
 
 const router = Router();
 
 // Ruta para listar con paginación y búsqueda
-router.get("/", controller.listAlmacenesHandler);
+router.get(
+  "/",
+
+  processRequest({ query: listAlmacenesSchema }),
+  controller.listAlmacenesHandler
+);
+
+// Ruta para obtener un almacén por su secuencia
+router.get(
+  "/:secuencia",
+  processRequest({ params: getAlmacenBySecuenciaSchema }),
+  controller.getAlmacenBySecuenciaHandler
+);
 
 // Ruta para crear
 router.post(
   "/",
-  validate({ body: almacenSchema }),
+  processRequest({ body: crearAlmacenSchema }),
   controller.createAlmacenHandler
 );
-
-// Ruta para obtener un almacén por su secuencia
-router.get("/:secuencia", controller.getAlmacenBySecuenciaHandler);
 
 // Ruta para actualizar un almacén
 router.put(
   "/:id",
-  validate({ body: actualizarAlmacenSchema }),
+  processRequest({
+    params: getAlmacenByIdSchema,
+    body: actualizarAlmacenSchema,
+  }),
   controller.updateAlmacenHandler
 );
 
 // Ruta para eliminar un almacén
-router.delete("/:id", controller.deleteAlmacenHandler);
+router.delete(
+  "/:id",
+  processRequest({ params: getAlmacenByIdSchema }),
+  controller.deleteAlmacenHandler
+);
 
 export default router;

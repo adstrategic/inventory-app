@@ -1,16 +1,15 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "../../server";
+import { prisma } from "../../core/db";
+import { Prisma } from "../../generated/prisma/client";
 import { ActualizarAlmacenDto, CrearAlmacenDto } from "./almacenes.validator";
 
-interface ListAlmacenesOptions {
+export const listAlmacenes = async (options: {
   page: number;
   limit: number;
   search?: string;
   organizacionId: string;
-}
-
-export const listAlmacenes = async (options: ListAlmacenesOptions) => {
+}) => {
   const { page, limit, search, organizacionId } = options;
+
   const skip = (page - 1) * limit;
   const where: Prisma.AlmacenWhereInput = {
     ALOrganizacionId: organizacionId,

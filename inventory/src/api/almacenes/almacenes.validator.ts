@@ -1,6 +1,26 @@
 import { z } from "zod";
 
-export const almacenSchema = z.object({
+// ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
+
+// Esquema para listado de almacenes
+export const listAlmacenesSchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  search: z.string().optional(),
+});
+
+// Esquema para obtener almacén por secuencia
+export const getAlmacenBySecuenciaSchema = z.object({
+  secuencia: z.coerce
+    .number()
+    .int()
+    .positive("The sequence must be a positive number"),
+});
+
+export const getAlmacenByIdSchema = z.object({
+  id: z.coerce.number().int().positive("The ID must be a positive number"),
+});
+
+export const crearAlmacenSchema = z.object({
   // codigo: z.string().min(1).max(3),
   ALCiudadId: z
     .number({
@@ -23,7 +43,9 @@ export const almacenSchema = z.object({
   // ALClaseId: z.number().int().positive(),
 });
 
-export const actualizarAlmacenSchema = almacenSchema.partial();
+export const actualizarAlmacenSchema = crearAlmacenSchema.partial();
 
-export type CrearAlmacenDto = z.infer<typeof almacenSchema>;
+// ===== DTOs (para el servicio) =====
+
+export type CrearAlmacenDto = z.infer<typeof crearAlmacenSchema>;
 export type ActualizarAlmacenDto = z.infer<typeof actualizarAlmacenSchema>;
