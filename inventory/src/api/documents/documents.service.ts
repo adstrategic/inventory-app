@@ -175,6 +175,71 @@ export const uploadDocument = async (
 };
 
 /**
+ * Upload a document buffer to S3 and save metadata to database
+ * Used for programmatically generated documents (PDFs, etc.)
+ */
+export const uploadDocumentBuffer = async (
+  buffer: Buffer,
+  filename: string,
+  documentType: DocumentType,
+  documentId: number,
+  organizacionId: string,
+  usuario: string,
+  mimeType: string = "application/pdf"
+) => {
+  // Generate system filename following convention
+  const systemFileName = await generateDocumentFileName(
+    documentType,
+    documentId,
+    organizacionId,
+    filename,
+    undefined
+  );
+
+  // Generate S3 key
+  const timestamp = Date.now();
+  const typeFolder =
+    documentType === "DISPATCH_ORDER"
+      ? "dispatch-orders"
+      : documentType === "PURCHASE_ORDER"
+      ? "purchase-orders"
+      : "invoices";
+  const s3Key = `${organizacionId}/${typeFolder}/${documentId}/${timestamp}-${systemFileName}`;
+
+  // Upload to S3
+  const putCommand = new PutObjectCommand({
+    Bucket: S3_BUCKET_NAME,
+    Key: s3Key,
+    Body: buffer,
+    ContentType: mimeType,
+    Metadata: {
+      originalName: filename,
+      uploadedBy: usuario,
+      organizacionId,
+    },
+  });
+
+  await s3Client.send(putCommand);
+
+  // Save metadata to database
+  const document = await prisma.document.create({
+    data: {
+      DOCOrganizacionId: organizacionId,
+      DOCDocumentType: documentType,
+      DOCDocumentId: documentId,
+      DOCFileName: systemFileName,
+      DOCOriginalFileName: filename,
+      DOCFileKey: s3Key,
+      DOCFileSize: buffer.length,
+      DOCMimeType: mimeType,
+      DOCUploadedBy: usuario,
+    },
+  });
+
+  return document;
+};
+
+/**
  * List all documents of a specific type
  */
 export const listDocumentsByType = async (
