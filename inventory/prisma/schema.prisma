@@ -2,12 +2,13 @@
 // Learn more about it in the docs: https://pris.ly/d/prisma-schema
 
 generator client {
-  provider = "prisma-client-js"
+  provider   = "prisma-client"
+  output     = "../src/generated/prisma"
+  engineType = "client"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 model Organizacion {
@@ -32,26 +33,39 @@ model Organizacion {
   acumuladoCiudad AcumuladoCiudad[]
   vendedor        Vendedor[]
 
-  estado             Estado[]
-  ciudad             Ciudad[]
-  pais               Pais[]
-  unidadMedida       UnidadMedida[]
-  rotado             Rotado[]
-  mprovedAcum        MprovedAcum[]
-  proved             Proved[]
-  paprovee           Paprovee[]
-  pclteu             Pclteu[]
-  kardexFacturacion  KardexFacturacion[]
-  facturau           Facturau[]
-  rclteg             Rclteg[]
-  rclteu             Rclteu[]
-  organizacionCiudad OrganizacionCiudad[]
-  almacen            Almacen[]
-  pdsucu             Pdsucu[]
-  claseAlmacen       ClaseAlmacen[]
-  Movkar             Movkar[]
-  KardexLote         KardexLote[]
-  KardexDet          KardexDet[]
+  estado                Estado[]
+  ciudad                Ciudad[]
+  pais                  Pais[]
+  unidadMedida          UnidadMedida[]
+  rotado                Rotado[]
+  mprovedAcum           MprovedAcum[]
+  proved                Proved[]
+  paprovee              Paprovee[]
+  pclteu                Pclteu[]
+  kardexFacturacion     KardexFacturacion[]
+  facturau              Facturau[]
+  rclteg                Rclteg[]
+  rclteu                Rclteu[]
+  organizacionCiudad    OrganizacionCiudad[]
+  almacen               Almacen[]
+  pdsucu                Pdsucu[]
+  claseAlmacen          ClaseAlmacen[]
+  Movkar                Movkar[]
+  KardexLote            KardexLote[]
+  KardexDet             KardexDet[]
+  dispatchOrderGs       DispatchOrderG[]
+  dispatchOrderUs       DispatchOrderU[]
+  // dispatchOrderDocuments DispatchOrderDocument[]
+  documents             Document[]
+  inventoryReservations InventoryReservation[]
+  reservationConfig     ReservationConfig?
+  invitations           OrgInvitation[]
+  movCXC                MovCXC[]
+  outboxEvents          OutboxEvent[]
+  walletPayments        WalletPayment[]
+  creditCardPayments    CreditCardPayment[]
+  transferPayments      TransferPayment[]
+  checkPayments         CheckPayment[]
 
   // @@index([keycloakId])
   @@map("organizaciones")
@@ -112,6 +126,8 @@ model Ciudad {
   KardexLote            KardexLote[]
   Movkar                Movkar[]
   KardexDet             KardexDet[]
+  Facturag              Facturag[]
+  dispatchOrderGs       DispatchOrderG[]
 
   @@unique([nombre, estadoId], name: "nombre_estadoId")
   @@map("ciudades")
@@ -330,7 +346,7 @@ model Invcaruni {
 
   CKCodigo               Int
   CKDescripcion          String  @db.VarChar(40)
-  CKReferencia           String  @db.VarChar(20)
+  CKOrigen               String  @default("N/A") @db.VarChar(20)
   CKPrecioPublico        Decimal @db.Decimal(9, 2)
   CKPrecioVenta1         Decimal @db.Decimal(9, 2)
   CKPrecioVenta2         Decimal @db.Decimal(9, 2)
@@ -340,6 +356,11 @@ model Invcaruni {
   CKIva                  Decimal @default(0) @db.Decimal(4, 2)
   CKExento               Boolean @default(false)
   CKOrgSecuencia         Int
+
+  // Product Variant System
+  CKProductoPadreId Int?
+  productoPadre     Invcaruni?  @relation("ProductVariants", fields: [CKProductoPadreId], references: [CKId])
+  variantes         Invcaruni[] @relation("ProductVariants")
 
   // Auditoria
   creadoOModificado DateTime @default(now()) @db.Date
@@ -356,15 +377,17 @@ model Invcaruni {
   pdsucu   Pdsucu[]
 
   // cambiosPrecios   CTPRECAR[]
-  Movkar     Movkar[]
-  KardexLote KardexLote[]
-  KardexDet  KardexDet[]
+  Movkar                Movkar[]
+  KardexLote            KardexLote[]
+  KardexDet             KardexDet[]
+  dispatchOrderUs       DispatchOrderU[]
+  inventoryReservations InventoryReservation[]
 
   // @@unique([CKGrupo, CKCodigo])
   @@unique([CKOrganizacionId, CKGrupoId, CKCodigo])
   @@unique([CKOrganizacionId, CKOrgSecuencia])
   @@index([CKOrganizacionId, CKDescripcion])
-  @@index([CKOrganizacionId, CKReferencia])
+  @@index([CKOrganizacionId, CKOrigen])
   @@map("invcaruni")
 }
 
@@ -411,6 +434,8 @@ model Kardex {
   KLValorCostoPromedio Decimal   @default(0) @db.Decimal(9, 2)
   KFechaUltimoConteo   DateTime? @db.Date
   KUltimoConteo        Decimal?  @default(0) @db.Decimal(9, 2)
+  KMes                 Int       @db.SmallInt
+  KAno                 Int       @db.SmallInt
 
   KExistenciaMin    Int    @default(0)
   KExistenciaMax    Int    @default(0)
@@ -436,7 +461,7 @@ model Kardex {
 
   // CONSTRAINT PRINCIPAL: Replica KTORGANIZACION + KTID + KTGRUPO + KTCODIGO
   // En nuestro caso: ORGANIZACION + PRODUCTO + ALMACEN (GRUPO y CODIGO están en el producto)
-  @@unique([KOrganizacionId, KInvcaruniId, KAlmacenId], name: "kardex_business_key")
+  @@unique([KOrganizacionId, KInvcaruniId, KAlmacenId, KMes, KAno], name: "kardex_business_key")
   @@unique([KOrganizacionId, KOrgSecuencia], name: "kardex_sequence")
   @@index([KOrganizacionId, KExistenciaFin])
   @@map("kardex")
@@ -453,6 +478,7 @@ model KardexLote {
   KAlmacenId       Int
 
   KLLote               Int
+  KLNroDocumento       String    @db.VarChar(50) // Document number to differentiate lots
   KLExistenciaInicial  Decimal   @default(0) @db.Decimal(9, 2)
   KLEntradas           Decimal   @default(0) @db.Decimal(7, 2)
   KLValorEntradas      Decimal   @default(0) @db.Decimal(9, 2)
@@ -465,7 +491,9 @@ model KardexLote {
   KLValorCostoPromedio Decimal   @default(0) @db.Decimal(9, 2)
   KLFechaUltimaEntrada DateTime  @db.Date
   KLFechaUltimoConteo  DateTime? @db.Date
-  KUltimoConteo        Decimal?  @default(0) @db.Decimal(9, 2)
+  KLUltimoConteo       Decimal?  @default(0) @db.Decimal(9, 2)
+  KLMes                Int       @db.SmallInt
+  KLAno                Int       @db.SmallInt
 
   // Auditoria
   creadoOModificado DateTime @default(now()) @db.Date
@@ -479,11 +507,12 @@ model KardexLote {
   almacen      Almacen      @relation(fields: [KAlmacenId], references: [ALId])
 
   // Hijos
-  kardexDet KardexDet[]
+  kardexDet             KardexDet[]
+  inventoryReservations InventoryReservation[]
 
   // CONSTRAINT PRINCIPAL: Replica KLORGANIZACION + KLID + KLGRUPO + KLCODIGO + KLORIGENPAIS + KLLOTE
-  // En nuestro caso: ORGANIZACION + PRODUCTO + ALMACEN + CIUDAD + LOTE
-  @@unique([KLKardexId, KLCiudadId, KLLote], name: "kardex_lote_business_key")
+  // En nuestro caso: ORGANIZACION + PRODUCTO + ALMACEN + CIUDAD + LOTE + DOCUMENTO
+  @@unique([KLKardexId, KLCiudadId, KLLote, KLNroDocumento, KLMes, KLAno], name: "kardex_lote_business_key")
   @@index([KLExistenciaFin])
   @@map("kardex_lote")
 }
@@ -508,6 +537,8 @@ model KardexDet {
   KDExistenciaFin     Decimal  @default(0) @db.Decimal(9, 2)
   KDCostoUltimo       Decimal  @default(0) @db.Decimal(9, 2)
   KDCostoPromedio     Decimal  @default(0) @db.Decimal(9, 2)
+  KDMes               Int      @db.SmallInt
+  KDAno               Int      @db.SmallInt
 
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50)
@@ -524,7 +555,7 @@ model KardexDet {
 
   // CONSTRAINT OPTIMIZADO: KDKardexLoteId ya contiene toda la jerarquía
   // Solo necesitamos agregar KDFecha para garantizar unicidad por fecha
-  @@unique([KDKardexLoteId, KDFecha], name: "kardex_det_fecha_key")
+  @@unique([KDKardexLoteId, KDFecha, KDMes, KDAno], name: "kardex_det_fecha_key")
   // INDICES DE PERFORMANCE para queries directas
   @@index([KDFecha], name: "idx_kardex_det_fecha")
   @@map("kardex_det")
@@ -536,6 +567,7 @@ model Movkar {
   MVKardexDetId      Int // Solo referencia al padre KardexDet
   MVTipoMovimientoId Int
   MVLote             Int
+  MVLoteNroDocumento String
   MVProveedorId      Int?
   MVClienteId        Int?
   MVAlmacenId        Int
@@ -543,15 +575,17 @@ model Movkar {
   MVOrganizacionId   String
   MVCiudadId         Int
 
-  MVSecuencial   Int
-  MVFecha        DateTime @db.Date
-  MVPedido       Decimal  @db.Decimal(3, 0)
-  MVNroDocumento Decimal  @db.Decimal(7, 0)
-  MVCantidad     Decimal  @db.Decimal(7, 0)
-  MVCostoPrecio  Decimal  @db.Decimal(9, 2)
-  MVDescuento    Decimal  @db.Decimal(6, 2)
-  MVImpuesto     Decimal  @db.Decimal(6, 2)
-  MVOrgSecuencia Int
+  MVSecuencial          Int
+  MVFecha               DateTime @db.Date
+  MVPedido              Decimal  @db.Decimal(3, 0)
+  MVNroDocumento        String
+  MVCantidad            Decimal  @db.Decimal(7, 0)
+  MVCostoPrecio         Decimal  @db.Decimal(9, 2)
+  MVCostoSalida         Decimal? @db.Decimal(9, 2)
+  MVDescuento           Decimal  @db.Decimal(6, 2)
+  MVImpuesto            Decimal  @db.Decimal(6, 2)
+  MVEsCostoTemporalCero Boolean  @default(false)
+  MVOrgSecuencia        Int
 
   // Auditoria
   creadoOModificado DateTime @default(now()) @db.Date
@@ -560,8 +594,8 @@ model Movkar {
   // Relaciones - Optimizadas
   kardexDet    KardexDet    @relation(fields: [MVKardexDetId], references: [KDId])
   tmovkar      Tmovkar      @relation(fields: [MVTipoMovimientoId], references: [TId])
-  mproved      Mproved?     @relation(fields: [MVProveedorId], references: [MPId])
-  cltemae      Cltemae?     @relation(fields: [MVClienteId], references: [CId])
+  mproved      Mproved?     @relation(fields: [MVProveedorId], references: [MPId], onDelete: Restrict)
+  cltemae      Cltemae?     @relation(fields: [MVClienteId], references: [CId], onDelete: Restrict)
   organizacion Organizacion @relation(fields: [MVOrganizacionId], references: [id])
   invcaruni    Invcaruni    @relation(fields: [MVInvcaruniId], references: [CKId])
   almacen      Almacen      @relation(fields: [MVAlmacenId], references: [ALId])
@@ -583,22 +617,33 @@ model Movkar {
   @@map("movkar")
 }
 
+enum TipoPropositoMovkar {
+  DISPATCH_ORDER
+  DISPATCH_ORDER_DEVOLUCION
+  FACTURA_DEVOLUCION
+  NOTA_CREDITO
+  NOTA_CREDITO_CON_DEVOLUCION
+  NOTA_DEBITO
+  ABONO
+}
+
 // 17. TMOVKAR - Tipos de Movimiento
 model Tmovkar {
   TId             Int    @id @default(autoincrement())
   TOrganizacionId String
 
+  TProposito    TipoPropositoMovkar?
   TTipo         Int
   TClase        Int
-  TDescripcion  String  @db.VarChar(30)
-  TAbreviatura  String  @db.VarChar(4)
+  TDescripcion  String               @db.VarChar(30)
+  TAbreviatura  String               @db.VarChar(10)
   TValor        Int
-  TAfecta       Boolean @default(true)
-  TRequiere     Boolean @default(false)
-  TPedido       Boolean @default(false)
-  TFactura      Boolean @default(false)
-  TProv         Boolean @default(false)
-  TRecalcular   Boolean @default(false)
+  TAfecta       Boolean              @default(true)
+  TRequiere     Boolean              @default(false)
+  TPedido       Boolean              @default(false)
+  TFactura      Boolean              @default(false)
+  TProv         Boolean              @default(false)
+  TRecalcular   Boolean              @default(false)
   TOrgSecuencia Int
 
   // Auditoria
@@ -607,9 +652,12 @@ model Tmovkar {
 
   organizacion Organizacion @relation(fields: [TOrganizacionId], references: [id])
 
-  movkar Movkar[]
+  movkar         Movkar[]
+  dispatchOrderU DispatchOrderU[]
+  movCXC         MovCXC[]
 
   @@unique([TOrganizacionId, TOrgSecuencia])
+  @@unique([TOrganizacionId, TProposito])
   @@unique([TOrganizacionId, TTipo, TClase])
   @@map("tmovkar")
 }
@@ -895,10 +943,9 @@ model Vendedor {
   VId             Int    @id @default(autoincrement())
   VOrganizacionId String
   VNombre         String
-  VApellido       String
   VCorreo         String
   VTelefono       String
-  VDni            String
+  VNitCedula      String
   VOrgSecuencia   Int
 
   // Auditoria
@@ -910,12 +957,13 @@ model Vendedor {
   rclteg   Rclteg[]
   pclteg   Pclteg[]
 
-  organizacion Organizacion @relation(fields: [VOrganizacionId], references: [id])
+  organizacion    Organizacion     @relation(fields: [VOrganizacionId], references: [id])
+  dispatchOrderGs DispatchOrderG[]
 
   @@unique([VOrganizacionId, VOrgSecuencia])
   @@unique([VCorreo, VOrganizacionId])
   @@unique([VTelefono, VOrganizacionId])
-  @@unique([VDni, VOrganizacionId])
+  @@unique([VNitCedula, VOrganizacionId])
   @@map("vendedores")
 }
 
@@ -932,19 +980,19 @@ model Cltemae {
   // CCupoAutorizado          Decimal  @db.Decimal(7, 2)
   // CAbonos                  Decimal  @db.Decimal(7, 2)
 
-  CNitCedula               BigInt
+  CNitCedula               String
   CRazonSocial             String   @db.VarChar(30)
   CNombreCliente           String
   CDireccion               String   @db.VarChar(30)
-  CTelefono1               Decimal  @db.Decimal(11, 0)
-  CTelefono2               Decimal  @db.Decimal(11, 0)
+  CTelefono1               String
+  CTelefono2               String?
   CCorreo1                 String
   CCorreo2                 String?
   CDiasParaVencerFactura   Decimal  @db.Decimal(2, 0)
   CRecordatorioPostVencido Decimal  @db.Decimal(2, 0)
-  CFechaIngreso            DateTime @db.Date
   CCupoAutorizado          Int      @default(0)
   CAbonos                  Int      @default(0)
+  CFechaIngreso            DateTime @db.Date
   COrgSecuencia            Int
 
   // Auditoria
@@ -956,9 +1004,10 @@ model Cltemae {
   facturag Facturag[]
   rclteg   Rclteg[]
 
-  ciudad       Ciudad       @relation(fields: [CCiudadId], references: [id])
-  organizacion Organizacion @relation(fields: [COrganizacionId], references: [id])
-  vendedor     Vendedor?    @relation(fields: [CVendedorVId], references: [VId])
+  ciudad          Ciudad           @relation(fields: [CCiudadId], references: [id])
+  organizacion    Organizacion     @relation(fields: [COrganizacionId], references: [id])
+  vendedor        Vendedor?        @relation(fields: [CVendedorVId], references: [VId])
+  dispatchOrderGs DispatchOrderG[]
 
   // @@index([CVendedor, CRazonSocial])
   // @@index([CActividad])
@@ -993,86 +1042,516 @@ model KardexFacturacion {
   @@map("kardex_facturacion")
 }
 
-// // 24. FACTURAU - Facturas Detalle
-model Facturau {
-  FUId             Int    @id @default(autoincrement())
-  FUOrganizacionId String
-  FUInvcaruniId    Int
-  FUFacturaId      Int
-
-  // FUNro        Decimal @db.Decimal(6, 0)
-  // FUSecuencia  Decimal @db.Decimal(3, 0)
-  // FUGrupo      Decimal @db.Decimal(3, 0)
-  // FUCodigo     Decimal @db.Decimal(5, 0)
-  // inventario String  @db.VarChar(1)
-  // cartera    String  @db.VarChar(1)
-
-  FUNro        Int
-  FUCantidad   Decimal @db.Decimal(6, 2)
-  FUDetalle    Decimal @db.Decimal(6, 2)
-  FUDescuento  Decimal @db.Decimal(2, 0)
-  FUImpuesto   Decimal @db.Decimal(2, 0)
-  FUVrUnitario Decimal @db.Decimal(6, 2)
-
-  // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
-  usuario           String   @db.VarChar(50)
-
-  organizacion Organizacion @relation(fields: [FUOrganizacionId], references: [id])
-  facturag     Facturag     @relation(fields: [FUNro, FUOrganizacionId], references: [FGNro, FGOrganizacionId])
-  invcaruni    Invcaruni    @relation(fields: [FUInvcaruniId], references: [CKId])
-
-  @@map("facturau")
+// Enum for invoice state
+enum EstadoDispatchOrder {
+  DRAFT // Borrador
+  EMITTED // Emitido (inventario descargado, mercancía en tránsito)
+  INVOICED // Facturado (se convirtió en factura, ya no es dispatch order)
+  DISPATCHED
+  ANULATED // Anulado (was CANCELLED)
 }
 
-// 25. FACTURAG - Facturas General
-model Facturag {
-  // id             Int    @id @default(autoincrement())
-  FGOrganizacionId String
-  FGPedidoId       Int?
-  FGVendedorId     Int?
-  FGClienteId      Int
+enum EstadoReserva {
+  ACTIVE // Reserva activa
+  EXPIRED // Expirada (liberada automáticamente)
+  RELEASED // Liberada manualmente
+  CONSUMED // Consumida (dispatch emitido/facturado)
+}
 
-  // FGNro              Decimal  @db.Decimal(6, 0)
-  FGNro              Int
-  FGNitCliente       BigInt
-  FGNitCedula        BigInt
-  FGPago             Int      @db.SmallInt
-  FGComprador        String   @db.VarChar(30)
-  FGDireccion        String   @db.VarChar(30)
-  FGTipo             Int      @db.SmallInt
-  FGZona             Int      @db.SmallInt
-  FGAprobado         String   @db.VarChar(5)
-  FGDespachado       String   @db.VarChar(5)
-  FGTelefono1        Decimal  @db.Decimal(7, 3)
-  FGTelefono2        Decimal  @db.Decimal(7, 3)
-  FGCiudad           String   @db.VarChar(12)
-  FGPedido           Decimal  @db.Decimal(6, 3)
-  FGOrdenCompra      Decimal  @db.Decimal(6, 3)
-  FGFechaEntrega     DateTime @db.Date
-  FGFechaVencimiento DateTime @db.Date
-  FGCondicion1       String   @db.VarChar(40)
-  FGCondicion2       String   @db.VarChar(40)
-  FGCondicion3       String   @db.VarChar(40)
-  FGOrgSecuencia     Int
+enum ModoSalida {
+  MANUAL // manual o automatico
+  AUTOMATICO // automatico
+}
+
+enum DocumentType {
+  DISPATCH_ORDER
+  PURCHASE_ORDER
+  INVOICE
+}
+
+// Unified Documents Model
+model Document {
+  DOCId               Int          @id @default(autoincrement())
+  DOCOrganizacionId   String
+  DOCDocumentType     DocumentType
+  DOCDocumentId       Int // ID of the related document (dispatch order, purchase order, or invoice)
+  DOCFileName         String // System-generated name following convention
+  DOCOriginalFileName String // Original uploaded filename
+  DOCFileKey          String // S3 key
+  DOCFileSize         Int // Size in bytes
+  DOCMimeType         String // image/png, image/jpeg, application/pdf
+  DOCUploadedAt       DateTime     @default(now())
+  DOCUploadedBy       String       @db.VarChar(50) // Usuario que subió
+
+  // Relations
+  organizacion Organizacion @relation(fields: [DOCOrganizacionId], references: [id])
+
+  @@index([DOCOrganizacionId, DOCDocumentType, DOCDocumentId])
+  @@index([DOCOrganizacionId, DOCDocumentType])
+  @@map("documents")
+}
+
+enum OutboxStatus {
+  PENDING
+  PROCESSING
+  PROCESSED
+  FAILED
+}
+
+enum OutboxEventType {
+  INVOICE_CREATED
+  DISPATCH_ORDER_EMITTED
+}
+
+enum AggregateType {
+  FACTURA
+  DISPATCH_ORDER
+}
+
+// Transactional Outbox Pattern - Events for async processing
+model OutboxEvent {
+  id             Int             @id @default(autoincrement())
+  organizacionId String
+  eventType      OutboxEventType // 'INVOICE_CREATED', 'DISPATCH_ORDER_EMITTED', etc.
+  aggregateType  AggregateType // 'FACTURA', 'DISPATCH_ORDER'
+  aggregateId    Int // FGId or DOGId
+  payload        Json? // Optional extra data (secuencia, clienteEmail, nro)
+  status         OutboxStatus    @default(PENDING) // PENDING, PROCESSING, PROCESSED, FAILED
+  attempts       Int             @default(0)
+  maxAttempts    Int             @default(3)
+  lastError      String?         @db.Text
+  processAfter   DateTime        @default(now()) // For delayed/retry scheduling
+  createdAt      DateTime        @default(now())
+  processedAt    DateTime?
+
+  // Step tracking for idempotency
+  s3Uploaded Boolean @default(false)
+  emailSent  Boolean @default(false)
+
+  // Email tracking improvements
+  emailSkipped Boolean @default(false) // True if all emails had permanent failures
+  emailResults Json? // Per-email results: { sent: [], permanentFailed: [] }
+
+  organizacion Organizacion @relation(fields: [organizacionId], references: [id])
+
+  @@index([status, processAfter])
+  @@index([organizacionId, eventType])
+  @@map("outbox_events")
+}
+
+// Dispatch Order Documents
+// model DispatchOrderDocument {
+//   DODId               Int      @id @default(autoincrement())
+//   DODOrganizacionId   String
+//   DODDispatchOrderGId Int
+//   DODFileName         String // Original filename
+//   DODFileKey          String // S3 key
+//   DODFileSize         Int // Size in bytes
+//   DODMimeType         String // image/png, image/jpeg, application/pdf
+//   DODUploadedAt       DateTime @default(now())
+//   DODUploadedBy       String   @db.VarChar(50) // Usuario que subió
+
+//   // Relations
+//   organizacion   Organizacion   @relation(fields: [DODOrganizacionId], references: [id])
+//   dispatchOrderG DispatchOrderG @relation(fields: [DODDispatchOrderGId], references: [DOGId])
+
+//   @@index([DODOrganizacionId, DODDispatchOrderGId])
+//   @@map("dispatch_order_documents")
+// }
+
+// 25. FACTURAG - Facturas General
+model DispatchOrderG {
+  DOGId              Int    @id @default(autoincrement())
+  DOGOrganizacionId  String
+  DOGPurchaseOrderId Int?
+  DOGVendedorId      Int
+  DOGClienteId       Int
+  DOGCiudadId        Int
+
+  // Numeración
+  // DOGNro              Decimal  @db.Decimal(6, 0)
+  DOGNro           Int
+  DOGOrgSecuencia  Int
+  DOGPurchaseOrder String?
+
+  // Información comercial
+  DOGPago            TipoPago
+  DOGTipo            Int      @db.SmallInt
+  DOGZona            Int      @db.SmallInt
+  DOGValorTotalNeto  Decimal  @db.Decimal(9, 2)
+  DOGValorTotalBruto Decimal  @db.Decimal(9, 2)
+  DOGTotalDescuento  Decimal  @db.Decimal(9, 2)
+  DOGTotalIVA        Decimal  @db.Decimal(9, 2)
+
+  // Estados y aprobaciones
+  DOGEstado     EstadoDispatchOrder @default(DRAFT)
+  DOGAprobado   String              @db.VarChar(5)
+  DOGDespachado String              @db.VarChar(5)
+
+  // Fechas del ciclo de vida
+  DOGFechaCreado      DateTime  @db.Date
+  DOGFechaEmision     DateTime? @db.Date
+  DOGFechaDespacho    DateTime? @db.Date
+  DOGFechaFacturacion DateTime? @db.Date
+
+  // Información de contacto y entrega
+  DOGTelefono1        String
+  DOGTelefono2        String?
+  DOGCorreo1          String
+  DOGCorreo2          String?
+  DOGDireccionEntrega String  @db.VarChar(50)
+
+  // Condiciones comerciales
+  DOGCondicion1 String? @db.VarChar(40)
+  DOGCondicion2 String? @db.VarChar(40)
+  DOGCondicion3 String? @db.VarChar(40)
 
   // Auditoria:
   creadoOModificado DateTime @default(now()) @db.Date
   usuario           String   @db.VarChar(50) // Usuario de Keycloak
 
   // pedido       PCLTEG?      @relation(fields: [pedidoId], references: [id])
-  organizacion Organizacion @relation(fields: [FGOrganizacionId], references: [id])
-  cltemae      Cltemae      @relation(fields: [FGClienteId], references: [CId])
-  vendedor     Vendedor?    @relation(fields: [FGVendedorId], references: [VId])
+  // Relaciones
+  organizacion Organizacion @relation(fields: [DOGOrganizacionId], references: [id])
+  cltemae      Cltemae      @relation(fields: [DOGClienteId], references: [CId])
+  vendedor     Vendedor     @relation(fields: [DOGVendedorId], references: [VId])
+  ciudad       Ciudad       @relation(fields: [DOGCiudadId], references: [id])
 
+  dispatchOrderU DispatchOrderU[]
+  facturag       Facturag?
+  // dispatchOrderDocuments DispatchOrderDocument[]
+
+  @@unique([DOGOrganizacionId, DOGOrgSecuencia])
+  @@unique([DOGOrganizacionId, DOGNro])
+  @@index([DOGPago])
+  @@index([DOGEstado])
+  @@index([DOGOrganizacionId, DOGEstado])
+  @@map("dispatch_order_g")
+}
+
+// 24. FACTURAU - Facturas Detalle
+model DispatchOrderU {
+  DOUId               Int        @id @default(autoincrement())
+  DOUOrganizacionId   String
+  DOUDispatchOrderGId Int
+  DOUInvcaruniId      Int
+  DOUTipoMovimientoId Int
+  DOUModoSalida       ModoSalida @default(AUTOMATICO)
+
+  DOUNro           Int
+  DOUCantidad      Decimal @db.Decimal(9, 2)
+  DOUDescuento     Decimal @db.Decimal(9, 2)
+  DOUVrNeto        Decimal @db.Decimal(9, 2)
+  DOUVrBruto       Decimal @db.Decimal(9, 2)
+  DOUVrUnitario    Decimal @db.Decimal(9, 2)
+  DOUDetalle       String
+  DOUTieneImpuesto Boolean @default(false)
+  DOUReservado     Boolean @default(false)
+  DOULote          Int // Store manual lot selection: [{ lote: number, cantidad: number }]
+  DOUNroDocumento  String  @db.VarChar(50) // Document number for lot lookup (composite key with DOULote)
+
+  // Auditoria
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50)
+
+  // Relaciones
+  organizacion          Organizacion           @relation(fields: [DOUOrganizacionId], references: [id])
+  dispatchOrderG        DispatchOrderG         @relation(fields: [DOUDispatchOrderGId], references: [DOGId])
+  invcaruni             Invcaruni              @relation(fields: [DOUInvcaruniId], references: [CKId])
+  tipoMovimiento        Tmovkar                @relation(fields: [DOUTipoMovimientoId], references: [TId])
+  inventoryReservations InventoryReservation[]
+
+  @@map("dispatch_order_u")
+}
+
+// ============================================
+// MÓDULO: RESERVAS DE INVENTARIO
+// ============================================
+
+model ReservationConfig {
+  RCId             Int    @id @default(autoincrement())
+  RCOrganizacionId String
+
+  RCDiasExpiracion       Int     @default(3)
+  RCNotificarAntes       Int     @default(1)
+  RCAutoLiberarExpiradas Boolean @default(true)
+
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50)
+
+  organizacion Organizacion @relation(fields: [RCOrganizacionId], references: [id])
+
+  @@unique([RCOrganizacionId])
+  @@map("reservation_config")
+}
+
+model InventoryReservation {
+  IRId                Int           @id @default(autoincrement())
+  IROrganizacionId    String
+  IRDispatchOrderUId  Int
+  IRInvcaruniId       Int
+  IRKardexLoteId      Int // Link to specific KardexLote for lote-level tracking
+  IRCantidadReservada Int
+  IRFechaReserva      DateTime      @db.Date
+  IRFechaExpiracion   DateTime      @db.Date
+  IRFechaLiberacion   DateTime?     @db.Date
+  IREstado            EstadoReserva @default(ACTIVE)
+  IRMotivo            String?       @db.VarChar(100)
+  IROrgSecuencia      Int
+
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50)
+
+  organizacion   Organizacion   @relation(fields: [IROrganizacionId], references: [id])
+  dispatchOrderU DispatchOrderU @relation(fields: [IRDispatchOrderUId], references: [DOUId])
+  invcaruni      Invcaruni      @relation(fields: [IRInvcaruniId], references: [CKId])
+  kardexLote     KardexLote     @relation(fields: [IRKardexLoteId], references: [KLId])
+
+  @@unique([IROrganizacionId, IROrgSecuencia])
+  @@index([IREstado, IRFechaExpiracion])
+  @@index([IROrganizacionId, IRInvcaruniId, IREstado])
+  @@index([IRKardexLoteId, IREstado])
+  @@map("inventory_reservations")
+}
+
+// ============================================
+// MÓDULO: FACTURAS (Invoicing)
+// ============================================
+
+// Estados de la Factura
+enum EstadoFactura {
+  ACTIVE // Activa
+  PAID // Pagada
+  OVERDUE // Vencida
+  ANULATED // Anulada
+}
+
+// Enum for payment type
+enum TipoPago {
+  CONTADO // Cash payment (simple)
+  CANJE // Exchange/trade-in (simple)
+  CREDITO // Credit payment (simple)
+  WALLET // Digital wallet payment (detailed)
+  CREDIT_CARD // Credit card payment (detailed)
+  TRANSFER // Bank transfer payment (detailed)
+  CHECK // Check payment (detailed)
+}
+
+// 25. FACTURAG - Facturas General
+model Facturag {
+  FGId               Int    @id @default(autoincrement())
+  FGOrganizacionId   String
+  FGPurchaseOrderId  Int?
+  FGDispatchOrderGId Int?   @unique
+  FGVendedorId       Int
+  FGClienteId        Int
+  FGCiudadId         Int
+
+  // Numeración fiscal
+  FGNro           Int
+  FGOrgSecuencia  Int
+  FGPurchaseOrder String?
+
+  // Información comercial
+  // FGTipo            Int      @db.SmallInt
+  // FGZona            Int      @db.SmallInt
+  FGPago            TipoPago
+  FGValorTotalNeto  Decimal  @db.Decimal(9, 2)
+  FGValorTotalBruto Decimal  @db.Decimal(9, 2)
+  FGTotalDescuento  Decimal  @db.Decimal(9, 2)
+  FGTotalIVA        Decimal  @db.Decimal(9, 2)
+  FGSaldo           Decimal  @db.Decimal(9, 2)
+
+  // Estados y aprobaciones
+  FGEstado         EstadoFactura @default(ACTIVE)
+  FGFacturaDeSaldo Boolean       @default(false)
+
+  // Fechas del ciclo de vida
+  // FGFechaEmision     DateTime? @db.Date
+  // FGFechaFacturacion DateTime? @db.Date
+  FGFechaCreado      DateTime  @db.Date // cuando se crea la factura
+  FGFechaVencimiento DateTime  @db.Date // cuando vence la factura
+  FGFechaPago        DateTime? @db.Date // cuando se paga la factura
+
+  // Información de contacto y entrega
+  FGTelefono1        String
+  FGTelefono2        String?
+  FGCorreo1          String
+  FGCorreo2          String?
+  FGDireccionEntrega String  @db.VarChar(50)
+
+  // Condiciones comerciales
+  FGCondicion1 String? @db.VarChar(40)
+  FGCondicion2 String? @db.VarChar(40)
+  FGCondicion3 String? @db.VarChar(40)
+
+  // Auditoria:
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50) // Usuario de Keycloak
+
+  // pedido       PCLTEG?      @relation(fields: [pedidoId], references: [id])
+  organizacion   Organizacion    @relation(fields: [FGOrganizacionId], references: [id])
+  dispatchOrderG DispatchOrderG? @relation(fields: [FGDispatchOrderGId], references: [DOGId])
+  cltemae        Cltemae         @relation(fields: [FGClienteId], references: [CId])
+  vendedor       Vendedor        @relation(fields: [FGVendedorId], references: [VId])
+  ciudad         Ciudad          @relation(fields: [FGCiudadId], references: [id])
+
+  // Detalles
   facturau Facturau[]
+  movCXC   MovCXC[]
 
-  // @@index([fechaEntrega])
-  @@id([FGNro, FGOrganizacionId])
   @@unique([FGOrganizacionId, FGOrgSecuencia])
-  @@index([FGNitCliente])
+  @@unique([FGOrganizacionId, FGNro, FGFacturaDeSaldo])
   @@index([FGPago])
+  @@index([FGEstado])
+  @@index([FGOrganizacionId, FGEstado])
   @@map("facturag")
+}
+
+model MovCXC {
+  MCId               Int    @id @default(autoincrement())
+  MCOrganizacionId   String
+  MCFacturaId        Int
+  MCTipoMovimientoId Int
+
+  MCNro          Int
+  MCNroDocumento String
+  MCDescripcion  String
+  MCValor        Decimal   @db.Decimal(9, 2)
+  MCTipoPago     TipoPago
+  MCFecha        DateTime? @db.Date
+  MCSecuencia    Int
+
+  // Auditoria
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50)
+
+  // Relaciones
+  organizacion       Organizacion @relation(fields: [MCOrganizacionId], references: [id])
+  facturag           Facturag     @relation(fields: [MCFacturaId], references: [FGId])
+  tipoMovimiento     Tmovkar      @relation(fields: [MCTipoMovimientoId], references: [TId])
+  facturaReturnItems Facturau[]
+
+  // Payment details relations (one-to-one, optional)
+  walletPayment     WalletPayment?
+  creditCardPayment CreditCardPayment?
+  transferPayment   TransferPayment?
+  checkPayment      CheckPayment?
+
+  @@unique([MCOrganizacionId, MCFacturaId, MCSecuencia])
+  @@map("mov_cxc")
+}
+
+// ============================================
+// MÓDULO: PAYMENT DETAILS
+// ============================================
+
+// Wallet Payment Details
+model WalletPayment {
+  WPId             Int    @id @default(autoincrement())
+  WPMovCXCId       Int    @unique
+  WPOrganizacionId String
+
+  WPBanco          String @db.VarChar(100) // Bank name
+  WPNombreWallet   String @db.VarChar(100) // Wallet name (e.g., "Zelle", "Nequi")
+  WPTelefonoOClave String @db.VarChar(50) // Phone number or key
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  movCXC       MovCXC       @relation(fields: [WPMovCXCId], references: [MCId], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [WPOrganizacionId], references: [id])
+
+  @@map("wallet_payments")
+}
+
+// Credit Card Payment Details
+model CreditCardPayment {
+  CCPId             Int    @id @default(autoincrement())
+  CCPMovCXCId       Int    @unique
+  CCPOrganizacionId String
+
+  CCPBanco           String @db.VarChar(100) // Bank name
+  CCPMarca           String @db.VarChar(50) // Brand (Visa, Mastercard, Amex, etc.)
+  CCPUltimos4Digitos String @db.VarChar(4) // Last 4 digits only
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  movCXC       MovCXC       @relation(fields: [CCPMovCXCId], references: [MCId], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [CCPOrganizacionId], references: [id])
+
+  @@map("credit_card_payments")
+}
+
+// Transfer Payment Details
+model TransferPayment {
+  TPId             Int    @id @default(autoincrement())
+  TPMovCXCId       Int    @unique
+  TPOrganizacionId String
+
+  TPBanco        String @db.VarChar(100) // Bank name
+  TPTipoCuenta   String @db.VarChar(50) // Account type (Checking, Savings, etc.)
+  TPNumeroCuenta String @db.VarChar(50) // Account number
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  movCXC       MovCXC       @relation(fields: [TPMovCXCId], references: [MCId], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [TPOrganizacionId], references: [id])
+
+  @@map("transfer_payments")
+}
+
+// Check Payment Details
+model CheckPayment {
+  CHPId             Int    @id @default(autoincrement())
+  CHPMovCXCId       Int    @unique
+  CHPOrganizacionId String
+
+  CHPBanco        String   @db.VarChar(100) // Bank name
+  CHPNumeroCheque String   @db.VarChar(50) // Check number
+  CHPFechaCheque  DateTime @db.Date // Check due date
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  movCXC       MovCXC       @relation(fields: [CHPMovCXCId], references: [MCId], onDelete: Cascade)
+  organizacion Organizacion @relation(fields: [CHPOrganizacionId], references: [id])
+
+  @@map("check_payments")
+}
+
+// 24. FACTURAU - Facturas Detalle
+model Facturau {
+  FUId             Int    @id @default(autoincrement())
+  FUOrganizacionId String
+  FUFacturaId      Int
+  FUInvcaruniId    Int
+
+  FUNro              Int
+  FUCantidad         Decimal @db.Decimal(9, 2)
+  FUDescuento        Decimal @db.Decimal(9, 2)
+  FUVrNeto           Decimal @db.Decimal(9, 2)
+  FUVrBruto          Decimal @db.Decimal(9, 2)
+  FUVrUnitario       Decimal @db.Decimal(9, 2)
+  FUDetalle          String
+  FUTieneImpuesto    Boolean @default(false)
+  FULote             Int
+  FULoteNroDocumento String  @db.VarChar(50)
+  FUMovCXCId         Int?
+
+  // Auditoria
+  creadoOModificado DateTime @default(now()) @db.Date
+  usuario           String   @db.VarChar(50)
+
+  // Relaciones
+  organizacion Organizacion @relation(fields: [FUOrganizacionId], references: [id])
+  facturag     Facturag     @relation(fields: [FUFacturaId], references: [FGId])
+  invcaruni    Invcaruni    @relation(fields: [FUInvcaruniId], references: [CKId])
+  movCXCReturn MovCXC?      @relation(fields: [FUMovCXCId], references: [MCId])
+
+  @@map("facturau")
 }
 
 // 27. RCLTEG - Remisiones Cliente General (similar a pedidos)
@@ -1189,8 +1668,8 @@ model AccountsReceivable {
   due_date                       DateTime @db.Date
   method_of_payment              String   @db.VarChar(10)
   upcoming_due_days              Int?
-  days_expired_31_a_60           Decimal? @db.Decimal(12, 2)
   days_expired_1_a_30            Decimal? @db.Decimal(12, 2)
+  days_expired_31_a_60           Decimal? @db.Decimal(12, 2)
   days_expired_61_a_90           Decimal? @db.Decimal(12, 2)
   days_expired_mas_de_90         Decimal? @db.Decimal(12, 2)
 
@@ -1441,4 +1920,41 @@ model SalesAc {
   updatedAt DateTime @updatedAt
 
   @@map("sales_ac")
+}
+
+// ===============================================
+// INVITACIONES A ORGANIZACIONES
+// ===============================================
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  CANCELLED
+}
+
+model OrgInvitation {
+  id             String           @id @default(uuid())
+  organizationId String
+  email          String // Email del usuario invitado
+  role           String // Rol a asignar: 'admin', 'vendedor', 'bodeguero'
+  status         InvitationStatus @default(PENDING)
+  createdBy      String // ID del usuario que creó la invitación
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organizacion Organizacion @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  // code           String           @unique // Código único de invitación (ej: ABC-123-XYZ)
+  // message        String? // Mensaje personalizado del admin
+  // acceptedBy     String? // ID del usuario que aceptó la invitación
+  // expiresAt      DateTime
+  // acceptedAt     DateTime?
+  // cancelledAt    DateTime?
+  // @@index([code])
+
+  @@index([organizationId])
+  @@index([status])
+  @@index([email])
+  @@map("org_invitations")
 }
