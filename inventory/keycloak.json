@@ -1,0 +1,10 @@
+{
+  "realm": "cima",
+  "auth-server-url": "${KEYCLOAK_URL}",
+  "ssl-required": "external",
+  "resource": "sicom-express-api",
+  "credentials": {
+    "secret": "${KEYCLOAK_CLIENT_SECRET}"
+  },
+  "confidential-port": 0
+}
