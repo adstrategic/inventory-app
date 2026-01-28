@@ -23,17 +23,14 @@ export const crearMovimientoSchema = z
     lotesManual: z
       .array(
         z.object({
-          lote: z
-            .number()
-            .int()
-            .min(1, { message: "Lot number required." }),
+          lote: z.number().int().min(1, { message: "Lot number required." }),
           nroDocumento: z
             .string()
             .min(1, { message: "Document number required." }),
           cantidad: z
             .number()
             .min(0.01, { message: "Quantity must be greater than 0." }),
-        })
+        }),
       )
       .optional(),
 
@@ -48,7 +45,7 @@ export const crearMovimientoSchema = z
       {
         message:
           "Date must be between the start of the current month and today.",
-      }
+      },
     ),
 
     MVPedido: z
@@ -58,7 +55,9 @@ export const crearMovimientoSchema = z
       .default(0),
 
     MVNroDocumento: z
-      .string({ required_error: "Document number is required." }).trim().max(100, { message: "Document number cannot exceed 100 characters." }),
+      .string({ required_error: "Document number is required." })
+      .trim()
+      .max(100, { message: "Document number cannot exceed 100 characters." }),
 
     MVCantidad: z
       .number({ required_error: "Quantity is required." })
@@ -116,7 +115,7 @@ export const crearMovimientoSchema = z
     },
     {
       message: "You must specify at least one lot when exit mode is manual.",
-    }
+    },
   )
   .refine(
     (data) => {
@@ -134,7 +133,7 @@ export const crearMovimientoSchema = z
     {
       message:
         "Lot number must be greater than 0 when manual mode is not used.",
-    }
+    },
   )
   .refine(
     (data) => {
@@ -148,7 +147,7 @@ export const crearMovimientoSchema = z
     {
       message: "Cost/price must be 0 when marked as temporary zero cost.",
       path: ["MVCostoPrecio"],
-    }
+    },
   )
   .refine(
     (data) => {
@@ -163,7 +162,7 @@ export const crearMovimientoSchema = z
       message:
         "Cost/price must be greater than 0 or you must check the temporary zero cost option.",
       path: ["MVCostoPrecio"],
-    }
+    },
   );
 export const buscarMovimientosSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
