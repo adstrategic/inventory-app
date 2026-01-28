@@ -1,5 +1,8 @@
 inventory/src/generated/prisma
 
+.cursor/
+docs/
+
 ### Node ###
 # Logs
 logs
