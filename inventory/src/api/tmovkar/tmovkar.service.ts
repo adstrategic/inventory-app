@@ -1,10 +1,16 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "../../server";
+import { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../core/db";
 import {
   ActualizarTipoMovimientoDto,
   ListTiposMovimientoOptions,
   TipoMovimientoDto,
 } from "./tmovkar.validator";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums";
+import {
+  EntityNotFoundError,
+  EntityValidationError,
+} from "../../errors/EntityErrors";
+import { FormFieldError } from "../../errors/FormFieldError";
 
 export const listTiposMovimiento = async (
   options: ListTiposMovimientoOptions & { organizacionId: string }
@@ -63,10 +69,13 @@ export const createTipoMovimiento = async (
         },
       },
     });
-    if (typeDuplicate)
-      throw new Error(
-        "There is already a movement type with the same type and class."
-      );
+    if (typeDuplicate) {
+      throw new FormFieldError<TipoMovimientoDto>({
+        message: "There is already a movement type with the same type and class.",
+        field: "TClase",
+        code: "ERR_VALID",
+      });
+    }
 
     // Regla de negocio básica (CTMOV-0): evitar duplicados por abreviatura dentro de la organización
     const dup = await tx.tmovkar.findFirst({
@@ -75,8 +84,13 @@ export const createTipoMovimiento = async (
         TAbreviatura: data.TAbreviatura,
       },
     });
-    if (dup)
-      throw new Error("There is already a type with the same abbreviation.");
+    if (dup) {
+      throw new FormFieldError<TipoMovimientoDto>({
+        message: "There is already a type with the same abbreviation.",
+        field: "TAbreviatura",
+        code: "ERR_VALID",
+      });
+    }
 
     // Siguiente secuencia organizacional
     const ultimo = await tx.tmovkar.findFirst({
@@ -107,9 +121,20 @@ export const updateTipoMovimiento = async (
 ) => {
   const actual = await prisma.tmovkar.findUnique({ where: { TId: id } });
   if (!actual || actual.TOrganizacionId !== organizacionId) {
-    throw new Error(
+    throw new EntityNotFoundError(
       "Movement type not found or does not belong to the organization."
     );
+  }
+
+  // Validar propósito: solo se puede asignar si actualmente es null
+  // TProposito is excluded from ActualizarTipoMovimientoDto, but we check explicitly for safety
+  if ("TProposito" in data && data.TProposito !== undefined) {
+    // Si el movimiento actual ya tiene un propósito asignado, no se puede cambiar
+    if (actual.TProposito !== null) {
+      throw new EntityValidationError(
+        "The purpose of a movement type cannot be changed after it has been assigned."
+      );
+    }
   }
 
   // Si cambia abreviatura, validar duplicado
@@ -120,17 +145,20 @@ export const updateTipoMovimiento = async (
         TAbreviatura: data.TAbreviatura,
       },
     });
-    if (dup)
-      throw new Error(
-        "There is already a type with that abbreviation in the organization."
-      );
+    if (dup) {
+      throw new FormFieldError<ActualizarTipoMovimientoDto>({
+        message: "There is already a type with that abbreviation in the organization.",
+        field: "TAbreviatura",
+        code: "ERR_VALID",
+      });
+    }
   }
 
   if (
     (data.TTipo && data.TTipo !== actual.TTipo) ||
     (data.TClase && data.TClase !== actual.TClase)
   ) {
-    throw new Error(
+    throw new EntityValidationError(
       "You cannot change the type of movement or class. You must delete this and create a new one."
     );
   }
@@ -143,13 +171,75 @@ export const deleteTipoMovimiento = async (
   organizacionId: string
 ) => {
   const actual = await prisma.tmovkar.findUnique({ where: { TId: id } });
-  console.log("Actual:", actual);
+
   if (!actual || actual.TOrganizacionId !== organizacionId) {
-    throw new Error(
+    throw new EntityNotFoundError(
       "Movement type not found or does not belong to the organization."
     );
   }
 
   // Intentar borrar; si hay FK en MOVKAR, Prisma lanzará error (se debe manejar arriba)
   return prisma.tmovkar.delete({ where: { TId: id } });
+};
+
+/**
+ * Gets the next available class number for a given movement type
+ * @param organizacionId - Organization ID
+ * @param tipo - Movement type (1 = Entry, 2 = Exit)
+ * @returns Next available class number (1-99)
+ */
+export const getNextAvailableClass = async (
+  organizacionId: string,
+  tipo: number
+): Promise<number> => {
+  // Find the highest TClase for the given TTipo
+  const ultimo = await prisma.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TTipo: tipo,
+    },
+    orderBy: { TClase: "desc" },
+  });
+
+  // Return next available number (max 99)
+  const nextClass = (ultimo?.TClase || 0) + 1;
+  return Math.min(nextClass, 99);
+};
+
+/**
+ * Obtiene los propósitos disponibles (no asignados) para una organización
+ * @param organizacionId - ID de la organización
+ * @param excludeTmovkarId - Opcional: ID del movimiento a excluir (útil cuando se edita)
+ */
+export const getAvailablePurposes = async (
+  organizacionId: string,
+  excludeTmovkarId?: number
+) => {
+  // Obtener todos los propósitos asignados en la organización
+  const whereClause: Prisma.TmovkarWhereInput = {
+    TOrganizacionId: organizacionId,
+    TProposito: { not: null },
+  };
+
+  // Si se está editando, excluir el movimiento actual de la lista de asignados
+  if (excludeTmovkarId) {
+    whereClause.TId = { not: excludeTmovkarId };
+  }
+
+  const assignedPurposes = await prisma.tmovkar.findMany({
+    where: whereClause,
+    select: {
+      TProposito: true,
+    },
+  });
+
+  const assignedSet = new Set(
+    assignedPurposes
+      .map((t) => t.TProposito)
+      .filter((p): p is TipoPropositoMovkar => p !== null)
+  );
+
+  // Retornar todos los propósitos del enum que no están asignados
+  const allPurposes = Object.values(TipoPropositoMovkar);
+  return allPurposes.filter((purpose) => !assignedSet.has(purpose));
 };

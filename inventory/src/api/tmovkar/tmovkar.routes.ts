@@ -6,25 +6,37 @@ import {
   actualizarTipoMovimientoSchema,
   listTiposMovimientoSchema,
 } from "./tmovkar.validator";
+import asyncHandler from "../../middleware/async-handler";
 
 const router = Router();
 
 router.get(
   "/",
   validate({ query: listTiposMovimientoSchema }),
-  controller.listTiposMovimientoHandler
+  asyncHandler(controller.listTiposMovimientoHandler)
 );
-router.get("/:secuencia", controller.getTipoMovimientoBySecuenciaHandler);
+router.get(
+  "/available-purposes",
+  asyncHandler(controller.getAvailablePurposesHandler)
+);
+router.get(
+  "/next-available-class",
+  asyncHandler(controller.getNextAvailableClassHandler)
+);
+router.get(
+  "/:secuencia",
+  asyncHandler(controller.getTipoMovimientoBySecuenciaHandler)
+);
 router.post(
   "/",
   validate({ body: tipoMovimientoSchema }),
-  controller.createTipoMovimientoHandler
+  asyncHandler(controller.createTipoMovimientoHandler)
 );
 router.patch(
   "/:id",
   validate({ body: actualizarTipoMovimientoSchema }),
-  controller.updateTipoMovimientoHandler
+  asyncHandler(controller.updateTipoMovimientoHandler)
 );
-router.delete("/:id", controller.deleteTipoMovimientoHandler);
+router.delete("/:id", asyncHandler(controller.deleteTipoMovimientoHandler));
 
 export default router;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums";
 
 export const tipoMovimientoSchema = z.object({
   TTipo: z
@@ -18,7 +19,7 @@ export const tipoMovimientoSchema = z.object({
   TAbreviatura: z
     .string({ required_error: "The abbreviation is required." })
     .min(1)
-    .max(4),
+    .max(10),
   // TODO: Add TValor proximamente
   // TValor: z
   //   .number({ required_error: "The value is required." })
@@ -42,6 +43,7 @@ export const tipoMovimientoSchema = z.object({
   TRecalcular: z.boolean({
     required_error: "You must indicate if it requires a recalculation.",
   }),
+  TProposito: z.nativeEnum(TipoPropositoMovkar).nullable().optional(),
 });
 
 export const actualizarTipoMovimientoSchema = tipoMovimientoSchema.partial();
