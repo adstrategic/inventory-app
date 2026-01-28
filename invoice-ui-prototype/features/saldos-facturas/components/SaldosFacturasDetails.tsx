@@ -72,11 +72,11 @@ export function SaldosFacturasDetails({
   const sections: EntitySection[] = factura
     ? [
         {
-          title: "Dispatch Order Information",
+          title: "Balance Invoice Information",
           icon: <FileText className="h-5 w-5" />,
           fields: [
             {
-              label: "Dispatch Order Number",
+              label: "Balance Invoice Number",
               value: `#${factura.FGNro}`,
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
@@ -240,7 +240,7 @@ export function SaldosFacturasDetails({
             ]
           : []),
         {
-          title: "Dispatch Order Items",
+          title: "Balance ",
           icon: <FileText className="h-5 w-5" />,
           fields: [],
           customContent: (
@@ -248,14 +248,9 @@ export function SaldosFacturasDetails({
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>Product</TableHead>
-                    <TableHead>Lot #</TableHead>
+                    <TableHead>Balance Item</TableHead>
                     <TableHead>Quantity</TableHead>
-
-                    <TableHead>Unit Price</TableHead>
-                    <TableHead>Discount</TableHead>
-                    <TableHead>IVA</TableHead>
-                    <TableHead>Total</TableHead>
+                    <TableHead>Balance</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -278,18 +273,10 @@ export function SaldosFacturasDetails({
                             </div>
                           )}
                         </TableCell>
-                        <TableCell>{item.FULote}</TableCell>
                         <TableCell>{item.FUCantidad}</TableCell>
 
                         <TableCell>
                           {formatearMoneda(Number(item.FUVrUnitario || 0))}
-                        </TableCell>
-                        <TableCell>{item.FUDescuento}%</TableCell>
-                        <TableCell>
-                          {item.FUTieneImpuesto ? formatearMoneda(iva) : "N/A"}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {formatearMoneda(total)}
                         </TableCell>
                       </TableRow>
                     );
@@ -299,34 +286,15 @@ export function SaldosFacturasDetails({
               <div className="mt-4 flex justify-end">
                 <div className="w-64 space-y-2">
                   <div className="flex justify-between">
-                    <span className="text-muted-foreground">Subtotal:</span>
+                    <span className="text-muted-foreground">Total:</span>
                     <span className="font-medium">
-                      {formatearMoneda(
-                        facturaUtils.calcularTotalFactura(factura) -
-                          (factura.facturau?.reduce(
-                            (sum, item) => sum + Number(item.FUDetalle),
-                            0
-                          ) || 0)
-                      )}
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">IVA:</span>
-                    <span className="font-medium">
-                      {formatearMoneda(
-                        factura.facturau?.reduce(
-                          (sum, item) => sum + Number(item.FUDetalle),
-                          0
-                        ) || 0
-                      )}
+                      {formatearMoneda(factura.FGValorTotalBruto)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2">
-                    <span className="font-semibold">Total:</span>
+                    <span className="font-semibold">Balance:</span>
                     <span className="font-bold text-lg">
-                      {formatearMoneda(
-                        facturaUtils.calcularTotalFactura(factura)
-                      )}
+                      {formatearMoneda(factura.FGSaldo)}
                     </span>
                   </div>
                 </div>
@@ -353,61 +321,20 @@ export function SaldosFacturasDetails({
       ]
     : [];
 
-  // Prepare quick actions
-  const quickActions: EntityAction[] = [
-    ...(factura?.FGEstado === EstadoFactura.ACTIVE
-      ? [
-          //  {
-          //   label: "Edit Invoice",
-          //   icon: <Edit className="h-6 w-6" />,
-          //   onClick: () => {
-          //     router.push(`/invoices/edit/${facturaSequence}`);
-          //   },
-          // },
-          // {
-          //   label: "Emit Invoice",
-          //   icon: <Send className="h-6 w-6" />,
-          //   onClick: () => {
-          //     router.push(`/dispatch-orders/emit/${dispatchOrderSequence}`);
-          //   },
-          // },
-          // {
-          //   label: "Delete Dispatch Order",
-          //   icon: <Trash2 className="h-6 w-6" />,
-          //   onClick: () => {
-          //     dispatchOrder &&
-          //       dispatchOrderModal.openDeleteModal({
-          //         sequence: factura.FGOrgSecuencia,
-          //         number: factura.FGNro,
-          //       });
-          //   },
-          // },
-        ]
-      : []),
-    // ...(isDispatched && dispatchOrder
-    //   ? [
-    //       {
-    //         label: "Return Inventory",
-    //         icon: <RotateCcw className="h-6 w-6" />,
-    //         onClick: () => {
-    //           setIsReturnDialogOpen(true);
-    //         },
-    //       },
-    //     ]
-    //   : []),
-  ];
-
   return (
     <>
       <EntityDetails
-        title={factura ? `Invoice #${factura.FGNro}` : "Invoice Details"}
+        title={
+          factura
+            ? `Balance Invoice #${factura.FGNro}`
+            : "Balance Invoice Details"
+        }
         subtitle={
           factura?.cltemae ? `Client: ${factura.cltemae.CRazonSocial}` : ""
         }
         sections={sections}
         isLoading={isLoading}
         error={error}
-        quickActions={quickActions}
         notFoundMessage="The invoice you are looking for does not exist or has been deleted."
         notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
       />

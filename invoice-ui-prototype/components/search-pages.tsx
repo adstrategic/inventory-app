@@ -47,6 +47,9 @@ const searchOptions = [
   { title: "Dispatch Issued", href: "/dispatch-issued", category: "Pages" },
   { title: "Dispatch Unissued", href: "/dispatch-unissued", category: "Pages" },
 
+  // Documents
+  { title: "Documents", href: "/documents", category: "Pages" },
+
   // Liquidations
   {
     title: "Liquidations Issued",

@@ -1,18 +1,18 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { DispatchOrderDetails } from "@/features/dispatch-orders";
+import { SaldosFacturasDetails } from "@/features/saldos-facturas";
 
-interface DispatchOrderDetailPageProps {
+interface BalanceInvoiceDetailPageProps {
   params: {
     secuencia: string;
   };
 }
 
-export default function DispatchOrderDetailPage({
+export default function BalanceInvoiceDetailPage({
   params,
-}: DispatchOrderDetailPageProps) {
+}: BalanceInvoiceDetailPageProps) {
   return (
-    <LayoutWrapper pageTitle="Dispatch Order Details">
-      <DispatchOrderDetails dispatchOrderSequence={params.secuencia} />
+    <LayoutWrapper pageTitle="Balance Invoice Details">
+      <SaldosFacturasDetails facturaSequence={params.secuencia} />
     </LayoutWrapper>
   );
 }

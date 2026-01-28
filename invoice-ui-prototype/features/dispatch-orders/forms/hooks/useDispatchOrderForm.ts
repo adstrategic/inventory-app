@@ -1,12 +1,10 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  submitDispatchOrderSchema,
-  dispatchOrderItemSchema,
-  type CreateDispatchOrderData,
+  createDispatchOrderHeaderSchema,
   type UpdateDispatchOrderData,
-  type SubmitDispatchOrderData,
-  type DispatchOrderItem,
+  type CreateDispatchOrderHeaderData,
+  type DispatchOrderFormData,
 } from "../../schemas/dispatch-order-schema";
 import type { DispatchOrder } from "../../types/server-types";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
@@ -45,13 +43,6 @@ interface UseDispatchOrderFormProps {
  * });
  * ```
  */
-// Form data type includes items for useFieldArray, but validation only checks header
-// Items in dispatchOrderU are "pending" items that haven't been saved to DB yet
-// Saved items come from React Query (currentDispatchOrder.dispatchOrderU)
-export type DispatchOrderFormData = SubmitDispatchOrderData & {
-  dispatchOrderU: DispatchOrderItem[];
-};
-
 export function useDispatchOrderForm({
   initialData,
   mode,
@@ -107,16 +98,17 @@ export function useDispatchOrderForm({
         DOUDescuento: Number(item.DOUDescuento),
         DOUTieneImpuesto: item.DOUTieneImpuesto, // Already boolean in server response
         DOULote: item.DOULote, // Include DOULote if present in API response
+        DOUNroDocumento: item.DOUNroDocumento, // Include DOUNroDocumento if present
         DOUReservar: item.DOUReservado, // Map DOUReservado from API to DOUReservar in form
       })),
     };
   };
 
   // Initialize form with dynamic values (not defaultValues)
-  // Uses submitDispatchOrderSchema which only validates header fields
+  // Uses createDispatchOrderHeaderSchema which only validates header fields
   // Items are NOT validated on form submit - they are validated individually when saved
   const form = useForm<DispatchOrderFormData>({
-    resolver: zodResolver(submitDispatchOrderSchema),
+    resolver: zodResolver(createDispatchOrderHeaderSchema),
     mode: "onSubmit", // Don't validate until submit
     reValidateMode: "onChange", // After submit, revalidate on every change
     criteriaMode: "all", // Show all errors for a field
@@ -140,20 +132,36 @@ export function useDispatchOrderForm({
    * Process form data before sending to API
    * Handles data transformation and cleanup
    *
-   * IMPORTANT: Only sends dirty (modified) header fields to backend
-   * Items are managed separately via real-time API calls, not through form submit
+   * IMPORTANT:
+   * - CREATE mode: Returns ALL header fields (required for creation)
+   * - EDIT/EMIT mode: Returns only dirty (modified) header fields (for updates)
+   * - Items are always excluded - they are managed separately via real-time API calls
    */
   const processFormData = (
     data: DispatchOrderFormData
-  ): UpdateDispatchOrderData => {
-    const dirtyValues = getDirtyValues(data) as Partial<DispatchOrderFormData>;
+  ): UpdateDispatchOrderData | CreateDispatchOrderHeaderData => {
+    let headerData: Partial<DispatchOrderFormData>;
 
-    // Always remove items from submit data - they are managed separately
-    if ("dispatchOrderU" in dirtyValues) {
-      delete dirtyValues.dispatchOrderU;
+    if (mode === "create") {
+      // In CREATE mode, we need ALL required fields, not just dirty ones
+      // Extract all header fields from form data
+      const { dispatchOrderU, ...allHeaderFields } = data;
+      headerData = allHeaderFields;
+    } else {
+      // In EDIT/EMIT mode, only send dirty (modified) fields
+      headerData = getDirtyValues(data) as Partial<DispatchOrderFormData>;
+
+      // Remove items if they somehow got included
+      if ("dispatchOrderU" in headerData) {
+        delete headerData.dispatchOrderU;
+      }
     }
 
-    return dirtyValues as UpdateDispatchOrderData;
+    // Type assertion: In CREATE mode, all required fields are present
+    // In EDIT/EMIT mode, it's a partial update
+    return headerData as
+      | UpdateDispatchOrderData
+      | CreateDispatchOrderHeaderData;
   };
 
   // Computed states

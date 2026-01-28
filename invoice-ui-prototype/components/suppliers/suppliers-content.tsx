@@ -1,96 +1,38 @@
 "use client";
 
-import { useState } from "react";
-import { useSearchParams, useRouter, usePathname } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useProveedores } from "./hooks/useSuppliers";
-import { useSupplierListActions } from "./hooks/useSupplierActions";
-import { SupplierForm } from "./supplier-form";
+import { useSupplierModal } from "./hooks/useSupplierModal";
 import { SupplierTable } from "./supplier-table";
 import { SupplierFilters } from "./supplier-filter";
 import { SupplierActions } from "./supplier-actions";
 import { ErrorBoundary } from "../error-boundary";
 import { EntityDeleteModal } from "../shared/entity-delete-modal";
+import { SupplierFormModal } from "./forms/SupplierFormModal";
+import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { useTabState } from "@/hooks/useTabState";
 
 export function ProveedoresContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [selectedTab, setSelectedTab] = useState("todos");
-  const [searchTerm, setSearchTerm] = useState(
-    searchParams.get("search") || ""
-  );
+  const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
+    useDebouncedTableParams();
 
-  // Parámetros de paginación
-  const currentPage = parseInt(searchParams.get("page") || "1");
+  const { selectedTab, setTab } = useTabState({
+    defaultValue: "todos",
+    resetPaginationOnChange: true,
+  });
 
-  // Hook para acciones de proveedores
-  const {
-    isCreateModalOpen,
-    isEditModalOpen,
-    proveedorAEliminar,
-    proveedorAEditar,
-    handleCrearProveedor,
-    handleEditarProveedor,
-    handleEliminarProveedor,
-    openEditModal,
-    openCreateModal,
-    closeCreateModal,
-    closeEditModal,
-    isCreating,
-    isUpdating,
-    isDeleting,
-    isDeleteModalOpen,
-    openDeleteModal,
-    closeDeleteModal,
-  } = useSupplierListActions();
+  // Supplier modal hook - handles all modal logic
+  const supplierModal = useSupplierModal();
 
-  // Query para obtener proveedores
+  // Query para obtener proveedores - usa el término debounced
   const { data, isLoading, error, isFetching } = useProveedores({
     page: currentPage,
-    search: searchTerm || undefined,
+    search: debouncedSearch || undefined,
   });
 
-  // Handle page change
-  const handlePageChange = (page: number) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("page", page.toString());
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  // Handle search change with pagination reset
-  const handleSearchChange = (newSearchTerm: string) => {
-    setSearchTerm(newSearchTerm);
-    const params = new URLSearchParams(searchParams);
-    if (newSearchTerm) {
-      params.set("search", newSearchTerm);
-    } else {
-      params.delete("search");
-    }
-    // Reset to first page when searching
-    params.set("page", "1");
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  // Filtrar proveedores según la búsqueda y la pestaña seleccionada
-  const filteredProveedores = data?.data.filter((proveedor) => {
-    const matchesSearch =
-      proveedor.MPResponsable.toLowerCase().includes(
-        searchTerm.toLowerCase()
-      ) ||
-      proveedor.MPTelefono1.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.MPCorreo1.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      proveedor.MPDescripcion.toLowerCase().includes(searchTerm.toLowerCase());
-
-    if (selectedTab === "todos") return matchesSearch;
-    // Futuras implementaciones de filtros por estado
-    return matchesSearch;
-  });
-
-  // Manejo de errores
   if (error) {
-    return <ErrorBoundary error={error} />;
+    return <ErrorBoundary error={error} entityName="Suppliers" />;
   }
 
   return (
@@ -104,25 +46,17 @@ export function ProveedoresContent() {
           </p>
         </div>
 
-        <SupplierActions onOpenCreateModal={openCreateModal} />
+        <SupplierActions onOpenCreateModal={supplierModal.openCreate} />
       </div>
 
       {/* Main Content */}
       <Card>
         <CardHeader className="p-4">
-          <SupplierFilters
-            searchTerm={searchTerm}
-            onSearchChange={handleSearchChange}
-            onFilterChange={(filter) => console.log("Filter:", filter)}
-          />
+          <SupplierFilters searchTerm={searchTerm} onSearchChange={setSearch} />
         </CardHeader>
 
         <CardContent className="p-0">
-          <Tabs
-            defaultValue="todos"
-            className="w-full"
-            onValueChange={setSelectedTab}
-          >
+          <Tabs defaultValue="todos" className="w-full" onValueChange={setTab}>
             <div className="border-b px-4">
               <TabsList className="bg-transparent">
                 <TabsTrigger
@@ -137,46 +71,40 @@ export function ProveedoresContent() {
 
             <TabsContent value="todos" className="p-0">
               <SupplierTable
-                proveedores={filteredProveedores || []}
+                proveedores={data?.data || []}
                 isLoading={isLoading}
-                onDelete={openDeleteModal}
-                onEdit={openEditModal}
+                onDelete={supplierModal.openDeleteModal}
+                onEdit={supplierModal.openEdit}
                 currentPage={currentPage}
                 totalPages={data?.pagination.totalPages || 1}
                 totalItems={data?.pagination.totalItems || 0}
-                onPageChange={handlePageChange}
+                onPageChange={setPage}
               />
             </TabsContent>
           </Tabs>
         </CardContent>
       </Card>
 
-      {/* Create Modal */}
-      <SupplierForm
-        isDialogOpen={isCreateModalOpen}
-        onClose={closeCreateModal}
-        proveedorAEditar={null}
-        onSubmit={handleCrearProveedor}
-        isLoading={isCreating}
+      {/* Supplier Form Modal - handles both create and edit */}
+      <SupplierFormModal
+        isOpen={supplierModal.isOpen}
+        onClose={supplierModal.close}
+        mode={supplierModal.mode}
+        initialData={supplierModal.proveedor}
+        onSubmit={supplierModal.handleSubmit}
+        isLoading={supplierModal.isLoading}
+        isLoadingSupplier={supplierModal.isLoadingSupplier}
+        supplierError={supplierModal.supplierError}
       />
 
-      {/* Edit Modal */}
-      <SupplierForm
-        isDialogOpen={isEditModalOpen}
-        onClose={closeEditModal}
-        proveedorAEditar={proveedorAEditar}
-        onSubmit={handleEditarProveedor}
-        isLoading={isUpdating}
-      />
-
-      {/* Modal de Eliminación */}
+      {/* Delete Confirmation Modal */}
       <EntityDeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={closeDeleteModal}
-        onConfirm={handleEliminarProveedor}
+        isOpen={supplierModal.isDeleteModalOpen}
+        onClose={supplierModal.closeDeleteModal}
+        onConfirm={supplierModal.handleDeleteWithConfirmation}
         entity="supplier"
-        entityName={proveedorAEliminar?.MPDescripcion || ""}
-        isDeleting={isDeleting}
+        entityName={supplierModal.proveedorAEliminar?.descripcion || ""}
+        isDeleting={supplierModal.isDeleting}
       />
     </div>
   );

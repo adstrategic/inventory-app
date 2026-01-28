@@ -8,9 +8,6 @@ export { FacturasActions } from "./components/FacturasActions";
 export { FacturasFilter } from "./components/FacturasFilter";
 export { FacturasEmitModal } from "./components/FacturasEmitModal";
 
-// Forms
-export { FacturasForm } from "./forms/FacturasForm";
-
 // Hooks - Factura
 export {
   useFacturas,
@@ -57,5 +54,5 @@ export {
   submitFacturaSchema,
 } from "./schemas/factura-schema";
 
-// Form types
-export type { FacturaFormData } from "./forms/hooks/useFacturaForm";
+// MovCXC - Payments and Debit Notes
+export * from "./mov-cxc";

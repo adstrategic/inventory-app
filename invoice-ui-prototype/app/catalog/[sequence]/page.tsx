@@ -1,5 +1,5 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { ProductDetails } from "@/components/products/product-details";
+import { ProductDetail } from "@/features/products";
 import { notFound } from "next/navigation";
 
 interface ProductPageProps {
@@ -17,7 +17,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
 
   return (
     <LayoutWrapper pageTitle="Product details">
-      <ProductDetails productSecuencia={sequence} />
+      <ProductDetail productSecuencia={sequence} />
     </LayoutWrapper>
   );
 }

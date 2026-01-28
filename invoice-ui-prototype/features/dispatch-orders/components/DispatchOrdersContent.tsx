@@ -20,7 +20,7 @@ export function DispatchOrdersContent() {
     useDebouncedTableParams();
 
   const { selectedTab, setTab } = useTabState({
-    defaultValue: "unissued",
+    defaultValue: "all",
     resetPaginationOnChange: true,
   });
 
@@ -29,9 +29,20 @@ export function DispatchOrdersContent() {
 
   // Lazy loading: Only execute query for the active tab
   // When switching tabs, the new query runs and previous data stays in cache
+  const isAllTab = selectedTab === "all";
   const isUnissuedTab = selectedTab === "unissued";
   const isIssuedTab = selectedTab === "issued";
   const isDispatchedTab = selectedTab === "dispatched";
+
+  const {
+    data: allData,
+    error: allError,
+    isFetching: isFetchingAll,
+  } = useDispatchOrders({
+    page: currentPage,
+    search: debouncedSearch || undefined,
+    enabled: isAllTab, // Only fetch when this tab is active
+  });
 
   const {
     data: unissuedData,
@@ -67,20 +78,29 @@ export function DispatchOrdersContent() {
   });
 
   // Select active tab data
-  const activeData =
-    isUnissuedTab
-      ? unissuedData
-      : isIssuedTab
-      ? issuedData
-      : dispatchedData;
-  const activeIsFetching =
-    isUnissuedTab
-      ? isFetchingUnissued
-      : isIssuedTab
-      ? isFetchingIssued
-      : isFetchingDispatched;
-  const activeError =
-    isUnissuedTab ? unissuedError : isIssuedTab ? issuedError : dispatchedError;
+  const activeData = isAllTab
+    ? allData
+    : isUnissuedTab
+    ? unissuedData
+    : isIssuedTab
+    ? issuedData
+    : dispatchedData;
+
+  const activeIsFetching = isAllTab
+    ? isFetchingAll
+    : isUnissuedTab
+    ? isFetchingUnissued
+    : isIssuedTab
+    ? isFetchingIssued
+    : isFetchingDispatched;
+
+  const activeError = isAllTab
+    ? allError
+    : isUnissuedTab
+    ? unissuedError
+    : isIssuedTab
+    ? issuedError
+    : dispatchedError;
 
   // Error handling
   if (activeError) {
@@ -115,6 +135,12 @@ export function DispatchOrdersContent() {
             <div className="border-b px-4">
               <TabsList className="bg-transparent">
                 <TabsTrigger
+                  value="all"
+                  className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-green-600 data-[state=active]:shadow-none rounded-none"
+                >
+                  All
+                </TabsTrigger>
+                <TabsTrigger
                   value="unissued"
                   className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-yellow-500 data-[state=active]:shadow-none rounded-none"
                 >
@@ -134,44 +160,18 @@ export function DispatchOrdersContent() {
                 </TabsTrigger>
               </TabsList>
             </div>
-
-            <TabsContent value="unissued" className="p-0">
-              <DispatchOrdersTable
-                dispatchOrders={activeData?.data || []}
-                isLoading={activeIsFetching}
-                onDelete={dispatchOrderModal.openDeleteModal}
-                currentPage={currentPage}
-                totalPages={activeData?.pagination.totalPages || 1}
-                totalItems={activeData?.pagination.totalItems || 0}
-                onPageChange={setPage}
-              />
-            </TabsContent>
-
-            <TabsContent value="issued" className="p-0">
-              <DispatchOrdersTable
-                dispatchOrders={activeData?.data || []}
-                isLoading={activeIsFetching}
-                onDispatch={() => {
-                  // Refetch issued and dispatched tabs
-                  window.location.reload();
-                }}
-                currentPage={currentPage}
-                totalPages={activeData?.pagination.totalPages || 1}
-                totalItems={activeData?.pagination.totalItems || 0}
-                onPageChange={setPage}
-              />
-            </TabsContent>
-
-            <TabsContent value="dispatched" className="p-0">
-              <DispatchOrdersTable
-                dispatchOrders={activeData?.data || []}
-                isLoading={activeIsFetching}
-                currentPage={currentPage}
-                totalPages={activeData?.pagination.totalPages || 1}
-                totalItems={activeData?.pagination.totalItems || 0}
-                onPageChange={setPage}
-              />
-            </TabsContent>
+            {["all", "unissued", "issued", "dispatched"].map((tab) => (
+              <TabsContent value={tab} className="p-0" key={tab}>
+                <DispatchOrdersTable
+                  dispatchOrders={activeData?.data || []}
+                  isLoading={activeIsFetching}
+                  currentPage={currentPage}
+                  totalPages={activeData?.pagination.totalPages || 1}
+                  totalItems={activeData?.pagination.totalItems || 0}
+                  onPageChange={setPage}
+                />
+              </TabsContent>
+            ))}
           </Tabs>
         </CardContent>
       </Card>

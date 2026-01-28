@@ -3,8 +3,12 @@
 import type { Cliente } from "@/features/clients";
 import type { Vendedor } from "@/features/vendedores";
 import type { Ciudad } from "@/lib/api/geography";
-import type { Producto } from "@/lib/api/productos";
+import type { Producto } from "@/features/products";
 import type { FacturaItem, CreateFacturaData } from "../schemas/factura-schema";
+import type {
+  TipoMovimiento,
+  TipoPropositoMovkar,
+} from "@/features/movement-types";
 
 /**
  * Server response for a factura item
@@ -16,6 +20,7 @@ export interface ServerFacturaItem extends FacturaItem {
   FUId: number;
   FUOrganizacionId: string;
   FUFacturaId: number;
+  FUMovCXCId: number;
   FUNro: number;
   FUCantidad: number; // Always 1 for manual invoices
   // Server returns calculated values instead of unit price
@@ -25,6 +30,7 @@ export interface ServerFacturaItem extends FacturaItem {
   FUTieneImpuesto: boolean;
   FUDetalle: string;
   FULote: number;
+  FULoteNroDocumento: string;
   creadoOModificado: string;
   usuario: string;
   // Relations
@@ -43,11 +49,10 @@ export enum EstadoFactura {
  * This matches what Prisma returns from facturag table
  * Extends CreateFacturaData from schema to keep types in sync
  */
-export interface ServerFactura
-  extends Omit<
-    CreateFacturaData,
-    "FGFechaCreado" | "facturau" | "FGFechaVencimiento"
-  > {
+export interface ServerFactura extends Omit<
+  CreateFacturaData,
+  "FGFechaCreado" | "facturau" | "FGFechaVencimiento"
+> {
   // Server-specific fields (not in form schema)
   FGId: number;
   FGOrganizacionId: string;
@@ -61,6 +66,9 @@ export interface ServerFactura
   // Información comercial (calculated by server)
   FGValorTotalNeto: number;
   FGValorTotalBruto: number;
+  FGTotalDescuento: number;
+  FGTotalIVA: number;
+  FGSaldo: number;
 
   // Estados y aprobaciones
   FGEstado: EstadoFactura;
@@ -80,9 +88,78 @@ export interface ServerFactura
   cltemae: Cliente;
   vendedor: Vendedor;
   facturau: ServerFacturaItem[];
+  movCXC?: ServerMovCXC[];
 }
 
 export type Factura = ServerFactura;
+
+export type TipoPago =
+  | "CONTADO"
+  | "CANJE"
+  | "CREDITO"
+  | "WALLET"
+  | "CREDIT_CARD"
+  | "TRANSFER"
+  | "CHECK";
+
+export interface WalletPaymentDetails {
+  WPId: number;
+  WPBanco: string;
+  WPNombreWallet: string;
+  WPTelefonoOClave: string;
+}
+
+export interface CreditCardPaymentDetails {
+  CCPId: number;
+  CCPBanco: string;
+  CCPMarca: "VISA" | "MASTERCARD" | "AMEX" | "DISCOVER" | "OTHER";
+  CCPUltimos4Digitos: string;
+}
+
+export interface TransferPaymentDetails {
+  TPId: number;
+  TPBanco: string;
+  TPTipoCuenta: "CHECKING" | "SAVINGS" | "OTHER";
+  TPNumeroCuenta: string;
+}
+
+export interface CheckPaymentDetails {
+  CHPId: number;
+  CHPBanco: string;
+  CHPNumeroCheque: string;
+  CHPFechaCheque: string;
+}
+
+/**
+ * Server response for a movCXC (payment or debit note)
+ * This matches what Prisma returns from mov_cxc table
+ */
+export interface ServerMovCXC {
+  MCId: number;
+  MCOrganizacionId: string;
+  MCFacturaId: number;
+  MCTipoMovimientoId: number;
+  MCNro: number;
+  MCNroDocumento: string;
+  MCDescripcion: string;
+  MCValor: number;
+  MCTipoPago: TipoPago;
+  MCFecha: string;
+  MCSecuencia: number;
+  creadoOModificado: string;
+  usuario: string;
+  // Relations
+  tipoMovimiento: {
+    TId: number;
+    TProposito: TipoPropositoMovkar | null;
+    TDescripcion: string;
+  };
+  // Optional payment details
+  walletPayment?: WalletPaymentDetails | null;
+  creditCardPayment?: CreditCardPaymentDetails | null;
+  transferPayment?: TransferPaymentDetails | null;
+  checkPayment?: CheckPaymentDetails | null;
+}
 
 /**
  * Server response for list of facturas

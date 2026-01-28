@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { ZodType } from "zod";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 
 export interface FormStep {
   id: string;
   title: string;
   validationSchema: ZodType<unknown> | null; // null para pasos sin validación estricta
   position: number;
-  fields: (keyof CreateDispatchOrderData)[]; // Campos que pertenecen a este paso
+  fields: (keyof DispatchOrderFormData)[]; // Campos que pertenecen a este paso
 }
 
 interface UseMultiStepFormProps {
-  form: UseFormReturn<CreateDispatchOrderData>;
+  form: UseFormReturn<DispatchOrderFormData>;
   steps: FormStep[];
   initialStep?: number;
 }

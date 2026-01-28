@@ -33,6 +33,7 @@ import { EstadoFactura, Factura } from "../types/server-types";
 // import { FacturaDialog } from "./FacturaDialog";
 import { useState } from "react";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import LoadingComponent from "@/components/loading-component";
 
 interface SaldosFacturasTableProps {
   facturas: Factura[];
@@ -53,14 +54,6 @@ export const SaldosFacturasTable = ({
   totalItems,
   onPageChange,
 }: SaldosFacturasTableProps) => {
-  const [dispatchDialogOpen, setDispatchDialogOpen] = useState(false);
-  const [selectedFacturaSequence, setSelectedFacturaSequence] = useState<
-    number | null
-  >(null);
-  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
-  const [selectedFacturaForReturn, setSelectedFacturaForReturn] =
-    useState<Factura | null>(null);
-
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -87,8 +80,6 @@ export const SaldosFacturasTable = ({
     );
   }
 
-  const isEditable = facturas[0].FGFacturaDeSaldo;
-
   return (
     <div className="py-4">
       <div className="overflow-auto">
@@ -101,18 +92,19 @@ export const SaldosFacturasTable = ({
               <TableHead>Issued Date</TableHead>
               <TableHead>Vendor</TableHead>
               <TableHead>Total Amount</TableHead>
-
+              <TableHead>Balance</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {facturas.map((factura) => {
-              const total = facturaUtils.calcularTotalFactura(factura);
               const isActive = factura.FGEstado === EstadoFactura.ACTIVE;
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;
               const isAnulated = factura.FGEstado === EstadoFactura.ANULATED;
+
+              const isEditable = factura.movCXC?.length === 0;
 
               const getStatusBadgeVariant = () => {
                 if (isActive) return "outline";
@@ -143,7 +135,11 @@ export const SaldosFacturasTable = ({
                       {formatearMoneda(factura.FGValorTotalBruto)}
                     </span>
                   </TableCell>
-
+                  <TableCell>
+                    <span className="text-muted-foreground">
+                      {formatearMoneda(factura.FGSaldo)}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={getStatusBadgeVariant()}
@@ -178,32 +174,6 @@ export const SaldosFacturasTable = ({
                               <Edit className="h-4 w-4 mr-2" />
                               Edit
                             </Link>
-                          </DropdownMenuItem>
-                        )}
-                        {isEditable && (
-                          <DropdownMenuItem
-                            className="text-purple-600"
-                            onClick={() => {
-                              setSelectedFacturaSequence(
-                                factura.FGOrgSecuencia
-                              );
-                              setDispatchDialogOpen(true);
-                            }}
-                          >
-                            <Truck className="h-4 w-4 mr-2" />
-                            Mark as Paid
-                          </DropdownMenuItem>
-                        )}
-                        {isPaid && (
-                          <DropdownMenuItem
-                            className="text-orange-600"
-                            onClick={() => {
-                              setSelectedFacturaForReturn(factura);
-                              setReturnDialogOpen(true);
-                            }}
-                          >
-                            <RotateCcw className="h-4 w-4 mr-2" />
-                            Return Inventory
                           </DropdownMenuItem>
                         )}
                         {isEditable && onDelete && (

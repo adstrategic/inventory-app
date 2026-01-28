@@ -3,7 +3,7 @@
 import type { Cliente } from "@/features/clients";
 import type { Vendedor } from "@/features/vendedores";
 import type { Ciudad } from "@/lib/api/geography";
-import type { Producto } from "@/lib/api/productos";
+import type { Producto } from "@/features/products";
 import type {
   SaldosFacturaItem,
   CreateSaldosFacturaHeaderData,
@@ -64,6 +64,7 @@ export interface ServerFactura
   // Información comercial (calculated by server)
   FGValorTotalNeto: number;
   FGValorTotalBruto: number;
+  FGSaldo: number;
 
   // Estados y aprobaciones
   FGEstado: EstadoFactura;
@@ -83,9 +84,20 @@ export interface ServerFactura
   cltemae: Cliente;
   vendedor: Vendedor;
   facturau: ServerSaldosFacturaItem[];
+  movCXC: ServerMovCXC[];
 }
 
 export type Factura = ServerFactura;
+
+export interface ServerMovCXC {
+  MCId: number;
+  MCOrganizacionId: string;
+  MCFacturaId: number;
+  MCNro: number;
+  MCNroDocumento: number;
+  MCDescripcion: string;
+  MCValor: number;
+}
 
 /**
  * Server response for list of facturas

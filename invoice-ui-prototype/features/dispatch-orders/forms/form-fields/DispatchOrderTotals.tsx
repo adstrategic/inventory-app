@@ -1,69 +1,51 @@
 "use client";
 
 import { useMemo } from "react";
-import type { DispatchOrderItem } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrder } from "../../types/server-types";
 
 interface DispatchOrderTotalsProps {
-  items: DispatchOrderItem[];
+  dispatchOrder?: DispatchOrder;
 }
 
-export function DispatchOrderTotals({ items }: DispatchOrderTotalsProps) {
+/**
+ * DispatchOrderTotals - Displays totals from server-calculated values
+ *
+ * All totals are calculated and stored by the server:
+ * - Gross Total = DOGValorTotalBruto
+ * - Total Discounts = DOGTotalDescuento
+ * - Total VAT = DOGTotalIVA
+ * - Net Total = DOGValorTotalNeto
+ *
+ * Subtotal is calculated as: Gross - Discounts (after discounts, before VAT)
+ */
+export function DispatchOrderTotals({
+  dispatchOrder,
+}: DispatchOrderTotalsProps) {
   const totals = useMemo(() => {
-    let grossTotal = 0;
-    let totalDiscounts = 0;
-    let totalTax = 0;
+    // Use server-calculated totals directly
+    const grossTotal = Number(dispatchOrder?.DOGValorTotalBruto) || 0;
+    const totalDiscounts = Number(dispatchOrder?.DOGTotalDescuento) || 0;
+    const totalTax = Number(dispatchOrder?.DOGTotalIVA) || 0;
+    const netTotal = Number(dispatchOrder?.DOGValorTotalNeto) || 0;
 
-    items.forEach((item) => {
-      // Skip invalid items
-      if (
-        !item.DOUInvcaruniId ||
-        !item.DOUCantidad ||
-        item.DOUCantidad <= 0 ||
-        !item.DOUVrUnitario
-      ) {
-        return;
-      }
-
-      // Note: Tax rate is not available here since products are not passed
-      // The backend will calculate taxes correctly, this is just for display
-      // Using 0 as tax rate means no tax will be shown in the preview
-      // TODO: Get tax rate from product
-      const taxRate = 0;
-
-      // Calculate line subtotal (price * quantity)
-      const lineSubtotal = item.DOUVrUnitario * item.DOUCantidad;
-      grossTotal += lineSubtotal;
-
-      // Calculate discount amount
-      const discountAmount = lineSubtotal * (item.DOUDescuento / 100);
-      totalDiscounts += discountAmount;
-
-      // Calculate tax (only if DOUImpuesto is true and product has tax)
-      if (item.DOUTieneImpuesto && taxRate > 0) {
-        const amountAfterDiscount = lineSubtotal - discountAmount;
-        const taxAmount = amountAfterDiscount * (taxRate / 100);
-        totalTax += taxAmount;
-      }
-    });
-
+    // Subtotal = Gross - Discounts (after discounts, before VAT)
     const subtotal = grossTotal - totalDiscounts;
-    const total = subtotal + totalTax;
 
     return {
       grossTotal,
       totalDiscounts,
       subtotal,
       totalTax,
-      total,
+      netTotal,
     };
-  }, [items]);
+  }, [dispatchOrder]);
 
   const formatCurrency = (amount: number) => {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
-      currency: "COP",
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
+      currency: "USD",
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
     }).format(amount);
   };
 
@@ -98,7 +80,7 @@ export function DispatchOrderTotals({ items }: DispatchOrderTotalsProps) {
       <div className="flex justify-between border-t pt-2">
         <span className="font-semibold text-base">Total:</span>
         <span className="font-bold text-lg">
-          {formatCurrency(totals.total)}
+          {formatCurrency(totals.netTotal)}
         </span>
       </div>
     </div>

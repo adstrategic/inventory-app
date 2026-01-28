@@ -66,30 +66,39 @@ export default function OnboardingPage() {
     setError("");
 
     try {
-      const response = await fetch("/api/organizations/join", {
+      // Normalizar código (quitar espacios y convertir a mayúsculas)
+      const normalizedCode = organizationData.joinCode
+        .trim()
+        .toUpperCase()
+        .replace(/\s+/g, "-");
+
+      const response = await fetch("/api/organizations/invitations/accept", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
           Authorization: `Bearer ${session?.accessToken}`,
         },
         body: JSON.stringify({
-          joinCode: organizationData.joinCode,
+          code: normalizedCode,
         }),
       });
 
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.error || "Error al unirse a la organización");
+        throw new Error(
+          data.error || data.message || "Error al aceptar invitación"
+        );
       }
 
       // Refrescar el token para obtener el nuevo organizationId
       await signIn("keycloak", {
         redirect: false,
-        callbackUrl: "/dashboard",
+        callbackUrl: "/",
       });
 
-      router.push("/dashboard");
+      // Redirigir al dashboard
+      router.push("/");
     } catch (error: any) {
       setError(error.message);
     } finally {
@@ -226,7 +235,8 @@ export default function OnboardingPage() {
                 <input
                   type="text"
                   id="joinCode"
-                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm"
+                  placeholder="ABC-123-XYZ"
+                  className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 sm:text-sm uppercase"
                   value={organizationData.joinCode}
                   onChange={(e) =>
                     setOrganizationData({
@@ -235,6 +245,9 @@ export default function OnboardingPage() {
                     })
                   }
                 />
+                <p className="mt-1 text-xs text-gray-500">
+                  Ingresa el código de invitación que recibiste
+                </p>
               </div>
 
               <div className="flex space-x-4">

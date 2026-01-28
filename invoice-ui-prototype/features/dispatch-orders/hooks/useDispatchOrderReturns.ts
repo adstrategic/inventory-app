@@ -59,7 +59,7 @@ export function useDispatchOrderReturns({
         );
         groupedMovements.set(key, {
           cantidad: Number(mov.MVCantidad),
-          costo: Number(mov.MVCostoPrecio),
+          costo: Number(mov.MVCostoSalida ?? 0),
           DOUId: dispatchItem?.DOUId || 0,
         });
       }

@@ -9,7 +9,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { ClientForm } from "./ClientForm";
 import { LoadingComponent } from "@/components/loading-component";
-import type { Cliente } from "@/lib/api/clientes";
+import type { Cliente } from "../types/server-types";
 import type { UseFormReturn } from "react-hook-form";
 import type { ClientFormData } from "../schemas/client-form-schema";
 import { ErrorBoundary } from "@/components/error-boundary";

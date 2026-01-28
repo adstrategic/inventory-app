@@ -8,15 +8,15 @@ import { Switch } from "@/components/ui/switch";
 import { Label } from "@/components/ui/label";
 import { Plus, Package } from "lucide-react";
 import { DispatchOrderItemsTable } from "./DispatchOrderItemsTable";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import { DispatchOrder } from "../../types/server-types";
 import { cn } from "@/lib/utils";
 
 interface DispatchOrderItemsSectionProps {
   orderId: number;
-  fields: FieldArrayWithId<CreateDispatchOrderData, "dispatchOrderU", "id">[];
-  control: Control<CreateDispatchOrderData>;
-  setValue: UseFormSetValue<CreateDispatchOrderData>;
+  fields: FieldArrayWithId<DispatchOrderFormData, "dispatchOrderU", "id">[];
+  control: Control<DispatchOrderFormData>;
+  setValue: UseFormSetValue<DispatchOrderFormData>;
   DOGPago: "CONTADO" | "CANJE" | "CREDITO";
   details?: DispatchOrder["dispatchOrderU"];
   onAppend: () => void;

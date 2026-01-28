@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -42,8 +42,6 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     ? createMovementFormSchema(tiposMovimiento)
     : undefined;
 
-  console.log(schema);
-
   const form = useForm<MovementFormData>({
     resolver: schema ? zodResolver(schema) : undefined,
     mode: "onSubmit",
@@ -69,7 +67,6 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
 
   const close = () => {
     setIsOpen(false);
-    form.reset(defaultValues); // Limpiar formulario al cerrar
   };
 
   // Envío del formulario
@@ -121,6 +118,7 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
       }
     },
     (errors) => {
+      console.log("errors", errors);
       const firstErrorField = Object.keys(errors)[0];
       if (firstErrorField) {
         scrollToField(firstErrorField);

@@ -73,21 +73,10 @@ export function DispatchOrderReturnDialog({
       dispatchOrderApi.obtenerItemsDisponiblesParaDevolucion(
         dispatchOrder.DOGOrgSecuencia
       ),
-    enabled: open && dispatchOrder.DOGEstado === "DISPATCHED",
+    enabled: open && (dispatchOrder.DOGEstado === "DISPATCHED" || dispatchOrder.DOGEstado === "EMITTED"),
   });
 
-  // Initialize quantities when items are loaded
-  useEffect(() => {
-    if (items && items.length > 0) {
-      const initialQuantities: Record<number, number> = {};
-      items.forEach((item) => {
-        initialQuantities[item.DOUId] = 0;
-      });
-      setReturnQuantities(initialQuantities);
-    } else {
-      setReturnQuantities({});
-    }
-  }, [items]);
+
 
   // Reset when dialog closes
   useEffect(() => {
@@ -211,6 +200,7 @@ export function DispatchOrderReturnDialog({
                     <TableRow>
                       <TableHead>Product</TableHead>
                       <TableHead>Lot</TableHead>
+                      <TableHead>Lot Document #</TableHead>
                       <TableHead className="text-right">
                         Original Quantity
                       </TableHead>
@@ -230,6 +220,7 @@ export function DispatchOrderReturnDialog({
                           {item.producto.CKDescripcion}
                         </TableCell>
                         <TableCell>{item.lote}</TableCell>
+                        <TableCell>{item.loteDocumento}</TableCell>
                         <TableCell className="text-right">
                           {item.cantidadOriginal}
                         </TableCell>

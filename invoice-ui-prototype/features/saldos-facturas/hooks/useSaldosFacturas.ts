@@ -1,6 +1,9 @@
 // features/facturas/hooks/useFacturas.ts
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { facturaApi, useFacturaQueries } from "../services/saldos-factura-api";
+import {
+  facturaApi,
+  useSaldosFacturaQueries,
+} from "../services/saldos-factura-api";
 import type {
   CreateSaldosFacturaHeaderData,
   UpdateSaldosFacturaData,
@@ -18,7 +21,7 @@ export function useSaldosFacturas(params?: {
   search?: string;
   enabled?: boolean;
 }) {
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
   const { enabled = true, ...queryParams } = params || {};
 
   return useQuery({
@@ -30,7 +33,7 @@ export function useSaldosFacturas(params?: {
 
 // Hook to get a specific factura
 export function useSaldosFactura(secuencia: number, enabled: boolean = true) {
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useQuery({
     queryKey: queries.keys.detail(secuencia),
@@ -43,7 +46,7 @@ export function useSaldosFactura(secuencia: number, enabled: boolean = true) {
 
 // Hook to get next factura number
 export function useNextFacturaNumber() {
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useQuery({
     queryKey: queries.keys.siguienteNumero(),
@@ -55,7 +58,7 @@ export function useNextFacturaNumber() {
 // Hook to update factura
 export function useUpdateSaldosFactura() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: ({
@@ -78,7 +81,7 @@ export function useUpdateSaldosFactura() {
 // Hook to delete factura
 export function useDeleteSaldosFactura() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: (id: number) => facturaApi.eliminarFactura(id),
@@ -92,7 +95,7 @@ export function useDeleteSaldosFactura() {
 // Hook to create factura header only
 export function useCreateSaldosFacturaHeader() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: (data: CreateSaldosFacturaHeaderData) =>
@@ -111,7 +114,7 @@ export function useCreateSaldosFacturaHeader() {
 // Hook to add item to factura
 export function useAddSaldosFacturaItem() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: ({
@@ -136,7 +139,7 @@ export function useAddSaldosFacturaItem() {
 // Hook to update factura item
 export function useUpdateSaldosFacturaItem() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: ({
@@ -162,7 +165,7 @@ export function useUpdateSaldosFacturaItem() {
 // Hook to delete factura item
 export function useDeleteSaldosFacturaItem() {
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
 
   return useMutation({
     mutationFn: ({

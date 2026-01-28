@@ -79,9 +79,6 @@ export { useVendedorActions } from "./hooks/useVendedorActions";
 export { useVendedorManager } from "./hooks/useVendedorManager";
 export { useVendedorDelete } from "./hooks/useVendedorDelete";
 
-// Form Hook (legacy - kept for backward compatibility if needed)
-export { useVendedorForm } from "./hooks/useVendedorForm";
-
 // ============================================================================
 // UTILS
 // ============================================================================

@@ -9,15 +9,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import { DispatchOrder } from "../../types/server-types";
 import { DispatchOrderItemRow } from "./DispatchOrderItemRow";
 
 interface DispatchOrderItemsTableProps {
   orderId: number;
-  fields: FieldArrayWithId<CreateDispatchOrderData, "dispatchOrderU", "id">[];
-  control: Control<CreateDispatchOrderData>;
-  setValue: UseFormSetValue<CreateDispatchOrderData>;
+  fields: FieldArrayWithId<DispatchOrderFormData, "dispatchOrderU", "id">[];
+  control: Control<DispatchOrderFormData>;
+  setValue: UseFormSetValue<DispatchOrderFormData>;
   onRemove: (index: number) => void;
   DOGPago: "CONTADO" | "CANJE" | "CREDITO";
   details?: DispatchOrder["dispatchOrderU"];
@@ -60,20 +60,28 @@ export function DispatchOrderItemsTable({
               </TableCell>
             </TableRow>
           ) : (
-            fields.map((field, index) => (
-              <DispatchOrderItemRow
-                key={field.id}
-                orderId={orderId}
-                field={field}
-                index={index}
-                control={control}
-                setValue={setValue}
-                onRemove={onRemove}
-                DOGPago={DOGPago}
-                details={details}
-                manualLotSelection={manualLotSelection}
-              />
-            ))
+            fields.map((field, index) => {
+              // Use stable key: database ID if item exists, field.id as fallback
+              const existingItem = details?.[index];
+              const stableKey = existingItem?.DOUId 
+                ? `item-${existingItem.DOUId}` 
+                : field.id;
+              
+              return (
+                <DispatchOrderItemRow
+                  key={stableKey}
+                  orderId={orderId}
+                  field={field}
+                  index={index}
+                  control={control}
+                  setValue={setValue}
+                  onRemove={onRemove}
+                  DOGPago={DOGPago}
+                  details={details}
+                  manualLotSelection={manualLotSelection}
+                />
+              );
+            })
           )}
         </TableBody>
       </Table>

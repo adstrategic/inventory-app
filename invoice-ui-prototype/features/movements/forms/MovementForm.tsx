@@ -25,7 +25,11 @@ import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import { useTiposMovimiento, useAlmacenes } from "../hooks/useMovements";
+import {
+  useTiposMovimiento,
+  useAlmacenes,
+  useUltimoLote,
+} from "../hooks/useMovements";
 import { useCostoPromedio } from "../hooks/useCostoPromedio";
 import { useLotesDisponibles } from "../hooks/useLotesDisponibles";
 import {
@@ -36,10 +40,8 @@ import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { ClienteSelector } from "@/components/shared/selectors/cliente-selector";
 import { ProveedorSelector } from "@/components/shared/selectors/proveedor-selector";
-import {
-  movementFormSchema,
-  type MovementFormData,
-} from "../schemas/movement-form-schema";
+import { type MovementFormData } from "../schemas/movement-form-schema";
+import { NumericFormat } from "react-number-format";
 
 interface MovementFormProps {
   form: UseFormReturn<MovementFormData>;
@@ -68,9 +70,10 @@ export function MovementForm({
   const almacenId = form.watch("almacenId");
   const modoSalida = form.watch("modoSalida");
   const esCostoTemporalCero = form.watch("MVEsCostoTemporalCero");
+  const nroDocumento = form.watch("MVNroDocumento");
 
   const tipoMovimientoSeleccionado = tiposMovimiento?.find(
-    (tipo) => tipo.TId === tipoMovimientoId
+    (tipo) => tipo.TId === tipoMovimientoId,
   );
 
   // Lógica condicional para campos de proveedor/cliente
@@ -86,6 +89,14 @@ export function MovementForm({
     almacenId,
   });
 
+  // Hook para obtener último lote disponible (solo para entradas)
+  const { data: ultimoLoteData, isLoading: loadingUltimoLote } = useUltimoLote({
+    productoId,
+    almacenId,
+    nroDocumento: nroDocumento && nroDocumento.trim().length > 0 ? nroDocumento : undefined,
+    enabled: !esSalida && !!productoId && !!almacenId,
+  });
+
   // Observar ciudadId del formulario para el hook de lotes
   const ciudadId = form.watch("ciudadId");
 
@@ -98,19 +109,33 @@ export function MovementForm({
       enabled: esSalida && modoSalida === "manual",
     });
 
-  // Efecto para actualizar costo automáticamente en salidas
+  // Efecto para actualizar costo de inventario automáticamente en salidas
   useEffect(() => {
     if (esSalida && costoPromedio > 0 && productoId && almacenId) {
-      form.setValue("MVCostoPrecio", costoPromedio);
+      form.setValue("MVCostoSalida", costoPromedio);
     }
   }, [esSalida, costoPromedio, productoId, almacenId, form]);
 
-  // Efecto para controlar el costo cuando se activa/desactiva costo temporal cero
+  // Efecto para controlar el costo de inventario cuando se activa/desactiva costo temporal cero (solo para entradas)
   useEffect(() => {
-    if (esCostoTemporalCero) {
+    if (!esSalida && esCostoTemporalCero) {
       form.setValue("MVCostoPrecio", 0);
     }
-  }, [esCostoTemporalCero, form]);
+  }, [esSalida, esCostoTemporalCero, form]);
+
+  // Efecto para establecer el lote por defecto cuando cambia el producto/almacén/documento
+  useEffect(() => {
+    if (
+      !esSalida &&
+      ultimoLoteData &&
+      !loadingUltimoLote &&
+      productoId &&
+      almacenId
+    ) {
+      const nuevoLote = ultimoLoteData.ultimoLote + 1;
+      form.setValue("MVLote", nuevoLote);
+    }
+  }, [ultimoLoteData, productoId, almacenId, esSalida, loadingUltimoLote, nroDocumento]);
 
   // Efecto para limpiar lotes seleccionados cuando cambia el modo, producto o almacén
   useEffect(() => {
@@ -124,7 +149,11 @@ export function MovementForm({
     if (modoSalida === "manual" && lotesSeleccionados.length > 0) {
       form.setValue(
         "lotesManual",
-        lotesSeleccionados.map((l) => ({ lote: l.lote, cantidad: l.cantidad }))
+        lotesSeleccionados.map((l) => ({
+          lote: l.lote,
+          nroDocumento: l.nroDocumento,
+          cantidad: l.cantidad,
+        })),
       );
     }
   }, [lotesSeleccionados, modoSalida, form]);
@@ -133,6 +162,48 @@ export function MovementForm({
     <Form {...form}>
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Número de Documento */}
+          <FormField
+            control={form.control}
+            name="MVNroDocumento"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Doc. No. *</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    value={field.value ?? ""}
+                    type="text"
+                    placeholder="Document number..."
+                    onChange={field.onChange}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
+          {/* Purchase Order */}
+          <FormField
+            control={form.control}
+            name="MVPedido"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>Purchase Order</FormLabel>
+                <FormControl>
+                  <Input
+                    {...field}
+                    value={field.value ?? ""}
+                    type="number"
+                    placeholder="Purchase Order number..."
+                    onChange={field.onChange}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+
           {/* Tipo de Movimiento */}
           <FormField
             control={form.control}
@@ -171,7 +242,11 @@ export function MovementForm({
             control={form.control}
             name="invcaruniId"
             render={({ field }) => (
-              <ProductoSelector field={field} initialProduct={null} />
+              <ProductoSelector
+                field={field}
+                initialProduct={null}
+                excludeParentsWithVariants={true}
+              />
             )}
           />
 
@@ -259,12 +334,23 @@ export function MovementForm({
               name="MVLote"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Lot *</FormLabel>
+                  <FormLabel>
+                    Lot *
+                    {loadingUltimoLote && (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        Loading...
+                      </span>
+                    )}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       {...field}
                       type="number"
-                      placeholder="Lot number..."
+                      placeholder={
+                        ultimoLoteData
+                          ? `Suggested: ${ultimoLoteData.ultimoLote + 1}`
+                          : "Lot number..."
+                      }
                       value={field.value ?? ""}
                       onChange={field.onChange}
                     />
@@ -284,7 +370,7 @@ export function MovementForm({
               const mesActual = format(hoy, "MMMM yyyy", { locale: es });
               const diasDelMes = Array.from(
                 { length: hoy.getDate() },
-                (_, i) => i + 1
+                (_, i) => i + 1,
               );
 
               return (
@@ -300,7 +386,7 @@ export function MovementForm({
                         const fechaSeleccionada = new Date(
                           hoy.getFullYear(),
                           hoy.getMonth(),
-                          dia
+                          dia,
                         );
 
                         field.onChange(fechaSeleccionada);
@@ -342,14 +428,17 @@ export function MovementForm({
                 <FormItem>
                   <FormLabel>Quantity *</FormLabel>
                   <FormControl>
-                    <Input
-                      {...field}
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      min={0.01}
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
+                    <NumericFormat
+                      value={field.value}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue);
+                      }}
+                      placeholder="0,00"
+                      disabled={isLoading}
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      customInput={Input}
                     />
                   </FormControl>
                   <FormMessage />
@@ -358,53 +447,73 @@ export function MovementForm({
             />
           )}
 
-          {/* Costo/Precio */}
-          <FormField
-            control={form.control}
-            name="MVCostoPrecio"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>
-                  {tipoMovimientoSeleccionado?.TTipo === 1 ? "Cost" : "Price"} *
-                </FormLabel>
-                <FormControl>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-                      $
-                    </span>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      placeholder={
-                        esSalida ? "Calculated automatically" : "0.00"
-                      }
-                      value={esSalida ? costoPromedio : field.value || ""}
-                      readOnly={esSalida || esCostoTemporalCero}
-                      disabled={
-                        (esSalida && loadingCosto) || esCostoTemporalCero
-                      }
-                      onChange={(e) => {
-                        if (!esSalida && !esCostoTemporalCero) {
-                          field.onChange(parseFloat(e.target.value) || 0);
+          {/* Costo de Inventario - Inventory Cost - Para entradas */}
+          {!esSalida && (
+            <FormField
+              control={form.control}
+              name="MVCostoPrecio"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Inventory Cost *</FormLabel>
+                  <FormControl>
+                    <NumericFormat
+                      value={field.value || ""}
+                      onValueChange={(values) => {
+                        if (!esCostoTemporalCero) {
+                          field.onChange(values.floatValue);
                         }
                       }}
-                      className={cn(
-                        "pl-7",
-                        (esSalida || esCostoTemporalCero) &&
-                          "bg-gray-50 cursor-not-allowed"
-                      )}
+                      readOnly={esCostoTemporalCero}
+                      disabled={esCostoTemporalCero || isLoading}
+                      placeholder="0,00"
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      prefix="$"
+                      customInput={Input}
                     />
-                  </div>
-                </FormControl>
-                {esSalida && (
+                  </FormControl>
                   <p className="text-xs text-gray-500 mt-1">
-                    Average inventory cost
+                    Cost of the product according to supplier invoice
                   </p>
-                )}
-                <FormMessage />
-              </FormItem>
-            )}
-          />
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
+
+          {/* Costo de Inventario - Inventory Cost - Para salidas (auto-filled) */}
+          {esSalida && (
+            <FormField
+              control={form.control}
+              name="MVCostoSalida"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>Inventory Cost *</FormLabel>
+                  <FormControl>
+                    <NumericFormat
+                      value={costoPromedio}
+                      onValueChange={(values) => {
+                        // Read-only for exits
+                      }}
+                      readOnly={true}
+                      disabled={loadingCosto || isLoading}
+                      placeholder="0,00"
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      prefix="$"
+                      customInput={Input}
+                    />
+                  </FormControl>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Average inventory cost (auto-filled)
+                  </p>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+          )}
 
           {/* Checkbox Entrada sin costo (temporal) - Solo para entradas */}
           {!esSalida && (
@@ -432,83 +541,38 @@ export function MovementForm({
             />
           )}
 
-          {/* Costo de Venta - Solo para salidas */}
+          {/* Precio de Venta - Sale Price - Solo para salidas */}
           {esSalida && (
             <FormField
               control={form.control}
-              name="MVCostoSalida"
+              name="MVCostoPrecio"
               render={({ field }) => (
                 <FormItem>
-                  <FormLabel>Sale Cost</FormLabel>
+                  <FormLabel>Sale Price *</FormLabel>
                   <FormControl>
-                    <div className="relative">
-                      <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-                        $
-                      </span>
-                      <Input
-                        {...field}
-                        value={field.value ?? ""}
-                        type="number"
-                        step="0.1"
-                        placeholder="0.00"
-                        onChange={field.onChange}
-                        className="pl-7"
-                      />
-                    </div>
+                    <NumericFormat
+                      value={field.value || ""}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue);
+                      }}
+                      readOnly={false}
+                      disabled={isLoading}
+                      placeholder="0,00"
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      prefix="$"
+                      customInput={Input}
+                    />
                   </FormControl>
                   <p className="text-xs text-gray-500 mt-1">
-                    Specific sale cost (optional)
+                    Unit sale price for this exit
                   </p>
                   <FormMessage />
                 </FormItem>
               )}
             />
           )}
-
-          {/* Número de Documento */}
-          <FormField
-            control={form.control}
-            name="MVNroDocumento"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Doc. No. *</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    type="number"
-                    placeholder="Document number..."
-                    onChange={field.onChange}
-                    // Make this input for only integer positive numbers
-                    min={1}
-                    step={1}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-
-          {/* Purchase Order */}
-          <FormField
-            control={form.control}
-            name="MVPedido"
-            render={({ field }) => (
-              <FormItem>
-                <FormLabel>Purchase Order</FormLabel>
-                <FormControl>
-                  <Input
-                    {...field}
-                    value={field.value ?? ""}
-                    type="number"
-                    placeholder="Purchase Order number..."
-                    onChange={field.onChange}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
 
           {/* Proveedor - Cuando TProv es true */}
           {mostrarProveedor && (
@@ -540,20 +604,20 @@ export function MovementForm({
               <FormItem>
                 <FormLabel>Discount</FormLabel>
                 <FormControl>
-                  <div className="relative">
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-                      %
-                    </span>
-                    <Input
-                      {...field}
-                      className="pl-8"
-                      type="number"
-                      step="0.1"
-                      placeholder="0.00"
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                    />
-                  </div>
+                  <NumericFormat
+                    value={field.value}
+                    onValueChange={(values) => {
+                      field.onChange(values.floatValue);
+                    }}
+                    placeholder="0,00"
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    decimalScale={2}
+                    suffix="%"
+                    max={100}
+                    customInput={Input}
+                    disabled={isLoading}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
@@ -568,21 +632,20 @@ export function MovementForm({
               <FormItem>
                 <FormLabel>Tax</FormLabel>
                 <FormControl>
-                  <div className="relative">
-                    {" "}
-                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500 pointer-events-none">
-                      %
-                    </span>
-                    <Input
-                      {...field}
-                      className="pl-8"
-                      type="number"
-                      step="0.01"
-                      placeholder="0.00"
-                      value={field.value ?? ""}
-                      onChange={field.onChange}
-                    />
-                  </div>
+                  <NumericFormat
+                    value={field.value}
+                    onValueChange={(values) => {
+                      field.onChange(values.floatValue);
+                    }}
+                    placeholder="0,00"
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    decimalScale={2}
+                    suffix="%"
+                    customInput={Input}
+                    disabled={isLoading}
+                    max={100}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>

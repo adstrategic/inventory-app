@@ -45,15 +45,19 @@ export function ClientDetails({ clientSequence }: ClientDetailsProps) {
   });
 
   const handleViewInvoices = () => {
-    // TODO: Implement navigation to client invoices
+    if (client?.CRazonSocial) {
+      router.push(
+        `/invoices?search=${encodeURIComponent(client.CRazonSocial)}`
+      );
+    }
   };
 
   const handleViewOrders = () => {
-    // TODO: Implement navigation to client orders
-  };
-
-  const handleViewPayments = () => {
-    // TODO: Implement navigation to client payments
+    if (client?.CRazonSocial) {
+      router.push(
+        `/dispatch-orders?search=${encodeURIComponent(client.CRazonSocial)}`
+      );
+    }
   };
 
   // Prepare information sections
@@ -198,11 +202,6 @@ export function ClientDetails({ clientSequence }: ClientDetailsProps) {
       label: "View Orders",
       icon: <Building2 className="h-6 w-6" />,
       onClick: handleViewOrders,
-    },
-    {
-      label: "View Payments",
-      icon: <DollarSign className="h-6 w-6" />,
-      onClick: handleViewPayments,
     },
   ];
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useProveedor } from "./hooks/useSuppliers";
-import { useSupplierDetailsActions } from "./hooks/useSupplierActions";
+import { useSupplierModal } from "./hooks/useSupplierModal";
 import {
   EntityDetails,
   EntitySection,
@@ -17,7 +17,7 @@ import {
   FileText,
   ArrowLeft,
 } from "lucide-react";
-import { SupplierForm } from "./supplier-form";
+import { SupplierFormModal } from "./forms/SupplierFormModal";
 import { EntityDeleteModal } from "../shared/entity-delete-modal";
 
 interface SupplierDetailsProps {
@@ -25,28 +25,29 @@ interface SupplierDetailsProps {
 }
 
 export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
-  const {
-    data: supplier,
-    isLoading,
-    error,
-  } = useProveedor(parseInt(supplierSequence));
+  const sequence = parseInt(supplierSequence);
+  const { data: supplier, isLoading, error } = useProveedor(sequence);
 
-  // Hook para acciones de la página de detalles
-  const {
-    isEditModalOpen,
-    isDeleteModalOpen,
-    handleEditarProveedor,
-    handleEliminarProveedor,
-    openEditModal,
-    closeEditModal,
-    openDeleteModal,
-    closeDeleteModal,
-    isUpdating,
-    isDeleting,
-  } = useSupplierDetailsActions(
-    supplier?.MPId || 0,
-    supplier?.MPDescripcion || ""
-  );
+  // Supplier modal hook - handles all modal logic
+  const supplierModal = useSupplierModal();
+
+  // Open edit modal when supplier is loaded
+  const handleEdit = () => {
+    if (supplier) {
+      supplierModal.openEdit(supplier.MPOrgSecuencia);
+    }
+  };
+
+  // Open delete modal
+  const handleDelete = () => {
+    if (supplier) {
+      supplierModal.openDeleteModal(
+        supplier.MPId,
+        supplier.MPDescripcion,
+        supplier.MPOrgSecuencia
+      );
+    }
+  };
 
   const handleViewInvoices = () => {
     // TODO: Implement navigation to supplier invoices
@@ -158,32 +159,33 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
         sections={sections}
         isLoading={isLoading}
         error={error}
-        onEdit={() => supplier && openEditModal(supplier)}
-        onDelete={openDeleteModal}
+        onEdit={handleEdit}
+        onDelete={handleDelete}
         quickActions={quickActions}
         notFoundMessage="The supplier you are looking for does not exist or has been deleted."
         notFoundIcon={<Building2 className="h-12 w-12 text-muted-foreground" />}
       />
 
-      {/* Edit Modal */}
-      {supplier && (
-        <SupplierForm
-          isDialogOpen={isEditModalOpen}
-          onClose={closeEditModal}
-          onSubmit={handleEditarProveedor}
-          proveedorAEditar={supplier}
-          isLoading={isUpdating}
-        />
-      )}
+      {/* Supplier Form Modal - handles edit */}
+      <SupplierFormModal
+        isOpen={supplierModal.isOpen}
+        onClose={supplierModal.close}
+        mode={supplierModal.mode}
+        initialData={supplierModal.proveedor}
+        onSubmit={supplierModal.handleSubmit}
+        isLoading={supplierModal.isLoading}
+        isLoadingSupplier={supplierModal.isLoadingSupplier}
+        supplierError={supplierModal.supplierError}
+      />
 
-      {/* Delete Modal */}
+      {/* Delete Confirmation Modal */}
       <EntityDeleteModal
-        isOpen={isDeleteModalOpen}
-        onClose={closeDeleteModal}
-        onConfirm={handleEliminarProveedor}
+        isOpen={supplierModal.isDeleteModalOpen}
+        onClose={supplierModal.closeDeleteModal}
+        onConfirm={supplierModal.handleDeleteWithConfirmation}
         entity="supplier"
-        entityName={supplier?.MPDescripcion || ""}
-        isDeleting={isDeleting}
+        entityName={supplierModal.proveedorAEliminar?.descripcion || ""}
+        isDeleting={supplierModal.isDeleting}
       />
     </>
   );

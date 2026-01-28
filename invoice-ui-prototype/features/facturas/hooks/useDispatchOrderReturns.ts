@@ -2,8 +2,8 @@
 
 import React from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { dispatchOrderApi, useDispatchOrderQueries } from "../services/dispatch-order-api";
-import type { DispatchOrder, ReturnItem } from "../types/server-types";
+import { dispatchOrderApi, useDispatchOrderQueries } from "@/features/dispatch-orders/services/dispatch-order-api";
+import type { DispatchOrder, ReturnItem } from "@/features/dispatch-orders/types/server-types";
 import { useToast } from "@/hooks/use-toast";
 
 interface UseDispatchOrderReturnsOptions {
@@ -59,7 +59,7 @@ export function useDispatchOrderReturns({
         );
         groupedMovements.set(key, {
           cantidad: Number(mov.MVCantidad),
-          costo: Number(mov.MVCostoPrecio),
+          costo: Number(mov.MVCostoSalida ?? 0),
           DOUId: dispatchItem?.DOUId || 0,
         });
       }

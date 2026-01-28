@@ -49,18 +49,17 @@ export function VendedorDetails({ vendedorSequence }: VendedorDetailsProps) {
 
   const router = useRouter();
   const handleViewInvoices = () => {
-    // TODO: Implement navigation to vendor invoices
-    console.log("View vendor invoices:", vendedor?.VId);
+    if (vendedor?.VNombre) {
+      router.push(`/invoices?search=${encodeURIComponent(vendedor.VNombre)}`);
+    }
   };
 
   const handleViewOrders = () => {
-    // TODO: Implement navigation to vendor orders
-    console.log("View vendor orders:", vendedor?.VId);
-  };
-
-  const handleViewPayments = () => {
-    // TODO: Implement navigation to vendor payments
-    console.log("View vendor payments:", vendedor?.VId);
+    if (vendedor?.VNombre) {
+      router.push(
+        `/dispatch-orders?search=${encodeURIComponent(vendedor.VNombre)}`
+      );
+    }
   };
 
   // Prepare information sections
@@ -111,11 +110,6 @@ export function VendedorDetails({ vendedorSequence }: VendedorDetailsProps) {
       label: "View Orders",
       icon: <User className="h-6 w-6" />,
       onClick: handleViewOrders,
-    },
-    {
-      label: "View Payments",
-      icon: <DollarSign className="h-6 w-6" />,
-      onClick: handleViewPayments,
     },
   ];
 

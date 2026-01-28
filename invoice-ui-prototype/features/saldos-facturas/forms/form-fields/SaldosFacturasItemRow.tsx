@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
 import { FieldArrayWithId, useFormContext, useWatch } from "react-hook-form";
 import {
   FormField,
@@ -12,11 +12,12 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Trash2, Loader2 } from "lucide-react";
-import { ProductoSelectorGroup999 } from "./ProductoSelectorGroup999";
+
 import { Factura } from "../../types/server-types";
 import { useDebouncedFieldUpdate } from "../hooks/useDebouncedFieldUpdate";
 import { ItemsFormData } from "../hooks/useSaldosFacturasItemsForm";
 import { ProductoSelector } from "@/components/shared/selectors";
+import { NumericFormat } from "react-number-format";
 
 interface SaldosFacturaItemRowProps {
   index: number;
@@ -24,7 +25,7 @@ interface SaldosFacturaItemRowProps {
   facturaId: number | null;
   dbItem?: Factura["facturau"][0]; // Item de DB si existe
   submitHandler: (mode: "add" | "update", itemId?: number) => Promise<void>;
-  onDelete: (itemId?: number) => Promise<void>;
+  FGValorTotal?: number; // Total amount from header form for validation
 }
 
 /**
@@ -38,7 +39,7 @@ export function SaldosFacturaItemRow({
   facturaId,
   dbItem,
   submitHandler,
-  onDelete,
+  FGValorTotal,
 }: SaldosFacturaItemRowProps) {
   const form = useFormContext<ItemsFormData>(); // ✅ Formulario de items, no del header
   const itemExistsInDb = !!dbItem?.FUId;
@@ -55,33 +56,6 @@ export function SaldosFacturaItemRow({
     control: form.control,
     name: `items.${index}.FUVrUnitario`,
   });
-
-  // Handle product selection
-  const handleProductSelect = useCallback(
-    async (producto: any) => {
-      if (!producto || !producto.CKId) return;
-
-      // Auto-fill price (use public price for manual invoices)
-      const precio = Number(producto.CKPrecioPublico);
-
-      // Actualizar formulario
-      form.setValue(`items.${index}.FUInvcaruniId`, producto.CKId);
-      form.setValue(`items.${index}.FUVrUnitario`, precio, {
-        shouldValidate: true,
-      });
-
-      // Si no existe en DB, guardarlo
-      if (!itemExistsInDb) {
-        setIsSubmitting(true);
-        try {
-          await submitHandler("add");
-        } finally {
-          setIsSubmitting(false);
-        }
-      }
-    },
-    [facturaId, index, form, itemExistsInDb, submitHandler]
-  );
 
   // Handle price update (debounced para items en DB)
   const handleDebouncedUpdate = useCallback(
@@ -109,37 +83,14 @@ export function SaldosFacturaItemRow({
     fieldPath: `items.${index}.FUVrUnitario`,
   });
 
-  // Handle item deletion
-  const handleDelete = useCallback(async () => {
-    await onDelete(dbItem?.FUId);
-  }, [dbItem, onDelete]);
-
   return (
     <TableRow key={field.id}>
       {/* Product Field */}
       <TableCell>
-        {itemExistsInDb ? (
-          <div className="flex items-center gap-2">
-            {dbItem.invcaruni?.CKDescripcion || "Unknown Product"}
-            {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          </div>
-        ) : (
-          <FormField
-            control={form.control}
-            name={`items.${index}.FUInvcaruniId`}
-            render={({ field: formField }) => (
-              <ProductoSelector
-                field={formField}
-                initialProduct={null}
-                onProductSelect={handleProductSelect}
-                grupoNro={999}
-                label="Product (Group 999) *"
-                placeholder="Select product from group 999..."
-                searchPlaceholder="Search product from group 999..."
-              />
-            )}
-          />
-        )}
+        <div className="flex items-center gap-2">
+          {dbItem?.invcaruni?.CKDescripcion || "Unknown Product"}
+          {isSubmitting && <Loader2 className="h-4 w-4 animate-spin" />}
+        </div>
       </TableCell>
 
       {/* Quantity Field - Read-only, always 1 */}
@@ -160,16 +111,22 @@ export function SaldosFacturaItemRow({
         <FormField
           control={form.control}
           name={`items.${index}.FUVrUnitario`}
-          render={({ field: formField }) => (
+          render={({ field }) => (
             <FormItem>
               <FormControl>
                 <div className="relative">
-                  <Input
-                    type="number"
-                    min="0"
-                    placeholder="0.00"
-                    {...formField}
+                  <NumericFormat
+                    value={field.value}
+                    onValueChange={(values) => {
+                      field.onChange(values.floatValue ?? null);
+                    }}
+                    placeholder="0,00"
                     disabled={isSubmitting}
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    decimalScale={2}
+                    prefix="$"
+                    customInput={Input}
                   />
                   {isSubmitting && (
                     <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
@@ -180,19 +137,6 @@ export function SaldosFacturaItemRow({
             </FormItem>
           )}
         />
-      </TableCell>
-
-      {/* Actions */}
-      <TableCell>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          onClick={handleDelete}
-          disabled={isSubmitting}
-        >
-          <Trash2 className="h-4 w-4" />
-        </Button>
       </TableCell>
     </TableRow>
   );

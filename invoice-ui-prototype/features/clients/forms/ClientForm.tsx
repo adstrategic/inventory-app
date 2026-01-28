@@ -59,7 +59,14 @@ export function ClientForm({
         {rootError && (
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
-            <AlertDescription>{rootError.message}</AlertDescription>
+            <AlertDescription>
+              {typeof rootError.message === "string"
+                ? rootError.message
+                : typeof rootError.message === "object" &&
+                  rootError.message !== null
+                ? JSON.stringify(rootError.message)
+                : "An error occurred"}
+            </AlertDescription>
           </Alert>
         )}
 

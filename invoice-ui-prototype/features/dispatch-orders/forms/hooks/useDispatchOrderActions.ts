@@ -1,15 +1,13 @@
-import { dispatchOrder } from "./../../../../../inventory/src/api/dispatch-order/dispatch-order.service";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import {
-  useDispatchOrder,
-  useCreateDispatchOrder,
   useUpdateDispatchOrder,
   useEmitDispatchOrder,
+  useCreateDispatchOrderHeader,
 } from "../../hooks/useDispatchOrders";
 import type {
-  CreateDispatchOrderData,
   UpdateDispatchOrderData,
+  CreateDispatchOrderHeaderData,
 } from "../../schemas/dispatch-order-schema";
 import type { DispatchOrder } from "../../types/server-types";
 
@@ -19,57 +17,90 @@ interface UseDispatchOrderActionsOptions {
 }
 
 /**
- * Encapsulates all dispatch-order side effects (fetch header, submit mutations,
- * navigation, toasts) so forms only worry about validation/state.
+ * Encapsulates dispatch-order side effects for form submission.
+ *
+ * Note: With the new real-time architecture:
+ * - CREATE mode: Creates header via form submit, then redirects to edit page
+ * - EDIT mode: Updates header fields only (items are saved in real-time)
+ * - EMIT mode: Emits the dispatch order
  */
 export function useDispatchOrderActions({
   mode,
   dispatchOrder,
 }: UseDispatchOrderActionsOptions) {
-  console.log("dispatchOrder", dispatchOrder);
   const router = useRouter();
   const { toast } = useToast();
 
-  // Mutations
-  const createMutation = useCreateDispatchOrder();
+  // Mutations for all modes
+  const createHeaderMutation = useCreateDispatchOrderHeader();
   const updateMutation = useUpdateDispatchOrder();
   const emitMutation = useEmitDispatchOrder();
 
+  /**
+   * Handle form submission
+   * - CREATE mode: Creates header, then redirects to edit page
+   * - EDIT mode: Updates header fields only (items are saved in real-time)
+   * - EMIT mode: Emits the dispatch order
+   */
   const handleSubmit = async (
-    data: CreateDispatchOrderData | UpdateDispatchOrderData
+    data: UpdateDispatchOrderData | CreateDispatchOrderHeaderData
   ) => {
+    if (mode === "create") {
+      // Create header (data is already validated as CreateDispatchOrderHeaderData)
+      const createdOrder = await createHeaderMutation.mutateAsync(
+        data as CreateDispatchOrderHeaderData
+      );
+      const sequence = createdOrder.DOGOrgSecuencia;
+
+      toast({
+        title: "Order created",
+        description: "You can now add items to the order",
+      });
+
+      // Redirect to edit page so the user can reload without losing data
+      router.push(`/dispatch-orders/edit/${sequence}`);
+      return;
+    }
+
     if (!dispatchOrder) {
       throw new Error("Dispatch order not found");
     }
 
-    if (mode === "create" || mode === "edit") {
+    if (mode === "edit") {
+      // Update header fields only (items are managed separately via real-time API)
       await updateMutation.mutateAsync({
         sequence: dispatchOrder.DOGOrgSecuencia,
         data: data as UpdateDispatchOrderData,
       });
+
       toast({
         title: "Dispatch order updated successfully",
-        description: "The dispatch order has been updated successfully",
+        description: "The dispatch order header has been updated successfully",
       });
+
       router.push(`/dispatch-orders/${dispatchOrder.DOGOrgSecuencia}`);
+      return;
     }
 
     if (mode === "emit") {
+      // Emit the dispatch order
       await emitMutation.mutateAsync({
         sequence: dispatchOrder.DOGOrgSecuencia,
         data: data as UpdateDispatchOrderData,
       });
+
       toast({
         title: "Dispatch order emitted successfully",
         description: "The dispatch order has been emitted successfully",
       });
+
       router.push(`/dispatch-orders/${dispatchOrder.DOGOrgSecuencia}`);
       return;
     }
   };
 
   const isSubmitting =
-    createMutation.isPending ||
+    createHeaderMutation.isPending ||
     updateMutation.isPending ||
     emitMutation.isPending;
 

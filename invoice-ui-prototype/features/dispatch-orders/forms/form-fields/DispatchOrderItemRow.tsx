@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useRef } from "react";
+import { useCallback, useMemo, useState, useRef, useEffect } from "react";
 import {
   Control,
   FieldArrayWithId,
@@ -20,13 +20,14 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Trash2, Loader2 } from "lucide-react";
 import { z } from "zod";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import { dispatchOrderItemSchema } from "../../schemas/dispatch-order-schema";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector } from "@/components/shared/selectors/LotSelector";
 import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
 import { DispatchOrder } from "../../types/server-types";
 import { useSelectedProductLots } from "../hooks/useSelectedProductLots";
+import { useCostoPromedio } from "@/features/movements/hooks/useCostoPromedio";
 import { useDebouncedFieldUpdate } from "../hooks/useDebouncedFieldUpdate";
 import {
   useAddDispatchOrderItem,
@@ -36,13 +37,14 @@ import {
 import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDispatchOrderQueries } from "../../services/dispatch-order-api";
+import { NumericFormat } from "react-number-format";
 
 interface DispatchOrderItemRowProps {
   orderId: number;
-  field: FieldArrayWithId<CreateDispatchOrderData, "dispatchOrderU", "id">;
+  field: FieldArrayWithId<DispatchOrderFormData, "dispatchOrderU", "id">;
   index: number;
-  control: Control<CreateDispatchOrderData>;
-  setValue: UseFormSetValue<CreateDispatchOrderData>;
+  control: Control<DispatchOrderFormData>;
+  setValue: UseFormSetValue<DispatchOrderFormData>;
   onRemove: (index: number) => void;
   DOGPago: "CONTADO" | "CANJE" | "CREDITO";
   details?: DispatchOrder["dispatchOrderU"];
@@ -63,7 +65,7 @@ export function DispatchOrderItemRow({
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const queries = useDispatchOrderQueries();
-  const form = useFormContext<CreateDispatchOrderData>();
+  const form = useFormContext<DispatchOrderFormData>();
 
   // Watch form values
   const productoId = useWatch({
@@ -90,6 +92,10 @@ export function DispatchOrderItemRow({
     control,
     name: `dispatchOrderU.${index}.DOULote`,
   });
+  const nroDocumento = useWatch({
+    control,
+    name: `dispatchOrderU.${index}.DOUNroDocumento`,
+  });
   const reservar = useWatch({
     control,
     name: `dispatchOrderU.${index}.DOUReservar`,
@@ -104,6 +110,7 @@ export function DispatchOrderItemRow({
   // Track if item is being added/updated
   const [isAddingItem, setIsAddingItem] = useState(false);
   const [updatingFields, setUpdatingFields] = useState<Set<string>>(new Set());
+  const [priceWarning, setPriceWarning] = useState<string | null>(null);
 
   // Mutations
   const addItemMutation = useAddDispatchOrderItem();
@@ -112,6 +119,12 @@ export function DispatchOrderItemRow({
 
   // Get first almacen
   const { almacenId, isLoading: loadingAlmacen } = useFirstAlmacen();
+
+  // Fetch average cost for validation on initial load
+  const { costoPromedio } = useCostoPromedio({
+    productoId: existingItem?.DOUInvcaruniId,
+    almacenId: almacenId,
+  });
 
   // Track selected product+lot combinations across all rows (includes DB items)
   const { getSelectedLotsForProduct } = useSelectedProductLots(
@@ -125,6 +138,31 @@ export function DispatchOrderItemRow({
     if (itemModoSalida !== "MANUAL" || !productoId) return [];
     return getSelectedLotsForProduct(productoId);
   }, [productoId, getSelectedLotsForProduct, itemModoSalida]);
+
+  // Validate price on initial load and when values change
+  useEffect(() => {
+    if (!itemExistsInDb || !existingItem) return;
+
+    const currentPrice = existingItem.DOUVrUnitario;
+
+    // Check if price <= 0 - Set form error
+    if (currentPrice <= 0) {
+      form.setError(`dispatchOrderU.${index}.DOUVrUnitario` as any, {
+        type: "custom",
+        message: "Unit price must be greater than 0",
+      });
+    } else {
+      // Clear error if price is valid
+      form.clearErrors(`dispatchOrderU.${index}.DOUVrUnitario` as any);
+    }
+
+    // Check if price < average cost - Set warning
+    if (costoPromedio > 0 && currentPrice > 0 && currentPrice < costoPromedio) {
+      setPriceWarning("Unit price is less than average cost");
+    } else {
+      setPriceWarning(null);
+    }
+  }, [itemExistsInDb, existingItem?.DOUVrUnitario, costoPromedio, index]);
 
   // Store selected product info for manual mode (needed when lot is selected later)
   const selectedProductRef = useRef<{
@@ -187,6 +225,7 @@ export function DispatchOrderItemRow({
             DOUDescuento: currentDescuento,
             DOUTieneImpuesto: currentTieneImpuesto,
             DOULote: null,
+            DOUNroDocumento: null,
             DOUModoSalida: manualLotSelection,
             DOUReservar: currentReservar,
           },
@@ -235,8 +274,8 @@ export function DispatchOrderItemRow({
 
   // Handle lot selection in manual mode
   const handleLotSelectInManualMode = useCallback(
-    async (selectedLote: number | null) => {
-      if (!selectedProductRef.current || !selectedLote) return;
+    async (selectedLoteObj: { lote: number; nroDocumento: string } | null) => {
+      if (!selectedProductRef.current || !selectedLoteObj) return;
       if (itemExistsInDb) return;
 
       setIsAddingItem(true);
@@ -254,7 +293,8 @@ export function DispatchOrderItemRow({
             DOUVrUnitario: selectedProductRef.current.precio,
             DOUDescuento: currentDescuento,
             DOUTieneImpuesto: currentTieneImpuesto,
-            DOULote: selectedLote,
+            DOULote: selectedLoteObj.lote,
+            DOUNroDocumento: selectedLoteObj.nroDocumento,
             DOUModoSalida: "MANUAL",
             DOUReservar: currentReservar,
           },
@@ -314,6 +354,7 @@ export function DispatchOrderItemRow({
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
 
+
       // 0. Check for empty value explicitly (to prevent Zod coercing "" to 0)
       if (newValue === "" || newValue === null || newValue === undefined)
         return;
@@ -321,11 +362,26 @@ export function DispatchOrderItemRow({
       // 1. Zod Validation & Parsing
       const validation = validateField(fieldName, newValue);
       if (!validation.success) {
+        // Extract error message from Zod error
+        const errorMessage =
+          validation.error instanceof z.ZodError
+            ? validation.error.errors[0]?.message || "Invalid value"
+            : "Invalid value";
+
+        // Set error on the specific field
+        form.setError(`dispatchOrderU.${index}.${fieldName}` as any, {
+          type: "validation",
+          message: errorMessage,
+        });
+
         // If invalid, just return (don't mutate).
         // The form already has the invalid value, so user sees what they typed.
-        // We could optionally set an error state here if we wanted to show it immediately.
         return;
       }
+
+      // Clear any previous validation errors if validation passes
+      form.clearErrors(`dispatchOrderU.${index}.${fieldName}` as any);
+
       const parsedValue = validation.data;
 
       // 2. Business Logic Checks
@@ -356,11 +412,30 @@ export function DispatchOrderItemRow({
         const updateData: any = {};
         updateData[fieldName] = parsedValue;
 
-        await updateItemMutation.mutateAsync({
+        // Clear warning when starting update
+        if (fieldName === "DOUVrUnitario") {
+          setPriceWarning(null);
+        }
+
+        const result = await updateItemMutation.mutateAsync({
           orderId,
           itemId: existingItem.DOUId,
           updateData,
         });
+
+        // Check for warnings
+        if (result.warnings) {
+          const priceWarningItem = result.warnings.find(
+            (w) => w.field === "DOUVrUnitario"
+          );
+          if (priceWarningItem) {
+            setPriceWarning(priceWarningItem.message);
+          } else {
+            setPriceWarning(null);
+          }
+        } else {
+          setPriceWarning(null);
+        }
 
         form.clearErrors(`dispatchOrderU.${index}.${fieldName}` as any);
 
@@ -514,6 +589,7 @@ export function DispatchOrderItemRow({
                 field={formField}
                 initialProduct={null}
                 onProductSelect={handleProductSelect}
+                excludeParentsWithVariants={true}
               />
             )}
           />
@@ -528,11 +604,25 @@ export function DispatchOrderItemRow({
             name={`dispatchOrderU.${index}.DOULote`}
             render={({ field: formField }) => {
               const lotField = {
-                value: formField.value ?? undefined,
-                onChange: (value: number | undefined) => {
-                  formField.onChange(value ?? null);
-                  if (value && selectedProductRef.current) {
-                    handleLotSelectInManualMode(value);
+                value:
+                  lote && nroDocumento
+                    ? { lote, nroDocumento }
+                    : undefined,
+                onChange: (
+                  value: { lote: number; nroDocumento: string } | undefined
+                ) => {
+                  if (value) {
+                    formField.onChange(value.lote);
+                    setValue(
+                      `dispatchOrderU.${index}.DOUNroDocumento`,
+                      value.nroDocumento
+                    );
+                    if (selectedProductRef.current) {
+                      handleLotSelectInManualMode(value);
+                    }
+                  } else {
+                    formField.onChange(null);
+                    setValue(`dispatchOrderU.${index}.DOUNroDocumento`, null);
                   }
                 },
               };
@@ -551,7 +641,9 @@ export function DispatchOrderItemRow({
           />
         ) : itemExistsInDb ? (
           <div className="text-sm text-muted-foreground">
-            {existingItem?.DOULote ? `Lot ${existingItem.DOULote}` : "-"}
+            {existingItem?.DOULote
+              ? `Lot ${existingItem.DOULote}${existingItem.DOUNroDocumento ? ` (Doc: ${existingItem.DOUNroDocumento})` : ""}`
+              : "-"}
           </div>
         ) : (
           <div className="text-sm text-muted-foreground">-</div>
@@ -564,17 +656,21 @@ export function DispatchOrderItemRow({
           <FormField
             control={control}
             name={`dispatchOrderU.${index}.DOUCantidad`}
-            render={({ field: formField }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormControl>
                   <div className="relative">
-                    <Input
-                      type="number"
-                      min="0.01"
-                      step="0.01"
-                      placeholder="0.00"
-                      {...formField}
+                    <NumericFormat
+                      value={field.value}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue ?? null);
+                      }}
+                      placeholder="0,00"
                       disabled={isFieldUpdating("DOUCantidad")}
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      customInput={Input}
                     />
                     {isFieldUpdating("DOUCantidad") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
@@ -596,22 +692,33 @@ export function DispatchOrderItemRow({
           <FormField
             control={control}
             name={`dispatchOrderU.${index}.DOUVrUnitario`}
-            render={({ field: formField }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormControl>
                   <div className="relative">
-                    <Input
-                      type="number"
-                      min="0"
-                      placeholder="0.00"
-                      {...formField}
+                    <NumericFormat
+                      value={field.value}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue ?? null);
+                      }}
+                      placeholder="0,00"
                       disabled={isFieldUpdating("DOUVrUnitario")}
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      prefix="$"
+                      customInput={Input}
                     />
                     {isFieldUpdating("DOUVrUnitario") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
                     )}
                   </div>
                 </FormControl>
+                {priceWarning && (
+                  <p className="text-sm font-medium text-amber-600 dark:text-amber-500 mt-1">
+                    ⚠️ {priceWarning}
+                  </p>
+                )}
                 <FormMessage />
               </FormItem>
             )}
@@ -627,17 +734,22 @@ export function DispatchOrderItemRow({
           <FormField
             control={control}
             name={`dispatchOrderU.${index}.DOUDescuento`}
-            render={({ field: formField }) => (
+            render={({ field }) => (
               <FormItem>
                 <FormControl>
                   <div className="relative">
-                    <Input
-                      type="number"
-                      min="0"
-                      max="100"
-                      step="0.01"
-                      {...formField}
+                    <NumericFormat
+                      value={field.value}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue ?? null);
+                      }}
+                      placeholder="0,00"
                       disabled={isFieldUpdating("DOUDescuento")}
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      customInput={Input}
+                      suffix="%"
                     />
                     {isFieldUpdating("DOUDescuento") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />

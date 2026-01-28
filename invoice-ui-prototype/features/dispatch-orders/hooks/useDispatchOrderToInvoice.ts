@@ -43,10 +43,14 @@ export function useDispatchOrderToInvoice() {
 
   // Handle invoice creation
   const handleCreateInvoice = async (
-    dispatchOrderId: number
+    dispatchOrderId: number,
+    diasParaVencimiento: number
   ): Promise<{ success: boolean }> => {
     try {
-      const result = await createFacturaMutation.mutateAsync(dispatchOrderId);
+      const result = await createFacturaMutation.mutateAsync({
+        dispatchOrderId,
+        diasParaVencimiento,
+      });
 
       toast({
         title: "Invoice created successfully",
@@ -82,10 +86,13 @@ export function useDispatchOrderToInvoice() {
     }, 200);
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (diasParaVencimiento: number) => {
     if (!selectedDispatchOrder) return;
 
-    const result = await handleCreateInvoice(selectedDispatchOrder.DOGId);
+    const result = await handleCreateInvoice(
+      selectedDispatchOrder.DOGId,
+      diasParaVencimiento
+    );
 
     if (result.success) {
       closeModal();

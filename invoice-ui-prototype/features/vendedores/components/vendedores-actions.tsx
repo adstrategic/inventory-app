@@ -34,7 +34,7 @@ export function VendedorActions({ onOpenCreateModal }: VendedorActionsProps) {
       </Button>
 
       {/* Secondary Actions */}
-      <DropdownMenu>
+      {/* <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon">
             <Download className="h-4 w-4" />
@@ -50,7 +50,7 @@ export function VendedorActions({ onOpenCreateModal }: VendedorActionsProps) {
             Import Vendors
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu> */}
     </div>
   );
 }

@@ -1,11 +1,11 @@
 import { useEffect, useRef, useCallback } from "react";
 import { Control, useWatch } from "react-hook-form";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 
 type FieldName = "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento";
 
 interface UseDebouncedFieldUpdateOptions<T = any> {
-  control: Control<CreateDispatchOrderData>;
+  control: Control<DispatchOrderFormData>;
   index: number;
   fieldName: FieldName;
   serverValue: T | undefined;
@@ -63,7 +63,7 @@ export function useDebouncedFieldUpdate<T = any>({
     const valueToUpdate = currentValue as T;
 
     // Skip if value is same as last known server value
-    if (valueToUpdate === lastServerValueRef.current) {
+    if (Number(valueToUpdate) === Number(lastServerValueRef.current)) {
       return;
     }
 

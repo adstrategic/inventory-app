@@ -5,7 +5,7 @@ import {
   type CrearUnidadData,
   type ActualizarUnidadData,
 } from "@/lib/api/unidades";
-import { useProductosQueries } from "@/lib/api/productos";
+import { useProductosQueries } from "@/features/products";
 
 // Hook para obtener lista de unidades
 export function useUnits(params?: {

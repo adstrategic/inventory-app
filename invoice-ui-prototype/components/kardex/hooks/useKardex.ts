@@ -54,3 +54,23 @@ export function useUpdateKardexSettings() {
     },
   });
 }
+
+// Hook to get kardex lotes by kardex ID
+export function useKardexLotesByKardexId(
+  kardexId: number,
+  params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    ciudadId?: number;
+  }
+) {
+  const queries = useKardexQueries();
+
+  return useQuery({
+    queryKey: queries.keys.lotesList(kardexId, params || {}),
+    queryFn: () => kardexApi.getKardexLotesByKardexId(kardexId, params),
+    enabled: !!kardexId,
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+}

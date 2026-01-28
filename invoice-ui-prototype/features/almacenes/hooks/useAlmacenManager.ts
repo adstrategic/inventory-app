@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -49,11 +49,14 @@ export function useAlmacenManager(options?: UseAlmacenManagerOptions) {
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues,
-    values:
-      mode === "edit" && existingAlmacen
-        ? transformFromApiFormat(existingAlmacen)
-        : undefined,
   });
+
+  // Add this useEffect after the form declaration
+  useEffect(() => {
+    if (mode === "edit" && existingAlmacen) {
+      form.reset(transformFromApiFormat(existingAlmacen));
+    }
+  }, [existingAlmacen, mode, form]);
 
   // Hooks de utilidad para el formulario
   const { getDirtyValues } = useDirtyFields(form);
@@ -84,7 +87,6 @@ export function useAlmacenManager(options?: UseAlmacenManagerOptions) {
   const close = () => {
     setIsOpen(false);
     setAlmacenSequence(null);
-    form.reset(defaultValues); // Limpiar formulario al cerrar
   };
 
   // Envío del formulario
@@ -142,4 +144,3 @@ export function useAlmacenManager(options?: UseAlmacenManagerOptions) {
     isMutating: actions.isMutating,
   };
 }
-

@@ -17,7 +17,10 @@ import {
 import { useKardexBySequence } from "./hooks/useKardex";
 import { useKardexActions } from "./hooks/useKardexActions";
 import { KardexForm } from "./kardex-form";
+import { KardexLotesList } from "./kardex-lotes-list";
 import { type UpdateKardexSettingsData } from "@/lib/api/kardex";
+import { Suspense } from "react";
+import { SuspenseFallback } from "../loading-component";
 
 interface KardexDetailsProps {
   kardexSequence: string;
@@ -90,7 +93,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
           Back
         </Button>
         <div className="flex-1">
-          <h1 className="text-2xl font-bold">Kardex Details</h1>
+          <h1 className="text-2xl font-bold">Total Kardex Details</h1>
           <p className="text-sm text-muted-foreground">
             Inventory tracking information for {kardex.invcaruni.CKDescripcion}
           </p>
@@ -109,13 +112,21 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
             <CardTitle>Product Information</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <label className="text-sm font-medium text-gray-500">
-                Description
-              </label>
-              <p className="text-lg font-semibold">
-                {kardex.invcaruni.CKDescripcion}
-              </p>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Description
+                </label>
+                <p className="text-lg font-semibold">
+                  {kardex.invcaruni.CKDescripcion}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Code
+                </label>
+                <p className="font-medium">{kardex.invcaruni.CKCodigo}</p>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
@@ -129,6 +140,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Group
                 </label>
                 <p className="font-medium">
+                  {kardex.invcaruni.grupo.GNro} -{" "}
                   {kardex.invcaruni.grupo.GDescripcion}
                 </p>
               </div>
@@ -139,16 +151,15 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Unit of Measure
                 </label>
                 <p className="font-medium">
-                  {kardex.invcaruni.unidadDeMedida.UMDescripcion} (
-                  {kardex.invcaruni.unidadDeMedida.UMSimbolo})
+                  {kardex.invcaruni.unidadDeMedida.UMDescripcion}
                 </p>
               </div>
-              <div>
+              {/* <div>
                 <label className="text-sm font-medium text-gray-500">
                   Sequence
                 </label>
                 <p className="font-medium">#{kardex.KOrgSecuencia}</p>
-              </div>
+              </div> */}
             </div>
           </CardContent>
         </Card>
@@ -172,8 +183,9 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Location
                 </label>
                 <p className="font-medium">
-                  {kardex.almacen.ciudad.CINombre},{" "}
-                  {kardex.almacen.ciudad.pais.PANombre}
+                  {kardex.almacen.ciudad.nombre},{" "}
+                  {kardex.almacen.ciudad.estado.nombre},{" "}
+                  {kardex.almacen.ciudad.estado.pais.nombre}
                 </p>
               </div>
               <div>
@@ -205,10 +217,10 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Current Stock
                 </label>
                 <p className="text-2xl font-bold text-blue-600">
-                  {kardex.KExistenciaFin.toFixed(2)}
+                  {Number(kardex.KExistenciaFin).toFixed(2)}
                 </p>
                 <p className="text-sm text-gray-500">
-                  {kardex.invcaruni.unidadDeMedida.UMSimbolo}
+                  {/* {kardex.invcaruni.unidadDeMedida.UMSimbolo} */}
                 </p>
               </div>
               <div>
@@ -216,7 +228,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Last Count
                 </label>
                 <p className="text-lg font-semibold">
-                  {kardex.KUltimoConteo.toFixed(2)}
+                  {/* {kardex.KUltimoConteo.toFixed(2)} */}
                 </p>
               </div>
             </div>
@@ -227,7 +239,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Entries
                 </label>
                 <p className="font-medium text-green-600">
-                  +{kardex.KEntradas.toFixed(2)}
+                  +{Number(kardex.KEntradas).toFixed(2)}
                 </p>
               </div>
               <div>
@@ -235,7 +247,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Outputs
                 </label>
                 <p className="font-medium text-red-600">
-                  -{kardex.KSalidas.toFixed(2)}
+                  -{Number(kardex.KSalidas).toFixed(2)}
                 </p>
               </div>
             </div>
@@ -245,7 +257,7 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Entry Value
                 </label>
                 <p className="font-medium">
-                  ${kardex.KValorEntradas.toFixed(2)}
+                  ${Number(kardex.KValorEntradas).toFixed(2)}
                 </p>
               </div>
               <div>
@@ -253,7 +265,44 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                   Output Value
                 </label>
                 <p className="font-medium">
-                  ${kardex.KValorSalidas.toFixed(2)}
+                  ${Number(kardex.KValorSalidas).toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <Separator />
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Last cost
+                </label>
+                <p className="font-medium">
+                  ${Number(kardex.KCostoUltimo).toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Average cost
+                </label>
+                <p className="font-medium">
+                  ${Number(kardex.KCostoPromedio).toFixed(2)}
+                </p>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Last cost value
+                </label>
+                <p className="font-medium">
+                  ${Number(kardex.KLValorCostoUltimo).toFixed(2)}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-gray-500">
+                  Average cost value
+                </label>
+                <p className="font-medium">
+                  ${Number(kardex.KValorSalidas).toFixed(2)}
                 </p>
               </div>
             </div>
@@ -316,20 +365,34 @@ export function KardexDetails({ kardexSequence }: KardexDetailsProps) {
                 <label className="text-sm font-medium text-gray-500">
                   Last Cost
                 </label>
-                <p className="font-medium">${kardex.KCostoUltimo.toFixed(2)}</p>
+                <p className="font-medium">
+                  ${Number(kardex.KCostoUltimo).toFixed(2)}
+                </p>
               </div>
               <div>
                 <label className="text-sm font-medium text-gray-500">
                   Average Cost
                 </label>
                 <p className="font-medium">
-                  ${kardex.KCostoPromedio.toFixed(2)}
+                  ${Number(kardex.KCostoPromedio).toFixed(2)}
                 </p>
               </div>
             </div>
           </CardContent>
         </Card>
       </div>
+
+      {/* Kardex Lotes List Section */}
+      {kardex && (
+        <div id="kardex-lotes" className="mt-6 p-4 mb-10">
+          <Suspense fallback={<SuspenseFallback />}>
+            <KardexLotesList
+              kardexId={kardex.KId}
+              kardexDescription={kardex.invcaruni.CKDescripcion}
+            />
+          </Suspense>
+        </div>
+      )}
 
       {/* Edit Modal */}
       <KardexForm

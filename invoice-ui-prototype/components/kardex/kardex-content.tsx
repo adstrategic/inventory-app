@@ -82,7 +82,7 @@ export function KardexContent() {
 
   // Error handling
   if (error) {
-    return <ErrorBoundary error={error} />;
+    return <ErrorBoundary error={error} entityName="Kardex" />;
   }
 
   // Wrapper to handle the return type of functions

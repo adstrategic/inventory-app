@@ -26,6 +26,8 @@ import {
   Send,
   Truck,
   RotateCcw,
+  DollarSign,
+  FileText,
 } from "lucide-react";
 import { facturaUtils } from "../services/factura-api";
 import { TablePagination } from "@/components/shared/TablePagination";
@@ -34,6 +36,16 @@ import { EstadoFactura, Factura } from "../types/server-types";
 import { FacturaReturnDialog } from "./FacturasReturnDialog";
 import { useState } from "react";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import {
+  usePaymentManager,
+  useDebitNoteManager,
+  useCreditNoteManager,
+  useCreditNoteWithReturnManager,
+  PaymentFormModal,
+  DebitNoteFormModal,
+  CreditNoteFormModal,
+  CreditNoteWithReturnDialog,
+} from "../mov-cxc";
 
 interface DispatchOrdersTableProps {
   facturas: Factura[];
@@ -54,13 +66,15 @@ export const FacturasTable = ({
   totalItems,
   onPageChange,
 }: DispatchOrdersTableProps) => {
-  const [dispatchDialogOpen, setDispatchDialogOpen] = useState(false);
-  const [selectedFacturaSequence, setSelectedFacturaSequence] = useState<
-    number | null
-  >(null);
   const [returnDialogOpen, setReturnDialogOpen] = useState(false);
   const [selectedFacturaForReturn, setSelectedFacturaForReturn] =
     useState<Factura | null>(null);
+
+  // Payment and Debit Note managers
+  const paymentManager = usePaymentManager();
+  const debitNoteManager = useDebitNoteManager();
+  const creditNoteManager = useCreditNoteManager();
+  const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
 
   if (isLoading) {
     return (
@@ -88,8 +102,6 @@ export const FacturasTable = ({
     );
   }
 
-  const isEditable = facturas[0].FGFacturaDeSaldo;
-
   return (
     <div className="py-4">
       <div className="overflow-auto">
@@ -97,19 +109,19 @@ export const FacturasTable = ({
           <TableHeader>
             <TableRow>
               <TableHead>Invoice Number</TableHead>
+              <TableHead>Original Load</TableHead>
               <TableHead>Purchase Order</TableHead>
               <TableHead>Client</TableHead>
               <TableHead>Issued Date</TableHead>
-              <TableHead>Vendor</TableHead>
+              <TableHead>Due Date</TableHead>
               <TableHead>Total Amount</TableHead>
-
+              <TableHead>Balance</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {facturas.map((factura) => {
-              const total = facturaUtils.calcularTotalFactura(factura);
               const isActive = factura.FGEstado === EstadoFactura.ACTIVE;
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;
@@ -135,16 +147,35 @@ export const FacturasTable = ({
                   <TableCell className="font-medium">
                     #{factura.FGNro}
                   </TableCell>
+                  <TableCell>
+                    <Badge
+                      className={
+                        factura.FGFacturaDeSaldo
+                          ? "bg-blue-700 text-white"
+                          : "bg-green-700 text-white"
+                      }
+                    >
+                      {factura.FGFacturaDeSaldo
+                        ? "Initial load"
+                        : "Dispatch order"}
+                    </Badge>
+                  </TableCell>
                   <TableCell>{factura.FGPurchaseOrder || "N/A"}</TableCell>
                   <TableCell>{factura.cltemae.CRazonSocial || "N/A"}</TableCell>
                   <TableCell>{formatearFecha(factura.FGFechaCreado)}</TableCell>
-                  <TableCell>{factura.vendedor?.VNombre || "N/A"}</TableCell>
+                  <TableCell>
+                    {formatearFecha(factura.FGFechaVencimiento)}
+                  </TableCell>
                   <TableCell>
                     <span className="text-muted-foreground">
-                      {formatearMoneda(factura.FGValorTotalBruto)}
+                      {formatearMoneda(factura.FGValorTotalNeto)}
                     </span>
                   </TableCell>
-
+                  <TableCell>
+                    <span className="text-muted-foreground">
+                      {formatearMoneda(factura.FGSaldo)}
+                    </span>
+                  </TableCell>
                   <TableCell>
                     <Badge
                       variant={getStatusBadgeVariant()}
@@ -171,55 +202,43 @@ export const FacturasTable = ({
                             View details
                           </Link>
                         </DropdownMenuItem>
-                        {isEditable && (
-                          <DropdownMenuItem asChild>
-                            <Link
-                              href={`/invoices/edit/${factura.FGOrgSecuencia}`}
+                        {/* Only show transaction menu items if invoice is not PAID */}
+                        {!isPaid && (
+                          <>
+                            <DropdownMenuItem
+                              className="text-green-600"
+                              onClick={() => paymentManager.open(factura.FGId)}
                             >
-                              <Edit className="h-4 w-4 mr-2" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
-                        )}
-                        {isEditable && (
-                          <DropdownMenuItem
-                            className="text-purple-600"
-                            onClick={() => {
-                              setSelectedFacturaSequence(
-                                factura.FGOrgSecuencia
-                              );
-                              setDispatchDialogOpen(true);
-                            }}
-                          >
-                            <Truck className="h-4 w-4 mr-2" />
-                            Mark as Paid
-                          </DropdownMenuItem>
-                        )}
-                        {isPaid && (
-                          <DropdownMenuItem
-                            className="text-orange-600"
-                            onClick={() => {
-                              setSelectedFacturaForReturn(factura);
-                              setReturnDialogOpen(true);
-                            }}
-                          >
-                            <RotateCcw className="h-4 w-4 mr-2" />
-                            Return Inventory
-                          </DropdownMenuItem>
-                        )}
-                        {isEditable && onDelete && (
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() =>
-                              onDelete({
-                                sequence: factura.FGOrgSecuencia,
-                                number: factura.FGNro,
-                              })
-                            }
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
+                              <DollarSign className="h-4 w-4 mr-2" />
+                              Add payment
+                            </DropdownMenuItem>
+
+                            <DropdownMenuItem
+                              className="text-orange-600"
+                              onClick={() => debitNoteManager.open(factura.FGId)}
+                            >
+                              <FileText className="h-4 w-4 mr-2" />
+                              Debit Note
+                            </DropdownMenuItem>
+
+                            <DropdownMenuItem
+                              className="text-blue-600"
+                              onClick={() => creditNoteManager.open(factura.FGId)}
+                            >
+                              <FileText className="h-4 w-4 mr-2" />
+                              Credit Note
+                            </DropdownMenuItem>
+
+                            <DropdownMenuItem
+                              className="text-purple-600"
+                              onClick={() =>
+                                creditNoteWithReturnManager.open(factura.FGId)
+                              }
+                            >
+                              <RotateCcw className="h-4 w-4 mr-2" />
+                              Return with Credit
+                            </DropdownMenuItem>
+                          </>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -271,6 +290,45 @@ export const FacturasTable = ({
           factura={selectedFacturaForReturn}
         />
       )} */}
+
+      {/* Payment Modal */}
+      <PaymentFormModal
+        isOpen={paymentManager.isOpen}
+        onClose={paymentManager.close}
+        form={paymentManager.form}
+        onSubmit={paymentManager.onSubmit}
+        isLoading={paymentManager.isMutating}
+      />
+
+      {/* Debit Note Modal */}
+      <DebitNoteFormModal
+        isOpen={debitNoteManager.isOpen}
+        onClose={debitNoteManager.close}
+        form={debitNoteManager.form}
+        onSubmit={debitNoteManager.onSubmit}
+        isLoading={debitNoteManager.isMutating}
+      />
+
+      {/* Credit Note Modal */}
+      <CreditNoteFormModal
+        isOpen={creditNoteManager.isOpen}
+        onClose={creditNoteManager.close}
+        form={creditNoteManager.form}
+        onSubmit={creditNoteManager.onSubmit}
+        isLoading={creditNoteManager.isMutating}
+      />
+
+      {/* Credit Note with Return Dialog */}
+      {facturas.length > 0 && (
+        <CreditNoteWithReturnDialog
+          open={creditNoteWithReturnManager.isOpen}
+          onOpenChange={creditNoteWithReturnManager.close}
+          facturaId={creditNoteWithReturnManager.facturaId || 0}
+          form={creditNoteWithReturnManager.form}
+          onSubmit={creditNoteWithReturnManager.onSubmit}
+          isLoading={creditNoteWithReturnManager.isMutating}
+        />
+      )}
     </div>
   );
 };

@@ -1,7 +1,7 @@
 "use client";
 
 // React
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 // React Hook Form
 import { useForm } from "react-hook-form";
@@ -12,7 +12,6 @@ import {
   vendedorFormSchema,
   type CreateVendedorData,
   type UpdateVendedorData,
-  transformFromApiFormat,
 } from "../schemas/vendedor-form-schema";
 
 // Hooks
@@ -21,6 +20,8 @@ import { useVendedor } from "./useVendedores";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
+
+import { transformFromApiFormat } from "../lib/utils";
 
 interface UseVendedorManagerOptions {
   onAfterSubmit?: () => void;
@@ -55,11 +56,14 @@ export function useVendedorManager(options?: UseVendedorManagerOptions) {
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues,
-    values:
-      mode === "edit" && existingVendedor
-        ? transformFromApiFormat(existingVendedor)
-        : undefined,
   });
+
+  // Add this useEffect after the form declaration
+  useEffect(() => {
+    if (mode === "edit" && existingVendedor) {
+      form.reset(transformFromApiFormat(existingVendedor));
+    }
+  }, [existingVendedor, mode, form]);
 
   // Hooks de utilidad para el formulario
   const { getDirtyValues } = useDirtyFields(form);
@@ -90,7 +94,6 @@ export function useVendedorManager(options?: UseVendedorManagerOptions) {
   const close = () => {
     setIsOpen(false);
     setVendedorSequence(null);
-    form.reset(defaultValues); // Limpiar formulario al cerrar
   };
 
   // Envío del formulario

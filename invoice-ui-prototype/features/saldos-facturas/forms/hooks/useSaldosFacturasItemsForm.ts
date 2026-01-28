@@ -13,24 +13,50 @@ import {
   useDeleteSaldosFacturaItem,
 } from "../../hooks/useSaldosFacturas";
 import { useQueryClient } from "@tanstack/react-query";
-import { useFacturaQueries } from "../../services/saldos-factura-api";
+import { useSaldosFacturaQueries } from "../../services/saldos-factura-api";
 import { useToast } from "@/hooks/use-toast";
 
 interface UseSaldosFacturasItemsFormProps {
   facturaId: number | null;
   dbItems?: Factura["facturau"]; // Items guardados en DB (de React Query)
   enabled?: boolean; // Solo habilitar cuando header esté creado
+  FGValorTotal?: number; // Total amount from header form for validation
 }
 
-// Schema para validar items
-const itemsFormSchema = z.object({
-  items: z
-    .array(saldosFacturaItemSchema)
-    .min(1, "At least one item is required")
-    .max(1, "Manual invoices can only have 1 item"), // Para facturas manuales
-});
+// Schema factory para validar items con FGValorTotal
+const createItemsFormSchema = (FGValorTotal?: number) => {
+  const baseSchema = z.object({
+    items: z
+      .array(saldosFacturaItemSchema)
+      .min(1, "At least one item is required")
+      .max(1, "Manual invoices can only have 1 item"), // Para facturas manuales
+  });
 
-export type ItemsFormData = z.infer<typeof itemsFormSchema>;
+  // Add validation that each item's FUVrUnitario is less than FGValorTotal
+  if (FGValorTotal !== undefined && FGValorTotal !== null) {
+    return baseSchema.superRefine((data, ctx) => {
+      data.items.forEach((item, index) => {
+        if (item.FUVrUnitario > FGValorTotal) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: `Unit price must be less than or equal to total amount (${FGValorTotal})`,
+            path: ["items", index, "FUVrUnitario"],
+          });
+        }
+      });
+    });
+  }
+
+  return baseSchema;
+};
+
+// Type will be inferred from the schema created by the factory
+export type ItemsFormData = {
+  items: Array<{
+    FUInvcaruniId: number;
+    FUVrUnitario: number;
+  }>;
+};
 
 /**
  * Hook independiente para gestionar el formulario de items
@@ -40,10 +66,14 @@ export function useSaldosFacturasItemsForm({
   facturaId,
   dbItems,
   enabled = true,
+  FGValorTotal,
 }: UseSaldosFacturasItemsFormProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
-  const queries = useFacturaQueries();
+  const queries = useSaldosFacturaQueries();
+
+  // Create schema with FGValorTotal validation (memoized)
+  const itemsFormSchema = createItemsFormSchema(FGValorTotal);
 
   // Inicializar formulario INDEPENDIENTE
   const form = useForm<ItemsFormData>({
@@ -53,6 +83,13 @@ export function useSaldosFacturasItemsForm({
       items: [],
     },
   });
+
+  // Re-validate when FGValorTotal changes
+  useEffect(() => {
+    if (FGValorTotal !== undefined && FGValorTotal !== null) {
+      form.trigger("items");
+    }
+  }, [FGValorTotal, form]);
 
   // Field array para items
   const { fields, append, remove, replace } = useFieldArray({

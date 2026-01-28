@@ -1,153 +1,114 @@
-import { useState, useEffect } from "react";
-import { CrearProveedorData, Proveedor } from "@/lib/api/proveedores";
-import { useValidation } from "@/hooks/useValidation";
-import { isValidPhoneNumber } from "react-phone-number-input";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useEffect } from "react";
+import {
+  supplierFormSchema,
+  type CreateSupplierData,
+  transformFromApiFormat,
+} from "../forms/supplier-form-schema";
+import type { Proveedor } from "@/lib/api/proveedores";
+import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
+import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
+import { useFormScroll } from "@/lib/hooks/useFormScroll";
+import { useFormReset } from "@/lib/hooks/useFormReset";
 
-// Tipo para errores de validación
-export interface FieldErrors {
-  [key: string]: string;
+interface UseSupplierFormProps {
+  initialData: Proveedor | null;
+  mode: "create" | "edit";
+  isLoading?: boolean;
 }
 
-// Datos base del formulario
-const baseFormData: CrearProveedorData = {
-  MPDescripcion: "",
-  MPResponsable: "",
-  MPDireccion: "",
-  MPCiudadId: 0,
-  MPTelefono1: "",
-  MPTelefono2: "", // Mantener como cadena vacía para inputs controlados
-  MPCorreo1: "",
-  MPCorreo2: "", // Mantener como cadena vacía para inputs controlados
-  MPNro: "",
-  MPRetencion: "NO",
-};
+export function useSupplierForm({
+  initialData,
+  mode,
+  isLoading = false,
+}: UseSupplierFormProps) {
+  // Use shared reset hook
+  const defaultValues: CreateSupplierData = {
+    MPDescripcion: "",
+    MPResponsable: "",
+    MPDireccion: "",
+    MPCiudadId: 0,
+    MPTelefono1: "",
+    MPTelefono2: null,
+    MPCorreo1: "",
+    MPCorreo2: null,
+    MPNro: "",
+    MPRetencion: "NO",
+  };
 
-export const useSupplierForm = (
-  proveedorAEditar: Proveedor | null,
-  isModalOpen: boolean
-) => {
-  const [formData, setFormData] = useState<CrearProveedorData>(baseFormData);
-  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const form = useForm<CreateSupplierData>({
+    resolver: zodResolver(supplierFormSchema),
+    mode: "onSubmit", // Don't validate until submit
+    reValidateMode: "onChange", // After submit, revalidate on every change
+    criteriaMode: "all", // Show all errors for a field
+    defaultValues,
+  });
 
-  const { parseApiErrorsGeneric, validateFormGeneric } = useValidation();
+  // Use dirty fields hook for extracting only changed fields
+  const { getDirtyValues, hasDirtyFields } = useDirtyFields(form);
 
-  // Resetear formulario cuando cambia el proveedor a editar
+  // Use shared error handler
+  const { handleFormError, backendErrorField, setBackendErrorField } =
+    useFormErrorHandler({
+      form,
+      mode,
+      entityName: "supplier",
+    });
+
+  // Use shared scroll hook
+  const { scrollToField } = useFormScroll();
+
+  const { resetForm } = useFormReset({
+    form,
+    mode,
+    initialData,
+    transformFromApi: transformFromApiFormat,
+    defaultValues,
+  });
+
+  // Reset form when initial data changes (for edit mode)
   useEffect(() => {
-    if (proveedorAEditar && isModalOpen) {
-      setFormData({
-        MPDescripcion: proveedorAEditar.MPDescripcion || "",
-        MPResponsable: proveedorAEditar.MPResponsable || "",
-        MPDireccion: proveedorAEditar.MPDireccion || "",
-        MPCiudadId: proveedorAEditar.ciudad.id,
-        MPTelefono1: proveedorAEditar.MPTelefono1 || "",
-        MPTelefono2: proveedorAEditar.MPTelefono2 || "",
-        MPCorreo1: proveedorAEditar.MPCorreo1 || "",
-        MPCorreo2: proveedorAEditar.MPCorreo2 || "",
-        MPNro: proveedorAEditar.MPNro || "",
-        MPRetencion: proveedorAEditar.MPRetencion || "NO",
-      });
-    } else {
-      setFormData(baseFormData);
+    if (mode === "edit" && initialData) {
+      const formData = transformFromApiFormat(initialData);
+      form.reset(formData);
+    } else if (mode === "create") {
+      form.reset(defaultValues);
     }
-    setFieldErrors({});
-  }, [proveedorAEditar, isModalOpen]);
+  }, [initialData, mode, form]);
 
-  // Función para actualizar un campo específico
-  const handleFieldChange = (field: keyof CrearProveedorData, value: any) => {
-    setFormData((prev) => ({ ...prev, [field]: value }));
+  // Process form data before submission
+  const processFormData = (data: CreateSupplierData) => {
+    // For edit mode, only send dirty (changed) fields for PATCH optimization
+    // For create mode, send all fields
+    const dataToSubmit = mode === "edit" ? getDirtyValues(data) : data;
 
-    // Limpiar error del campo cuando el usuario empieza a escribir
-    if (fieldErrors[field]) {
-      setFieldErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[field];
-        return newErrors;
-      });
-    }
+    return dataToSubmit;
   };
 
-  // Función para resetear el formulario
-  const resetForm = () => {
-    setFormData(baseFormData);
-    setFieldErrors({});
-    setIsSubmitting(false);
-  };
-
-  // Función para validar un campo específico
-  const validateField = (
-    field: keyof CrearProveedorData,
-    value: any
-  ): string | null => {
-    switch (field) {
-      case "MPDescripcion":
-        if (!value.trim()) return "Description is required";
-        if (value.length > 40) return "Description cannot exceed 40 characters";
-        break;
-      case "MPResponsable":
-        if (!value.trim()) return "Responsible is required";
-        if (value.length > 30) return "Responsible cannot exceed 30 characters";
-        break;
-      case "MPDireccion":
-        if (!value.trim()) return "Address is required";
-        if (value.length > 50) return "Address cannot exceed 50 characters";
-        break;
-      case "MPCiudadId":
-        if (!value || value === 0) return "Must select a city";
-        break;
-      case "MPTelefono1":
-        if (!value.trim()) return "Phone is required";
-        if (!isValidPhoneNumber(value)) return "Phone number is invalid";
-        break;
-      case "MPTelefono2":
-        if (value && value.length > 0 && !isValidPhoneNumber(value))
-          return "Phone number is invalid";
-        break;
-      case "MPCorreo1":
-        if (!value.trim()) return "Email is required";
-        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value))
-          return "Email is invalid";
-        break;
-      case "MPCorreo2":
-        if (
-          value &&
-          value.length > 0 &&
-          !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)
-        )
-          return "Email is invalid";
-        break;
-      case "MPNro":
-        if (!value.trim()) return "Supplier number is required";
-        if (!/^\d+$/.test(value)) return "Must be a number";
-        if (value.length < 6 || value.length > 13)
-          return "Must have between 6 and 13 digits";
-        break;
-    }
-    return null;
-  };
-
-  // Función para validar todo el formulario usando la función genérica
-  const validateForm = (): boolean => {
-    const { isValid, errors } = validateFormGeneric(formData, validateField);
-    setFieldErrors(errors);
-    return isValid;
-  };
-
-  // Función para parsear errores de la API usando la función genérica
-  const parseApiErrors = (error: any): void => {
-    const errors = parseApiErrorsGeneric(error);
-    setFieldErrors(errors);
-  };
+  // Check if form has been modified
+  const isDirty = form.formState.isDirty;
+  const isValid = form.formState.isValid;
+  const errors = form.formState.errors;
 
   return {
-    formData,
-    fieldErrors,
-    isSubmitting,
-    setIsSubmitting,
-    handleFieldChange,
+    form,
+    processFormData,
+    handleFormError,
     resetForm,
-    validateField,
-    validateForm,
-    parseApiErrors,
+    scrollToField,
+    isDirty,
+    isValid,
+    errors,
+    isLoading,
+    hasDirtyFields, // Expose dirty fields status
+    backendErrorField, // Expose for debugging
+    setBackendErrorField, // Expose for manual control
+    // Expose form methods for advanced usage
+    setValue: form.setValue,
+    getValues: form.getValues,
+    watch: form.watch,
+    clearErrors: form.clearErrors,
+    setError: form.setError,
   };
-};
+}

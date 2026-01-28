@@ -9,6 +9,7 @@ import {
   type ActualizarEstadoData,
   type CrearCiudadData,
   type ActualizarCiudadData,
+  CiudadesResponse,
 } from "@/lib/api/geography";
 
 // --- Hooks para Países ---
@@ -165,15 +166,18 @@ export function useEliminarEstado() {
 // Hook para obtener lista de ciudades
 export function useCiudades(params?: {
   page?: number;
-  limit?: number;
   search?: string;
-  estadoId?: number;
+  enabled?: boolean;
+  initialData?: CiudadesResponse;
 }) {
   const queries = useGeographyQueries();
+  const { enabled = true, initialData, ...queryParams } = params || {};
 
   return useQuery({
-    queryKey: queries.keys.ciudades.list(params || {}),
-    queryFn: () => geographyApi.obtenerCiudades(params),
+    queryKey: queries.keys.ciudades.list(queryParams),
+    queryFn: () => geographyApi.obtenerCiudades(queryParams),
+    enabled,
+    initialData,
   });
 }
 

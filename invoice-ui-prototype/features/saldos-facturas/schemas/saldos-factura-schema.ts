@@ -11,9 +11,9 @@ export const saldosFacturaItemSchema = z.object({
     .int()
     .positive("Product is required"),
   // Note: FUCantidad is always 1 for manual invoices, not sent in request
-  FUVrUnitario: z.coerce
+  FUVrUnitario: z
     .number({
-      required_error: "Unit price is required",
+      required_error: "Balance is required",
     })
     .refine(
       (val) =>
@@ -44,15 +44,15 @@ const saldosFacturaBaseSchema = z.object({
   FGPurchaseOrder: nullableOptional(
     z.string().max(50, "Purchase order must be 50 characters or less")
   ),
-  FGNro: z.coerce
-    .number()
+  FGNro: z
+    .number({ required_error: "Invoice number is required" })
     .int()
     .positive("Invoice number must be a positive number"),
 
   // Payment type (CONTADO, CANJE, CREDITO)
   FGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
-  FGValorTotal: z.coerce
-    .number()
+  FGValorTotal: z
+    .number({ required_error: "Total value is required" })
     .positive("Total value must be greater than 0"),
 
   // Payment conditions (required if FGPago = CREDITO)
@@ -119,19 +119,33 @@ export const saldosFacturaHeaderSchema = saldosFacturaBaseSchema.omit({
   facturau: true,
 });
 
-export const createSaldosFacturaHeaderSchema = saldosFacturaHeaderSchema.refine(
-  (data) => {
-    // If credit (FGPago = CREDITO), must have at least one condition
-    if (data.FGPago === "CREDITO") {
-      return data.FGCondicion1 || data.FGCondicion2 || data.FGCondicion3;
+export const createSaldosFacturaHeaderSchema = saldosFacturaHeaderSchema
+  .refine(
+    (data) => {
+      // If credit (FGPago = CREDITO), must have at least one condition
+      if (data.FGPago === "CREDITO") {
+        return data.FGCondicion1 || data.FGCondicion2 || data.FGCondicion3;
+      }
+      return true;
+    },
+    {
+      message: "At least one payment condition is required for credit facturas",
+      path: ["FGCondicion1"],
     }
-    return true;
-  },
-  {
-    message: "At least one payment condition is required for credit facturas",
-    path: ["FGCondicion1"],
-  }
-);
+  )
+  .refine(
+    (data) => {
+      // Due date must be after issue date
+      if (data.FGFechaCreado && data.FGFechaVencimiento) {
+        return data.FGFechaVencimiento >= data.FGFechaCreado;
+      }
+      return true;
+    },
+    {
+      message: "Due date must be after issue date",
+      path: ["FGFechaVencimiento"],
+    }
+  );
 
 // Generate all TypeScript types from Zod schemas (single source of truth)
 export type SaldosFacturaItem = z.infer<typeof saldosFacturaItemSchema>;

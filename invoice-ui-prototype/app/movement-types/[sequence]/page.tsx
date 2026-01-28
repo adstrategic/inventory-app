@@ -1,4 +1,4 @@
-import { MovementTypeDetailsContent } from "@/components/tmovkar/movement-type-details-content";
+import { MovementTypeDetail } from "@/features/movement-types";
 import { LayoutWrapper } from "@/components/layout-wrapper";
 
 interface Props {
@@ -27,7 +27,7 @@ export default async function MovementTypeDetailsPage({ params }: Props) {
 
   return (
     <LayoutWrapper pageTitle="Movement Type Details">
-      <MovementTypeDetailsContent sequence={sequence} />
+      <MovementTypeDetail sequence={sequence} />
     </LayoutWrapper>
   );
 }

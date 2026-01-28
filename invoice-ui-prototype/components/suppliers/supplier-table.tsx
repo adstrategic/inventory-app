@@ -31,8 +31,8 @@ import { getPageNumbers } from "@/lib/utils";
 interface SupplierTableProps {
   proveedores: Proveedor[];
   isLoading: boolean;
-  onEdit: (proveedor: Proveedor) => void;
-  onDelete: (id: number, descripcion: string) => void;
+  onEdit: (sequence: number) => void;
+  onDelete: (id: number, descripcion: string, sequence: number) => void;
   // Pagination props
   currentPage: number;
   totalPages: number;
@@ -117,13 +117,19 @@ export const SupplierTable = ({
                           View details
                         </Link>
                       </DropdownMenuItem>
-                      <DropdownMenuItem onClick={() => onEdit(proveedor)}>
+                      <DropdownMenuItem
+                        onClick={() => onEdit(proveedor.MPOrgSecuencia)}
+                      >
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-red-600"
                         onClick={() =>
-                          onDelete(proveedor.MPId, proveedor.MPDescripcion)
+                          onDelete(
+                            proveedor.MPId,
+                            proveedor.MPDescripcion,
+                            proveedor.MPOrgSecuencia
+                          )
                         }
                       >
                         Delete

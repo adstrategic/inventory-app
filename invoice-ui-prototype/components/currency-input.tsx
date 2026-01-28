@@ -1,10 +1,12 @@
+"use client";
+
 import React, { useState, useEffect, useRef } from "react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
 interface CurrencyInputProps {
   value: number;
-  onChange: (value: number) => void;
+  onChange: (value: string) => void;
   placeholder?: string;
   className?: string;
   error?: string;
@@ -25,43 +27,37 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
   max,
   disabled = false,
 }) => {
-  const [displayValue, setDisplayValue] = useState("");
-  const [isEditing, setIsEditing] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  // Función para formatear número a formato español (comas para decimales, puntos para miles)
-  const formatToDisplay = (num: number): string => {
-    if (num === 0) return "";
-
-    // Convertir a string con 2 decimales
+  console.log("value", value);
+  // Format number to display string (e.g., 5000000.25 -> "5.000.000,25")
+  const formatToDisplay = (num: number | undefined): string => {
+    console.log("num", num);
+    if (num !== 0 && !num) return "";
+    // Always format, including 0 -> "0,00"
     const numStr = num.toFixed(2);
-
-    // Separar parte entera y decimal
     const [integerPart, decimalPart] = numStr.split(".");
 
-    // Formatear parte entera con puntos para miles
+    // Add thousand separators (dots) to integer part
     const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-    // Retornar con coma para decimales
     return `${formattedInteger},${decimalPart}`;
   };
 
-  // Función para parsear el valor de entrada a número
+  // Parse display string to number (e.g., "5.000.000,25" -> 5000000.25)
   const parseFromDisplay = (displayStr: string): number => {
     if (!displayStr.trim()) return 0;
 
-    // Reemplazar coma por punto para el parsing
+    // Remove thousand separators (dots) and replace comma with dot for decimal
     const normalizedStr = displayStr.replace(/\./g, "").replace(",", ".");
-
     const parsed = parseFloat(normalizedStr);
+
     return isNaN(parsed) ? 0 : parsed;
   };
 
-  // Función para agregar separadores de miles solo a la parte entera
-  const addThousandSeparators = (value: string): string => {
-    // Si el valor termina en coma, no procesar para permitir escribir decimales
-    if (value.endsWith(",")) {
-      const integerPart = value.slice(0, -1);
+  // Format value while typing (add thousand separators)
+  const formatWhileTyping = (inputValue: string): string => {
+    // If value ends with comma, format integer part only
+    if (inputValue.endsWith(",")) {
+      const integerPart = inputValue.slice(0, -1).replace(/\./g, "");
       const formattedInteger = integerPart.replace(
         /\B(?=(\d{3})+(?!\d))/g,
         "."
@@ -69,73 +65,73 @@ export const CurrencyInput: React.FC<CurrencyInputProps> = ({
       return `${formattedInteger},`;
     }
 
-    // Separar parte entera y decimal
-    const parts = value.split(",");
-    let integerPart = parts[0];
+    // Split integer and decimal parts
+    const parts = inputValue.split(",");
+    let integerPart = parts[0].replace(/\./g, "");
     const decimalPart = parts[1] || "";
 
-    // Remover puntos existentes de la parte entera
-    integerPart = integerPart.replace(/\./g, "");
-
-    // Agregar separadores de miles solo a la parte entera
+    // Add thousand separators to integer part
     integerPart = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
-    // Reconstruir el valor
-    if (decimalPart) {
-      return `${integerPart},${decimalPart}`;
-    }
-    return integerPart;
+    // Reconstruct value
+    return decimalPart ? `${integerPart},${decimalPart}` : integerPart;
   };
 
-  // Actualizar display value solo cuando no está en modo edición
+  // Initialize display value from prop
+  const [displayValue, setDisplayValue] = useState(() =>
+    formatToDisplay(value)
+  );
+  const isFocusedRef = useRef(false);
+
+  // Sync display value when external value changes (e.g., form reset)
+  // Only sync when input is not focused to avoid interrupting user typing
   useEffect(() => {
-    if (!isEditing) {
+    if (!isFocusedRef.current) {
       setDisplayValue(formatToDisplay(value));
     }
-  }, [value, isEditing]);
+  }, [value]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const inputValue = e.target.value;
 
-    // Permitir solo números, comas, puntos y espacios
-    const sanitizedValue = inputValue.replace(/[^\d.,\s]/g, "");
+    if (inputValue === "") {
+      onChange("");
+      return;
+    }
 
-    // Validar formato (máximo una coma)
+    // Allow only digits, comma, and dots
+    const sanitizedValue = inputValue.replace(/[^\d.,]/g, "");
+
+    // Validate format (max one comma)
     const commaCount = (sanitizedValue.match(/,/g) || []).length;
     if (commaCount > 1) return;
 
-    // Agregar separadores de miles mientras se escribe
-    const formattedValue = addThousandSeparators(sanitizedValue);
+    // Format while typing
+    const formattedValue = formatWhileTyping(sanitizedValue);
     setDisplayValue(formattedValue);
 
-    // Parsear y actualizar el valor numérico
+    // Parse and update numeric value
     const numericValue = parseFromDisplay(formattedValue);
-
-    // Validar límites
-    if (min !== undefined && numericValue < min) return;
-    if (max !== undefined && numericValue > max) return;
-
-    onChange(numericValue);
+    onChange(numericValue.toString());
   };
 
   const handleBlur = () => {
-    setIsEditing(false);
-    // Formatear correctamente al perder el foco
+    isFocusedRef.current = false;
+    // Normalize format on blur (ensure proper formatting)
     const numericValue = parseFromDisplay(displayValue);
     setDisplayValue(formatToDisplay(numericValue));
-    onChange(numericValue);
+    onChange(numericValue.toString());
   };
 
   const handleFocus = (e: React.FocusEvent<HTMLInputElement>) => {
-    setIsEditing(true);
-    // Seleccionar todo el texto al hacer focus
+    isFocusedRef.current = true;
+    // Select all text for easy replacement
     e.target.select();
   };
 
   return (
     <div className="relative">
       <Input
-        ref={inputRef}
         type="text"
         value={displayValue}
         onChange={handleChange}

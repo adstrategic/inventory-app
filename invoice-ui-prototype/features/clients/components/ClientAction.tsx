@@ -12,14 +12,6 @@ interface ClientActionsProps {
 }
 
 export function ClientActions({ onOpenCreateModal }: ClientActionsProps) {
-  const handleExport = () => {
-    // TODO: Implement export functionality
-  };
-
-  const handleImport = () => {
-    // TODO: Implement import functionality
-  };
-
   return (
     <div className="flex gap-2">
       {/* Primary Action - Create Client */}
@@ -29,7 +21,8 @@ export function ClientActions({ onOpenCreateModal }: ClientActionsProps) {
       </Button>
 
       {/* Secondary Actions */}
-      <DropdownMenu>
+      {/* TODO: Implement export and import functionality */}
+      {/* <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button variant="outline" size="icon">
             <Download className="h-4 w-4" />
@@ -45,7 +38,7 @@ export function ClientActions({ onOpenCreateModal }: ClientActionsProps) {
             Import Clients
           </DropdownMenuItem>
         </DropdownMenuContent>
-      </DropdownMenu>
+      </DropdownMenu> */}
     </div>
   );
 }

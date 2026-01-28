@@ -1,7 +1,7 @@
 "use client";
 
-import { Control, useFormContext } from "react-hook-form";
-import { useState } from "react";
+import { Control, useFormContext, useWatch } from "react-hook-form";
+import { useEffect } from "react";
 import {
   FormField,
   FormItem,
@@ -26,8 +26,6 @@ import {
 } from "@/components/ui/popover";
 import { Button } from "@/components/ui/button";
 import { Calendar as CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
-import { enUS } from "date-fns/locale";
 import { cn, formatearFecha } from "@/lib/utils";
 import type { CreateSaldosFacturaHeaderData } from "../../schemas/saldos-factura-schema";
 import { PhoneHelp } from "@/components/phone-input/phone-help";
@@ -36,7 +34,8 @@ import { ClienteSelector } from "@/components/shared/selectors/cliente-selector"
 import { VendedorSelector } from "@/components/shared/selectors/vendedor-selector";
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import type { Factura } from "../../types/server-types";
-import type { Cliente } from "@/features/clients";
+import { NumericFormat } from "react-number-format";
+import { useSaldosClienteAutofill } from "../hooks/useSaldosClienteAutofill";
 
 interface SaldosFacturasHeaderFieldsProps {
   control: Control<CreateSaldosFacturaHeaderData>;
@@ -51,51 +50,78 @@ export function SaldosFacturasHeaderFields({
 }: SaldosFacturasHeaderFieldsProps) {
   const showPaymentConditions = FGPago === "CREDITO";
   const { setValue } = useFormContext<CreateSaldosFacturaHeaderData>();
-  // Estado para guardar el cliente seleccionado (para obtener su ciudad)
-  const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(
-    factura?.cltemae || null
-  );
 
-  // Función para autocompletar campos cuando se selecciona un cliente
-  const handleClienteSelect = (cliente: Cliente) => {
-    // Guardar el cliente seleccionado para poder acceder a su ciudad
-    setSelectedCliente(cliente);
-    // Autocompletar Delivery Address
-    if (cliente.CDireccion) {
-      setValue("FGDireccionEntrega", cliente.CDireccion, {
+  // Hook para manejar el autocompletado cuando se selecciona un cliente
+  const { handleClienteSelect, displayVendedor, displayCiudad } =
+    useSaldosClienteAutofill({ factura, setValue });
+
+  // Watch FGFechaCreado to restrict FGFechaVencimiento selection
+  const fechaCreado = useWatch({
+    control,
+    name: "FGFechaCreado",
+  });
+
+  // Watch FGFechaVencimiento to clear it if FGFechaCreado changes and makes it invalid
+  const fechaVencimiento = useWatch({
+    control,
+    name: "FGFechaVencimiento",
+  });
+
+  // Clear FGFechaVencimiento if it becomes invalid when FGFechaCreado changes
+  useEffect(() => {
+    if (fechaCreado && fechaVencimiento && fechaVencimiento < fechaCreado) {
+      setValue("FGFechaVencimiento", undefined as any, {
         shouldValidate: true,
         shouldDirty: true,
       });
     }
-
-    // Autocompletar City
-    if (cliente.CCiudadId) {
-      setValue("FGCiudadId", cliente.CCiudadId, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-
-    // Autocompletar Primary Phone
-    if (cliente.CTelefono1) {
-      setValue("FGTelefono1", cliente.CTelefono1, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-
-    // Autocompletar Primary Email
-    if (cliente.CCorreo1) {
-      setValue("FGCorreo1", cliente.CCorreo1, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-  };
+  }, [fechaCreado, fechaVencimiento, setValue]);
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Factura NRO */}
+        <FormField
+          control={control}
+          name="FGNro"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Invoice Number *</FormLabel>
+              <FormControl>
+                <NumericFormat
+                  value={field.value}
+                  onValueChange={(values) => {
+                    field.onChange(values.floatValue);
+                  }}
+                  placeholder="Invoice number..."
+                  decimalScale={0}
+                  customInput={Input}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Purchase Order */}
+        <FormField
+          control={control}
+          name="FGPurchaseOrder"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Purchase Order (Optional)</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder="Purchase order..."
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         {/* Customer */}
         <FormField
           control={control}
@@ -114,10 +140,7 @@ export function SaldosFacturasHeaderFields({
           control={control}
           name="FGVendedorId"
           render={({ field }) => (
-            <VendedorSelector
-              field={field}
-              initialVendor={factura?.vendedor || null}
-            />
+            <VendedorSelector field={field} initialVendor={displayVendedor} />
           )}
         />
 
@@ -153,11 +176,17 @@ export function SaldosFacturasHeaderFields({
             <FormItem>
               <FormLabel>Total Amount *</FormLabel>
               <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Enter total amount..."
-                  {...field}
-                  value={field.value ?? ""}
+                <NumericFormat
+                  value={field.value}
+                  onValueChange={(values) => {
+                    field.onChange(values.floatValue);
+                  }}
+                  placeholder="0,00"
+                  thousandSeparator="."
+                  decimalSeparator=","
+                  decimalScale={2}
+                  prefix="$"
+                  customInput={Input}
                 />
               </FormControl>
               <FormMessage />
@@ -223,11 +252,16 @@ export function SaldosFacturasHeaderFields({
                         !field.value && "text-muted-foreground"
                       )}
                       type="button"
+                      disabled={!fechaCreado}
                     >
                       {field.value ? (
                         formatearFecha(field.value)
                       ) : (
-                        <span>Select date</span>
+                        <span>
+                          {fechaCreado
+                            ? "Select date"
+                            : "Select issue date first"}
+                        </span>
                       )}
                       <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
                     </Button>
@@ -238,6 +272,16 @@ export function SaldosFacturasHeaderFields({
                     mode="single"
                     selected={field.value}
                     onSelect={field.onChange}
+                    disabled={(date) => {
+                      // Disable dates before or equal to FGFechaCreado
+                      if (!fechaCreado) return true;
+                      // Set time to start of day for comparison
+                      const fechaCreadoStart = new Date(fechaCreado);
+                      fechaCreadoStart.setHours(0, 0, 0, 0);
+                      const dateStart = new Date(date);
+                      dateStart.setHours(0, 0, 0, 0);
+                      return dateStart < fechaCreadoStart;
+                    }}
                     initialFocus
                   />
                 </PopoverContent>
@@ -267,10 +311,7 @@ export function SaldosFacturasHeaderFields({
           control={control}
           name="FGCiudadId"
           render={({ field }) => (
-            <CiudadSelector
-              field={field}
-              initialCiudad={selectedCliente?.ciudad || factura?.ciudad || null}
-            />
+            <CiudadSelector field={field} initialCiudad={displayCiudad} />
           )}
         />
 
@@ -283,7 +324,7 @@ export function SaldosFacturasHeaderFields({
               <FormLabel>Primary Phone *</FormLabel>
               <FormControl>
                 <PhoneInputField
-                  value={field.value || ""}
+                  value={field.value ?? ""}
                   onChange={field.onChange}
                   placeholder="Enter primary phone..."
                 />
@@ -303,7 +344,7 @@ export function SaldosFacturasHeaderFields({
               <FormLabel>Secondary Phone</FormLabel>
               <FormControl>
                 <PhoneInputField
-                  value={field.value || ""}
+                  value={field.value ?? ""}
                   onChange={field.onChange}
                   placeholder="Enter secondary phone..."
                 />
@@ -346,44 +387,6 @@ export function SaldosFacturasHeaderFields({
                   placeholder="Enter secondary email..."
                   {...field}
                   value={field.value ?? ""}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        {/* Factura NRO */}
-        <FormField
-          control={control}
-          name="FGNro"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Invoice Number *</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  type="number"
-                  value={field.value ?? ""}
-                  placeholder="Invoice number..."
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Purchase Order */}
-        <FormField
-          control={control}
-          name="FGPurchaseOrder"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Purchase Order (Optional)</FormLabel>
-              <FormControl>
-                <Input
-                  {...field}
-                  value={field.value ?? ""}
-                  placeholder="Purchase order..."
                 />
               </FormControl>
               <FormMessage />

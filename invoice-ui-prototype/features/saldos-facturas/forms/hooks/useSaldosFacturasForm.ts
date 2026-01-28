@@ -9,6 +9,7 @@ import type { Factura } from "../../types/server-types";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormReset } from "@/lib/hooks/useFormReset";
 import { parsearFechaSinZonaHoraria } from "@/lib/utils";
+import { useEffect } from "react";
 
 interface UseSaldosFacturasFormProps {
   initialData?: Factura;
@@ -36,8 +37,6 @@ export function useSaldosFacturasForm({
 }: UseSaldosFacturasFormProps) {
   // Valores por defecto del formulario - SOLO HEADER (sin items)
   const defaultValues: DefaultValues<SaldosFacturasFormData> = {
-    FGClienteId: 0,
-    FGVendedorId: 0,
     FGPurchaseOrder: null,
     FGPago: "CONTADO",
     FGTelefono1: "",
@@ -45,12 +44,8 @@ export function useSaldosFacturasForm({
     FGCorreo1: "",
     FGCorreo2: null,
     FGDireccionEntrega: "",
-    FGCiudadId: 0,
     FGFechaCreado: new Date(),
-    FGFechaVencimiento: new Date(),
-    FGCondicion1: "",
-    FGCondicion2: "",
-    FGCondicion3: "",
+    FGFechaVencimiento: new Date(new Date().setDate(new Date().getDate() + 30)),
   };
 
   // Transformar datos de API a formato de formulario (para edición)
@@ -62,7 +57,7 @@ export function useSaldosFacturasForm({
       FGClienteId: apiData.FGClienteId,
       FGPurchaseOrder: apiData.FGPurchaseOrder,
       FGPago: apiData.FGPago,
-      FGValorTotal: apiData.FGValorTotalNeto,
+      FGValorTotal: Number(apiData.FGValorTotalNeto),
       FGTelefono1: apiData.FGTelefono1,
       FGTelefono2: apiData.FGTelefono2 || null,
       FGCorreo1: apiData.FGCorreo1,
@@ -106,14 +101,30 @@ export function useSaldosFacturasForm({
    * Procesar datos del formulario antes de enviar a API
    * Maneja transformación de datos y limpieza
    *
-   * IMPORTANTE: Solo envía campos del header modificados (dirty) al backend
-   * Items se manejan por separado en useSaldosFacturasItemsForm
+   * IMPORTANTE:
+   * - CREATE mode: Retorna TODOS los campos del header (requeridos para creación)
+   * - EDIT/EMIT mode: Retorna solo campos modificados (dirty) del header (para actualizaciones parciales)
+   * - Items siempre se excluyen - se manejan por separado en useSaldosFacturasItemsForm
    */
   const processFormData = (
     data: SaldosFacturasFormData
-  ): UpdateSaldosFacturaData => {
-    const dirtyValues = getDirtyValues(data) as Partial<SaldosFacturasFormData>;
-    return dirtyValues as UpdateSaldosFacturaData;
+  ): UpdateSaldosFacturaData | CreateSaldosFacturaHeaderData => {
+    let headerData: Partial<SaldosFacturasFormData>;
+
+    if (mode === "create") {
+      // En CREATE mode, necesitamos TODOS los campos requeridos, no solo los dirty
+      // Extraer todos los campos del header del form data
+      headerData = data;
+    } else {
+      // En EDIT/EMIT mode, solo enviar campos modificados (dirty)
+      headerData = getDirtyValues(data) as Partial<SaldosFacturasFormData>;
+    }
+
+    // Type assertion: En CREATE mode, todos los campos requeridos están presentes
+    // En EDIT/EMIT mode, es una actualización parcial
+    return headerData as
+      | UpdateSaldosFacturaData
+      | CreateSaldosFacturaHeaderData;
   };
 
   // Estados computados

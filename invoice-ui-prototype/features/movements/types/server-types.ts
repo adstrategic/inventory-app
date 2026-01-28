@@ -13,6 +13,7 @@ export interface Movimiento {
   MVNroDocumento: number;
   MVCantidad: number;
   MVCostoPrecio: number;
+  MVCostoSalida: number;
   MVDescuento: number;
   MVImpuesto: number;
   MVEsCostoTemporalCero: boolean;
@@ -100,6 +101,7 @@ export interface Almacen {
 export interface LoteDisponible {
   KLId: number;
   KLLote: number;
+  KLNroDocumento: string; // Document number to differentiate lots
   KLExistenciaFin: number;
   KLCostoPromedio: number;
   KLFechaUltimaEntrada: string;

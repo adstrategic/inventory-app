@@ -1,10 +1,14 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { DebitNoteContent } from "@/components/debit-note";
+import { SuspenseFallback } from "@/components/loading-component";
+import { DebitNoteContent } from "@/features/debit-notes";
+import { Suspense } from "react";
 
 export default function DebitNotePage() {
   return (
-    <LayoutWrapper pageTitle="Debit Note">
-      <DebitNoteContent />
+    <LayoutWrapper pageTitle="Debit Notes">
+      <Suspense fallback={<SuspenseFallback />}>
+        <DebitNoteContent />
+      </Suspense>
     </LayoutWrapper>
   );
 }

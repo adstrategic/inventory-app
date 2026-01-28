@@ -73,7 +73,7 @@ export function useDebouncedFieldUpdate<
     const valueToUpdate = currentValue as T;
 
     // Skip if value is same as last known server value
-    if (valueToUpdate === lastServerValueRef.current) {
+    if (Number(valueToUpdate) === Number(lastServerValueRef.current)) {
       return;
     }
 

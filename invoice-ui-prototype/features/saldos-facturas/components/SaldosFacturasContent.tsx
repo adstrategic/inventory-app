@@ -43,8 +43,6 @@ export function SaldosFacturasContent() {
     enabled: isActiveTab, // Only fetch when this tab is active
   });
 
-  console.log("unissuedData", unissuedData);
-
   const {
     data: issuedData,
     error: issuedError,
@@ -94,8 +92,10 @@ export function SaldosFacturasContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Invoices</h1>
-          <p className="text-sm text-muted-foreground">Manage invoices</p>
+          <h1 className="text-2xl font-bold">Balance Invoices</h1>
+          <p className="text-sm text-muted-foreground">
+            Manage balance invoices
+          </p>
         </div>
 
         <SaldosFacturasActions />

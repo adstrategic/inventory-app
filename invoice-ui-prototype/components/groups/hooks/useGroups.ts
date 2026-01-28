@@ -5,7 +5,7 @@ import {
   type CrearGrupoData,
   type ActualizarGrupoData,
 } from "@/lib/api/groups";
-import { useProductosQueries } from "@/lib/api/productos";
+import { useProductosQueries } from "@/features/products";
 
 // Hook para obtener lista de grupos
 export function useGroups(params?: {

@@ -16,7 +16,7 @@ import {
 import { Cliente } from "@/features/clients";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { MoreHorizontal } from "lucide-react";
+import { Edit, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 import { TablePagination } from "../../../components/shared/TablePagination";
 
 interface ClientTableProps {
@@ -107,12 +107,14 @@ export const ClientTable = ({
                           className="text-green-800"
                           href={`/clients/${cliente.COrgSecuencia}`}
                         >
+                          <Eye className="h-4 w-4 mr-2" />
                           View details
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => onEdit(cliente.COrgSecuencia)}
                       >
+                        <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
@@ -125,6 +127,7 @@ export const ClientTable = ({
                           )
                         }
                       >
+                        <Trash2 className="h-4 w-4 mr-2" />
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>

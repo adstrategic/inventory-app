@@ -1,4 +1,4 @@
-// features/saldos-facturas/services/factura-api.ts
+// features/facturas/services/factura-api.ts
 import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
@@ -58,7 +58,7 @@ export const facturaApi = {
     if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas?${searchParams}`,
+      `${API_BASE_URL}/api/inventario/facturas?${searchParams}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -71,7 +71,7 @@ export const facturaApi = {
   // Get factura by sequence
   async obtenerFactura(secuencia: number): Promise<ServerFactura> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${secuencia}`,
+      `${API_BASE_URL}/api/inventario/facturas/${secuencia}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -84,7 +84,7 @@ export const facturaApi = {
   // Get next factura number
   async obtenerSiguienteNumero(): Promise<number> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/siguiente-numero`,
+      `${API_BASE_URL}/api/inventario/facturas/siguiente-numero`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -100,7 +100,7 @@ export const facturaApi = {
     data: Omit<CreateFacturaData, "facturau">
   ): Promise<ServerFactura> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/headers`,
+      `${API_BASE_URL}/api/inventario/facturas/headers`,
       {
         method: "POST",
         headers: await getAuthHeaders(),
@@ -118,14 +118,11 @@ export const facturaApi = {
   async crearFactura(
     data: CreateFacturaData
   ): Promise<ServerCreateFacturaResponse> {
-    const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas`,
-      {
-        method: "POST",
-        headers: await getAuthHeaders(),
-        body: JSON.stringify(data),
-      }
-    );
+    const response = await fetch(`${API_BASE_URL}/api/inventario/facturas`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify(data),
+    });
 
     return handleApiResponse<ServerCreateFacturaResponse>(response);
   },
@@ -136,7 +133,7 @@ export const facturaApi = {
     data: UpdateFacturaData
   ): Promise<ServerUpdateFacturaResponse> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${id}`,
+      `${API_BASE_URL}/api/inventario/facturas/${id}`,
       {
         method: "PUT",
         headers: await getAuthHeaders(),
@@ -153,7 +150,7 @@ export const facturaApi = {
     data: UpdateFacturaData
   ): Promise<ServerEmitFacturaResponse> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${id}/emit`,
+      `${API_BASE_URL}/api/inventario/facturas/${id}/emit`,
       {
         method: "PATCH",
         headers: await getAuthHeaders(),
@@ -167,7 +164,7 @@ export const facturaApi = {
   // Delete factura (DRAFT only)
   async eliminarFactura(id: number): Promise<void> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${id}`,
+      `${API_BASE_URL}/api/inventario/facturas/${id}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
@@ -187,7 +184,7 @@ export const facturaApi = {
     }
   ): Promise<ServerFactura["facturau"]> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items`,
+      `${API_BASE_URL}/api/inventario/facturas/${facturaId}/items`,
       {
         method: "POST",
         headers: await getAuthHeaders(),
@@ -210,7 +207,7 @@ export const facturaApi = {
     }
   ): Promise<ServerFactura["facturau"]> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items/${itemId}`,
+      `${API_BASE_URL}/api/inventario/facturas/${facturaId}/items/${itemId}`,
       {
         method: "PUT",
         headers: await getAuthHeaders(),
@@ -227,7 +224,7 @@ export const facturaApi = {
   // Delete factura item
   async eliminarFacturaItem(facturaId: number, itemId: number): Promise<void> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items/${itemId}`,
+      `${API_BASE_URL}/api/inventario/facturas/${facturaId}/items/${itemId}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
@@ -246,7 +243,7 @@ export const facturaApi = {
     }
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/saldos-facturas/${secuencia}/pdf`,
+      `${API_BASE_URL}/api/inventario/facturas/${secuencia}/pdf`,
       {
         method: "GET",
         headers: {
@@ -317,10 +314,24 @@ export const facturaUtils = {
   // },
 
   // Get payment type label
-  obtenerTipoPagoLabel: (tipo: "CONTADO" | "CANJE" | "CREDITO"): string => {
+  obtenerTipoPagoLabel: (
+    tipo:
+      | "CONTADO"
+      | "CANJE"
+      | "CREDITO"
+      | "WALLET"
+      | "CREDIT_CARD"
+      | "TRANSFER"
+      | "CHECK"
+  ): string => {
     if (tipo === "CONTADO") return "Cash";
     if (tipo === "CANJE") return "Exchange";
-    return "Credit";
+    if (tipo === "CREDITO") return "Credit";
+    if (tipo === "WALLET") return "Digital Wallet";
+    if (tipo === "CREDIT_CARD") return "Credit Card";
+    if (tipo === "TRANSFER") return "Bank Transfer";
+    if (tipo === "CHECK") return "Check";
+    return "Unknown";
   },
 
   // Calculate factura total from items
@@ -335,6 +346,3 @@ export const facturaUtils = {
 };
 
 export default facturaApi;
-
-
-

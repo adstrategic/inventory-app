@@ -29,7 +29,7 @@ import { Calendar as CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { enUS } from "date-fns/locale";
 import { cn, formatearFecha } from "@/lib/utils";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import { PhoneHelp } from "@/components/phone-input/phone-help";
 import { PhoneInputField } from "@/components/phone-input/phone-input";
 import { ClienteSelector } from "@/components/shared/selectors/cliente-selector";
@@ -37,9 +37,10 @@ import { VendedorSelector } from "@/components/shared/selectors/vendedor-selecto
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import type { DispatchOrder } from "../../types/server-types";
 import type { Cliente } from "@/features/clients";
+import { useDispatchClienteAutofill } from "../../hooks/useDispatchClienteAutofill";
 
 interface DispatchOrderHeaderFieldsProps {
-  control: Control<CreateDispatchOrderData>;
+  control: Control<DispatchOrderFormData>;
   dispatchOrder?: DispatchOrder;
   DOGPago: "CONTADO" | "CANJE" | "CREDITO";
 }
@@ -50,52 +51,34 @@ export function DispatchOrderHeaderFields({
   DOGPago,
 }: DispatchOrderHeaderFieldsProps) {
   const showPaymentConditions = DOGPago === "CREDITO";
-  const { setValue } = useFormContext<CreateDispatchOrderData>();
-  // Estado para guardar el cliente seleccionado (para obtener su ciudad)
-  const [selectedCliente, setSelectedCliente] = useState<Cliente | null>(
-    dispatchOrder?.cltemae || null
-  );
+  const { setValue } = useFormContext<DispatchOrderFormData>();
 
-  // Función para autocompletar campos cuando se selecciona un cliente
-  const handleClienteSelect = (cliente: Cliente) => {
-    // Guardar el cliente seleccionado para poder acceder a su ciudad
-    setSelectedCliente(cliente);
-    // Autocompletar Delivery Address
-    if (cliente.CDireccion) {
-      setValue("DOGDireccionEntrega", cliente.CDireccion, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-
-    // Autocompletar City
-    if (cliente.CCiudadId) {
-      setValue("DOGCiudadId", cliente.CCiudadId, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-
-    // Autocompletar Primary Phone
-    if (cliente.CTelefono1) {
-      setValue("DOGTelefono1", cliente.CTelefono1, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-
-    // Autocompletar Primary Email
-    if (cliente.CCorreo1) {
-      setValue("DOGCorreo1", cliente.CCorreo1, {
-        shouldValidate: true,
-        shouldDirty: true,
-      });
-    }
-  };
+  // Hook para manejar el autocompletado cuando se selecciona un cliente
+  const { handleClienteSelect, displayVendedor, displayCiudad } =
+    useDispatchClienteAutofill({ dispatchOrder, setValue });
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        {/* Delivery Address */}
+        <FormField
+          control={control}
+          name="DOGPurchaseOrder"
+          render={({ field }) => (
+            <FormItem className="col-span-2">
+              <FormLabel>Purchase Order (Optional)</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder="Purchase order..."
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
         {/* Customer */}
         <FormField
           control={control}
@@ -114,10 +97,7 @@ export function DispatchOrderHeaderFields({
           control={control}
           name="DOGVendedorId"
           render={({ field }) => (
-            <VendedorSelector
-              field={field}
-              initialVendor={dispatchOrder?.vendedor || null}
-            />
+            <VendedorSelector field={field} initialVendor={displayVendedor} />
           )}
         />
 
@@ -206,12 +186,7 @@ export function DispatchOrderHeaderFields({
           control={control}
           name="DOGCiudadId"
           render={({ field }) => (
-            <CiudadSelector
-              field={field}
-              initialCiudad={
-                selectedCliente?.ciudad || dispatchOrder?.ciudad || null
-              }
-            />
+            <CiudadSelector field={field} initialCiudad={displayCiudad} />
           )}
         />
 
@@ -294,25 +269,6 @@ export function DispatchOrderHeaderFields({
           )}
         />
       </div>
-
-      {/* Delivery Address */}
-      <FormField
-        control={control}
-        name="DOGPurchaseOrder"
-        render={({ field }) => (
-          <FormItem>
-            <FormLabel>Purchase Order (Optional)</FormLabel>
-            <FormControl>
-              <Input
-                {...field}
-                value={field.value ?? ""}
-                placeholder="Purchase order..."
-              />
-            </FormControl>
-            <FormMessage />
-          </FormItem>
-        )}
-      />
 
       {/* Payment Conditions (only for credit) */}
       {showPaymentConditions && (

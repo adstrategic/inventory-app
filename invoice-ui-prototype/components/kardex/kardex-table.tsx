@@ -103,79 +103,96 @@ export function KardexTable({
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Product</TableHead>
-                <TableHead>Reference</TableHead>
-                <TableHead>Warehouse</TableHead>
-                <TableHead>Current Stock</TableHead>
-                <TableHead>Min/Max</TableHead>
-                <TableHead>Card Number</TableHead>
-                <TableHead>Last Detail</TableHead>
+                <TableHead>Grupo - Codigo</TableHead>
+                <TableHead>Descripcion</TableHead>
+                <TableHead>Unit</TableHead>
+                <TableHead className="text-right">Inv Fis Final</TableHead>
+                <TableHead className="text-right">Cto Promedio</TableHead>
+                <TableHead className="text-right">
+                  Valor Inv Cto Promedio
+                </TableHead>
+                {/* <TableHead className="text-right">Inv Fis Inicial</TableHead>
+                <TableHead className="text-right">Entradas</TableHead>
+                <TableHead className="text-right">Valor Entradas</TableHead>
+                <TableHead className="text-right">Salidas</TableHead>
+                <TableHead className="text-right">Valor Salidas</TableHead>
+                <TableHead className="text-right">Cto Último</TableHead>
+                <TableHead className="text-right">
+                  Valor Inv Cto Promedio
+                </TableHead> */}
                 <TableHead className="text-right">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {filteredKardex.map((item) => (
                 <TableRow key={item.KId}>
+                  {/* Grupo */}
+                  <TableCell>
+                    <div className="font-medium">
+                      {item.invcaruni.grupo.GNro} - {item.invcaruni.CKCodigo}
+                    </div>
+                  </TableCell>
+
+                  {/* Product */}
                   <TableCell>
                     <div>
                       <div className="font-medium">
                         {item.invcaruni.CKDescripcion}
                       </div>
                       <div className="text-sm text-gray-500">
-                        Group: {item.invcaruni.grupo.GDescripcion}
+                        Ref: {item.invcaruni.CKReferencia}
                       </div>
                     </div>
                   </TableCell>
+
+                  {/* Unit */}
                   <TableCell>
-                    <Badge variant="outline">
-                      {item.invcaruni.CKReferencia}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div>
-                      <div className="font-medium">{item.almacen.ALNombre}</div>
-                      <div className="text-sm text-gray-500">
-                        {item.almacen.ciudad.CINombre},{" "}
-                        {item.almacen.ciudad.pais.PANombre}
-                      </div>
+                    <div className="font-medium">
+                      {item.invcaruni.unidadDeMedida.UMDescripcion}
                     </div>
                   </TableCell>
+
+                  {/* // Warehouse
                   <TableCell>
-                    <div className="text-right">
-                      <div className="font-medium">
-                        {item.KExistenciaFin.toFixed(2)}
-                      </div>
-                      <div className="text-sm text-gray-500">
-                        {item.invcaruni.unidadDeMedida.UMSimbolo}
-                      </div>
+                    <div className="font-medium">{item.almacen.ALNombre}</div>
+                  </TableCell> */}
+
+                  {/* Inv Fis Final */}
+                  <TableCell className="text-right">
+                    <div className="font-mono font-semibold">
+                      {Number(item.KExistenciaFin).toLocaleString("es-CO", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <div className="text-center">
-                      <div className="text-sm">
-                        <span className="text-red-600">
-                          {item.KExistenciaMin}
-                        </span>
-                        {" / "}
-                        <span className="text-green-600">
-                          {item.KExistenciaMax}
-                        </span>
-                      </div>
+
+                  {/* Cto Promedio */}
+                  <TableCell className="text-right">
+                    <div className="font-mono">
+                      $
+                      {Number(item.KCostoPromedio).toLocaleString("es-CO", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </div>
                   </TableCell>
-                  <TableCell>
-                    <Badge variant="secondary">
-                      {item.KNroTarjeta || "N/A"}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <div
-                      className="max-w-[150px] truncate"
-                      title={item.KUltimoDetalle}
-                    >
-                      {item.KUltimoDetalle || "No details"}
+
+                  {/* Valor Inv Cto Promedio */}
+                  <TableCell className="text-right">
+                    <div className="font-mono font-semibold text-purple-600">
+                      $
+                      {Number(item.KLValorCostoPromedio).toLocaleString(
+                        "es-CO",
+                        {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        }
+                      )}
                     </div>
                   </TableCell>
+
+                  {/* Actions */}
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>

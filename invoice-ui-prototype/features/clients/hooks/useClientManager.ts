@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -59,11 +59,14 @@ export function useClientManager(options?: UseClientManagerOptions) {
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues,
-    values:
-      mode === "edit" && existingClient
-        ? transformFromApiFormat(existingClient)
-        : undefined,
   });
+
+  // Add this useEffect after the form declaration
+  useEffect(() => {
+    if (mode === "edit" && existingClient) {
+      form.reset(transformFromApiFormat(existingClient));
+    }
+  }, [existingClient, mode, form]);
 
   // Hooks de utilidad para el formulario
   const { getDirtyValues } = useDirtyFields(form);
@@ -94,7 +97,6 @@ export function useClientManager(options?: UseClientManagerOptions) {
   const close = () => {
     setIsOpen(false);
     setClientSequence(null);
-    form.reset(defaultValues); // Limpiar formulario al cerrar
   };
 
   // Envío del formulario

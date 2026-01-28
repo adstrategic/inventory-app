@@ -52,7 +52,6 @@ export const MovementTable = ({
   totalItems,
   onPageChange,
 }: MovementTableProps) => {
-  console.log(movimientos);
   // Estado para el modal de actualizar costo
   const [movimientoParaActualizar, setMovimientoParaActualizar] =
     useState<Movimiento | null>(null);
@@ -95,19 +94,18 @@ export const MovementTable = ({
     );
   }
 
-  const pageNumbers = getPageNumbers(currentPage, totalPages);
-
   return (
     <div className="space-y-4">
       {/* Table */}
-      <div className="rounded-md border overflow-hidden">
-        <Table>
-          <TableHeader>
+      <div className="rounded-md border ">
+        <Table noWrapper>
+          <TableHeader className="sticky top-0 bg-background z-10">
             <TableRow className="bg-gray-50">
               <TableHead className="w-20">No.</TableHead>
               <TableHead className="w-24">Type</TableHead>
               <TableHead>Product</TableHead>
               <TableHead className="w-24">Lot</TableHead>
+              <TableHead className="w-24">Lot Document #</TableHead>
               <TableHead className="w-28">Date</TableHead>
               <TableHead className="w-20 text-right">Qty.</TableHead>
               <TableHead className="w-28 text-right">Cost/Price</TableHead>
@@ -126,7 +124,7 @@ export const MovementTable = ({
                   key={movimiento.MVId}
                   className={cn(
                     "hover:bg-gray-50",
-                    esCostoTemporalCero && "bg-amber-50 hover:bg-amber-100"
+                    esCostoTemporalCero && "bg-amber-50 hover:bg-amber-100",
                   )}
                 >
                   {/* Secuencial */}
@@ -140,7 +138,7 @@ export const MovementTable = ({
                       <Badge
                         variant="secondary"
                         className={movementsUtils.obtenerColorTipo(
-                          movimiento.tmovkar.TTipo
+                          movimiento.tmovkar.TTipo,
                         )}
                       >
                         <span className="mr-1">
@@ -175,6 +173,12 @@ export const MovementTable = ({
                     {movimiento.MVLote}
                   </TableCell>
 
+                  {/* Lot Document */}
+                  <TableCell className="font-mono text-sm">
+                    {" "}
+                    {movimiento.MVNroDocumento || "N/A"}
+                  </TableCell>
+
                   {/* Fecha */}
                   <TableCell className="text-sm">
                     {formatearFecha(movimiento.MVFecha)}
@@ -185,17 +189,34 @@ export const MovementTable = ({
                     {movementsUtils.formatearCantidad(movimiento.MVCantidad)}
                   </TableCell>
 
-                  {/* Costo/Precio */}
+                  {/* Costo de Inventario / Precio de Venta */}
                   <TableCell className="text-right font-mono text-sm">
                     <div className="flex flex-col items-end gap-1">
-                      {formatearMoneda(movimiento.MVCostoPrecio)}
-                      {esCostoTemporalCero && (
-                        <Badge
-                          variant="outline"
-                          className="text-[10px] bg-amber-100 text-amber-700 border-amber-300"
-                        >
-                          Pending
-                        </Badge>
+                      {movimiento.tmovkar.TTipo === 1 ? (
+                        // Entries: Show MVCostoPrecio (inventory cost)
+                        <>
+                          {formatearMoneda(movimiento.MVCostoPrecio)}
+                          {esCostoTemporalCero && (
+                            <Badge
+                              variant="outline"
+                              className="text-[10px] bg-amber-100 text-amber-700 border-amber-300"
+                            >
+                              Pending
+                            </Badge>
+                          )}
+                        </>
+                      ) : (
+                        // Exits: Show MVCostoSalida (inventory cost) and optionally MVCostoPrecio (sale price)
+                        <>
+                          {formatearMoneda(movimiento.MVCostoSalida ?? 0)}
+                          {movimiento.MVCostoPrecio &&
+                            movimiento.MVCostoPrecio > 0 && (
+                              <span className="text-xs text-gray-500">
+                                Sale:{" "}
+                                {formatearMoneda(movimiento.MVCostoPrecio)}
+                              </span>
+                            )}
+                        </>
                       )}
                     </div>
                   </TableCell>
@@ -240,7 +261,7 @@ export const MovementTable = ({
                         <DropdownMenuItem
                           onClick={() =>
                             router.push(
-                              `/movements/${movimiento.MVOrgSecuencia}`
+                              `/movements/${movimiento.MVOrgSecuencia}`,
                             )
                           }
                           className="cursor-pointer"
@@ -269,6 +290,7 @@ export const MovementTable = ({
             })}
           </TableBody>
         </Table>
+        {/* </ScrollArea> */}
       </div>
 
       {/* Pagination */}

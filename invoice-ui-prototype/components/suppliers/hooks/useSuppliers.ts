@@ -2,13 +2,21 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   proveedoresApi,
+  ProveedoresResponse,
   useProveedoresQueries,
-  type CrearProveedorData,
-  type ActualizarProveedorData,
 } from "@/lib/api/proveedores";
+import {
+  UpdateSupplierData,
+  CreateSupplierData,
+} from "../forms/supplier-form-schema";
 
 // Hook para obtener lista de proveedores
-export function useProveedores(params?: { page?: number; search?: string }) {
+export function useProveedores(params?: {
+  page?: number;
+  search?: string;
+  enabled?: boolean;
+  initialData?: ProveedoresResponse;
+}) {
   const queries = useProveedoresQueries();
 
   return useQuery({
@@ -18,13 +26,13 @@ export function useProveedores(params?: { page?: number; search?: string }) {
 }
 
 // Hook para obtener un proveedor específico
-export function useProveedor(sequence: number) {
+export function useProveedor(sequence: number, enabled: boolean = true) {
   const queries = useProveedoresQueries();
 
   return useQuery({
     queryKey: queries.keys.detailBySequence(sequence),
     queryFn: () => proveedoresApi.obtenerProveedor(sequence),
-    enabled: !!sequence,
+    enabled: enabled && !!sequence,
     staleTime: 10 * 60 * 1000, // 10 minutos
   });
 }
@@ -35,7 +43,7 @@ export function useCrearProveedor() {
   const queries = useProveedoresQueries();
 
   return useMutation({
-    mutationFn: (data: CrearProveedorData) =>
+    mutationFn: (data: CreateSupplierData) =>
       proveedoresApi.crearProveedor(data),
     onSuccess: () => {
       // Invalidar todas las listas de proveedores
@@ -50,7 +58,7 @@ export function useActualizarProveedor() {
   const queries = useProveedoresQueries();
 
   return useMutation({
-    mutationFn: ({ id, data }: { id: number; data: ActualizarProveedorData }) =>
+    mutationFn: ({ id, data }: { id: number; data: UpdateSupplierData }) =>
       proveedoresApi.actualizarProveedor(id, data),
     onSuccess: (updated) => {
       // Invalidar el proveedor específico y las listas
@@ -68,10 +76,14 @@ export function useEliminarProveedor() {
   const queries = useProveedoresQueries();
 
   return useMutation({
-    mutationFn: (id: number) => proveedoresApi.eliminarProveedor(id),
-    onSuccess: () => {
+    mutationFn: ({ id, sequence }: { id: number; sequence: number }) =>
+      proveedoresApi.eliminarProveedor(id),
+    onSuccess: (_, variables) => {
       // Invalidar todas las listas
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailBySequence(variables.sequence),
+      });
     },
   });
 }

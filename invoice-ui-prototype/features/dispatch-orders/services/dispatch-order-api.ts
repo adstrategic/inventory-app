@@ -113,28 +113,12 @@ export const dispatchOrderApi = {
     return result.dispatchOrder;
   },
 
-  // Create new dispatch order (DRAFT) - Legacy, kept for compatibility
-  async crearDispatchOrder(
-    data: CreateDispatchOrderData
-  ): Promise<ServerCreateDispatchOrderResponse> {
-    const response = await fetch(
-      `${API_BASE_URL}/api/inventario/dispatch-orders`,
-      {
-        method: "POST",
-        headers: await getAuthHeaders(),
-        body: JSON.stringify(data),
-      }
-    );
-
-    return handleApiResponse<ServerCreateDispatchOrderResponse>(response);
-  },
-
-  // Update dispatch order (DRAFT only)
+  // Update dispatch order header (DRAFT only)
+  // Note: Items are updated separately via agregarDispatchOrderItem, actualizarDispatchOrderItem, etc.
   async actualizarDispatchOrder(
     id: number,
     data: UpdateDispatchOrderData
   ): Promise<ServerUpdateDispatchOrderResponse> {
-    console.log("data", data);
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
       {
@@ -186,7 +170,8 @@ export const dispatchOrderApi = {
       DOUVrUnitario: number;
       DOUDescuento: number;
       DOUTieneImpuesto: boolean;
-      DOULote?: number | null;
+      DOULote: number | null;
+      DOUNroDocumento: string | null;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
       DOUReservar?: boolean;
     }
@@ -216,10 +201,14 @@ export const dispatchOrderApi = {
       DOUDescuento?: number;
       DOUTieneImpuesto?: boolean;
       DOULote?: number | null;
+      DOUNroDocumento?: string | null;
       DOUDetalle?: string;
       DOUReservar?: boolean;
     }
-  ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
+  ): Promise<{
+    items: ServerDispatchOrder["dispatchOrderU"];
+    warnings?: Array<{ field: string; message: string; type: string }>;
+  }> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
@@ -231,8 +220,12 @@ export const dispatchOrderApi = {
 
     const result = await handleApiResponse<{
       items: ServerDispatchOrder["dispatchOrderU"];
+      warnings?: Array<{ field: string; message: string; type: string }>;
     }>(response);
-    return result.items;
+    return {
+      items: result.items,
+      warnings: result.warnings,
+    };
   },
 
   // Delete dispatch order item
@@ -259,6 +252,7 @@ export const dispatchOrderApi = {
       MVLote: number;
       MVCantidad: number;
       MVCostoPrecio: number;
+      MVCostoSalida: number;
       invcaruni: {
         CKId: number;
         CKDescripcion: string;
@@ -280,6 +274,7 @@ export const dispatchOrderApi = {
         MVLote: number;
         MVCantidad: number;
         MVCostoPrecio: number;
+        MVCostoSalida: number;
         invcaruni: {
           CKId: number;
           CKDescripcion: string;
@@ -358,6 +353,7 @@ export const dispatchOrderApi = {
         unidadDeMedida?: any;
       };
       lote: number;
+      loteDocumento: string;
       cantidadOriginal: number;
       cantidadYaDevuelta: number;
       cantidadDisponible: number;
@@ -383,6 +379,7 @@ export const dispatchOrderApi = {
           unidadDeMedida?: any;
         };
         lote: number;
+        loteDocumento: string;
         cantidadOriginal: number;
         cantidadYaDevuelta: number;
         cantidadDisponible: number;
@@ -416,18 +413,39 @@ export const dispatchOrderApi = {
     return result.items;
   },
 
-  // Create invoice from dispatch order
-  async crearFacturaDesdeDispatchOrder(
-    dispatchOrderId: number
-  ): Promise<{ FGOrgSecuencia: number }> {
+  // Annul dispatch order (EMITTED or DISPATCHED -> ANULATED)
+  async anularDispatchOrder(
+    secuencia: number,
+    razonAnulacion?: string
+  ): Promise<ServerDispatchOrder> {
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/facturas`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/anular`,
       {
-        method: "POST",
+        method: "PATCH",
         headers: await getAuthHeaders(),
-        body: JSON.stringify({ dispatchOrderId }),
+        body: JSON.stringify({ razonAnulacion }),
       }
     );
+
+    const result = await handleApiResponse<{
+      data: ServerDispatchOrder;
+    }>(response);
+    return result.data;
+  },
+
+  // Create invoice from dispatch order
+  async crearFacturaDesdeDispatchOrder(
+    dispatchOrderId: number,
+    diasParaVencimiento: number
+  ): Promise<{ FGOrgSecuencia: number }> {
+    const response = await fetch(`${API_BASE_URL}/api/inventario/facturas`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify({
+        dispatchOrderId,
+        diasParaVencimiento,
+      }),
+    });
 
     const factura = await handleApiResponse<{
       FGOrgSecuencia: number;
@@ -462,7 +480,7 @@ export const useDispatchOrderQueries = () => {
 export const dispatchOrderUtils = {
   // Get status label in English
   obtenerEstadoLabel: (
-    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "CANCELLED"
+    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED"
   ): string => {
     switch (estado) {
       case "DRAFT":
@@ -473,8 +491,8 @@ export const dispatchOrderUtils = {
         return "Dispatched";
       case "INVOICED":
         return "Invoiced";
-      case "CANCELLED":
-        return "Cancelled";
+      case "ANULATED":
+        return "Anulated";
       default:
         return estado;
     }
@@ -485,20 +503,6 @@ export const dispatchOrderUtils = {
     if (tipo === "CONTADO") return "Cash";
     if (tipo === "CANJE") return "Exchange";
     return "Credit";
-  },
-
-  // Calculate dispatch order total from items
-  calcularTotalDispatchOrder: (dispatchOrder: ServerDispatchOrder): number => {
-    if (
-      !dispatchOrder.dispatchOrderU ||
-      dispatchOrder.dispatchOrderU.length === 0
-    )
-      return 0;
-
-    return dispatchOrder.dispatchOrderU.reduce((total, item) => {
-      // Use calculated values from server
-      return total + Number(item.DOUVrBruto);
-    }, 0);
   },
 };
 

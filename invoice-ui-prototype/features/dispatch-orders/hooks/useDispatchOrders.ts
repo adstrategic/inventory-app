@@ -5,7 +5,7 @@ import {
   useDispatchOrderQueries,
 } from "../services/dispatch-order-api";
 import type {
-  CreateDispatchOrderData,
+  CreateDispatchOrderHeaderData,
   UpdateDispatchOrderData,
 } from "../schemas/dispatch-order-schema";
 
@@ -51,24 +51,6 @@ export function useNextDispatchOrderNumber() {
     queryKey: queries.keys.siguienteNumero(),
     queryFn: () => dispatchOrderApi.obtenerSiguienteNumero(),
     staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-}
-
-// Hook to create dispatch order
-export function useCreateDispatchOrder() {
-  const queryClient = useQueryClient();
-  const queries = useDispatchOrderQueries();
-
-  return useMutation({
-    mutationFn: (data: CreateDispatchOrderData) =>
-      dispatchOrderApi.crearDispatchOrder(data),
-    onSuccess: () => {
-      // Invalidate all dispatch order lists
-      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
-      queryClient.invalidateQueries({
-        queryKey: queries.keys.siguienteNumero(),
-      });
-    },
   });
 }
 
@@ -140,7 +122,7 @@ export function useCreateDispatchOrderHeader() {
   const queries = useDispatchOrderQueries();
 
   return useMutation({
-    mutationFn: (data: Omit<CreateDispatchOrderData, "dispatchOrderU">) =>
+    mutationFn: (data: CreateDispatchOrderHeaderData) =>
       dispatchOrderApi.crearDispatchOrderHeader(data),
     onSuccess: (dispatchOrder) => {
       // Invalidate lists and add the new order to cache
@@ -170,7 +152,8 @@ export function useAddDispatchOrderItem() {
         DOUVrUnitario: number;
         DOUDescuento: number;
         DOUTieneImpuesto: boolean;
-        DOULote?: number | null;
+        DOULote: number | null;
+        DOUNroDocumento: string | null;
         DOUModoSalida: "MANUAL" | "AUTOMATICO";
         DOUReservar?: boolean;
       };
@@ -203,12 +186,13 @@ export function useUpdateDispatchOrderItem() {
         DOUDescuento?: number;
         DOUTieneImpuesto?: boolean;
         DOULote?: number | null;
+        DOUNroDocumento?: string | null;
         DOUDetalle?: string;
         DOUReservar?: boolean;
       };
     }) =>
       dispatchOrderApi.actualizarDispatchOrderItem(orderId, itemId, updateData),
-    onSuccess: (items, variables) => {
+    onSuccess: (result, variables) => {
       // Invalidate the dispatch order to refresh with updated items
       queryClient.invalidateQueries({
         queryKey: queries.keys.detail(variables.orderId),
@@ -240,11 +224,43 @@ export function useCreateFacturaFromDispatchOrder() {
   const queries = useDispatchOrderQueries();
 
   return useMutation({
-    mutationFn: (dispatchOrderId: number) =>
-      dispatchOrderApi.crearFacturaDesdeDispatchOrder(dispatchOrderId),
+    mutationFn: ({
+      dispatchOrderId,
+      diasParaVencimiento,
+    }: {
+      dispatchOrderId: number;
+      diasParaVencimiento: number;
+    }) =>
+      dispatchOrderApi.crearFacturaDesdeDispatchOrder(
+        dispatchOrderId,
+        diasParaVencimiento
+      ),
     onSuccess: () => {
       // Invalidate dispatch order lists to reflect the change
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+    },
+  });
+}
+
+// Hook to annul dispatch order
+export function useAnnulDispatchOrder() {
+  const queryClient = useQueryClient();
+  const queries = useDispatchOrderQueries();
+
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      razonAnulacion,
+    }: {
+      secuencia: number;
+      razonAnulacion?: string;
+    }) => dispatchOrderApi.anularDispatchOrder(secuencia, razonAnulacion),
+    onSuccess: (_, variables) => {
+      // Invalidate all lists and the specific detail
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(variables.secuencia),
+      });
     },
   });
 }

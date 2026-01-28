@@ -2,7 +2,7 @@
 import Link from "next/link";
 
 // Icons
-import { Eye, MoreHorizontal } from "lucide-react";
+import { Edit, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 
 // Types
 import type { Vendedor } from "../types/server-types";
@@ -36,6 +36,7 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
+import { TablePagination } from "@/components/shared/TablePagination";
 
 interface VendedorTableProps {
   vendedores: Vendedor[];
@@ -121,16 +122,19 @@ export const VendedorTable = ({
                           className="text-green-800"
                           href={`/vendors/${vendedor.VOrgSecuencia}`}
                         >
+                          <Eye className="h-4 w-4 mr-2" />
                           View details
                         </Link>
                       </DropdownMenuItem>
                       <DropdownMenuItem onClick={() => onEdit(vendedor)}>
+                        <Edit className="h-4 w-4 mr-2" />
                         Edit
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         className="text-red-600"
                         onClick={() => onDelete(vendedor.VId, vendedor.VNombre)}
                       >
+                        <Trash2 className="h-4 w-4 mr-2" />
                         Delete
                       </DropdownMenuItem>
                     </DropdownMenuContent>
@@ -143,59 +147,14 @@ export const VendedorTable = ({
       </div>
 
       {/* Pagination Controls */}
-      <div className="flex flex-col-reverse gap-4 items-center justify-center px-4">
-        <div className="text-sm text-muted-foreground">
-          {totalItems === 0 ? (
-            "No vendors found"
-          ) : (
-            <>
-              Showing page {currentPage} of {totalPages}
-            </>
-          )}
-        </div>
-
-        <Pagination>
-          <PaginationContent>
-            <PaginationItem>
-              <PaginationPrevious
-                onClick={() => onPageChange(currentPage - 1)}
-                className={
-                  currentPage <= 1 || totalPages <= 1
-                    ? "pointer-events-none opacity-50"
-                    : "cursor-pointer"
-                }
-              />
-            </PaginationItem>
-
-            {getPageNumbers(totalPages, currentPage).map((page, index) => (
-              <PaginationItem key={index}>
-                {page === "ellipsis" ? (
-                  <PaginationEllipsis />
-                ) : (
-                  <PaginationLink
-                    onClick={() => onPageChange(page as number)}
-                    isActive={currentPage === page}
-                    className="cursor-pointer"
-                  >
-                    {page}
-                  </PaginationLink>
-                )}
-              </PaginationItem>
-            ))}
-
-            <PaginationItem>
-              <PaginationNext
-                onClick={() => onPageChange(currentPage + 1)}
-                className={
-                  currentPage >= totalPages || totalPages <= 1
-                    ? "pointer-events-none opacity-50"
-                    : "cursor-pointer"
-                }
-              />
-            </PaginationItem>
-          </PaginationContent>
-        </Pagination>
-      </div>
+      <TablePagination
+        currentPage={currentPage}
+        totalPages={totalPages}
+        totalItems={totalItems}
+        onPageChange={onPageChange}
+        emptyMessage="No vendors found"
+        itemLabel="vendors"
+      />
     </div>
   );
 };

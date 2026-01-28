@@ -88,3 +88,28 @@ export function useBuscarCiudades(query: string) {
     staleTime: 30 * 60 * 1000, // 30 minutos
   });
 }
+
+// Hook para obtener último lote disponible
+export function useUltimoLote({
+  productoId,
+  almacenId,
+  nroDocumento,
+  enabled = true,
+}: {
+  productoId?: number;
+  almacenId?: number;
+  nroDocumento?: string;
+  enabled?: boolean;
+}) {
+  return useQuery({
+    queryKey: ["ultimoLote", productoId, almacenId, nroDocumento],
+    queryFn: () =>
+      movementsApi.obtenerUltimoLote({
+        invcaruniId: productoId!,
+        almacenId: almacenId!,
+        nroDocumento,
+      }),
+    enabled: enabled && !!productoId && !!almacenId,
+    staleTime: 30 * 1000, // 30 segundos
+  });
+}

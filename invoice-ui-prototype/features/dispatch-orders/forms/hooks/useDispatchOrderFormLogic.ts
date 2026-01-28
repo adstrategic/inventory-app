@@ -14,6 +14,11 @@ interface UseDispatchOrderFormLogicProps {
 /**
  * Main hook that orchestrates all form logic.
  * Single Responsibility: Orchestrating form logic concerns
+ *
+ * Note: With the new real-time architecture:
+ * - CREATE mode: Form submit creates header, then redirects to edit page
+ * - EDIT mode: Form submit updates header fields only (items saved in real-time)
+ * - EMIT mode: Form submit emits the dispatch order
  */
 export function useDispatchOrderFormLogic({
   initialData,
@@ -34,11 +39,14 @@ export function useDispatchOrderFormLogic({
   const { scrollToField } = useFormScroll();
 
   // Field array management for items
+  // Note: Items in form state are for UI only (useFieldArray)
+  // Actual item persistence happens via real-time API calls in DispatchOrderItemRow
   const { fields, append, remove, replace } = useFieldArray({
     control: form.control,
     name: "dispatchOrderU",
   });
 
+  // Sync form items with server data when initialData changes
   useEffect(() => {
     if (initialData?.dispatchOrderU) {
       const transformedItems = initialData.dispatchOrderU.map((item) => ({
@@ -47,7 +55,8 @@ export function useDispatchOrderFormLogic({
         DOUVrUnitario: Number(item.DOUVrUnitario),
         DOUDescuento: Number(item.DOUDescuento),
         DOUTieneImpuesto: item.DOUTieneImpuesto,
-        DOULote: item.DOULote || null,
+        DOULote: item.DOULote,
+        DOUNroDocumento: item.DOUNroDocumento,
         DOUReservar: item.DOUReservar,
       }));
       replace(transformedItems);
@@ -68,14 +77,15 @@ export function useDispatchOrderFormLogic({
   });
 
   // Form submission with validation and auto-scroll
+  // Used in all modes: CREATE (creates header), EDIT (updates header), EMIT (emits order)
   const handleSubmit = form.handleSubmit(
     // Success callback - called when validation passes
     async (data) => {
       try {
+        // processFormData removes items - only header fields are sent
         const apiData = processFormData(data);
         await dispatchOrderActions.handleSubmit(apiData);
       } catch (error) {
-        console.log("error", error);
         // Delegate error handling to error handler with toast
         handleErrorWithToast(error);
         // Don't re-throw - let the error display in the form
@@ -83,7 +93,6 @@ export function useDispatchOrderFormLogic({
     },
     // Error callback - called when validation fails
     (errors) => {
-      console.log("errors", errors);
       const firstErrorField = Object.keys(errors)[0];
       // Scroll to first error
       if (firstErrorField) {

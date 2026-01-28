@@ -5,7 +5,7 @@ import { useFactura } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useDispatchOrderDocuments } from "../hooks/useDispatchOrderDocuments";
 import { FacturasEmitModal } from "./FacturasEmitModal";
-import { facturaUtils } from "../services/factura-api";
+import { facturaUtils, facturaApi } from "../services/factura-api";
 // import { FacturasDocumentList } from "./FacturasDocumentList";
 // import { FacturasReturnDialog } from "./FacturasReturnDialog";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
@@ -30,6 +30,7 @@ import {
   Package,
   Mail,
   RotateCcw,
+  Download,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -42,6 +43,17 @@ import {
 } from "@/components/ui/table";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { EstadoFactura } from "../types/server-types";
+import {
+  usePaymentManager,
+  useDebitNoteManager,
+  useCreditNoteManager,
+  useCreditNoteWithReturnManager,
+  PaymentFormModal,
+  DebitNoteFormModal,
+  CreditNoteFormModal,
+  CreditNoteWithReturnDialog,
+} from "../mov-cxc";
+import { TipoPropositoMovkar } from "@/features/movement-types";
 
 interface FacturasDetailsProps {
   facturaSequence: string;
@@ -60,25 +72,24 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const isActive = factura?.FGEstado === EstadoFactura.ACTIVE;
   const isPaid = factura?.FGEstado === EstadoFactura.PAID;
 
+  // Payment and Debit Note managers
+  const paymentManager = usePaymentManager();
+  const debitNoteManager = useDebitNoteManager();
+  const creditNoteManager = useCreditNoteManager();
+  const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
+
   // State for return dialog
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
-
-  // Fetch documents if dispatched
-  // const { data: documentsData, isLoading: isLoadingDocuments } =
-  //   useDispatchOrderDocuments(
-  //     parseInt(dispatchOrderSequence),
-  //     isDispatched && !!dispatchOrder
-  //   );
 
   // Prepare information sections
   const sections: EntitySection[] = factura
     ? [
         {
-          title: "Dispatch Order Information",
+          title: "Invoice Information",
           icon: <FileText className="h-5 w-5" />,
           fields: [
             {
-              label: "Dispatch Order Number",
+              label: "Invoice Number",
               value: `#${factura.FGNro}`,
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
@@ -98,7 +109,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
-              label: "Issue Date",
+              label: "Due Date",
               value: formatearFecha(factura.FGFechaVencimiento),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
@@ -113,11 +124,6 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                   },
                 ]
               : []),
-            {
-              label: "Due Date",
-              value: formatearFecha(factura.FGFechaVencimiento),
-              icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
-            },
             {
               label: "Payment Type",
               value: facturaUtils.obtenerTipoPagoLabel(factura.FGPago),
@@ -242,7 +248,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             ]
           : []),
         {
-          title: "Dispatch Order Items",
+          title: "Invoice Items",
           icon: <FileText className="h-5 w-5" />,
           fields: [],
           customContent: (
@@ -261,41 +267,46 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {factura.facturau?.map((item, index) => {
-                    const subtotal =
-                      Number(item.FUCantidad) * Number(item.FUVrUnitario || 0);
-                    const descuento =
-                      subtotal * (Number(item.FUDescuento) / 100);
-                    const subtotalConDescuento = subtotal - descuento;
-                    const iva = Number(item.FUDetalle);
-                    const total = subtotalConDescuento + iva;
+                  {factura.facturau
+                    ?.filter((item) => Number(item.FUCantidad) > 0)
+                    .map((item, index) => {
+                      const subtotal =
+                        Number(item.FUCantidad) *
+                        Number(item.FUVrUnitario || 0);
+                      const descuento =
+                        subtotal * (Number(item.FUDescuento) / 100);
+                      const subtotalConDescuento = subtotal - descuento;
+                      const iva = Number(item.FUDetalle);
+                      const total = subtotalConDescuento + iva;
 
-                    return (
-                      <TableRow key={index}>
-                        <TableCell>
-                          {item.invcaruni?.CKDescripcion || "N/A"}
-                          {item.invcaruni?.CKOrigen && (
-                            <div className="text-xs text-muted-foreground">
-                              Ref: {item.invcaruni.CKOrigen}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell>{item.FULote}</TableCell>
-                        <TableCell>{item.FUCantidad}</TableCell>
+                      return (
+                        <TableRow key={index}>
+                          <TableCell>
+                            {item.invcaruni?.CKDescripcion || "N/A"}
+                            {item.invcaruni?.CKOrigen && (
+                              <div className="text-xs text-muted-foreground">
+                                Ref: {item.invcaruni.CKOrigen}
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>{item.FULote}</TableCell>
+                          <TableCell>{item.FUCantidad}</TableCell>
 
-                        <TableCell>
-                          {formatearMoneda(Number(item.FUVrUnitario || 0))}
-                        </TableCell>
-                        <TableCell>{item.FUDescuento}%</TableCell>
-                        <TableCell>
-                          {item.FUTieneImpuesto ? formatearMoneda(iva) : "N/A"}
-                        </TableCell>
-                        <TableCell className="font-medium">
-                          {formatearMoneda(total)}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
+                          <TableCell>
+                            {formatearMoneda(Number(item.FUVrUnitario || 0))}
+                          </TableCell>
+                          <TableCell>{item.FUDescuento}%</TableCell>
+                          <TableCell>
+                            {item.FUTieneImpuesto
+                              ? formatearMoneda(iva)
+                              : "N/A"}
+                          </TableCell>
+                          <TableCell className="font-medium">
+                            {formatearMoneda(total)}
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })}
                 </TableBody>
               </Table>
               <div className="mt-4 flex justify-end">
@@ -303,32 +314,27 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal:</span>
                     <span className="font-medium">
-                      {formatearMoneda(
-                        facturaUtils.calcularTotalFactura(factura) -
-                          (factura.facturau?.reduce(
-                            (sum, item) => sum + Number(item.FUDetalle),
-                            0
-                          ) || 0)
-                      )}
+                      {formatearMoneda(factura.FGValorTotalBruto)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">
+                      Total Discounts:
+                    </span>
+                    <span className="font-medium">
+                      - {formatearMoneda(factura.FGTotalDescuento)}
                     </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">IVA:</span>
                     <span className="font-medium">
-                      {formatearMoneda(
-                        factura.facturau?.reduce(
-                          (sum, item) => sum + Number(item.FUDetalle),
-                          0
-                        ) || 0
-                      )}
+                      {formatearMoneda(factura.FGTotalIVA)}
                     </span>
                   </div>
                   <div className="flex justify-between border-t pt-2">
                     <span className="font-semibold">Total:</span>
                     <span className="font-bold text-lg">
-                      {formatearMoneda(
-                        facturaUtils.calcularTotalFactura(factura)
-                      )}
+                      {formatearMoneda(factura.FGValorTotalNeto)}
                     </span>
                   </div>
                 </div>
@@ -336,68 +342,461 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             </div>
           ),
         },
-        // ...(isDispatched && documentsData?.documents
-        //   ? [
-        //       {
-        //         title: "Dispatch Documents",
-        //         icon: <Package className="h-5 w-5" />,
-        //         fields: [],
-        //         customContent: (
-        //           <div className="mt-4">
-        //             <DispatchOrderDocumentList
-        //               documents={documentsData.documents}
-        //             />
-        //           </div>
-        //         ),
-        //       },
-        //     ]
-        //   : []),
+        ...(factura.facturau &&
+        factura.facturau.some((item) => Number(item.FUCantidad) < 0)
+          ? [
+              {
+                title: "Returned Items",
+                icon: <RotateCcw className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <div className="mt-4">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Document #</TableHead>
+                          <TableHead>Product</TableHead>
+                          <TableHead>Lot #</TableHead>
+                          <TableHead>Lot Document #</TableHead>
+                          <TableHead>Quantity</TableHead>
+                          <TableHead>Unit Price</TableHead>
+                          <TableHead>Total</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {factura.facturau
+                          ?.filter((item) => Number(item.FUCantidad) < 0)
+                          .map((item, index) => {
+                            const cantidad = Math.abs(Number(item.FUCantidad));
+
+                            const movCXC = factura.movCXC?.find(
+                              (mov) => mov.MCId === item.FUMovCXCId,
+                            );
+
+                            return (
+                              <TableRow key={index}>
+                                <TableCell>{movCXC?.MCNroDocumento}</TableCell>
+                                <TableCell>
+                                  {item.invcaruni?.CKDescripcion || "N/A"}
+                                  {item.invcaruni?.CKOrigen && (
+                                    <div className="text-xs text-muted-foreground">
+                                      Ref: {item.invcaruni.CKOrigen}
+                                    </div>
+                                  )}
+                                </TableCell>
+                                <TableCell>{item.FULote}</TableCell>
+                                <TableCell>{item.FULoteNroDocumento}</TableCell>
+                                <TableCell className="text-red-600">
+                                  -{cantidad}
+                                </TableCell>
+                                <TableCell>
+                                  {formatearMoneda(
+                                    Number(item.FUVrUnitario || 0),
+                                  )}
+                                </TableCell>
+
+                                <TableCell className="font-medium text-red-600">
+                                  {formatearMoneda(item.FUVrNeto)}
+                                </TableCell>
+                              </TableRow>
+                            );
+                          })}
+                      </TableBody>
+                    </Table>
+                  </div>
+                ),
+              },
+            ]
+          : []),
+        ...(factura.movCXC && factura.movCXC.length > 0
+          ? [
+              {
+                title: "Payments, Debit Notes, and Credit Notes",
+                icon: <DollarSign className="h-5 w-5" />,
+                fields: [],
+                customContent: (() => {
+                  const payments = factura.movCXC.filter(
+                    (mov) =>
+                      mov.tipoMovimiento?.TProposito ===
+                      TipoPropositoMovkar.ABONO,
+                  );
+                  const debitNotes = factura.movCXC.filter(
+                    (mov) =>
+                      mov.tipoMovimiento?.TProposito ===
+                      TipoPropositoMovkar.NOTA_DEBITO,
+                  );
+                  const creditNotes = factura.movCXC.filter(
+                    (mov) =>
+                      mov.tipoMovimiento?.TProposito ===
+                        TipoPropositoMovkar.NOTA_CREDITO ||
+                      mov.tipoMovimiento?.TProposito ===
+                        TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
+                  );
+
+                  const totalPayments = payments.reduce(
+                    (sum, p) => sum + Number(p.MCValor),
+                    0,
+                  );
+                  const totalDebitNotes = debitNotes.reduce(
+                    (sum, d) => sum + Number(d.MCValor),
+                    0,
+                  );
+                  const totalCreditNotes = creditNotes.reduce(
+                    (sum, c) => sum + Number(c.MCValor),
+                    0,
+                  );
+
+                  return (
+                    <div className="mt-4 space-y-6">
+                      {/* Payments Table */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-2">Payments</h4>
+                        {payments.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Document #</TableHead>
+                                <TableHead>Description</TableHead>
+                                <TableHead>Payment Type</TableHead>
+                                <TableHead>Amount</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {payments.map((payment) => (
+                                <TableRow key={payment.MCId}>
+                                  <TableCell>
+                                    {payment.MCFecha
+                                      ? formatearFecha(payment.MCFecha)
+                                      : "N/A"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {payment.MCNroDocumento}
+                                  </TableCell>
+                                  <TableCell>
+                                    <div className="space-y-1">
+                                      <div>{payment.MCDescripcion}</div>
+                                      {/* Payment Details */}
+                                      {payment.walletPayment && (
+                                        <div className="text-xs text-muted-foreground space-y-0.5">
+                                          <div>
+                                            Bank:{" "}
+                                            {payment.walletPayment.WPBanco}
+                                          </div>
+                                          <div>
+                                            Wallet:{" "}
+                                            {
+                                              payment.walletPayment
+                                                .WPNombreWallet
+                                            }
+                                          </div>
+                                          <div>
+                                            Phone/Key:{" "}
+                                            {
+                                              payment.walletPayment
+                                                .WPTelefonoOClave
+                                            }
+                                          </div>
+                                        </div>
+                                      )}
+                                      {payment.creditCardPayment && (
+                                        <div className="text-xs text-muted-foreground space-y-0.5">
+                                          <div>
+                                            Bank:{" "}
+                                            {payment.creditCardPayment.CCPBanco}
+                                          </div>
+                                          <div>
+                                            Brand:{" "}
+                                            {payment.creditCardPayment.CCPMarca}
+                                          </div>
+                                          <div>
+                                            Card ending in: ••••{" "}
+                                            {
+                                              payment.creditCardPayment
+                                                .CCPUltimos4Digitos
+                                            }
+                                          </div>
+                                        </div>
+                                      )}
+                                      {payment.transferPayment && (
+                                        <div className="text-xs text-muted-foreground space-y-0.5">
+                                          <div>
+                                            Bank:{" "}
+                                            {payment.transferPayment.TPBanco}
+                                          </div>
+
+                                          <div>
+                                            Account:{" "}
+                                            {
+                                              payment.transferPayment
+                                                .TPTipoCuenta
+                                            }{" "}
+                                            ••••
+                                            {payment.transferPayment.TPNumeroCuenta.slice(
+                                              -4,
+                                            )}
+                                          </div>
+                                        </div>
+                                      )}
+                                      {payment.checkPayment && (
+                                        <div className="text-xs text-muted-foreground space-y-0.5">
+                                          <div>
+                                            Bank:{" "}
+                                            {payment.checkPayment.CHPBanco}
+                                          </div>
+                                          <div>
+                                            Check #:{" "}
+                                            {
+                                              payment.checkPayment
+                                                .CHPNumeroCheque
+                                            }
+                                          </div>
+                                          <div>
+                                            Date:{" "}
+                                            {payment.checkPayment.CHPFechaCheque
+                                              ? formatearFecha(
+                                                  payment.checkPayment
+                                                    .CHPFechaCheque,
+                                                )
+                                              : "N/A"}
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                  <TableCell>
+                                    {facturaUtils.obtenerTipoPagoLabel(
+                                      payment.MCTipoPago,
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="font-medium">
+                                    {formatearMoneda(Number(payment.MCValor))}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            No payments recorded
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Debit Notes Table */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-2">
+                          Debit Notes
+                        </h4>
+                        {debitNotes.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Document #</TableHead>
+                                <TableHead>Description</TableHead>
+                                <TableHead>Payment Type</TableHead>
+                                <TableHead>Amount</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {debitNotes.map((debitNote) => (
+                                <TableRow key={debitNote.MCId}>
+                                  <TableCell>
+                                    {debitNote.MCFecha
+                                      ? formatearFecha(debitNote.MCFecha)
+                                      : "N/A"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {debitNote.MCNroDocumento}
+                                  </TableCell>
+                                  <TableCell>
+                                    {debitNote.MCDescripcion}
+                                  </TableCell>
+                                  <TableCell>
+                                    {facturaUtils.obtenerTipoPagoLabel(
+                                      debitNote.MCTipoPago,
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="font-medium">
+                                    {formatearMoneda(Number(debitNote.MCValor))}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            No debit notes recorded
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Credit Notes Table */}
+                      <div>
+                        <h4 className="text-sm font-semibold mb-2">
+                          Credit Notes
+                        </h4>
+                        {creditNotes.length > 0 ? (
+                          <Table>
+                            <TableHeader>
+                              <TableRow>
+                                <TableHead>Date</TableHead>
+                                <TableHead>Document #</TableHead>
+                                <TableHead>Description</TableHead>
+                                <TableHead>Type</TableHead>
+                                <TableHead>Amount</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {creditNotes.map((creditNote) => (
+                                <TableRow key={creditNote.MCId}>
+                                  <TableCell>
+                                    {creditNote.MCFecha
+                                      ? formatearFecha(creditNote.MCFecha)
+                                      : "N/A"}
+                                  </TableCell>
+                                  <TableCell>
+                                    {creditNote.MCNroDocumento}
+                                  </TableCell>
+                                  <TableCell>
+                                    {creditNote.MCDescripcion}
+                                  </TableCell>
+                                  <TableCell>
+                                    {creditNote.tipoMovimiento?.TProposito ===
+                                    TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION
+                                      ? "With Return"
+                                      : "Simple"}
+                                  </TableCell>
+                                  <TableCell className="font-medium text-red-600">
+                                    -
+                                    {formatearMoneda(
+                                      Number(creditNote.MCValor),
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            No credit notes recorded
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Summary Section */}
+                      <div className="mt-4 flex justify-end">
+                        <div className="w-64 space-y-2">
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">
+                              Invoice Total:
+                            </span>
+                            <span className="font-medium">
+                              {formatearMoneda(factura.FGValorTotalNeto)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">
+                              Total Payments:
+                            </span>
+                            <span className="font-medium text-red-600">
+                              - {formatearMoneda(totalPayments)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">
+                              Total Debit Notes:
+                            </span>
+                            <span className="font-medium text-green-600">
+                              + {formatearMoneda(totalDebitNotes)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-muted-foreground">
+                              Total Credit Notes:
+                            </span>
+                            <span className="font-medium text-red-600">
+                              - {formatearMoneda(totalCreditNotes)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between border-t pt-2">
+                            <span className="font-semibold">
+                              Current Balance:
+                            </span>
+                            <span className="font-bold text-lg">
+                              {formatearMoneda(factura.FGSaldo)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })(),
+              },
+            ]
+          : []),
       ]
     : [];
 
   // Prepare quick actions
-  const quickActions: EntityAction[] = [
-    ...(factura?.FGEstado === EstadoFactura.ACTIVE
+  const baseActions: EntityAction[] = factura
+    ? [
+        {
+          label: "Download PDF",
+          icon: <Download className="h-6 w-6" />,
+          onClick: async () => {
+            try {
+              await facturaApi.downloadFacturaPDF(factura.FGOrgSecuencia);
+            } catch (error) {
+              console.error("Error downloading PDF:", error);
+              alert("Error downloading PDF. Please try again.");
+            }
+          },
+          variant: "outline" as const,
+        },
+      ]
+    : [];
+
+  const transactionActions: EntityAction[] =
+    factura && !isPaid
       ? [
-          //  {
-          //   label: "Edit Invoice",
-          //   icon: <Edit className="h-6 w-6" />,
-          //   onClick: () => {
-          //     router.push(`/invoices/edit/${facturaSequence}`);
-          //   },
-          // },
-          // {
-          //   label: "Emit Invoice",
-          //   icon: <Send className="h-6 w-6" />,
-          //   onClick: () => {
-          //     router.push(`/dispatch-orders/emit/${dispatchOrderSequence}`);
-          //   },
-          // },
-          // {
-          //   label: "Delete Dispatch Order",
-          //   icon: <Trash2 className="h-6 w-6" />,
-          //   onClick: () => {
-          //     dispatchOrder &&
-          //       dispatchOrderModal.openDeleteModal({
-          //         sequence: factura.FGOrgSecuencia,
-          //         number: factura.FGNro,
-          //       });
-          //   },
-          // },
+          {
+            label: "Add Payment",
+            icon: <DollarSign className="h-6 w-6" />,
+            onClick: () => {
+              paymentManager.open(factura.FGId);
+            },
+            variant: "outline" as const,
+          },
+          {
+            label: "Debit Note",
+            icon: <FileText className="h-6 w-6" />,
+            onClick: () => {
+              debitNoteManager.open(factura.FGId);
+            },
+            variant: "outline" as const,
+          },
+          {
+            label: "Credit Note",
+            icon: <FileText className="h-6 w-6" />,
+            onClick: () => {
+              creditNoteManager.open(factura.FGId);
+            },
+            variant: "outline" as const,
+          },
+          {
+            label: "Return Inventory",
+            icon: <RotateCcw className="h-6 w-6" />,
+            onClick: () => {
+              creditNoteWithReturnManager.open(factura.FGId);
+            },
+            variant: "outline" as const,
+          },
         ]
-      : []),
-    // ...(isDispatched && dispatchOrder
-    //   ? [
-    //       {
-    //         label: "Return Inventory",
-    //         icon: <RotateCcw className="h-6 w-6" />,
-    //         onClick: () => {
-    //           setIsReturnDialogOpen(true);
-    //         },
-    //       },
-    //     ]
-    //   : []),
-  ];
+      : [];
+
+  const quickActions: EntityAction[] = [...baseActions, ...transactionActions];
 
   return (
     <>
@@ -450,6 +849,43 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
           isDeleting={facturaModal.isDeleting}
         />
       )}
+
+      {/* Payment Modal */}
+      <PaymentFormModal
+        isOpen={paymentManager.isOpen}
+        onClose={paymentManager.close}
+        form={paymentManager.form}
+        onSubmit={paymentManager.onSubmit}
+        isLoading={paymentManager.isMutating}
+      />
+
+      {/* Debit Note Modal */}
+      <DebitNoteFormModal
+        isOpen={debitNoteManager.isOpen}
+        onClose={debitNoteManager.close}
+        form={debitNoteManager.form}
+        onSubmit={debitNoteManager.onSubmit}
+        isLoading={debitNoteManager.isMutating}
+      />
+
+      {/* Credit Note Modal */}
+      <CreditNoteFormModal
+        isOpen={creditNoteManager.isOpen}
+        onClose={creditNoteManager.close}
+        form={creditNoteManager.form}
+        onSubmit={creditNoteManager.onSubmit}
+        isLoading={creditNoteManager.isMutating}
+      />
+
+      {/* Credit Note with Return Dialog */}
+      <CreditNoteWithReturnDialog
+        open={creditNoteWithReturnManager.isOpen}
+        onOpenChange={creditNoteWithReturnManager.close}
+        facturaId={creditNoteWithReturnManager.facturaId || 0}
+        form={creditNoteWithReturnManager.form}
+        onSubmit={creditNoteWithReturnManager.onSubmit}
+        isLoading={creditNoteWithReturnManager.isMutating}
+      />
     </>
   );
 }

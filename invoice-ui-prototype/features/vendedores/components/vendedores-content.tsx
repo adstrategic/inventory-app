@@ -22,18 +22,17 @@ import { VendedorTable } from "./vendedores-table";
 import { VendedorFilters } from "./vendedores-filter";
 import { VendedorActions } from "./vendedores-actions";
 import { VendedorFormModal } from "../forms/VendedorFormModal";
+import { useTabState } from "@/hooks/useTabState";
+import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 
 export function VendedoresContent() {
-  const searchParams = useSearchParams();
-  const router = useRouter();
-  const pathname = usePathname();
-  const [selectedTab, setSelectedTab] = useState("todos");
-  const [searchTerm, setSearchTerm] = useState(
-    searchParams.get("search") || ""
-  );
+  const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
+    useDebouncedTableParams();
 
-  // Parámetros de paginación
-  const currentPage = parseInt(searchParams.get("page") || "1");
+  const { selectedTab, setTab } = useTabState({
+    defaultValue: "todos",
+    resetPaginationOnChange: true,
+  });
 
   // Hook para manejo del Formulario (Create/Edit)
   const vendedorManager = useVendedorManager();
@@ -44,45 +43,8 @@ export function VendedoresContent() {
   // Query para obtener vendedores
   const { data, isLoading, error, isFetching } = useVendedores({
     page: currentPage,
-    search: searchTerm || undefined,
+    search: debouncedSearch || undefined,
   });
-
-  // Handle page change
-  const handlePageChange = (page: number) => {
-    const params = new URLSearchParams(searchParams);
-    params.set("page", page.toString());
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  // Handle search change with pagination reset
-  const handleSearchChange = (newSearchTerm: string) => {
-    setSearchTerm(newSearchTerm);
-    const params = new URLSearchParams(searchParams);
-    if (newSearchTerm) {
-      params.set("search", newSearchTerm);
-    } else {
-      params.delete("search");
-    }
-    // Reset to first page when searching
-    params.set("page", "1");
-    router.push(`${pathname}?${params.toString()}`);
-  };
-
-  // Filtrar clientes según la búsqueda y la pestaña seleccionada
-  // TODO: Implementar filtros en el futuro
-
-  // const filteredClientes = data?.data.filter((cliente) => {
-  //   const matchesSearch =
-  //     cliente.CRazonSocial.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //     cliente.CNombreCliente.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //     cliente.CTelefono1.toString().includes(searchTerm.toLowerCase()) ||
-  //     cliente.CCorreo1.toLowerCase().includes(searchTerm.toLowerCase()) ||
-  //     cliente.CNitCedula.toLowerCase().includes(searchTerm.toLowerCase());
-
-  //   if (selectedTab === "todos") return matchesSearch;
-  //   // Futuras implementaciones de filtros por estado
-  //   return matchesSearch;
-  // });
 
   // Manejo de errores
   if (error) {
@@ -108,17 +70,13 @@ export function VendedoresContent() {
         <CardHeader className="p-4">
           <VendedorFilters
             searchTerm={searchTerm}
-            onSearchChange={handleSearchChange}
+            onSearchChange={setSearch}
             onFilterChange={(filter) => console.log("Filter:", filter)}
           />
         </CardHeader>
 
         <CardContent className="p-0">
-          <Tabs
-            defaultValue="todos"
-            className="w-full"
-            onValueChange={setSelectedTab}
-          >
+          <Tabs defaultValue="todos" className="w-full" onValueChange={setTab}>
             <div className="border-b px-4">
               <TabsList className="bg-transparent">
                 <TabsTrigger
@@ -144,7 +102,7 @@ export function VendedoresContent() {
                 currentPage={currentPage}
                 totalPages={data?.pagination.totalPages || 1}
                 totalItems={data?.pagination.totalItems || 0}
-                onPageChange={handlePageChange}
+                onPageChange={setPage}
               />
             </TabsContent>
           </Tabs>

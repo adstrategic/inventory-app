@@ -14,7 +14,7 @@ export interface Producto {
   CKGrupoId: number;
   CKCodigo: number;
   CKDescripcion: string;
-  CKReferencia: string | null;
+  CKOrigen: string | null;
   CKUnidadMedidaId: number;
   CKPrecioPublico: number;
   CKPrecioVenta1: number;
@@ -31,7 +31,7 @@ export interface Producto {
 export interface CrearProductoData {
   CKGrupoId: number;
   CKDescripcion: string;
-  CKReferencia: string;
+  CKOrigen: string;
   CKUnidadMedidaId: number;
   CKPrecioPublico: number;
   CKPrecioVenta1: number;
@@ -74,14 +74,20 @@ export const productosApi = {
     page?: number;
     search?: string;
     grupoId?: number;
+    grupoNro?: number;
     unidadId?: number;
+    excludeGrupoNro?: number;
   }): Promise<ProductosResponse> {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
     if (params?.grupoId) searchParams.set("grupoId", params.grupoId.toString());
+    if (params?.grupoNro)
+      searchParams.set("grupoNro", params.grupoNro.toString());
     if (params?.unidadId)
       searchParams.set("unidadId", params.unidadId.toString());
+    if (params?.excludeGrupoNro)
+      searchParams.set("excludeGrupoNro", params.excludeGrupoNro.toString());
 
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/productos?${searchParams}`,

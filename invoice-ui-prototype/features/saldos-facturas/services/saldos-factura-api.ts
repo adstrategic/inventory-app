@@ -243,22 +243,22 @@ export const facturaApi = {
 };
 
 // Hook helpers for React Query keys
-export const useFacturaQueries = () => {
+export const useSaldosFacturaQueries = () => {
   return {
     keys: {
-      all: ["facturas"] as const,
-      lists: () => [...useFacturaQueries().keys.all, "list"] as const,
+      all: ["saldos-facturas"] as const,
+      lists: () => [...useSaldosFacturaQueries().keys.all, "list"] as const,
       list: (params?: {
         page?: number;
         estado?: EstadoFactura;
         clienteId?: number;
         search?: string;
-      }) => [...useFacturaQueries().keys.lists(), params] as const,
-      details: () => [...useFacturaQueries().keys.all, "detail"] as const,
+      }) => [...useSaldosFacturaQueries().keys.lists(), params] as const,
+      details: () => [...useSaldosFacturaQueries().keys.all, "detail"] as const,
       detail: (secuencia: number) =>
-        [...useFacturaQueries().keys.details(), secuencia] as const,
+        [...useSaldosFacturaQueries().keys.details(), secuencia] as const,
       siguienteNumero: () =>
-        [...useFacturaQueries().keys.all, "siguienteNumero"] as const,
+        [...useSaldosFacturaQueries().keys.all, "siguienteNumero"] as const,
     },
   };
 };

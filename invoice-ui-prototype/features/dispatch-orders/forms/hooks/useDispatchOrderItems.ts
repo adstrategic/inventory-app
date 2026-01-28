@@ -38,7 +38,8 @@ export function useDispatchOrderItems(orderId: number | null) {
       DOUVrUnitario: number;
       DOUDescuento: number;
       DOUTieneImpuesto: boolean;
-      DOULote?: number | null;
+      DOULote: number | null;
+      DOUNroDocumento: string | null;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
     }) => {
       if (!orderId) {
@@ -86,6 +87,7 @@ export function useDispatchOrderItems(orderId: number | null) {
         DOUDescuento?: number;
         DOUTieneImpuesto?: boolean;
         DOULote?: number | null;
+        DOUNroDocumento?: string | null;
         DOUDetalle?: string;
       }
     ) => {
@@ -112,14 +114,14 @@ export function useDispatchOrderItems(orderId: number | null) {
         // Update local state
         setItems((prev) => {
           // If multiple items returned (auto-split), replace the original
-          if (updatedItems.length > 1) {
+          if (updatedItems.items.length > 1) {
             return prev
               .filter((item) => item.DOUId !== itemId)
-              .concat(updatedItems);
+              .concat(updatedItems.items);
           }
           // Single item update
           return prev.map((item) =>
-            item.DOUId === itemId ? updatedItems[0] : item
+            item.DOUId === itemId ? updatedItems.items[0] : item
           );
         });
 

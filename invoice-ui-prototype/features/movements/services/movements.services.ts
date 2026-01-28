@@ -1,7 +1,7 @@
 import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import { Ciudad } from "@/lib/api/geography";
-import { Producto } from "@/lib/api/productos";
+import { Producto } from "@/features/products";
 import type {
   Movimiento,
   MovimientosResponse,
@@ -194,6 +194,32 @@ export const movementsApi = {
 
     const result = await handleApiResponse<{ costoPromedio: number }>(response);
     return result.costoPromedio;
+  },
+
+  // Obtener último lote disponible
+  async obtenerUltimoLote(params: {
+    invcaruniId: number;
+    almacenId: number;
+    nroDocumento?: string;
+  }): Promise<{ ultimoLote: number }> {
+    const searchParams = new URLSearchParams({
+      invcaruniId: params.invcaruniId.toString(),
+      almacenId: params.almacenId.toString(),
+    });
+
+    if (params.nroDocumento) {
+      searchParams.set("nroDocumento", params.nroDocumento);
+    }
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/movkar/ultimo-lote?${searchParams}`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+
+    return handleApiResponse<{ ultimoLote: number }>(response);
   },
 
   // Actualizar costo de entrada temporal cero

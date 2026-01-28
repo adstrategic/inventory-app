@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useRole } from "@/hooks/useRole";
 import {
   Calculator,
   ChevronDown,
@@ -37,6 +38,8 @@ import {
   ChartNoAxesCombined,
   SwatchBook,
   TicketPercent,
+  UserPlus,
+  UserCog,
 } from "lucide-react";
 import {
   Collapsible,
@@ -123,11 +126,18 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/measurement-types", label: "Measurement types", icon: Gauge },
       { path: "/catalog", label: "Catalog", icon: NotepadText },
       { path: "/movement-types", label: "Movement types", icon: Truck },
-      // { path: "/movements", label: "Movements", icon: TrendingUp },
+      { path: "/movements", label: "Movements", icon: TrendingUp },
       { path: "/suppliers", label: "Suppliers", icon: FileUser },
       { path: "/kardex", label: "Kardex", icon: Forklift },
       { path: "/inventory", label: "Inventory", icon: Package },
     ],
+  },
+  {
+    key: "documents",
+    label: "Documents",
+    icon: FileText,
+    color: "text-orange-500",
+    items: [{ path: "/documents", label: "Documents", icon: FileText }],
   },
   {
     key: "billing",
@@ -146,7 +156,12 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/credit-note", label: "Credit Note", icon: NotebookPen },
       { path: "/debit-note", label: "Debit Note", icon: NotebookText },
       { path: "/dispatch-orders", label: "Dispatch Orders", icon: PackageOpen },
-      { path: "/invoice", label: "Invoices", icon: ReceiptIcon },
+      { path: "/invoices", label: "Invoices", icon: ReceiptIcon },
+      {
+        path: "/balance-invoices",
+        label: "Balance Invoices",
+        icon: ReceiptIcon,
+      },
     ],
   },
   {
@@ -163,6 +178,24 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/cost-types", label: "Costs Type", icon: SwatchBook },
       { path: "/cost-per-order", label: "Cost per Order", icon: TicketPercent },
       { path: "/liquidations-content", label: "Liquidation", icon: Calculator },
+    ],
+  },
+  {
+    key: "organization",
+    label: "Organization",
+    icon: Users,
+    color: "text-cyan-400",
+    items: [
+      {
+        path: "/organizations/members",
+        label: "Team Members",
+        icon: UserCog,
+      },
+      {
+        path: "/organizations/invitations/create",
+        label: "Invite User",
+        icon: UserPlus,
+      },
     ],
   },
 ];
@@ -239,12 +272,24 @@ function SidebarGroupSection({
   isOpen,
   onToggle,
   currentPath,
+  canAccessPath,
 }: {
   group: SidebarGroupConfig;
   isOpen: boolean;
   onToggle: () => void;
   currentPath: string;
+  canAccessPath: (path: string) => boolean;
 }) {
+  // Filter items based on path access
+  const accessibleItems = group.items.filter((item) =>
+    canAccessPath(item.path)
+  );
+
+  // Don't render group if no items are accessible
+  if (accessibleItems.length === 0) {
+    return null;
+  }
+
   return (
     <Collapsible open={isOpen} onOpenChange={onToggle}>
       <div>
@@ -261,7 +306,7 @@ function SidebarGroupSection({
         </CollapsibleTrigger>
         <CollapsibleContent>
           <div className="ml-6 space-y-1">
-            {group.items.map((item) => (
+            {accessibleItems.map((item) => (
               <SidebarItem
                 key={item.path}
                 item={item}
@@ -286,14 +331,49 @@ export function AppSidebar() {
     closeAllGroups,
     isGroupOpen,
   } = useSidebarState();
+  const { canAccessGroup, canAccessPath, isLoading: isRoleLoading } = useRole();
+
+  // Filter sidebar config based on user roles
+  const filteredSidebarConfig = useMemo(() => {
+    if (isRoleLoading) {
+      return []; // Return empty array while loading to prevent flash of all items
+    }
+
+    return sidebarConfig
+      .map((group) => {
+        // Check if user has access to this group
+        if (!canAccessGroup(group.key)) {
+          return null;
+        }
+
+        // Filter items within the group based on path access
+        const accessibleItems = group.items.filter((item) =>
+          canAccessPath(item.path)
+        );
+
+        // Only return group if it has accessible items
+        if (accessibleItems.length === 0) {
+          return null;
+        }
+
+        return {
+          ...group,
+          items: accessibleItems,
+        };
+      })
+      .filter((group): group is SidebarGroupConfig => group !== null);
+  }, [canAccessGroup, canAccessPath, isRoleLoading]);
 
   // Función para determinar a qué grupo pertenece una ruta
-  const getGroupForRoute = (route: string): string | null => {
-    const group = sidebarConfig.find((config) =>
-      config.items.some((item) => item.path === route)
-    );
-    return group?.key || null;
-  };
+  const getGroupForRoute = useCallback(
+    (route: string): string | null => {
+      const group = filteredSidebarConfig.find((config) =>
+        config.items.some((item) => item.path === route)
+      );
+      return group?.key || null;
+    },
+    [filteredSidebarConfig]
+  );
 
   useEffect(() => {
     setIsLoaded(true);
@@ -317,9 +397,11 @@ export function AppSidebar() {
         openGroup(currentGroup);
       }
     }
-  }, [pathname, closeAllGroups, openGroup]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pathname]); // Only depend on pathname - filteredSidebarConfig changes are handled by getGroupForRoute
 
-  if (!isLoaded) return null;
+  // Don't render while loading roles or sidebar state
+  if (!isLoaded || isRoleLoading) return null;
 
   return (
     <div className="relative">
@@ -349,13 +431,14 @@ export function AppSidebar() {
               <CollapsibleContent>
                 <SidebarGroupContent>
                   <SidebarMenu>
-                    {sidebarConfig.map((group) => (
+                    {filteredSidebarConfig.map((group) => (
                       <SidebarGroupSection
                         key={group.key}
                         group={group}
                         isOpen={isGroupOpen(group.key)}
                         onToggle={() => toggleGroup(group.key)}
                         currentPath={pathname}
+                        canAccessPath={canAccessPath}
                       />
                     ))}
                   </SidebarMenu>

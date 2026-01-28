@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import {
   Dialog,
   DialogContent,
@@ -9,13 +10,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { FileText, Loader2 } from "lucide-react";
 import { DispatchOrder } from "../types/server-types";
 
 interface DispatchOrderToInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: () => Promise<void>;
+  onConfirm: (diasParaVencimiento: number) => Promise<void>;
   dispatchOrder: DispatchOrder | null;
   isCreating: boolean;
 }
@@ -27,6 +30,75 @@ export function DispatchOrderToInvoiceModal({
   dispatchOrder,
   isCreating,
 }: DispatchOrderToInvoiceModalProps) {
+  const defaultDays = dispatchOrder?.cltemae?.CDiasParaVencerFactura ?? 30;
+  const [diasParaVencimiento, setDiasParaVencimiento] = useState<
+    number | string
+  >(defaultDays);
+  const [error, setError] = useState<string>("");
+
+  // Reset to default when modal opens or dispatch order changes
+  useEffect(() => {
+    if (isOpen && dispatchOrder) {
+      const defaultDays = dispatchOrder.cltemae?.CDiasParaVencerFactura ?? 30;
+      setDiasParaVencimiento(defaultDays);
+      setError("");
+    }
+  }, [isOpen, dispatchOrder]);
+
+  const validateInput = (value: number | string): string => {
+    if (value === "" || value === null || value === undefined) {
+      return "Days to due date is required";
+    }
+    const numValue = typeof value === "string" ? parseInt(value, 10) : value;
+    if (isNaN(numValue)) {
+      return "Please enter a valid number";
+    }
+    if (numValue < 1) {
+      return "Days must be 1 or greater";
+    }
+    if (numValue > 365) {
+      return "Days cannot exceed 365";
+    }
+    return "";
+  };
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value;
+    setDiasParaVencimiento(value);
+
+    // Clear error if input is being cleared (user is typing)
+    if (value === "") {
+      setError("");
+      return;
+    }
+
+    const numValue = parseInt(value, 10);
+    if (!isNaN(numValue)) {
+      const validationError = validateInput(numValue);
+      setError(validationError);
+    } else if (value !== "") {
+      setError("Please enter a valid number");
+    }
+  };
+
+  const handleConfirm = async () => {
+    // Validate the input before submitting
+    const numValue =
+      typeof diasParaVencimiento === "string"
+        ? parseInt(diasParaVencimiento, 10)
+        : diasParaVencimiento;
+
+    const validationError = validateInput(numValue);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    // Clear any previous errors
+    setError("");
+    await onConfirm(numValue);
+  };
+
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="sm:max-w-[425px]">
@@ -42,14 +114,47 @@ export function DispatchOrderToInvoiceModal({
           </DialogDescription>
         </DialogHeader>
 
+        <div className="space-y-2 py-4">
+          <Label htmlFor="diasParaVencimiento">Days to Due Date *</Label>
+          <Input
+            id="diasParaVencimiento"
+            type="number"
+            min={1}
+            max={365}
+            step={1}
+            value={diasParaVencimiento}
+            onChange={handleInputChange}
+            onBlur={() => {
+              // Validate on blur to show error if user leaves field empty
+              const numValue =
+                typeof diasParaVencimiento === "string"
+                  ? parseInt(diasParaVencimiento, 10)
+                  : diasParaVencimiento;
+              const validationError = validateInput(numValue);
+              setError(validationError);
+            }}
+            disabled={isCreating}
+            placeholder="Enter days"
+            className={error ? "border-red-500" : ""}
+            required
+          />
+          {error ? (
+            <p className="text-xs text-red-500">{error}</p>
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              Number of days until the invoice due date (1-365)
+            </p>
+          )}
+        </div>
+
         <DialogFooter className="flex space-x-2">
           <Button variant="outline" onClick={onClose} disabled={isCreating}>
             Cancel
           </Button>
           <Button
             variant="default"
-            onClick={onConfirm}
-            disabled={isCreating}
+            onClick={handleConfirm}
+            disabled={isCreating || !!error || diasParaVencimiento === ""}
             className="flex items-center space-x-2"
           >
             {isCreating ? (

@@ -9,7 +9,7 @@ export interface Pais {
   id: number;
   nombre: string;
   codigo: string;
-  organizacionId: string | null;
+  organizacionId: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -25,37 +25,37 @@ export interface Ciudad {
   id: number;
   nombre: string;
   estadoId: number;
-  organizacionId: string | null;
+  organizacionId: string;
   createdAt: string;
   updatedAt: string;
   estado: Estado;
   fromOrganization: boolean;
 }
 
-export interface CiudadCompleta {
-  id: number;
-  nombre: string;
-  estadoId: number;
-  organizacionId: string | null;
-  createdAt: string;
-  updatedAt: string;
-  estado: {
-    id: number;
-    nombre: string;
-    paisId: number;
-    organizacionId: string | null;
-    createdAt: string;
-    updatedAt: string;
-    pais: {
-      id: number;
-      nombre: string;
-      codigo: string;
-      organizacionId: string | null;
-      createdAt: string;
-      updatedAt: string;
-    };
-  };
-}
+// export interface CiudadCompleta {
+//   id: number;
+//   nombre: string;
+//   estadoId: number;
+//   organizacionId: string | null;
+//   createdAt: string;
+//   updatedAt: string;
+//   estado: {
+//     id: number;
+//     nombre: string;
+//     paisId: number;
+//     organizacionId: string | null;
+//     createdAt: string;
+//     updatedAt: string;
+//     pais: {
+//       id: number;
+//       nombre: string;
+//       codigo: string;
+//       organizacionId: string | null;
+//       createdAt: string;
+//       updatedAt: string;
+//     };
+//   };
+// }
 
 export interface CrearPaisData {
   nombre: string;
@@ -91,6 +91,7 @@ export interface EstadosResponse {
   data: Estado[];
   pagination: {
     page: number;
+    limit: number;
     totalItems: number;
     totalPages: number;
   };
@@ -100,6 +101,7 @@ export interface CiudadesResponse {
   data: Ciudad[];
   pagination: {
     page: number;
+    limit: number;
     totalItems: number;
     totalPages: number;
   };
@@ -288,17 +290,14 @@ export const geographyApi = {
   async obtenerCiudades(params?: {
     page?: number;
     search?: string;
-    estadoId?: number;
   }): Promise<CiudadesResponse> {
     const searchParams = new URLSearchParams();
 
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
-    if (params?.estadoId)
-      searchParams.set("estadoId", params.estadoId.toString());
 
     const response = await fetch(
-      `${API_BASE_URL}/api/inventario/geography/ciudades?${searchParams}`,
+      `${API_BASE_URL}/api/inventario/search/ciudades?${searchParams}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
@@ -366,11 +365,7 @@ export const geographyApi = {
   },
 
   // Buscar ciudades para autocompletado
-  async buscarCiudades(query: string): Promise<CiudadCompleta[]> {
-    if (!query || query.length < 2) {
-      return [];
-    }
-
+  async buscarCiudades(query: string): Promise<Ciudad[]> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/geography/search/ciudades?q=${encodeURIComponent(
         query
@@ -381,7 +376,7 @@ export const geographyApi = {
       }
     );
 
-    return handleApiResponse<CiudadCompleta[]>(response);
+    return handleApiResponse<Ciudad[]>(response);
   },
 };
 
@@ -441,17 +436,8 @@ export const useGeographyQueries = () => {
 
 // Funciones utilitarias
 export const geographyUtils = {
-  // Formatear fecha
-  formatearFecha: (fecha: string): string => {
-    return new Date(fecha).toLocaleDateString("es-CO", {
-      year: "numeric",
-      month: "long",
-      day: "numeric",
-    });
-  },
-
   // Obtener jerarquía completa de ubicación
-  obtenerJerarquiaCompleta: (ciudad: CiudadCompleta): string => {
+  obtenerJerarquiaCompleta: (ciudad: Ciudad): string => {
     return `${ciudad.nombre}, ${ciudad.estado.nombre}, ${ciudad.estado.pais.nombre}`;
   },
 

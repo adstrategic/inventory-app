@@ -27,6 +27,7 @@ import {
   Truck,
   RotateCcw,
   FileText,
+  XCircle,
 } from "lucide-react";
 import { dispatchOrderUtils } from "../services/dispatch-order-api";
 import { TablePagination } from "@/components/shared/TablePagination";
@@ -34,9 +35,12 @@ import { DispatchOrder } from "../types/server-types";
 import { DispatchOrderDialog } from "./DispatchOrderDialog";
 import { DispatchOrderReturnDialog } from "./DispatchOrderReturnDialog";
 import { DispatchOrderToInvoiceModal } from "./DispatchOrderToInvoiceModal";
+import { DispatchOrderAnnulModal } from "./DispatchOrderAnnulModal";
 import { useState } from "react";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
+import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
+import { useRole } from "@/hooks/useRole";
 
 interface DispatchOrdersTableProps {
   dispatchOrders: DispatchOrder[];
@@ -73,6 +77,10 @@ export const DispatchOrdersTable = ({
     useState<DispatchOrder | null>(null);
 
   const invoiceConversion = useDispatchOrderToInvoice();
+  const annulment = useDispatchOrderAnnulment();
+  const { hasAnyRole } = useRole();
+  const canViewPrices = hasAnyRole(["admin", "org_admin"]);
+  
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -110,7 +118,7 @@ export const DispatchOrdersTable = ({
               <TableHead>Client</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Vendor</TableHead>
-              {dispatchOrders[0].DOGEstado !== "EMITTED" && (
+              {canViewPrices && (
                 <TableHead>Total Amount</TableHead>
               )}
 
@@ -120,11 +128,10 @@ export const DispatchOrdersTable = ({
           </TableHeader>
           <TableBody>
             {dispatchOrders.map((dispatchOrder) => {
-              const total =
-                dispatchOrderUtils.calcularTotalDispatchOrder(dispatchOrder);
               const isDraft = dispatchOrder.DOGEstado === "DRAFT";
               const isEmitted = dispatchOrder.DOGEstado === "EMITTED";
               const isDispatched = dispatchOrder.DOGEstado === "DISPATCHED";
+              const isAnulated = dispatchOrder.DOGEstado === "ANULATED";
 
               const getStatusBadgeVariant = () => {
                 if (isDraft) return "outline";
@@ -135,6 +142,7 @@ export const DispatchOrdersTable = ({
               const getStatusBadgeClassName = () => {
                 if (isDraft) return "border-yellow-500 text-yellow-700";
                 if (isDispatched) return "bg-blue-600 text-white";
+                if (isAnulated) return "bg-gray-600 text-white";
                 return "bg-green-600 text-white";
               };
 
@@ -160,10 +168,10 @@ export const DispatchOrdersTable = ({
                   <TableCell>
                     {dispatchOrder.vendedor?.VNombre || "N/A"}
                   </TableCell>
-                  {dispatchOrder.DOGEstado !== "EMITTED" && (
+                  {canViewPrices && (
                     <TableCell>
                       <span className="text-muted-foreground">
-                        {formatearMoneda(total)}
+                        {formatearMoneda(dispatchOrder.DOGValorTotalNeto)}
                       </span>
                     </TableCell>
                   )}
@@ -195,76 +203,91 @@ export const DispatchOrdersTable = ({
                             View details
                           </Link>
                         </DropdownMenuItem>
-                        {isDraft && (
-                          <DropdownMenuItem asChild>
-                            <Link
-                              href={`/dispatch-orders/edit/${dispatchOrder.DOGOrgSecuencia}`}
-                            >
-                              <Edit className="h-4 w-4 mr-2" />
-                              Edit
-                            </Link>
-                          </DropdownMenuItem>
-                        )}
-                        {isDraft && (
-                          <DropdownMenuItem asChild className="text-blue-600">
-                            <Link
-                              href={`/dispatch-orders/emit/${dispatchOrder.DOGOrgSecuencia}`}
-                            >
-                              <Send className="h-4 w-4 mr-2" />
-                              Emit
-                            </Link>
-                          </DropdownMenuItem>
-                        )}
-                        {isEmitted && (
-                          <DropdownMenuItem
-                            className="text-purple-600"
-                            onClick={() => {
-                              setSelectedDispatchOrderSequence(
-                                dispatchOrder.DOGOrgSecuencia
-                              );
-                              setDispatchDialogOpen(true);
-                            }}
-                          >
-                            <Truck className="h-4 w-4 mr-2" />
-                            Dispatch
-                          </DropdownMenuItem>
-                        )}
-                        {isDispatched && (
-                          <DropdownMenuItem
-                            className="text-blue-600"
-                            onClick={() => {
-                              invoiceConversion.openModal(dispatchOrder);
-                            }}
-                          >
-                            <FileText className="h-4 w-4 mr-2" />
-                            Convert to Invoice
-                          </DropdownMenuItem>
-                        )}
-                        {isDispatched && (
-                          <DropdownMenuItem
-                            className="text-orange-600"
-                            onClick={() => {
-                              setSelectedDispatchOrderForReturn(dispatchOrder);
-                              setReturnDialogOpen(true);
-                            }}
-                          >
-                            <RotateCcw className="h-4 w-4 mr-2" />
-                            Return Inventory
-                          </DropdownMenuItem>
-                        )}
-                        {isDraft && onDelete && (
-                          <DropdownMenuItem
-                            className="text-red-600"
-                            onClick={() =>
-                              onDelete({
-                                sequence: dispatchOrder.DOGOrgSecuencia,
-                                number: dispatchOrder.DOGNro,
-                              })
-                            }
-                          >
-                            <Trash2 className="h-4 w-4 mr-2" />
-                            Delete
-                          </DropdownMenuItem>
+                        {!isAnulated && (
+                          <>
+                            {isDraft && (
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  href={`/dispatch-orders/edit/${dispatchOrder.DOGOrgSecuencia}`}
+                                >
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit
+                                </Link>
+                              </DropdownMenuItem>
+                            )}
+                            {isDraft && (
+                              <DropdownMenuItem asChild className="text-blue-600">
+                                <Link
+                                  href={`/dispatch-orders/emit/${dispatchOrder.DOGOrgSecuencia}`}
+                                >
+                                  <Send className="h-4 w-4 mr-2" />
+                                  Emit
+                                </Link>
+                              </DropdownMenuItem>
+                            )}
+                            {isEmitted && (
+                              <DropdownMenuItem
+                                className="text-purple-600"
+                                onClick={() => {
+                                  setSelectedDispatchOrderSequence(
+                                    dispatchOrder.DOGOrgSecuencia
+                                  );
+                                  setDispatchDialogOpen(true);
+                                }}
+                              >
+                                <Truck className="h-4 w-4 mr-2" />
+                                Dispatch
+                              </DropdownMenuItem>
+                            )}
+                            {isDispatched && (
+                              <DropdownMenuItem
+                                className="text-blue-600"
+                                onClick={() => {
+                                  invoiceConversion.openModal(dispatchOrder);
+                                }}
+                              >
+                                <FileText className="h-4 w-4 mr-2" />
+                                Convert to Invoice
+                              </DropdownMenuItem>
+                            )}
+                            {(isDispatched || isEmitted) && (
+                              <DropdownMenuItem
+                                className="text-orange-600"
+                                onClick={() => {
+                                  setSelectedDispatchOrderForReturn(dispatchOrder);
+                                  setReturnDialogOpen(true);
+                                }}
+                              >
+                                <RotateCcw className="h-4 w-4 mr-2" />
+                                Return Inventory
+                              </DropdownMenuItem>
+                            )}
+                            {(isEmitted || isDispatched) && (
+                              <DropdownMenuItem
+                                className="text-red-600"
+                                onClick={() => {
+                                  annulment.openModal(dispatchOrder);
+                                }}
+                              >
+                                <XCircle className="h-4 w-4 mr-2" />
+                                Annul
+                              </DropdownMenuItem>
+                            )}
+                            {isDraft && onDelete && (
+                              <DropdownMenuItem
+                                className="text-red-600"
+                                onClick={() =>
+                                  onDelete({
+                                    sequence: dispatchOrder.DOGOrgSecuencia,
+                                    number: dispatchOrder.DOGNro,
+                                  })
+                                }
+                              >
+                                <Trash2 className="h-4 w-4 mr-2" />
+                                Delete
+                              </DropdownMenuItem>
+                            )}
+                          </>
                         )}
                       </DropdownMenuContent>
                     </DropdownMenu>
@@ -325,6 +348,17 @@ export const DispatchOrdersTable = ({
           onConfirm={invoiceConversion.handleConfirm}
           dispatchOrder={invoiceConversion.selectedDispatchOrder}
           isCreating={invoiceConversion.isCreating}
+        />
+      )}
+
+      {/* Annul Modal */}
+      {annulment.selectedDispatchOrder && (
+        <DispatchOrderAnnulModal
+          isOpen={annulment.isModalOpen}
+          onClose={annulment.closeModal}
+          onConfirm={annulment.handleConfirm}
+          dispatchOrder={annulment.selectedDispatchOrder}
+          isAnulling={annulment.isAnulling}
         />
       )}
     </div>

@@ -47,4 +47,4 @@ export type {
 
 // Schemas
 export type { MovementFormData } from "./schemas/movement-form-schema";
-export { movementFormSchema } from "./schemas/movement-form-schema";
+export { createMovementFormSchema } from "./schemas/movement-form-schema";

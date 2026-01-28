@@ -1,6 +1,6 @@
 import { useMemo, useCallback } from "react";
 import { Control, useWatch } from "react-hook-form";
-import type { CreateDispatchOrderData } from "../../schemas/dispatch-order-schema";
+import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import type { DispatchOrder } from "../../types/server-types";
 
 /**
@@ -10,7 +10,7 @@ import type { DispatchOrder } from "../../types/server-types";
  * Merges both form state items and database items to ensure complete coverage
  */
 export function useSelectedProductLots(
-  control: Control<CreateDispatchOrderData>,
+  control: Control<DispatchOrderFormData>,
   currentIndex: number,
   details?: DispatchOrder["dispatchOrderU"]
 ) {
@@ -20,10 +20,14 @@ export function useSelectedProductLots(
     name: "dispatchOrderU",
   });
 
-  // Extract all selected product+lot combinations (excluding current row)
+  // Extract all selected product+lot+document combinations (excluding current row)
   // Merge both form state and database items for complete coverage
   const selectedProductLots = useMemo(() => {
-    const combinations: Array<{ productoId: number; lote: number }> = [];
+    const combinations: Array<{
+      productoId: number;
+      lote: number;
+      nroDocumento: string;
+    }> = [];
     const seen = new Set<string>();
 
     // First, add from database items (details) - these are authoritative
@@ -31,14 +35,15 @@ export function useSelectedProductLots(
       // Skip current row
       if (index === currentIndex) return;
 
-      // Only include if product and lot exist
-      if (item.DOUInvcaruniId && item.DOULote) {
-        const key = `${item.DOUInvcaruniId}-${item.DOULote}`;
+      // Only include if product, lot, and document exist
+      if (item.DOUInvcaruniId && item.DOULote && item.DOUNroDocumento) {
+        const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
         if (!seen.has(key)) {
           seen.add(key);
           combinations.push({
             productoId: item.DOUInvcaruniId,
             lote: item.DOULote,
+            nroDocumento: item.DOUNroDocumento,
           });
         }
       }
@@ -49,14 +54,19 @@ export function useSelectedProductLots(
       // Skip current row
       if (index === currentIndex) return;
 
-      // Only include if product is selected and lot is selected
-      if (item.DOUInvcaruniId && item.DOULote) {
-        const key = `${item.DOUInvcaruniId}-${item.DOULote}`;
+      // Only include if product, lot, and document are selected
+      if (
+        item.DOUInvcaruniId &&
+        item.DOULote &&
+        item.DOUNroDocumento
+      ) {
+        const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
         if (!seen.has(key)) {
           seen.add(key);
           combinations.push({
             productoId: item.DOUInvcaruniId,
             lote: item.DOULote,
+            nroDocumento: item.DOUNroDocumento,
           });
         }
       }
@@ -65,12 +75,15 @@ export function useSelectedProductLots(
     return combinations;
   }, [allItems, currentIndex, details]);
 
-  // Get all lot numbers already selected for a specific product
+  // Get all lot+document combinations already selected for a specific product
   const getSelectedLotsForProduct = useCallback(
-    (productoId: number) => {
+    (productoId: number): Array<{ lote: number; nroDocumento: string }> => {
       return selectedProductLots
         .filter((combo) => combo.productoId === productoId)
-        .map((combo) => combo.lote);
+        .map((combo) => ({
+          lote: combo.lote,
+          nroDocumento: combo.nroDocumento,
+        }));
     },
     [selectedProductLots]
   );

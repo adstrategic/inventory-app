@@ -9,7 +9,7 @@ interface EditInvoicePageProps {
 
 export default function EditInvoicePage({ params }: EditInvoicePageProps) {
   return (
-    <LayoutWrapper pageTitle="Edit Invoice">
+    <LayoutWrapper pageTitle="Edit Balance Invoice">
       <SaldosFacturasForm mode="edit" sequence={parseInt(params.secuencia)} />
     </LayoutWrapper>
   );

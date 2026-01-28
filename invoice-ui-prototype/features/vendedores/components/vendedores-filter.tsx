@@ -37,7 +37,8 @@ export function VendedorFilters({
       </div>
 
       {/* Filters */}
-      <div className="flex gap-2 items-center">
+      {/* TODO: add filters */}
+      {/* <div className="flex gap-2 items-center">
         <Select onValueChange={onFilterChange}>
           <SelectTrigger className="w-[180px]">
             <Filter className="h-4 w-4 mr-2" />
@@ -49,7 +50,7 @@ export function VendedorFilters({
             <SelectItem value="inactive">Inactive</SelectItem>
           </SelectContent>
         </Select>
-      </div>
+      </div> */}
     </div>
   );
 }

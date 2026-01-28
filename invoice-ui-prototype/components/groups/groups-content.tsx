@@ -84,7 +84,7 @@ export function GroupsContent() {
 
   // Manejo de errores
   if (error) {
-    return <ErrorBoundary error={error} />;
+    return <ErrorBoundary error={error} entityName="Groups" />;
   }
 
   // Wrapper para manejar el tipo de retorno de las funciones

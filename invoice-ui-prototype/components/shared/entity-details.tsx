@@ -18,6 +18,7 @@ export interface EntitySection {
   title: string;
   icon?: React.ReactNode;
   fields: EntityField[];
+  customContent?: React.ReactNode;
 }
 
 export interface EntityAction {
@@ -35,7 +36,7 @@ export interface EntityDetailsProps {
 
   // Estados
   isLoading: boolean;
-  error?: Error | null;
+  error: Error | null;
 
   // Acciones
   onBack?: () => void;
@@ -83,11 +84,13 @@ export function EntityDetails({
 
   if (error) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
+      <div className="flex flex-col items-center justify-center min-h-[calc(100vh-100px)] space-y-4">
         <div className="text-center space-y-2">
-          {notFoundIcon}
+          <div className="flex items-center justify-center">{notFoundIcon}</div>
           <h3 className="text-lg font-semibold">Error</h3>
-          <p className="text-muted-foreground">{notFoundMessage}</p>
+          <p className="text-muted-foreground">
+            {error.message || notFoundMessage}
+          </p>
         </div>
         <Button onClick={handleBack}>
           <ArrowLeft className="h-4 w-4 mr-2" />
@@ -137,42 +140,67 @@ export function EntityDetails({
           )}
         </div>
       </div>
-
       {/* Secciones de información */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* <div className="grid grid-cols-1 lg:grid-cols-2 gap-6"> */}
-        {sections.map((section, sectionIndex) => (
-          <Card key={sectionIndex}>
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                {section.icon}
-                <span>{section.title}</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 gap-4">
-                {section.fields.map((field, fieldIndex) => (
-                  <div key={fieldIndex} className="flex items-center space-x-3">
-                    {field.icon}
-                    <div className="flex-1">
-                      <p className="text-sm font-medium">{field.label}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {field.value || "N/A"}
-                      </p>
-                    </div>
+        {sections.map(
+          (section, sectionIndex) =>
+            !section.customContent && (
+              <Card key={sectionIndex}>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2">
+                    {section.icon}
+                    <span>{section.title}</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    {section.fields.map((field, fieldIndex) => (
+                      <div
+                        key={fieldIndex}
+                        className="flex items-center space-x-3"
+                      >
+                        {field.icon}
+                        <div className="flex-1">
+                          <p className="text-sm font-medium">{field.label}</p>
+                          <p className="text-sm text-muted-foreground">
+                            {field.value || "N/A"}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </CardContent>
-          </Card>
-        ))}
+                </CardContent>
+              </Card>
+            )
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-6">
+        {sections.map(
+          (section) =>
+            section.customContent && (
+              <Card key={"custom-content-" + section.title}>
+                <CardHeader>
+                  <CardTitle className="flex items-center space-x-2">
+                    {section.icon}
+                    <span>{section.title}</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="grid grid-cols-1 gap-4">
+                    {section.customContent}
+                  </div>
+                </CardContent>
+              </Card>
+            )
+        )}
       </div>
 
-      {/* Acciones rápidas
+      {/* Acciones rápidas */}
       {quickActions.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Acciones Rápidas</CardTitle>
+            <CardTitle>Quick Actions</CardTitle>
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -190,7 +218,7 @@ export function EntityDetails({
             </div>
           </CardContent>
         </Card>
-      )} */}
+      )}
     </div>
   );
 }

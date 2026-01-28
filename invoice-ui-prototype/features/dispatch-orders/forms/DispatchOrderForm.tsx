@@ -1,24 +1,17 @@
 "use client";
 
-import { useMemo, useState } from "react";
 import { Form } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2, Download, Link, ArrowLeft } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { Button } from "@/components/ui/button";
 import { useDispatchOrderFormLogic } from "./hooks/useDispatchOrderFormLogic";
 import { useDispatchOrderRealTime } from "./hooks/useDispatchOrderRealTime";
-import { useMultiStepForm, type FormStep } from "./hooks/useMultiStepForm";
 import { DispatchOrderHeaderFields } from "./form-fields/DispatchOrderHeaderFields";
 import { DispatchOrderTotals } from "./form-fields/DispatchOrderTotals";
 import { DispatchOrderItemsSection } from "./form-fields/DispatchOrderItemsSection";
 import { FormHeader, FormErrorAlert, FormActions } from "@/components/forms";
 import { ErrorBoundary } from "@/components/error-boundary";
-import { createDispatchOrderHeaderSchema } from "../schemas/dispatch-order-schema";
-import type { CreateDispatchOrderHeaderData } from "../schemas/dispatch-order-schema";
-import { dispatchOrderApi } from "../services/dispatch-order-api";
-import { toast } from "sonner";
 
 interface DispatchOrderFormProps {
   mode: "create" | "edit" | "emit";
@@ -32,7 +25,6 @@ interface DispatchOrderFormProps {
  */
 export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   const router = useRouter();
-  const [isDownloadingPDF, setIsDownloadingPDF] = useState(false);
 
   // Real-time operations hook (fetching, header creation)
   // This hook handles data fetching and header creation
@@ -43,8 +35,6 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
     error,
     isHeaderCreated,
     currentOrderId,
-    handleCreateHeader,
-    isCreatingHeader,
   } = useDispatchOrderRealTime({
     mode,
     sequence,
@@ -57,138 +47,16 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
     fields,
     append,
     remove,
-    watchedItems,
     handleSubmit,
     isDirty,
     rootError,
-    handleErrorWithToast,
     isSubmitting,
   } = useDispatchOrderFormLogic({
     initialData: currentDispatchOrder, // Form syncs automatically when this changes
     mode,
   });
 
-  // Define steps for multi-step form (only in create mode)
-  const steps: FormStep[] = useMemo(() => {
-    if (mode !== "create") {
-      // In edit/emit mode, no multi-step needed
-      return [];
-    }
-
-    return [
-      {
-        id: "header",
-        title: "Dispatch Order Information",
-        validationSchema: createDispatchOrderHeaderSchema,
-        position: 0,
-        fields: [
-          "DOGVendedorId",
-          "DOGClienteId",
-          "DOGPago",
-          "DOGTipo",
-          "DOGZona",
-          "DOGTelefono1",
-          "DOGTelefono2",
-          "DOGCorreo1",
-          "DOGCorreo2",
-          "DOGDireccionEntrega",
-          "DOGCiudadId",
-          "DOGFechaCreado",
-          "DOGCondicion1",
-          "DOGCondicion2",
-          "DOGCondicion3",
-        ],
-      },
-      {
-        id: "items",
-        title: "Dispatch Order Items",
-        validationSchema: null, // Items validated in real-time
-        position: 1,
-        fields: ["dispatchOrderU"],
-      },
-    ];
-  }, [mode]);
-
-  // Multi-step form hook (only used in create mode)
-  const multiStepForm = useMultiStepForm({
-    form,
-    steps,
-    initialStep: isHeaderCreated ? 1 : 0, // Start at step 1 if header already created
-  });
-
-  // Handle step 1 submit (header creation)
-  const handleStep1Submit = async () => {
-    // Use nextStep with callback to create header after validation
-    await multiStepForm.nextStep(async () => {
-      // Get validated form values
-      const formValues = form.getValues();
-
-      // Extract header data (already validated by schema)
-      const headerData: CreateDispatchOrderHeaderData = {
-        DOGClienteId: formValues.DOGClienteId,
-        DOGVendedorId: formValues.DOGVendedorId,
-        DOGPurchaseOrder: formValues.DOGPurchaseOrder,
-        DOGPago: formValues.DOGPago,
-        DOGTipo: formValues.DOGTipo,
-        DOGZona: formValues.DOGZona,
-        DOGTelefono1: formValues.DOGTelefono1,
-        DOGTelefono2: formValues.DOGTelefono2,
-        DOGCorreo1: formValues.DOGCorreo1,
-        DOGCorreo2: formValues.DOGCorreo2,
-        DOGDireccionEntrega: formValues.DOGDireccionEntrega,
-        DOGCiudadId: formValues.DOGCiudadId,
-        DOGFechaCreado: formValues.DOGFechaCreado,
-        DOGCondicion1: formValues.DOGCondicion1,
-        DOGCondicion2: formValues.DOGCondicion2,
-        DOGCondicion3: formValues.DOGCondicion3,
-      };
-
-      try {
-        // Create header (this will update isHeaderCreated and currentOrderId)
-        const sequence = await handleCreateHeader(headerData);
-        // Redirect to edit page so the user can reload without losing data
-        router.push(`/dispatch-orders/edit/${sequence}`);
-      } catch (error) {
-        // Use the same error handler as form submission
-        // This will set form errors (field-specific or root) and show toast notification
-        handleErrorWithToast(error);
-        // Don't re-throw - let the error display in the form (same pattern as useDispatchOrderFormLogic)
-        // This prevents advancing to next step if creation failed
-      }
-    });
-  };
-
   const DOGPago = form.watch("DOGPago") || "CONTADO";
-
-  // Handle PDF download
-  const handleDownloadPDF = async () => {
-    if (!sequence && !currentOrderId) {
-      toast.error("Dispatch order sequence is required to download PDF");
-      return;
-    }
-
-    const orderSequence = sequence || currentOrderId;
-    if (!orderSequence) {
-      toast.error("Dispatch order sequence is required to download PDF");
-      return;
-    }
-
-    setIsDownloadingPDF(true);
-    try {
-      await dispatchOrderApi.downloadDispatchOrderPDF(orderSequence);
-      toast.success("PDF downloaded successfully");
-    } catch (error: any) {
-      console.error("Error downloading PDF:", error);
-      toast.error(error.message || "Error downloading PDF");
-    } finally {
-      setIsDownloadingPDF(false);
-    }
-  };
-
-  // Check if PDF download should be available
-  const canDownloadPDF = !!(
-    currentDispatchOrder?.DOGEstado === "DRAFT" && sequence
-  );
 
   // Form header configuration
   const formTitle =
@@ -200,18 +68,21 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
 
   const formDescription =
     mode === "create"
-      ? "Fill in the information below to create a new dispatch order."
+      ? "Fill in the information below to create a new dispatch order. After creating the header, you can add items."
       : mode === "emit"
       ? "Review and update the dispatch order. All products must have a cost greater than 0 to emit."
-      : "Update the dispatch order information below.";
+      : "Update the dispatch order header information below. Items are saved automatically in real-time.";
 
   // Form actions configuration
+  // CREATE mode: Creates header via form submit, then redirects to edit page
+  // EDIT mode: Items saved in real-time, header updated via form submit
+  // EMIT mode: Form submit is used to emit the dispatch order
   const submitButtonText =
     mode === "create"
-      ? "Save as Draft"
-      : mode === "emit"
-      ? "Emit Dispatch Order"
-      : "Update Dispatch Order";
+      ? "Create Order"
+      : mode === "edit"
+      ? "Update Header"
+      : "Emit Dispatch Order";
 
   if (isLoadingDispatchOrder) {
     return (
@@ -238,40 +109,16 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={handleSubmit} className="m-12 space-y-6">
-        <FormHeader
-          title={formTitle}
-          description={formDescription}
-          canDownloadPDF={canDownloadPDF}
-          handleDownloadPDF={handleDownloadPDF}
-          isDownloadingPDF={isDownloadingPDF}
-        />
+        <FormHeader title={formTitle} description={formDescription} />
 
         <Separator />
 
         <FormErrorAlert error={rootError} />
 
-        {/* Step 1: Header - Show in edit/emit mode always, or in create mode if header not created */}
+        {/* Header - Show in all modes */}
         <Card>
           <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle>Dispatch Order Information</CardTitle>
-              {mode === "create" && !isHeaderCreated && (
-                <Button
-                  type="button"
-                  onClick={handleStep1Submit}
-                  disabled={isCreatingHeader}
-                >
-                  {isCreatingHeader ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create Order"
-                  )}
-                </Button>
-              )}
-            </div>
+            <CardTitle>Dispatch Order Information</CardTitle>
           </CardHeader>
           <CardContent>
             <DispatchOrderHeaderFields
@@ -305,8 +152,9 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
                 DOUCantidad: 1,
                 DOUVrUnitario: 0,
                 DOUDescuento: 0,
-                DOUTieneImpuesto: true,
+                DOUTieneImpuesto: false,
                 DOULote: null,
+                DOUNroDocumento: null,
                 DOUReservar: false,
               })
             }
@@ -321,13 +169,14 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
             <CardTitle>Totals</CardTitle>
           </CardHeader>
           <CardContent>
-            <DispatchOrderTotals
-              items={watchedItems || currentDispatchOrder?.dispatchOrderU || []}
-            />
+            <DispatchOrderTotals dispatchOrder={currentDispatchOrder} />
           </CardContent>
         </Card>
 
-        {/* Form Actions */}
+        {/* Form Actions - Unified submission for all modes */}
+        {/* CREATE mode: Creates header via form submit, then redirects to edit page */}
+        {/* EDIT mode: Items saved in real-time, header updated via form submit */}
+        {/* EMIT mode: Form submit is used to emit the dispatch order */}
         <FormActions
           isSubmitting={isSubmitting}
           submitLabel={submitButtonText}

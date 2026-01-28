@@ -1,7 +1,11 @@
 // lib/api/proveedores.ts
 import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
-import { Ciudad } from "../types/ciudad";
+import { Ciudad } from "./geography";
+import {
+  UpdateSupplierData,
+  CreateSupplierData,
+} from "@/components/suppliers/forms/supplier-form-schema";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -18,33 +22,8 @@ export interface Proveedor {
   MPCorreo1: string;
   MPCorreo2: string;
   MPRetencion: string;
-  ciudad: {
-    id: number;
-    estadoId: number;
-    nombre: string;
-    estado: {
-      id: number;
-      paisId: number;
-      nombre: string;
-      pais: { id: number; nombre: string; codigo: string };
-    };
-  };
+  ciudad: Ciudad;
 }
-
-export interface CrearProveedorData {
-  MPNro: string;
-  MPDescripcion: string;
-  MPResponsable: string;
-  MPDireccion: string;
-  MPCiudadId: number;
-  MPTelefono1: string;
-  MPTelefono2?: string;
-  MPCorreo1: string;
-  MPCorreo2?: string;
-  MPRetencion?: string;
-}
-
-export interface ActualizarProveedorData extends Partial<CrearProveedorData> {}
 
 export interface ProveedoresResponse {
   data: Proveedor[]; // El backend devuelve los datos en una propiedad 'data'
@@ -106,7 +85,7 @@ export const proveedoresApi = {
   },
 
   // Crear nuevo proveedor
-  async crearProveedor(data: CrearProveedorData): Promise<Proveedor> {
+  async crearProveedor(data: CreateSupplierData): Promise<Proveedor> {
     const response = await fetch(`${API_BASE_URL}/api/inventario/proveedores`, {
       method: "POST",
       headers: await getAuthHeaders(),
@@ -119,7 +98,7 @@ export const proveedoresApi = {
   // Actualizar proveedor
   async actualizarProveedor(
     id: number,
-    data: ActualizarProveedorData
+    data: UpdateSupplierData
   ): Promise<Proveedor> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/proveedores/${id}`,

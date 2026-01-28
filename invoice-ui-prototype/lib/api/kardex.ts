@@ -18,7 +18,10 @@ export interface Kardex {
   KExistenciaFin: number;
   KCostoUltimo: number;
   KCostoPromedio: number;
-  KUltimoConteo: number;
+  KLValorCostoUltimo: number;
+  KLValorCostoPromedio: number;
+  KFechaUltimoConteo?: string;
+  KUltimoConteo?: number;
   KExistenciaMin: number;
   KExistenciaMax: number;
   KTiempoReposicion: number;
@@ -49,7 +52,7 @@ export interface Kardex {
     unidadDeMedida: {
       UMId: number;
       UMDescripcion: string;
-      UMSimbolo: string;
+      UMNombre: string;
     };
   };
   almacen: {
@@ -61,11 +64,15 @@ export interface Kardex {
     ALCuentaContable: string;
     ALOrgSecuencia: number;
     ciudad: {
-      CIId: number;
-      CINombre: string;
-      pais: {
-        PAId: number;
-        PANombre: string;
+      id: number;
+      nombre: string;
+      estado: {
+        id: number;
+        nombre: string;
+        pais: {
+          id: number;
+          nombre: string;
+        };
       };
     };
   };
@@ -81,6 +88,81 @@ export interface UpdateKardexSettingsData {
 
 export interface KardexResponse {
   data: Kardex[];
+  pagination: {
+    page: number;
+    totalItems: number;
+    totalPages: number;
+  };
+}
+
+// --- Types for KardexLote ---
+
+export interface KardexLote {
+  KLId: number;
+  KLKardexId: number;
+  KLCiudadId: number;
+  KLOrganizacionId: string;
+  KLInvcaruniId: number;
+  KAlmacenId: number;
+  KLLote: number;
+  KLExistenciaInicial: number;
+  KLEntradas: number;
+  KLValorEntradas: number;
+  KLSalidas: number;
+  KLValorSalidas: number;
+  KLExistenciaFin: number;
+  KLCostoUltimo: number;
+  KLCostoPromedio: number;
+  KLValorCostoUltimo: number;
+  KLValorCostoPromedio: number;
+  KLFechaUltimaEntrada: string;
+  KLFechaUltimoConteo?: string;
+  KUltimoConteo?: number;
+  creadoOModificado: string;
+  invcaruni: {
+    CKId: number;
+    CKGrupoId: number;
+    CKCodigo: number;
+    CKDescripcion: string;
+    CKReferencia: string;
+    CKPrecioPublico: number;
+    CKPrecioVenta1: number;
+    CKPrecioVenta2: number;
+    CKPorcenMargen: number;
+    CKPorcenMargenTopeDesc: number;
+    CKTopeDescuento: number;
+    CKIva: number;
+    CKExento: boolean;
+    CKOrgSecuencia: number;
+    grupo: {
+      GId: number;
+      GNro: number;
+      GDescripcion: string;
+      GOrgSecuencia: number;
+    };
+    unidadDeMedida: {
+      UMId: number;
+      UMDescripcion: string;
+      UMNombre: string;
+    };
+  };
+  usuario: string;
+  ciudad: {
+    id: number;
+    nombre: string;
+    estado: {
+      id: number;
+      nombre: string;
+      pais: {
+        id: number;
+        nombre: string;
+      };
+    };
+  };
+}
+
+export interface KardexLoteResponse {
+  data: KardexLote[];
   pagination: {
     page: number;
     totalItems: number;
@@ -125,6 +207,10 @@ export const kardexApi = {
         headers: await getAuthHeaders(),
       }
     );
+
+    console.log("response", response);
+
+    // console.log("response.json()", await response.json());
     return handleApiResponse<KardexResponse>(response);
   },
 
@@ -155,6 +241,34 @@ export const kardexApi = {
     );
     return handleApiResponse<Kardex>(response);
   },
+
+  // Get kardex lotes by kardex ID
+  async getKardexLotesByKardexId(
+    kardexId: number,
+    params?: {
+      page?: number;
+      limit?: number;
+      search?: string;
+      ciudadId?: number;
+    }
+  ): Promise<KardexLoteResponse> {
+    const searchParams = new URLSearchParams();
+    if (params?.page) searchParams.set("page", params.page.toString());
+    if (params?.limit) searchParams.set("limit", params.limit.toString());
+    if (params?.search) searchParams.set("search", params.search);
+    if (params?.ciudadId)
+      searchParams.set("ciudadId", params.ciudadId.toString());
+
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/kardex/${kardexId}/lotes?${searchParams}`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+
+    return handleApiResponse<KardexLoteResponse>(response);
+  },
 };
 
 // --- React Query Keys ---
@@ -175,6 +289,24 @@ export const useKardexQueries = () => {
         [...useKardexQueries().keys.all, "detail"] as const,
       detailBySequence: (sequence: number) =>
         [...useKardexQueries().keys.detailsBySequence(), sequence] as const,
+      // KardexLote keys
+      lotes: () => [...useKardexQueries().keys.all, "lotes"] as const,
+      lotesByKardexId: (kardexId: number) =>
+        [...useKardexQueries().keys.lotes(), kardexId] as const,
+      lotesList: (
+        kardexId: number,
+        params: {
+          search?: string;
+          ciudadId?: number;
+          page?: number;
+          limit?: number;
+        }
+      ) =>
+        [
+          ...useKardexQueries().keys.lotesByKardexId(kardexId),
+          "list",
+          params,
+        ] as const,
     },
   };
 };

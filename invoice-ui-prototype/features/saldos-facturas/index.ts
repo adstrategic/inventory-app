@@ -28,7 +28,7 @@ export {
 export {
   facturaApi,
   facturaUtils,
-  useFacturaQueries,
+  useSaldosFacturaQueries,
 } from "./services/saldos-factura-api";
 
 // Types - Factura (new)

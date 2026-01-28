@@ -22,6 +22,7 @@ import type { LoteDisponible } from "../types/server-types";
 
 export interface LoteSeleccionado {
   lote: number;
+  nroDocumento: string;
   cantidad: number;
   existenciaDisponible: number;
 }
@@ -47,10 +48,11 @@ export function LoteSelector({
 
   // Filtrar lotes disponibles que no han sido seleccionados
   const lotesNoSeleccionados = useMemo(() => {
-    const lotesSeleccionadosIds = lotesSeleccionados.map((l) => l.lote);
-    return lotesDisponibles.filter(
-      (lote) => !lotesSeleccionadosIds.includes(lote.KLLote)
-    );
+    return lotesDisponibles.filter((lote) => {
+      return !lotesSeleccionados.some(
+        (sel) => sel.lote === lote.KLLote && sel.nroDocumento === lote.KLNroDocumento
+      );
+    });
   }, [lotesDisponibles, lotesSeleccionados]);
 
   // Filtrar por búsqueda
@@ -73,6 +75,7 @@ export function LoteSelector({
 
     const nuevoLote: LoteSeleccionado = {
       lote: loteSeleccionadoTemp.KLLote,
+      nroDocumento: loteSeleccionadoTemp.KLNroDocumento,
       cantidad: cantidadTemp,
       existenciaDisponible: Number(loteSeleccionadoTemp.KLExistenciaFin),
     };
@@ -86,14 +89,24 @@ export function LoteSelector({
     setSearchQuery("");
   };
 
-  const handleRemoverLote = (lote: number) => {
-    onChange(lotesSeleccionados.filter((l) => l.lote !== lote));
+  const handleRemoverLote = (lote: number, nroDocumento: string) => {
+    onChange(
+      lotesSeleccionados.filter(
+        (l) => !(l.lote === lote && l.nroDocumento === nroDocumento)
+      )
+    );
   };
 
-  const handleCantidadChange = (lote: number, nuevaCantidad: number) => {
+  const handleCantidadChange = (
+    lote: number,
+    nroDocumento: string,
+    nuevaCantidad: number
+  ) => {
     onChange(
       lotesSeleccionados.map((l) =>
-        l.lote === lote ? { ...l, cantidad: nuevaCantidad } : l
+        l.lote === lote && l.nroDocumento === nroDocumento
+          ? { ...l, cantidad: nuevaCantidad }
+          : l
       )
     );
   };
@@ -115,7 +128,7 @@ export function LoteSelector({
                 type="button"
               >
                 {loteSeleccionadoTemp
-                  ? `Lot ${loteSeleccionadoTemp.KLLote} - ${Number(
+                  ? `Lot ${loteSeleccionadoTemp.KLLote} (Doc: ${loteSeleccionadoTemp.KLNroDocumento}) - ${Number(
                       loteSeleccionadoTemp.KLExistenciaFin
                     ).toFixed(2)} available`
                   : "Select a lot..."}
@@ -151,7 +164,9 @@ export function LoteSelector({
                         )}
                       />
                       <div className="flex-1">
-                        <div className="font-medium">Lot {lote.KLLote}</div>
+                        <div className="font-medium">
+                          Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
+                        </div>
                         <div className="text-xs text-gray-500">
                           Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·
                           Cost: ${Number(lote.KLCostoPromedio).toFixed(2)} ·{" "}
@@ -209,11 +224,13 @@ export function LoteSelector({
               const excedeCantidad = lote.cantidad > lote.existenciaDisponible;
               return (
                 <div
-                  key={lote.lote}
+                  key={`${lote.lote}-${lote.nroDocumento}`}
                   className="p-3 flex items-center gap-3 hover:bg-gray-50"
                 >
                   <div className="flex-1">
-                    <div className="font-medium">Lot {lote.lote}</div>
+                    <div className="font-medium">
+                      Lot {lote.lote} (Doc: {lote.nroDocumento})
+                    </div>
                     <div className="text-xs text-gray-500">
                       Available: {lote.existenciaDisponible.toFixed(2)}
                     </div>
@@ -226,6 +243,7 @@ export function LoteSelector({
                       onChange={(e) =>
                         handleCantidadChange(
                           lote.lote,
+                          lote.nroDocumento,
                           parseFloat(e.target.value) || 0
                         )
                       }
@@ -243,7 +261,7 @@ export function LoteSelector({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    onClick={() => handleRemoverLote(lote.lote)}
+                    onClick={() => handleRemoverLote(lote.lote, lote.nroDocumento)}
                   >
                     <Trash2 className="h-4 w-4 text-red-600" />
                   </Button>

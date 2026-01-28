@@ -3,7 +3,8 @@
 import type { Cliente } from "@/features/clients";
 import type { Vendedor } from "@/features/vendedores";
 import type { Ciudad } from "@/lib/api/geography";
-import type { Producto } from "@/lib/api/productos";
+import type { Producto } from "@/features/products";
+import type { TipoPropositoMovkar } from "@/features/movement-types";
 import type {
   DispatchOrderItem,
   CreateDispatchOrderData,
@@ -28,11 +29,18 @@ export interface ServerDispatchOrderItem extends DispatchOrderItem {
   DOUCantidadDevuelta: number; // Returned quantity
   creadoOModificado: string;
   DOULote: number | null; // From DispatchOrderItem
+  DOUNroDocumento: string | null; // Document number for lot lookup
   DOUModoSalida: "MANUAL" | "AUTOMATICO"; // Mode when item was created
   usuario: string;
   // Explicitly show inherited field for clarity
   // Relations
   invcaruni?: Producto;
+  tipoMovimiento?: {
+    TId: number;
+    TProposito: TipoPropositoMovkar | null;
+    TDescripcion: string;
+    TTipo: number;
+  };
 }
 
 /**
@@ -54,9 +62,11 @@ export interface ServerDispatchOrder
   // Información comercial (calculated by server)
   DOGValorTotalNeto: number;
   DOGValorTotalBruto: number;
+  DOGTotalDescuento: number;
+  DOGTotalIVA: number;
 
   // Estados y aprobaciones
-  DOGEstado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "CANCELLED";
+  DOGEstado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED";
   DOGModoSalida: "MANUAL" | "AUTOMATICO";
   DOGAprobado: string;
   DOGDespachado: string;
@@ -77,6 +87,7 @@ export interface ServerDispatchOrder
   cltemae: Cliente;
   vendedor?: Vendedor;
   dispatchOrderU: ServerDispatchOrderItem[];
+  dispatchOrderReturns?: ServerDispatchOrderItem[]; // Return items for informational display
   dispatchOrderDocuments?: Array<{
     DODId: number;
     DODOrganizacionId: string;
@@ -149,6 +160,7 @@ export interface MovkarSalida {
   MVLote: number;
   MVCantidad: number;
   MVCostoPrecio: number;
+  MVCostoSalida?: number;
   invcaruni: {
     CKId: number;
     CKDescripcion: string;
@@ -167,4 +179,21 @@ export interface ReturnItem {
   cantidadYaDevuelta: number;
   cantidadADevolver: number; // editable
   costoSalida: number;
+}
+
+/**
+ * Field warning from backend
+ */
+export interface FieldWarning {
+  field: string;
+  message: string;
+  type: string;
+}
+
+/**
+ * Response from update item endpoint
+ */
+export interface UpdateItemResponse {
+  items: ServerDispatchOrderItem[];
+  warnings?: FieldWarning[];
 }

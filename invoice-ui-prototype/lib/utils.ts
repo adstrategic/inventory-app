@@ -1,5 +1,7 @@
 import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
+import { z } from "zod";
+import dayjs from "dayjs";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -49,4 +51,60 @@ export const getPageNumbers = (totalPages: number, currentPage: number) => {
   }
 
   return pages;
+};
+
+// Generic helper for nullable optional fields that converts empty strings to null
+export const nullableOptional = <T extends z.ZodTypeAny>(schema: T) =>
+  z.preprocess(
+    (val) => (val === "" || val === undefined ? null : val),
+    schema.nullable()
+  );
+
+/**
+ * Parsea una fecha ISO string sin problemas de zona horaria.
+ * Útil cuando solo necesitas la fecha (sin hora) y quieres evitar
+ * que se muestre el día anterior debido a conversiones de zona horaria.
+ *
+ * @param fechaISO - String de fecha en formato ISO (ej: "2025-12-02T00:00:00.000Z" o "2025-12-02")
+ * @returns Date object en hora local sin problemas de zona horaria
+ */
+export const parsearFechaSinZonaHoraria = (fechaISO: string): Date => {
+  // Extrae solo la parte de la fecha (YYYY-MM-DD) y la parsea con dayjs
+  // dayjs parsea fechas en formato YYYY-MM-DD en hora local por defecto
+  const fechaSolo = fechaISO.split("T")[0];
+  return dayjs(fechaSolo).toDate();
+};
+
+/**
+ * Formatea una fecha para mostrar en la UI.
+ * Acepta tanto strings ISO como Date objects.
+ *
+ * @param fecha - String ISO o Date object
+ * @returns String formateado (ej: "Dec 2, 2025")
+ */
+export const formatearFecha = (fecha: string | Date | null): string => {
+  if (!fecha) {
+    return "N/A";
+  }
+
+  // Si es un Date object, úsalo directamente
+  // Si es un string, parsea sin problemas de zona horaria
+  const fechaParseada =
+    fecha instanceof Date ? fecha : parsearFechaSinZonaHoraria(fecha);
+
+  return fechaParseada.toLocaleDateString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  });
+};
+
+// Format currency
+export const formatearMoneda = (valor: number): string => {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  }).format(valor);
 };
