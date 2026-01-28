@@ -1,17 +1,15 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../core/db";
 import { CrearGrupoDto, ActualizarGrupoDto } from "./grupos.validator";
-import { prisma } from "../../server";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 
-interface ListGruposOptions {
+// Lista todos los grupos con paginación y búsqueda
+export const listGrupos = async (options: {
   page: number;
   limit: number;
   search?: string;
   organizacionId: string;
-}
-
-// Lista todos los grupos con paginación y búsqueda
-export const listGrupos = async (options: ListGruposOptions) => {
+}) => {
   const { page, limit, search, organizacionId } = options;
 
   const skip = (page - 1) * limit;
@@ -45,7 +43,7 @@ export const listGrupos = async (options: ListGruposOptions) => {
 };
 
 // Obtiene un grupo por su ID
-export const getGrupoById = async (
+export const getGrupoBySecuencia = async (
   orgSecuencia: number,
   organizacionId: string
 ) => {
