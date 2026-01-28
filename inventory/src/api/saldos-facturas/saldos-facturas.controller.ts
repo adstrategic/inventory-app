@@ -326,25 +326,6 @@ export const updateSaldosFacturaItemHandler = async (
 };
 
 /**
- * Handler para eliminar un item de una factura
- */
-export const deleteSaldosFacturaItemHandler = async (
-  req: TypedRequest<
-    typeof getFacturaByIdSchema & typeof getFacturaItemByIdSchema,
-    any,
-    any
-  >,
-  res: Response
-) => {
-  const { organizacionId } = getContext(req);
-  const { id, itemId } = req.params;
-
-  await service.deleteSaldosFacturaItem(id, itemId, organizacionId);
-
-  res.status(204).send();
-};
-
-/**
  * Handler para eliminar una factura en estado DRAFT
  */
 export const deleteSaldosFacturaHandler = async (

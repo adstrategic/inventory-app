@@ -11,7 +11,6 @@ import {
   CrearSaldosFacturaHeaderDto,
   AgregarSaldosFacturaItemDto,
 } from "./saldos-facturas.validator";
-import { crearMovimientoConTx } from "../movkar/movkar.service";
 import { FormFieldError } from "../../errors/FormFieldError";
 import {
   EntityNotFoundError,
@@ -111,6 +110,9 @@ export const listSaldosFacturas = async (
             invcaruni: true,
           },
           orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
+        },
+        movCXC: {
+          take: 1,
         },
       },
     }),
@@ -301,6 +303,9 @@ export const updateSaldosFactura = async (
           FGOrgSecuencia: id,
         },
       },
+      include: {
+        movCXC: true,
+      },
     });
 
     if (!factura) {
@@ -312,7 +317,22 @@ export const updateSaldosFactura = async (
       throw new EntityValidationError("Can only update balance invoices");
     }
 
-    const { ...updateHeaderData } = data;
+    if (factura.movCXC.length > 0) {
+      throw new EntityValidationError(
+        "Can only update balance invoices that have no payments"
+      );
+    }
+
+    const { FGValorTotal, ...updateHeaderData } = data;
+
+    const dataToUpdate = {
+      ...updateHeaderData,
+
+      ...(FGValorTotal && {
+        FGValorTotalNeto: FGValorTotal,
+        FGValorTotalBruto: FGValorTotal,
+      }),
+    };
 
     // 4. Actualizar header
     const facturaActualizada = await tx.facturag.update({
@@ -322,7 +342,7 @@ export const updateSaldosFactura = async (
           FGOrgSecuencia: id,
         },
       },
-      data: updateHeaderData,
+      data: dataToUpdate,
       include: {
         cltemae: true,
         vendedor: true,
@@ -389,6 +409,9 @@ export const createSaldosFacturaHeader = async (
         FGPago: data.FGPago,
         FGValorTotalNeto: data.FGValorTotal,
         FGValorTotalBruto: data.FGValorTotal,
+        FGTotalDescuento: 0,
+        FGTotalIVA: 0,
+        FGSaldo: data.FGValorTotal,
         FGEstado: EstadoFactura.ACTIVE,
         FGFacturaDeSaldo: true,
         FGTelefono1: data.FGTelefono1,
@@ -408,6 +431,48 @@ export const createSaldosFacturaHeader = async (
         cltemae: true,
         vendedor: true,
         facturau: true,
+        ciudad: {
+          include: {
+            estado: {
+              include: {
+                pais: true,
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // 4. Crear item de factura
+    const producto = await tx.invcaruni.findFirst({
+      where: {
+        grupo: {
+          GNro: 999,
+        },
+        CKOrganizacionId: organizacionId,
+      },
+    });
+
+    if (!producto) {
+      throw new EntityNotFoundError("Balance item not found");
+    }
+
+    await tx.facturau.create({
+      data: {
+        FUFacturaId: factura.FGId,
+        FUOrganizacionId: organizacionId,
+        FUInvcaruniId: producto.CKId,
+        FUNro: factura.FGNro,
+        FUCantidad: 1,
+        FUVrNeto: data.FGValorTotal,
+        FUVrBruto: data.FGValorTotal,
+        FUVrUnitario: data.FGValorTotal,
+        FUDescuento: 0,
+        FUDetalle: "",
+        FUTieneImpuesto: false,
+        FULote: 0,
+        FULoteNroDocumento: "",
+        usuario,
       },
     });
 
@@ -437,6 +502,7 @@ export const addSaldosFacturaItem = async (
       },
       include: {
         facturau: true,
+        movCXC: true,
       },
     });
 
@@ -446,6 +512,12 @@ export const addSaldosFacturaItem = async (
 
     if (!factura.FGFacturaDeSaldo) {
       throw new EntityValidationError("Can only add items to balance invoices");
+    }
+
+    if (factura.movCXC.length > 0) {
+      throw new EntityValidationError(
+        "Can only add items to balance invoices that have no payments"
+      );
     }
 
     // 2. Validar que el producto existe
@@ -487,6 +559,7 @@ export const addSaldosFacturaItem = async (
         FUDetalle: "",
         FUTieneImpuesto: false,
         FULote: 0,
+        FULoteNroDocumento: "",
         usuario,
       },
     });
@@ -531,6 +604,9 @@ export const updateSaldosFacturaItem = async (
           FGOrgSecuencia: facturaSequence,
         },
       },
+      include: {
+        movCXC: true,
+      },
     });
 
     if (!factura) {
@@ -540,6 +616,12 @@ export const updateSaldosFacturaItem = async (
     if (!factura.FGFacturaDeSaldo) {
       throw new EntityValidationError(
         "Can only update items in balance invoices"
+      );
+    }
+
+    if (factura.movCXC.length > 0) {
+      throw new EntityValidationError(
+        "Can only update items in balance invoices that have no payments"
       );
     }
 
@@ -580,108 +662,19 @@ export const updateSaldosFacturaItem = async (
     });
 
     // Recalcular totales
-    // await tx.facturag.update({
-    //   where: {
-    //     FGOrganizacionId_FGOrgSecuencia: {
-    //       FGOrganizacionId: organizacionId,
-    //       FGOrgSecuencia: facturaSequence,
-    //     },
-    //   },
-    //   data: {
-    //     FGValorTotalNeto: itemActualizado.FUVrNeto,
-    //     FGValorTotalBruto: itemActualizado.FUVrBruto,
-    //   },
-    // });
-
-    return [itemActualizado];
-  });
-};
-
-/**
- * Elimina un item específico de una factura
- */
-export const deleteSaldosFacturaItem = async (
-  facturaSequence: number,
-  itemId: number,
-  organizacionId: string
-) => {
-  return prisma.$transaction(async (tx) => {
-    // 1. Validar factura
-    const factura = await tx.facturag.findUnique({
+    await tx.facturag.update({
       where: {
         FGOrganizacionId_FGOrgSecuencia: {
           FGOrganizacionId: organizacionId,
           FGOrgSecuencia: facturaSequence,
         },
       },
-    });
-
-    if (!factura) {
-      throw new EntityNotFoundError("Invoice not found");
-    }
-
-    if (!factura.FGFacturaDeSaldo) {
-      throw new EntityValidationError(
-        "Can only delete items from balance invoices"
-      );
-    }
-
-    // 2. Validar item
-    const item = await tx.facturau.findUnique({
-      where: {
-        FUId: itemId,
+      data: {
+        FGSaldo: itemActualizado.FUVrNeto,
       },
     });
 
-    if (!item) {
-      throw new EntityNotFoundError("Item not found");
-    }
-
-    if (
-      item.FUNro !== factura.FGNro ||
-      item.FUOrganizacionId !== organizacionId
-    ) {
-      throw new EntityValidationError("Item does not belong to this invoice");
-    }
-
-    // 4. Eliminar item
-    await tx.facturau.delete({
-      where: {
-        FUId: itemId,
-      },
-    });
-
-    // 5. Recalcular totales
-    // const todosLosItems = await tx.facturau.findMany({
-    //   where: {
-    //     FUNro: factura.FGNro,
-    //     FUOrganizacionId: organizacionId,
-    //   },
-    //   include: { invcaruni: true },
-    //   orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
-    // });
-
-    // const valorTotalNeto = todosLosItems.reduce(
-    //   (sum, item) => sum + Number(item.FUVrNeto),
-    //   0
-    // );
-    // const valorTotalBruto = todosLosItems.reduce(
-    //   (sum, item) => sum + Number(item.FUVrBruto),
-    //   0
-    // );
-
-    // await tx.facturag.update({
-    //   where: {
-    //     FGOrganizacionId_FGOrgSecuencia: {
-    //       FGOrganizacionId: organizacionId,
-    //       FGOrgSecuencia: facturaSequence,
-    //     },
-    //   },
-    //   data: {
-    //     FGValorTotalNeto: valorTotalNeto,
-    //     FGValorTotalBruto: valorTotalBruto,
-    //   },
-    // });
+    return [itemActualizado];
   });
 };
 
@@ -700,6 +693,9 @@ export const deleteSaldosFactura = async (
           FGOrgSecuencia: id,
         },
       },
+      include: {
+        movCXC: true,
+      },
     });
 
     if (!factura) {
@@ -708,6 +704,12 @@ export const deleteSaldosFactura = async (
 
     if (!factura.FGFacturaDeSaldo) {
       throw new EntityValidationError("Can only delete balance invoices");
+    }
+
+    if (factura.movCXC.length > 0) {
+      throw new EntityValidationError(
+        "Can only delete balance invoices that have no payments"
+      );
     }
 
     // Eliminar items primero

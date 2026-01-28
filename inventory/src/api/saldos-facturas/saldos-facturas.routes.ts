@@ -103,15 +103,6 @@ router.put(
   asyncHandler(controller.updateSaldosFacturaItemHandler)
 );
 
-// DELETE /api/inventario/facturas/:id/items/:itemId - Eliminar un item de una factura
-router.delete(
-  "/:id/items/:itemId",
-  processRequest({
-    params: z.intersection(getFacturaByIdSchema, getFacturaItemByIdSchema),
-  }),
-  asyncHandler(controller.deleteSaldosFacturaItemHandler)
-);
-
 // GET /api/inventario/facturas/:secuencia/movimientos-salida - Obtener movimientos de salida
 // Nota: Esta ruta se mantiene para uso futuro
 // router.get(

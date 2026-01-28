@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns";
+import { EstadoFactura } from "../../generated/prisma/enums";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 
@@ -7,9 +8,7 @@ import { nullableOptional } from "../../utils/fns";
 export const listSaldosFacturasSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
-  estado: z
-    .enum(["DRAFT", "EMITTED", "PAID", "OVERDUE", "CANCELLED"])
-    .optional(),
+  estado: z.nativeEnum(EstadoFactura).optional(),
   clienteId: z.coerce.number().int().positive().optional(),
   vendedorId: z.coerce.number().int().positive().optional(),
   fechaDesde: z.coerce.date().optional(),
@@ -136,19 +135,33 @@ const saldosFacturaBaseSchema = z.object({
 });
 
 // Esquema para la creación de factura (DRAFT) - with refinement
-export const crearSaldosFacturaSchema = saldosFacturaBaseSchema.refine(
-  (data) => {
-    // Si es crédito (FGPago = CREDITO), debe tener al menos una condición
-    if (data.FGPago === "CREDITO") {
-      return data.FGCondicion1 || data.FGCondicion2 || data.FGCondicion3;
+export const crearSaldosFacturaSchema = saldosFacturaBaseSchema
+  .refine(
+    (data) => {
+      // Si es crédito (FGPago = CREDITO), debe tener al menos una condición
+      if (data.FGPago === "CREDITO") {
+        return data.FGCondicion1 || data.FGCondicion2 || data.FGCondicion3;
+      }
+      return true;
+    },
+    {
+      message: "At least one payment condition is required for credit facturas",
+      path: ["FGCondicion1"],
     }
-    return true;
-  },
-  {
-    message: "At least one payment condition is required for credit facturas",
-    path: ["FGCondicion1"],
-  }
-);
+  )
+  .refine(
+    (data) => {
+      // Due date must be after issue date
+      if (data.FGFechaCreado && data.FGFechaVencimiento) {
+        return data.FGFechaVencimiento >= data.FGFechaCreado;
+      }
+      return true;
+    },
+    {
+      message: "Due date must be after issue date",
+      path: ["FGFechaVencimiento"],
+    }
+  );
 // Esquema para la actualización de factura (solo DRAFT)
 export const actualizarSaldosFacturaSchema = saldosFacturaBaseSchema
   .partial()
