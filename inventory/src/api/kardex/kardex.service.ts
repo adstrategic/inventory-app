@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "../../server";
+import { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../core/db";
 import {
   ListKardexDto,
   UpdateKardexSettingsDto,
@@ -180,6 +180,7 @@ export const getLotesDisponiblesByProductoAlmacen = async (
     select: {
       KLId: true,
       KLLote: true,
+      KLNroDocumento: true, // Include document number
       KLExistenciaFin: true,
       KLCostoPromedio: true,
       KLFechaUltimaEntrada: true,
@@ -189,11 +190,44 @@ export const getLotesDisponiblesByProductoAlmacen = async (
           nombre: true,
         },
       },
+      // Include active reservations to calculate available quantity
+      inventoryReservations: {
+        where: {
+          IREstado: "ACTIVE",
+        },
+        select: {
+          IRCantidadReservada: true,
+        },
+      },
     },
     orderBy: {
       KLFechaUltimaEntrada: "asc", // FIFO: más antiguo primero
     },
   });
 
-  return { lotes };
+  // Calculate available quantity = existencia - reserved
+  const lotesConDisponibilidad = lotes.map((lote) => {
+    const cantidadReservada = lote.inventoryReservations.reduce(
+      (sum, r) => sum + Number(r.IRCantidadReservada),
+      0
+    );
+    const cantidadDisponible = Number(lote.KLExistenciaFin) - cantidadReservada;
+
+    // Remove inventoryReservations from response
+    const { inventoryReservations, ...loteSinReservas } = lote;
+
+    return {
+      ...loteSinReservas,
+      // Override KLExistenciaFin with available quantity (after subtracting reservations)
+      // This ensures the frontend sees the correct available quantity without changes
+      KLExistenciaFin: cantidadDisponible,
+      cantidadReservada,
+      cantidadDisponible,
+    };
+  });
+
+  // Only return lotes with available stock (cantidadDisponible > 0)
+  return {
+    lotes: lotesConDisponibilidad.filter((lote) => lote.cantidadDisponible > 0),
+  };
 };

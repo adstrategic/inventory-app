@@ -12,7 +12,7 @@ import { TypedRequest } from "zod-express-middleware";
 
 export const listProductosHandler = async (
   req: TypedRequest<any, typeof listProductosSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -56,7 +56,7 @@ export const listProductosHandler = async (
 
 export const getProductoHandler = async (
   req: TypedRequest<typeof getProductoBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -64,7 +64,7 @@ export const getProductoHandler = async (
 
     const producto = await service.getProductoBySecuencia(
       organizacionId,
-      Number(secuencia)
+      Number(secuencia),
     );
 
     console.log(producto);
@@ -80,7 +80,7 @@ export const getProductoHandler = async (
 
 export const createProductoHandler = async (
   req: TypedRequest<any, any, typeof crearProductoSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -88,7 +88,7 @@ export const createProductoHandler = async (
     const producto = await service.createProducto(
       req.body,
       organizacionId,
-      usuario
+      usuario,
     );
     res.status(201).json(producto);
   } catch (error: any) {
@@ -102,7 +102,7 @@ export const updateProductoHandler = async (
     typeof actualizarProductoSchema.body,
     any
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -118,7 +118,7 @@ export const updateProductoHandler = async (
 
 export const deleteProductoHandler = async (
   req: TypedRequest<typeof eliminarProductoSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);

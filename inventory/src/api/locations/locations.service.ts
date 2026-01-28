@@ -1,5 +1,5 @@
 import { PaisDto, EstadoDto, CiudadDto } from "./locations.validator";
-import { prisma } from "../../server";
+import { prisma } from "../../core/db";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 
 // --- Lógica de Países ---

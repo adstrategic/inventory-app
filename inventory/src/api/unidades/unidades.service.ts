@@ -1,9 +1,9 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { Prisma } from "../../generated/prisma/client";
+import { prisma } from "../../core/db";
 import {
   UnidadMedidaDto,
   ActualizarUnidadMedidaDto,
 } from "./unidades.validator";
-import { prisma } from "../../server";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
 
 interface ListUnidadesOptions {
