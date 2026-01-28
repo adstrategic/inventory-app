@@ -4,6 +4,11 @@ import {
   crearFacturaSchema,
   listFacturasSchema,
   getFacturaBySecuenciaSchema,
+  registrarPagoSchema,
+  registrarNotaDebitoSchema,
+  registrarNotaCreditoSchema,
+  registrarNotaCreditoConDevolucionSchema,
+  getFacturaByIdSchema,
 } from "./factura.validator";
 import { getDocumentByIdSchema } from "../documents/documents.validator";
 import { processRequest } from "zod-express-middleware";
@@ -17,6 +22,68 @@ router.get(
   processRequest({ query: listFacturasSchema }),
   asyncHandler(controller.listFacturasHandler)
 );
+
+// POST /api/inventario/facturas/:id/pagos - Registrar un pago
+router.post(
+  "/:id/pagos",
+  processRequest({
+    params: getFacturaByIdSchema,
+    body: registrarPagoSchema,
+  }),
+  asyncHandler(controller.registrarPagoHandler)
+);
+
+// POST /api/inventario/facturas/:id/notas-debito - Registrar una nota débito
+router.post(
+  "/:id/notas-debito",
+  processRequest({
+    params: getFacturaByIdSchema,
+    body: registrarNotaDebitoSchema,
+  }),
+  asyncHandler(controller.registrarNotaDebitoHandler)
+);
+
+// POST /api/inventario/facturas/:id/notas-credito - Registrar una nota crédito simple
+router.post(
+  "/:id/notas-credito",
+  processRequest({
+    params: getFacturaByIdSchema,
+    body: registrarNotaCreditoSchema,
+  }),
+  asyncHandler(controller.registrarNotaCreditoHandler)
+);
+
+// GET /api/inventario/facturas/:id/items-disponibles-devolucion - Obtener items disponibles para devolución
+router.get(
+  "/:id/items-disponibles-devolucion",
+  processRequest({ params: getFacturaByIdSchema }),
+  asyncHandler(controller.obtenerItemsFacturaParaDevolucionHandler)
+);
+
+// POST /api/inventario/facturas/:id/notas-credito-con-devolucion - Registrar una nota crédito con devolución
+router.post(
+  "/:id/notas-credito-con-devolucion",
+  processRequest({
+    params: getFacturaByIdSchema,
+    body: registrarNotaCreditoConDevolucionSchema,
+  }),
+  asyncHandler(controller.registrarNotaCreditoConDevolucionHandler)
+);
+
+// GET /api/inventario/facturas/:secuencia/movimientos-cxc - Obtener movimientos CXC
+router.get(
+  "/:id/movimientos-cxc",
+  processRequest({ params: getFacturaByIdSchema }),
+  asyncHandler(controller.getMovimientosCXCHandler)
+);
+
+// GET /api/inventario/facturas/:secuencia/pdf - Generar y descargar PDF de factura
+router.get(
+  "/:secuencia/pdf",
+  processRequest({ params: getFacturaBySecuenciaSchema }),
+  asyncHandler(controller.generatePDFHandler)
+);
+
 // GET /api/inventario/facturas/:secuencia - Obtener una factura por su secuencia
 router.get(
   "/:secuencia",

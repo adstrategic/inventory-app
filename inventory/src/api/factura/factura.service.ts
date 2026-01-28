@@ -3,9 +3,20 @@ import {
   EstadoDispatchOrder,
   EstadoFactura,
 } from "../../generated/prisma/client";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums";
 import { prisma } from "../../core/db";
-import { ListFacturasQuery, CrearFacturaDto } from "./factura.validator";
-import { crearMovimientoConTx } from "../movkar/movkar.service";
+import {
+  ListFacturasQuery,
+  CrearFacturaDto,
+  RegistrarPagoDto,
+  RegistrarNotaDebitoDto,
+  RegistrarNotaCreditoDto,
+  RegistrarNotaCreditoConDevolucionDto,
+} from "./factura.validator";
+import {
+  crearMovimientoConTx,
+  obtenerCostoPromedioProducto,
+} from "../movkar/movkar.service";
 import { FormFieldError } from "../../errors/FormFieldError";
 import {
   EntityNotFoundError,
@@ -55,7 +66,6 @@ export const listFacturas = async (options: ListFacturasOptions) => {
 
   const where: Prisma.FacturagWhereInput = {
     FGOrganizacionId: organizacionId,
-    FGFacturaDeSaldo: false,
   };
 
   if (estado) {
@@ -86,6 +96,10 @@ export const listFacturas = async (options: ListFacturasOptions) => {
     where.OR = [
       { FGPurchaseOrder: { contains: search, mode: "insensitive" } },
       ...(isNumber ? [{ FGNro: searchNumber }] : []),
+      { cltemae: { CRazonSocial: { contains: search, mode: "insensitive" } } },
+      {
+        vendedor: { VNombre: { contains: search, mode: "insensitive" } },
+      },
     ];
   }
 
@@ -117,15 +131,13 @@ export const listFacturas = async (options: ListFacturasOptions) => {
  */
 export const getFacturaBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // 1. Obtener factura con todos los items
-  const factura = await prisma.facturag.findUnique({
+  const factura = await prisma.facturag.findFirst({
     where: {
-      FGOrganizacionId_FGOrgSecuencia: {
-        FGOrganizacionId: organizacionId,
-        FGOrgSecuencia: orgSecuencia,
-      },
+      FGOrganizacionId: organizacionId,
+      FGOrgSecuencia: orgSecuencia,
     },
     include: {
       cltemae: true,
@@ -150,29 +162,51 @@ export const getFacturaBySecuencia = async (
         },
         orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
       },
+      movCXC: {
+        include: {
+          tipoMovimiento: true,
+          walletPayment: true,
+          creditCardPayment: true,
+          transferPayment: true,
+          checkPayment: true,
+        },
+        orderBy: [{ MCSecuencia: "asc" }],
+      },
     },
   });
 
-  if (!factura || !factura.FGFacturaDeSaldo) {
+  if (!factura) {
     throw new EntityNotFoundError(
-      "Invoice not found or is not a balance invoice"
+      "Invoice not found or is not a balance invoice",
     );
   }
 
-  return factura;
+  return {
+    ...factura,
+    facturau: factura.facturau.map((item) => ({
+      ...item,
+      FUVrNeto: Number(item.FUVrNeto),
+      FUVrBruto: Number(item.FUVrBruto),
+      FUDescuento: Number(item.FUDescuento),
+    })),
+    movCXC: factura.movCXC.map((mov) => ({
+      ...mov,
+      MCValor: Number(mov.MCValor),
+    })),
+  };
 };
 
 /**
  * Obtiene el siguiente número de factura disponible
  * Basado en COBOL lines 174-180
  */
-export const getSiguienteNumeroFactura = async (organizacionId: string) => {
+export const getSiguienteFacturaSecuencia = async (organizacionId: string) => {
   const ultimoFactura = await prisma.facturag.findFirst({
     where: { FGOrganizacionId: organizacionId },
-    orderBy: { FGNro: "desc" },
+    orderBy: { FGOrgSecuencia: "desc" },
   });
 
-  return (ultimoFactura?.FGNro || 0) + 1;
+  return (ultimoFactura?.FGOrgSecuencia || 0) + 1;
 };
 
 // ===== FUNCIONES AUXILIARES PARA MOVKAR =====
@@ -182,19 +216,45 @@ export const getSiguienteNumeroFactura = async (organizacionId: string) => {
  */
 const obtenerTipoMovimientoFactura = async (
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
       TOrganizacionId: organizacionId,
-      TTipo: 2, // Salida
-      TFactura: true,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
     },
   });
 
   if (!tipoMovimiento) {
     throw new EntityValidationError(
-      "No outbound movement type configured for invoices was found. Please configure a movement type with TFactura=true."
+      "No outbound movement type configured for invoices was found. Please configure a movement type with purpose DISPATCH_ORDER or with TFactura=true.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento de entrada configurado para devoluciones
+ * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
+ */
+const obtenerTipoMovimientoDevolucion = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.FACTURA_DEVOLUCION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No inbound movement type configured for returns was found. " +
+        "Please configure a movement type with purpose FACTURA_DEVOLUCION.",
     );
   }
 
@@ -206,7 +266,7 @@ const obtenerTipoMovimientoFactura = async (
  */
 const obtenerAlmacenParaFactura = async (
   organizacionId: string,
-  tx: Prisma.TransactionClient
+  tx: Prisma.TransactionClient,
 ) => {
   const almacen = await tx.almacen.findFirst({
     where: {
@@ -219,38 +279,11 @@ const obtenerAlmacenParaFactura = async (
 
   if (!almacen) {
     throw new EntityValidationError(
-      "No warehouse registered for the organization was found. Please register at least one warehouse."
+      "No warehouse registered for the organization was found. Please register at least one warehouse.",
     );
   }
 
   return almacen;
-};
-
-/**
- * Obtiene el tipo de movimiento de entrada configurado para devoluciones
- * Busca: TTipo: 1 (Entrada), TAfecta: true
- */
-const obtenerTipoMovimientoDevolucion = async (
-  organizacionId: string,
-  tx: Prisma.TransactionClient
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: {
-      TOrganizacionId: organizacionId,
-      TTipo: 1, // Entrada
-      TAfecta: true,
-      TRecalcular: false,
-    },
-  });
-
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      "No inbound movement type configured for returns was found. " +
-        "Please configure a movement type with TTipo=1 (Inbound) and TAfecta=true."
-    );
-  }
-
-  return tipoMovimiento;
 };
 
 // ===== CREACIÓN Y ACTUALIZACIÓN =====
@@ -260,24 +293,27 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     // 1. Validar que el dispatch order existe
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: { DOGId: data.dispatchOrderId },
+      include: {
+        cltemae: true, // Include client for email and name
+      },
     });
     if (
       !dispatchOrder ||
       dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED
     ) {
       throw new EntityNotFoundError(
-        "Dispatch order not found or is not dispatched"
+        "Dispatch order not found or is not dispatched",
       );
     }
 
     // 2. Obtener tipos de movimiento para distinguir items originales de devoluciones
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
       dispatchOrder.DOGOrganizacionId,
-      tx
+      tx,
     );
     const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
       dispatchOrder.DOGOrganizacionId,
-      tx
+      tx,
     );
 
     // 3. Obtener todos los items del dispatch order (originales + devoluciones)
@@ -288,26 +324,27 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       },
       include: {
         tipoMovimiento: true,
+        invcaruni: true, // Needed for CKIva to calculate VAT
       },
     });
 
     // 4. Separar items originales (salida) de devoluciones (entrada)
     const itemsOriginales = dispatchOrderItems.filter(
-      (item) => item.tipoMovimiento.TId === tipoMovimientoSalida.TId
+      (item) => item.tipoMovimiento.TId === tipoMovimientoSalida.TId,
     );
     const itemsDevolucion = dispatchOrderItems.filter(
-      (item) => item.tipoMovimiento.TId === tipoMovimientoEntrada.TId
+      (item) => item.tipoMovimiento.TId === tipoMovimientoEntrada.TId,
     );
 
-    // 5. Agrupar devoluciones por producto+lote para calcular cantidad devuelta
+    // 5. Agrupar devoluciones por producto+lote+documento para calcular cantidad devuelta
     const devolucionesPorItem = new Map<string, number>();
     for (const devolucion of itemsDevolucion) {
-      if (devolucion.DOULote) {
-        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}`;
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
         const cantidadActual = devolucionesPorItem.get(key) || 0;
         devolucionesPorItem.set(
           key,
-          cantidadActual + Number(devolucion.DOUCantidad)
+          cantidadActual + Number(devolucion.DOUCantidad),
         );
       }
     }
@@ -323,8 +360,8 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     let todosItemsDevueltos = true;
 
     for (const item of itemsOriginales) {
-      if (!item.DOULote) {
-        // Items sin lote no se pueden devolver, incluir como están
+      if (!item.DOULote || !item.DOUNroDocumento) {
+        // Items sin lote o documento no se pueden devolver, incluir como están
         itemsAjustados.push({
           item,
           cantidadNeta: Number(item.DOUCantidad),
@@ -337,7 +374,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         continue;
       }
 
-      const key = `${item.DOUInvcaruniId}-${item.DOULote}`;
+      const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
       // Si no hay devoluciones para este item, cantidadDevuelta será 0
       const cantidadDevuelta = devolucionesPorItem.get(key) || 0;
       const cantidadOriginal = Number(item.DOUCantidad);
@@ -352,17 +389,35 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         continue;
       }
 
-      // Calcular el factor de proporción: cantidadNeta / cantidadOriginal
-      // Si no hay devoluciones, factorProporcion = 1 (precios sin cambios)
-      const factorProporcion = cantidadNeta / cantidadOriginal;
-      const vrBrutoAjustado = Number(item.DOUVrBruto) * factorProporcion;
-      const vrNetoAjustado = Number(item.DOUVrNeto) * factorProporcion;
+      // Calculate exact values from raw data (same pattern as totals calculation)
+      // This ensures mathematical exactness and consistency with totals
+      const precioUnitario = Number(item.DOUVrUnitario);
+      const descuento = Number(item.DOUDescuento);
+      const ivaRate = Number(item.invcaruni.CKIva);
+
+      // Bruto = cantidadNeta × precioUnitario (adjusted quantity)
+      const vrBrutoAjustado = cantidadNeta * precioUnitario;
+
+      // Descuento = bruto × (descuento / 100)
+      const itemDescuento = vrBrutoAjustado * (descuento / 100);
+
+      // Subtotal after discount
+      const subtotalAfterDiscount = vrBrutoAjustado - itemDescuento;
+
+      // IVA = subtotalAfterDiscount × (ivaRate / 100) if tieneImpuesto
+      let valorIvaAjustado = 0;
+      if (item.DOUTieneImpuesto && ivaRate > 0) {
+        valorIvaAjustado = subtotalAfterDiscount * (ivaRate / 100);
+      }
+
+      // Neto = (bruto - descuento) + IVA
+      const vrNetoAjustado = subtotalAfterDiscount + valorIvaAjustado;
 
       itemsAjustados.push({
         item,
         cantidadNeta,
-        vrBrutoAjustado: Math.round(vrBrutoAjustado),
-        vrNetoAjustado: Math.round(vrNetoAjustado),
+        vrBrutoAjustado: vrBrutoAjustado,
+        vrNetoAjustado: vrNetoAjustado,
       });
     }
 
@@ -371,31 +426,67 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       ? EstadoFactura.ANULATED
       : EstadoFactura.ACTIVE;
 
-    // 8. Calcular totales de la factura desde items ajustados
-    const valorTotalNeto = itemsAjustados.reduce(
-      (sum, item) => sum + item.vrNetoAjustado,
-      0
-    );
-    const valorTotalBruto = itemsAjustados.reduce(
-      (sum, item) => sum + item.vrBrutoAjustado,
-      0
+    // 8. Calcular totales de la factura desde items ajustados (usando cantidadNeta)
+    // Calculate all totals from raw data for accuracy and consistency
+    let valorTotalBruto = 0;
+    let totalDescuento = 0;
+    let totalIVA = 0;
+
+    for (const { item, cantidadNeta } of itemsAjustados) {
+      const precioUnitario = Number(item.DOUVrUnitario);
+      const descuento = Number(item.DOUDescuento);
+      const ivaRate = Number(item.invcaruni.CKIva);
+
+      // Bruto = cantidadNeta × precioUnitario (adjusted quantity)
+      const itemBruto = cantidadNeta * precioUnitario;
+      valorTotalBruto += itemBruto;
+
+      // Descuento = bruto × (descuento / 100)
+      const itemDescuento = itemBruto * (descuento / 100);
+      totalDescuento += itemDescuento;
+
+      // IVA = (bruto - descuento) × (ivaRate / 100) if tieneImpuesto
+      if (item.DOUTieneImpuesto && ivaRate > 0) {
+        const subtotalAfterDiscount = itemBruto - itemDescuento;
+        const itemIVA = subtotalAfterDiscount * (ivaRate / 100);
+        totalIVA += itemIVA;
+      }
+    }
+
+    // Neto = (bruto - descuento) + IVA
+    const valorTotalNeto = valorTotalBruto - totalDescuento + totalIVA;
+
+    // 9. Calcular fecha de vencimiento
+    // diasParaVencimiento es obligatorio según el validador
+    const diasParaVencimiento = Number(data.diasParaVencimiento);
+
+    // Calcular fecha de vencimiento: fecha de creación + días (usando milisegundos para precisión)
+    const fechaCreado = new Date();
+    const fechaVencimiento = new Date(fechaCreado);
+    fechaVencimiento.setDate(fechaVencimiento.getDate() + diasParaVencimiento);
+
+    // 10. Crear factura header
+    const siguienteSecuencial = await getSiguienteFacturaSecuencia(
+      dispatchOrder.DOGOrganizacionId,
     );
 
-    // 9. Crear factura header
     const factura = await tx.facturag.create({
       data: {
         FGOrganizacionId: dispatchOrder.DOGOrganizacionId,
         FGNro: dispatchOrder.DOGNro,
-        FGOrgSecuencia: dispatchOrder.DOGOrgSecuencia,
+        FGOrgSecuencia: siguienteSecuencial,
         FGClienteId: dispatchOrder.DOGClienteId,
         FGVendedorId: dispatchOrder.DOGVendedorId,
         FGPago: dispatchOrder.DOGPago,
         FGValorTotalNeto: valorTotalNeto,
         FGValorTotalBruto: valorTotalBruto,
+        FGTotalDescuento: totalDescuento,
+        FGTotalIVA: totalIVA,
+        FGSaldo: valorTotalNeto,
         FGEstado: estadoFactura,
         FGFacturaDeSaldo: false,
-        FGFechaCreado: dispatchOrder.DOGFechaCreado,
-        FGFechaVencimiento: dispatchOrder.DOGFechaCreado,
+        FGFechaCreado: fechaCreado,
+        FGFechaVencimiento: fechaVencimiento,
         FGTelefono1: dispatchOrder.DOGTelefono1,
         FGTelefono2: dispatchOrder.DOGTelefono2 || null,
         FGCorreo1: dispatchOrder.DOGCorreo1,
@@ -409,7 +500,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       },
     });
 
-    // 10. Crear items de factura solo para items con cantidad neta > 0
+    // 11. Crear items de factura solo para items con cantidad neta > 0
     const facturaItems = itemsAjustados.map(
       ({ item, cantidadNeta, vrBrutoAjustado, vrNetoAjustado }) => ({
         FUOrganizacionId: dispatchOrder.DOGOrganizacionId,
@@ -424,18 +515,19 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         FUDetalle: item.DOUDetalle,
         FUTieneImpuesto: item.DOUTieneImpuesto,
         FULote: item.DOULote,
+        FULoteNroDocumento: item.DOUNroDocumento,
         usuario,
-      })
+      }),
     );
 
-    // 11. Crear items de factura
+    // 12. Crear items de factura
     if (facturaItems.length > 0) {
       await tx.facturau.createMany({
         data: facturaItems,
       });
     }
 
-    // 12. Actualizar dispatch order a estado INVOICED
+    // 13. Actualizar dispatch order a estado INVOICED
     await tx.dispatchOrderG.update({
       where: {
         DOGOrganizacionId_DOGOrgSecuencia: {
@@ -449,6 +541,29 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       },
     });
 
+    // 14. Create outbox event for async processing (PDF, S3, Email)
+    await tx.outboxEvent.create({
+      data: {
+        organizacionId: dispatchOrder.DOGOrganizacionId,
+        eventType: "INVOICE_CREATED",
+        aggregateType: "FACTURA",
+        aggregateId: factura.FGId,
+        payload: {
+          secuencia: factura.FGOrgSecuencia,
+          clienteEmail: dispatchOrder.DOGCorreo1,
+          clienteEmail2: dispatchOrder.DOGCorreo2,
+          nro: factura.FGNro,
+          clienteNombre:
+            dispatchOrder.cltemae?.CRazonSocial ||
+            dispatchOrder.cltemae?.CNombreCliente ||
+            "N/A",
+          usuario,
+        },
+        status: "PENDING",
+        maxAttempts: 3,
+      },
+    });
+
     return factura;
   });
 };
@@ -459,7 +574,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
  */
 export const obtenerMovimientosSalida = async (
   dispatchOrderId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Obtener dispatch order
@@ -479,14 +594,14 @@ export const obtenerMovimientosSalida = async (
     // 2. Obtener tipo de movimiento de salida para facturas
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
       organizacionId,
-      tx
+      tx,
     );
 
     // 3. Buscar movimientos de salida por número de documento
     const movimientos = await tx.movkar.findMany({
       where: {
         MVOrganizacionId: organizacionId,
-        MVNroDocumento: dispatchOrder.DOGNro,
+        MVNroDocumento: dispatchOrder.DOGNro.toString(),
         MVTipoMovimientoId: tipoMovimientoSalida.TId,
         MVClienteId: dispatchOrder.DOGClienteId,
       },
@@ -513,7 +628,7 @@ export const obtenerMovimientosSalida = async (
  */
 export const obtenerItemsDisponiblesParaDevolucion = async (
   dispatchOrderId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
@@ -533,14 +648,14 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     // 2. Validar que esté en estado DISPATCHED
     if (dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED) {
       throw new EntityValidationError(
-        "Returns can only be created for DISPATCHED dispatch orders"
+        "Returns can only be created for DISPATCHED dispatch orders",
       );
     }
 
     // 3. Obtener tipo de movimiento de salida (para identificar items originales)
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
       organizacionId,
-      tx
+      tx,
     );
 
     // 4. Obtener items originales (solo items de salida, no devoluciones)
@@ -564,7 +679,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     // 5. Obtener tipo de movimiento de entrada para devoluciones
     const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
       organizacionId,
-      tx
+      tx,
     );
 
     // 6. Obtener items de devolución existentes (para calcular cantidad ya devuelta)
@@ -576,26 +691,30 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
       },
     });
 
-    // 7. Agrupar devoluciones por producto+lote para calcular total devuelto
+    // 7. Agrupar devoluciones por producto+lote+documento para calcular total devuelto
     const devolucionesPorItem = new Map<string, number>();
     for (const devolucion of itemsDevolucion) {
-      if (devolucion.DOULote) {
-        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}`;
+      if (devolucion.DOULote && devolucion.DOUNroDocumento) {
+        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}-${devolucion.DOUNroDocumento}`;
         const cantidadActual = devolucionesPorItem.get(key) || 0;
-        devolucionesPorItem.set(key, cantidadActual + devolucion.DOUCantidad);
+        devolucionesPorItem.set(
+          key,
+          cantidadActual + Number(devolucion.DOUCantidad),
+        );
       }
     }
 
     // 8. Calcular cantidad disponible para cada item original
     const itemsDisponibles = itemsOriginales
       .map((item) => {
-        if (!item.DOULote) {
-          return null; // Items sin lote no se pueden devolver
+        if (!item.DOULote || !item.DOUNroDocumento) {
+          return null; // Items sin lote o documento no se pueden devolver
         }
 
-        const key = `${item.DOUInvcaruniId}-${item.DOULote}`;
+        const key = `${item.DOUInvcaruniId}-${item.DOULote}-${item.DOUNroDocumento}`;
         const cantidadYaDevuelta = devolucionesPorItem.get(key) || 0;
-        const cantidadDisponible = item.DOUCantidad - cantidadYaDevuelta;
+        const cantidadDisponible =
+          Number(item.DOUCantidad) - cantidadYaDevuelta;
 
         // Solo incluir items que tienen cantidad disponible > 0
         if (cantidadDisponible <= 0) {
@@ -624,222 +743,861 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
   });
 };
 
+// ===== FUNCIONES AUXILIARES PARA MOVCXC =====
+
 /**
- * Crea items de devolución en un dispatch order y crea los movimientos de inventario inmediatamente
- * Solo disponible para dispatch orders en estado DISPATCHED
- * Al confirmar se crean los items Y los movimientos de entrada
- * Nota: Esta función se mantiene para uso futuro
+ * Obtiene el tipo de movimiento configurado para pagos (ABONO)
  */
-export const crearDevoluciones = async (
-  dispatchOrderId: number,
-  devoluciones: Array<{
-    DOUId: number; // ID del item original
-    DOUCantidad: number; // Cantidad a devolver
-  }>,
+const obtenerTipoMovimientoAbono = async (
   organizacionId: string,
-  usuario: string
+  tx: Prisma.TransactionClient,
+) => {
+  const tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.ABONO,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No movement type configured for payments (ABONO) was found. Please configure a movement type with purpose ABONO.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento configurado para notas débito (NOTA_DEBITO)
+ */
+const obtenerTipoMovimientoNotaDebito = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  const tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.NOTA_DEBITO,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No movement type configured for debit notes (NOTA_DEBITO) was found. Please configure a movement type with purpose NOTA_DEBITO.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento configurado para notas crédito simples (NOTA_CREDITO)
+ */
+const obtenerTipoMovimientoNotaCredito = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  const tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.NOTA_CREDITO,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No movement type configured for credit notes (NOTA_CREDITO) was found. Please configure a movement type with purpose NOTA_CREDITO.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento configurado para notas crédito con devolución (NOTA_CREDITO_CON_DEVOLUCION)
+ */
+const obtenerTipoMovimientoNotaCreditoConDevolucion = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  const tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No movement type configured for credit notes with returns (NOTA_CREDITO_CON_DEVOLUCION) was found. Please configure a movement type with purpose NOTA_CREDITO_CON_DEVOLUCION.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el siguiente número de movimiento CXC para la organización
+ */
+const obtenerSiguienteNumeroMovCXC = async (
+  organizacionId: string,
+  facturaId: number,
+  tx: Prisma.TransactionClient,
+): Promise<number> => {
+  const ultimoMovimiento = await tx.movCXC.findFirst({
+    where: { MCOrganizacionId: organizacionId, MCFacturaId: facturaId },
+    orderBy: { MCSecuencia: "desc" },
+  });
+
+  return (ultimoMovimiento?.MCSecuencia || 0) + 1;
+};
+
+/**
+ * Calcula el balance actual de una factura
+ * Balance = valorTotalNeto - sum(pagos) + sum(notasDebito)
+ */
+const calcularBalanceFactura = async (
+  facturaId: number,
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+): Promise<number> => {
+  const factura = await tx.facturag.findUnique({
+    where: { FGId: facturaId },
+    select: { FGValorTotalNeto: true },
+  });
+
+  if (!factura) {
+    throw new EntityNotFoundError("Invoice not found");
+  }
+
+  // Obtener tipo de movimiento para pagos
+  const tipoAbono = await obtenerTipoMovimientoAbono(organizacionId, tx);
+  const tipoNotaDebito = await obtenerTipoMovimientoNotaDebito(
+    organizacionId,
+    tx,
+  );
+
+  // Sumar todos los pagos (ABONO)
+  const pagos = await tx.movCXC.findMany({
+    where: {
+      MCFacturaId: facturaId,
+      MCTipoMovimientoId: tipoAbono.TId,
+    },
+    select: { MCValor: true },
+  });
+
+  const totalPagos = pagos.reduce((sum, pago) => sum + Number(pago.MCValor), 0);
+
+  // Sumar todas las notas débito (NOTA_DEBITO)
+  const notasDebito = await tx.movCXC.findMany({
+    where: {
+      MCFacturaId: facturaId,
+      MCTipoMovimientoId: tipoNotaDebito.TId,
+    },
+    select: { MCValor: true },
+  });
+
+  const totalNotasDebito = notasDebito.reduce(
+    (sum, nota) => sum + Number(nota.MCValor),
+    0,
+  );
+
+  // Balance = total - pagos + notas débito
+  return Number(factura.FGValorTotalNeto) - totalPagos + totalNotasDebito;
+};
+
+// ===== SERVICIOS DE MOVCXC =====
+
+/**
+ * Registra un pago para una factura
+ * Si el pago cubre o excede el balance, marca la factura como PAID
+ */
+export const registrarPago = async (
+  FGId: number,
+  data: RegistrarPagoDto,
+  organizacionId: string,
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
-    // 1. Validar dispatch order
-    const dispatchOrder = await tx.dispatchOrderG.findUnique({
+    // 1. Validar que la factura existe
+    const factura = await tx.facturag.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
-          DOGOrgSecuencia: dispatchOrderId,
+        FGId: FGId,
+      },
+    });
+
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
+
+    // 2. Validar que la factura no está pagada
+    if (factura.FGEstado === EstadoFactura.PAID) {
+      throw new EntityValidationError(
+        "Payments cannot be registered for invoices with status PAID. The invoice has already been fully paid.",
+      );
+    }
+
+    // 3. Validar que la factura está en un estado válido para recibir pagos
+    if (
+      factura.FGEstado !== EstadoFactura.ACTIVE &&
+      factura.FGEstado !== EstadoFactura.OVERDUE
+    ) {
+      throw new EntityValidationError(
+        `Payments can only be registered for invoices with status ACTIVE or OVERDUE. Current status: ${factura.FGEstado}`,
+      );
+    }
+
+    // 4. Obtener tipo de movimiento para pagos
+    const tipoMovimiento = await obtenerTipoMovimientoAbono(organizacionId, tx);
+
+    // 5. Calcular balance actual antes del pago
+    const balanceActual = Number(factura.FGSaldo);
+
+    // 6. Obtener siguiente número de movimiento
+    const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
+      organizacionId,
+      factura.FGId,
+      tx,
+    );
+
+    // 6. Crear registro de pago
+    const movimientoPago = await tx.movCXC.create({
+      data: {
+        MCOrganizacionId: organizacionId,
+        MCFacturaId: factura.FGId,
+        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCNro: factura.FGNro,
+        MCNroDocumento: data.MCNroDocumento,
+        MCDescripcion: data.MCDescripcion,
+        MCValor: data.MCValor,
+        MCTipoPago: data.MCTipoPago,
+        MCFecha: data.MCFecha,
+        MCSecuencia: siguienteNumero,
+        usuario,
+      },
+    });
+
+    // 7. Create payment details based on type
+    if (data.MCTipoPago === "WALLET" && data.walletDetails) {
+      await tx.walletPayment.create({
+        data: {
+          WPMovCXCId: movimientoPago.MCId,
+          WPOrganizacionId: organizacionId,
+          WPBanco: data.walletDetails.WPBanco,
+          WPNombreWallet: data.walletDetails.WPNombreWallet,
+          WPTelefonoOClave: data.walletDetails.WPTelefonoOClave,
+          usuario,
+        },
+      });
+    } else if (data.MCTipoPago === "CREDIT_CARD" && data.creditCardDetails) {
+      await tx.creditCardPayment.create({
+        data: {
+          CCPMovCXCId: movimientoPago.MCId,
+          CCPOrganizacionId: organizacionId,
+          CCPBanco: data.creditCardDetails.CCPBanco,
+          CCPMarca: data.creditCardDetails.CCPMarca,
+          CCPUltimos4Digitos: data.creditCardDetails.CCPUltimos4Digitos,
+          usuario,
+        },
+      });
+    } else if (data.MCTipoPago === "TRANSFER" && data.transferDetails) {
+      await tx.transferPayment.create({
+        data: {
+          TPMovCXCId: movimientoPago.MCId,
+          TPOrganizacionId: organizacionId,
+          TPBanco: data.transferDetails.TPBanco,
+
+          TPTipoCuenta: data.transferDetails.TPTipoCuenta,
+          TPNumeroCuenta: data.transferDetails.TPNumeroCuenta,
+          usuario,
+        },
+      });
+    } else if (data.MCTipoPago === "CHECK" && data.checkDetails) {
+      await tx.checkPayment.create({
+        data: {
+          CHPMovCXCId: movimientoPago.MCId,
+          CHPOrganizacionId: organizacionId,
+          CHPBanco: data.checkDetails.CHPBanco,
+          CHPNumeroCheque: data.checkDetails.CHPNumeroCheque,
+          CHPFechaCheque: data.checkDetails.CHPFechaCheque,
+          usuario,
+        },
+      });
+    }
+
+    // 8. Calcular nuevo balance después del pago
+    const nuevoBalance = balanceActual - Number(data.MCValor);
+
+    // Si es factura de slado actualizar el item
+    if (factura.FGFacturaDeSaldo) {
+      // Primero buscar el item de factura
+      const facturaItem = await tx.facturau.findFirst({
+        where: {
+          FUFacturaId: factura.FGId,
+          FUOrganizacionId: organizacionId,
+        },
+      });
+
+      if (facturaItem) {
+        await tx.facturau.update({
+          where: { FUId: facturaItem.FUId }, // Usar FUId que sí es único
+          data: {
+            FUVrNeto: nuevoBalance,
+            FUVrBruto: nuevoBalance,
+            FUVrUnitario: nuevoBalance,
+          },
+        });
+      }
+    }
+
+    // 10. Si el pago cubre o excede el balance, marcar factura como PAID
+    const facturaActualizada = await tx.facturag.update({
+      where: { FGId: factura.FGId },
+      data: {
+        ...(nuevoBalance <= 0 && {
+          FGEstado: EstadoFactura.PAID,
+          FGFechaPago: new Date(),
+        }),
+        FGSaldo: nuevoBalance,
+      },
+      include: {
+        cltemae: true,
+        vendedor: true,
+      },
+    });
+
+    return facturaActualizada;
+  });
+};
+
+/**
+ * Registra una nota débito para una factura
+ * Si la factura estaba PAID, la revierte a ACTIVE
+ */
+export const registrarNotaDebito = async (
+  FGId: number,
+  data: RegistrarNotaDebitoDto,
+  organizacionId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar que la factura existe
+    const factura = await tx.facturag.findUnique({
+      where: { FGId: FGId },
+    });
+
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
+
+    // 2. Validar que la factura no está pagada
+    if (factura.FGEstado === EstadoFactura.PAID) {
+      throw new EntityValidationError(
+        "Debit notes cannot be registered for invoices with status PAID. The invoice has already been fully paid.",
+      );
+    }
+
+    // 3. Validar que la factura está en un estado válido para recibir notas débito
+    if (
+      factura.FGEstado !== EstadoFactura.ACTIVE &&
+      factura.FGEstado !== EstadoFactura.OVERDUE
+    ) {
+      throw new EntityValidationError(
+        `Debit notes can only be registered for invoices with status ACTIVE or OVERDUE. Current status: ${factura.FGEstado}`,
+      );
+    }
+
+    // 3. Obtener tipo de movimiento para notas débito
+    const tipoMovimiento = await obtenerTipoMovimientoNotaDebito(
+      organizacionId,
+      tx,
+    );
+
+    // 4. Obtener siguiente número de movimiento
+    const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
+      organizacionId,
+      factura.FGId,
+      tx,
+    );
+
+    // 6. Crear registro de nota débito
+    const movimientoNotaDebito = await tx.movCXC.create({
+      data: {
+        MCOrganizacionId: organizacionId,
+        MCFacturaId: factura.FGId,
+        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCNro: factura.FGNro,
+        MCNroDocumento: data.MCNroDocumento,
+        MCDescripcion: data.MCDescripcion,
+        MCValor: data.MCValor,
+        MCTipoPago: factura.FGPago, // Usar el tipo de pago de la factura
+        MCFecha: new Date(),
+        MCSecuencia: siguienteNumero,
+        usuario,
+      },
+    });
+
+    // 7. Calcular nuevo balance después de la nota débito
+    const balanceNuevo = Number(factura.FGSaldo) + Number(data.MCValor);
+
+    // Si es factura de slado actualizar el item
+    if (factura.FGFacturaDeSaldo) {
+      // Primero buscar el item de factura
+      const facturaItem = await tx.facturau.findFirst({
+        where: {
+          FUFacturaId: factura.FGId,
+          FUOrganizacionId: organizacionId,
+        },
+      });
+
+      if (facturaItem) {
+        await tx.facturau.update({
+          where: { FUId: facturaItem.FUId }, // Usar FUId que sí es único
+          data: {
+            FUVrNeto: balanceNuevo,
+            FUVrBruto: balanceNuevo,
+            FUVrUnitario: balanceNuevo,
+          },
+        });
+      }
+    }
+
+    // 8. Obtener factura actualizada
+    const facturaActualizada = await tx.facturag.update({
+      where: { FGId: factura.FGId },
+      data: {
+        FGSaldo: balanceNuevo,
+      },
+      include: {
+        cltemae: true,
+        vendedor: true,
+      },
+    });
+
+    return facturaActualizada;
+  });
+};
+
+/**
+ * Registra una nota crédito simple para una factura (sin devolución de inventario)
+ * Solo afecta el balance financiero
+ */
+export const registrarNotaCredito = async (
+  FGId: number,
+  data: RegistrarNotaCreditoDto,
+  organizacionId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar que la factura existe
+    const factura = await tx.facturag.findUnique({
+      where: { FGId: FGId },
+    });
+
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
+
+    // 2. Validar que la factura no está pagada
+    if (factura.FGEstado === EstadoFactura.PAID) {
+      throw new EntityValidationError(
+        "Credit notes cannot be registered for invoices with status PAID. The invoice has already been fully paid.",
+      );
+    }
+
+    // 3. Validar que la factura está en un estado válido para recibir notas crédito
+    if (
+      factura.FGEstado !== EstadoFactura.ACTIVE &&
+      factura.FGEstado !== EstadoFactura.OVERDUE
+    ) {
+      throw new EntityValidationError(
+        `Credit notes can only be registered for invoices with status ACTIVE or OVERDUE. Current status: ${factura.FGEstado}`,
+      );
+    }
+
+    // 4. Obtener tipo de movimiento para notas crédito
+    const tipoMovimiento = await obtenerTipoMovimientoNotaCredito(
+      organizacionId,
+      tx,
+    );
+
+    // 5. Obtener siguiente número de movimiento
+    const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
+      organizacionId,
+      factura.FGId,
+      tx,
+    );
+
+    // 5. Crear registro de nota crédito
+    const movimientoNotaCredito = await tx.movCXC.create({
+      data: {
+        MCOrganizacionId: organizacionId,
+        MCFacturaId: factura.FGId,
+        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCNro: factura.FGNro,
+        MCNroDocumento: data.MCNroDocumento,
+        MCDescripcion: data.MCDescripcion,
+        MCValor: data.MCValor,
+        MCTipoPago: factura.FGPago,
+        MCFecha: new Date(),
+        MCSecuencia: siguienteNumero,
+        usuario,
+      },
+    });
+
+    // 7. Calcular nuevo balance (subtract credit note value)
+    const nuevoBalance = Number(factura.FGSaldo) - Number(data.MCValor);
+
+    // Si es factura de saldo actualizar el item
+    if (factura.FGFacturaDeSaldo) {
+      // Primero buscar el item de factura
+      const facturaItem = await tx.facturau.findFirst({
+        where: {
+          FUFacturaId: factura.FGId,
+          FUOrganizacionId: organizacionId,
+        },
+      });
+
+      if (facturaItem) {
+        await tx.facturau.update({
+          where: { FUId: facturaItem.FUId },
+          data: {
+            FUVrNeto: nuevoBalance,
+            FUVrBruto: nuevoBalance,
+            FUVrUnitario: nuevoBalance,
+          },
+        });
+      }
+    }
+
+    // 8. Actualizar balance (no modificar totales)
+    const facturaActualizada = await tx.facturag.update({
+      where: { FGId: factura.FGId },
+      data: { FGSaldo: nuevoBalance },
+      include: {
+        cltemae: true,
+        vendedor: true,
+      },
+    });
+
+    return facturaActualizada;
+  });
+};
+
+/**
+ * Obtiene los items de una factura que están disponibles para devolución
+ * Calcula: cantidad disponible = cantidad original - cantidad ya devuelta
+ */
+export const obtenerItemsFacturaParaDevolucion = async (
+  FGId: number,
+  organizacionId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const factura = await tx.facturag.findUnique({
+      where: { FGId },
+      include: {
+        facturau: {
+          where: { FUCantidad: { gt: 0 } }, // Solo items positivos (originales)
+          include: {
+            invcaruni: {
+              include: {
+                grupo: true,
+                unidadDeMedida: true,
+              },
+            },
+          },
         },
       },
     });
 
-    if (!dispatchOrder) {
-      throw new EntityNotFoundError("Dispatch order not found");
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
     }
 
-    // 2. Validar que esté en estado DISPATCHED
-    if (dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED) {
-      throw new EntityValidationError(
-        "Returns can only be created for DISPATCHED dispatch orders"
-      );
-    }
-
-    // 3. Obtener tipos de movimiento
-    const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
-      tx
-    );
-    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
-      organizacionId,
-      tx
-    );
-
-    // 4. Obtener almacén
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
-
-    // 5. Obtener items originales y validar
-    const itemsOriginales = await tx.dispatchOrderU.findMany({
+    // Obtener todos los items de devolución para esta factura (negativos)
+    const returnItems = await tx.facturau.findMany({
       where: {
-        DOUId: { in: devoluciones.map((d) => d.DOUId) },
-        DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
-        DOUTipoMovimientoId: tipoMovimientoSalida.TId,
-      },
-      include: {
-        invcaruni: true,
+        FUFacturaId: FGId,
+        FUCantidad: { lt: 0 }, // Negativos = devoluciones
       },
     });
 
-    if (itemsOriginales.length !== devoluciones.length) {
-      throw new EntityValidationError(
-        "Some items were not found or are not valid"
-      );
-    }
-
-    // 6. Obtener devoluciones existentes para calcular cantidad disponible
-    const itemsDevolucionExistentes = await tx.dispatchOrderU.findMany({
-      where: {
-        DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
-        DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
-      },
-    });
-
-    const devolucionesPorItem = new Map<string, number>();
-    for (const devolucion of itemsDevolucionExistentes) {
-      if (devolucion.DOULote) {
-        const key = `${devolucion.DOUInvcaruniId}-${devolucion.DOULote}`;
-        const cantidadActual = devolucionesPorItem.get(key) || 0;
-        devolucionesPorItem.set(key, cantidadActual + devolucion.DOUCantidad);
+    // Calcular cantidades ya devueltas por producto+lote
+    const returnedByItem = new Map<string, number>();
+    for (const returnItem of returnItems) {
+      if (returnItem.FULote) {
+        const key = `${returnItem.FUInvcaruniId}-${returnItem.FULote}`;
+        const current = returnedByItem.get(key) || 0;
+        returnedByItem.set(
+          key,
+          current + Math.abs(Number(returnItem.FUCantidad)),
+        );
       }
     }
 
-    // 7. Validar y preparar items de devolución
-    const itemsACrear: Array<{
-      DOUNro: number;
-      DOUOrganizacionId: string;
-      DOUInvcaruniId: number;
-      DOUDispatchOrderGId: number;
-      DOUTipoMovimientoId: number;
-      DOUCantidad: number;
-      DOUVrBruto: number;
-      DOUVrNeto: number;
-      DOUVrUnitario: number;
-      DOUDescuento: number;
-      DOUTieneImpuesto: boolean;
-      DOUDetalle: string;
-      DOUReservado: boolean;
-      DOULote: number;
-      DOUModoSalida: "MANUAL";
+    // Construir lista de items disponibles
+    const itemsDisponibles = factura.facturau
+      .map((item) => {
+        if (!item.FULote) {
+          return null; // Items sin lote no se pueden devolver
+        }
+
+        const key = `${item.FUInvcaruniId}-${item.FULote}`;
+        const cantidadOriginal = Number(item.FUCantidad);
+        const cantidadDevuelta = returnedByItem.get(key) || 0;
+        const cantidadDisponible = cantidadOriginal - cantidadDevuelta;
+
+        if (cantidadDisponible <= 0) {
+          return null;
+        }
+
+        return {
+          FUId: item.FUId,
+          producto: {
+            CKId: item.invcaruni.CKId,
+            CKDescripcion: item.invcaruni.CKDescripcion,
+            grupo: item.invcaruni.grupo,
+            unidadDeMedida: item.invcaruni.unidadDeMedida,
+          },
+          lote: item.FULote,
+          cantidadOriginal: item.FUCantidad,
+          cantidadYaDevuelta: cantidadDevuelta,
+          cantidadDisponible,
+          precioUnitario: item.FUVrUnitario,
+          tieneImpuesto: item.FUTieneImpuesto,
+        };
+      })
+      .filter((item): item is NonNullable<typeof item> => item !== null);
+
+    return itemsDisponibles;
+  });
+};
+
+/**
+ * Registra una nota crédito con devolución de inventario para una factura
+ * Crea MovCXC, Facturau negativos y movimientos de inventario de entrada
+ */
+export const registrarNotaCreditoConDevolucion = async (
+  FGId: number,
+  data: RegistrarNotaCreditoConDevolucionDto,
+  organizacionId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar factura
+    const factura = await tx.facturag.findUnique({
+      where: { FGId },
+      include: {
+        facturau: {
+          include: {
+            invcaruni: true,
+          },
+        },
+      },
+    });
+
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
+
+    // 2. Validar que la factura no está pagada
+    if (factura.FGEstado === EstadoFactura.PAID) {
+      throw new EntityValidationError(
+        "Credit notes with returns cannot be registered for invoices with status PAID. The invoice has already been fully paid.",
+      );
+    }
+
+    // 3. Validar estado
+    if (
+      factura.FGEstado !== EstadoFactura.ACTIVE &&
+      factura.FGEstado !== EstadoFactura.OVERDUE
+    ) {
+      throw new EntityValidationError(
+        `Credit notes with returns can only be registered for invoices with status ACTIVE or OVERDUE. Current status: ${factura.FGEstado}`,
+      );
+    }
+
+    // 3. Obtener tipos de movimiento y almacén
+    const tipoMovimientoCredito =
+      await obtenerTipoMovimientoNotaCreditoConDevolucion(organizacionId, tx);
+    const tipoMovimientoDevolucion = await obtenerTipoMovimientoDevolucion(
+      organizacionId,
+      tx,
+    );
+    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+
+    // 4. Validar items a devolver
+    const itemsADevolver = data.items;
+    const itemsMap = new Map(
+      factura.facturau
+        .filter((item) => Number(item.FUCantidad) > 0)
+        .map((item) => [item.FUId, item]),
+    );
+
+    // Obtener items ya devueltos para calcular disponibilidad
+    const returnItems = await tx.facturau.findMany({
+      where: {
+        FUFacturaId: FGId,
+        FUMovCXCId: { not: null },
+      },
+    });
+
+    const returnedByItem = new Map<string, number>();
+    for (const returnItem of returnItems) {
+      if (returnItem.FULote) {
+        const key = `${returnItem.FUInvcaruniId}-${returnItem.FULote}-${returnItem.FULoteNroDocumento}`;
+        const current = returnedByItem.get(key) || 0;
+        returnedByItem.set(
+          key,
+          current + Math.abs(Number(returnItem.FUCantidad)),
+        );
+      }
+    }
+
+    let totalCreditoCalculado = 0;
+    const facturaItemsACrear: Array<{
+      FUOrganizacionId: string;
+      FUFacturaId: number;
+      FUInvcaruniId: number;
+      FUNro: number;
+      FUCantidad: number;
+      FUVrUnitario: number;
+      FUDescuento: number;
+      FUVrBruto: number;
+      FUVrNeto: number;
+      FUDetalle: string;
+      FUTieneImpuesto: boolean;
+      FULote: number;
+      FULoteNroDocumento: string;
       usuario: string;
     }> = [];
-
     const movimientosACrear: Array<{
-      itemOriginal: (typeof itemsOriginales)[0];
+      itemOriginal: (typeof factura.facturau)[0];
       cantidad: number;
       lote: number;
+      loteNroDocumento: string;
     }> = [];
 
-    for (const devolucion of devoluciones) {
-      const itemOriginal = itemsOriginales.find(
-        (item) => item.DOUId === devolucion.DOUId
-      );
+    for (const itemDevolucion of itemsADevolver) {
+      const itemOriginal = itemsMap.get(itemDevolucion.FUId);
 
       if (!itemOriginal) {
         throw new EntityNotFoundError(
-          `Original item ${devolucion.DOUId} not found`
-        );
-      }
-
-      if (!itemOriginal.DOULote) {
-        throw new EntityValidationError(
-          `Item ${itemOriginal.invcaruni.CKDescripcion} does not have a lot assigned`
+          `Item ${itemDevolucion.FUId} not found in invoice`,
         );
       }
 
       // Validar cantidad disponible
-      const key = `${itemOriginal.DOUInvcaruniId}-${itemOriginal.DOULote}`;
-      const cantidadYaDevuelta = devolucionesPorItem.get(key) || 0;
-      const cantidadDisponible = itemOriginal.DOUCantidad - cantidadYaDevuelta;
+      if (itemOriginal.FULote) {
+        const key = `${itemOriginal.FUInvcaruniId}-${itemOriginal.FULote}-${itemOriginal.FULoteNroDocumento}`;
+        const cantidadYaDevuelta = returnedByItem.get(key) || 0;
+        const cantidadOriginal = Number(itemOriginal.FUCantidad);
+        const cantidadDisponible = cantidadOriginal - cantidadYaDevuelta;
 
-      if (devolucion.DOUCantidad > cantidadDisponible) {
+        if (itemDevolucion.cantidad > cantidadDisponible) {
+          throw new EntityValidationError(
+            `Return quantity (${itemDevolucion.cantidad}) exceeds available quantity (${cantidadDisponible}) for product ${itemOriginal.invcaruni.CKDescripcion}, lot ${itemOriginal.FULote}`,
+          );
+        }
+      }
+
+      // Validar cantidad contra original
+      if (itemDevolucion.cantidad > Number(itemOriginal.FUCantidad)) {
         throw new EntityValidationError(
-          `Return quantity (${devolucion.DOUCantidad}) exceeds available quantity (${cantidadDisponible}) for product ${itemOriginal.invcaruni.CKDescripcion}, lot ${itemOriginal.DOULote}`
+          `Return quantity exceeds invoiced quantity for ${itemOriginal.invcaruni.CKDescripcion}`,
         );
       }
 
-      if (devolucion.DOUCantidad <= 0) {
-        throw new EntityValidationError(
-          `Return quantity must be greater than 0 for product ${itemOriginal.invcaruni.CKDescripcion}`
-        );
-      }
+      // Calcular valores (usando misma lógica que item original)
+      const precioUnitario = Number(itemOriginal.FUVrUnitario);
+      const descuento = Number(itemOriginal.FUDescuento);
+      const ivaRate = Number(itemOriginal.invcaruni.CKIva);
 
-      // Calcular valores financieros (usar los mismos del item original)
-      const precioUnitario = itemOriginal.DOUVrUnitario;
-      const descuento = itemOriginal.DOUDescuento;
-      const productoTieneIva = Number(itemOriginal.invcaruni.CKIva) > 0;
+      const vrBruto = itemDevolucion.cantidad * precioUnitario;
+      const descuentoValor = vrBruto * (descuento / 100);
+      const subtotal = vrBruto - descuentoValor;
+      const ivaValor = itemOriginal.FUTieneImpuesto
+        ? subtotal * (ivaRate / 100)
+        : 0;
+      const vrNeto = subtotal + ivaValor;
 
-      const precioBruto = devolucion.DOUCantidad * precioUnitario;
-      let subtotalNeto = precioBruto;
-      if (descuento > 0) {
-        const valorDescuento = precioUnitario * (descuento / 100);
-        const precioConDescuento = precioUnitario - valorDescuento;
-        subtotalNeto = devolucion.DOUCantidad * precioConDescuento;
-      }
+      totalCreditoCalculado += vrNeto;
 
-      let valorIva = 0;
-      if (productoTieneIva && itemOriginal.DOUTieneImpuesto) {
-        valorIva = subtotalNeto * (Number(itemOriginal.invcaruni.CKIva) / 100);
-      }
-
-      const precioNeto = subtotalNeto + valorIva;
-
-      itemsACrear.push({
-        DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
-        DOUInvcaruniId: itemOriginal.DOUInvcaruniId,
-        DOUDispatchOrderGId: dispatchOrder.DOGId,
-        DOUTipoMovimientoId: tipoMovimientoEntrada.TId, // Tipo de entrada
-        DOUCantidad: devolucion.DOUCantidad,
-        DOUVrBruto: Math.round(-precioBruto), // ✅ NEGATIVO para que reste del total
-        DOUVrNeto: Math.round(-precioNeto), // ✅ NEGATIVO para que reste del total
-        DOUVrUnitario: precioUnitario,
-        DOUDescuento: descuento,
-        DOUTieneImpuesto: itemOriginal.DOUTieneImpuesto,
-        DOUDetalle: `Return of item ${itemOriginal.DOUId}`,
-        DOUReservado: false,
-        DOULote: itemOriginal.DOULote,
-        DOUModoSalida: "MANUAL",
+      // Preparar entrada Facturau negativa
+      facturaItemsACrear.push({
+        FUOrganizacionId: organizacionId,
+        FUFacturaId: factura.FGId,
+        FUInvcaruniId: itemOriginal.FUInvcaruniId,
+        FUNro: factura.FGNro,
+        FUCantidad: -itemDevolucion.cantidad, // NEGATIVO
+        FUVrUnitario: precioUnitario,
+        FUDescuento: descuento,
+        FUVrBruto: -vrBruto, // NEGATIVO
+        FUVrNeto: -vrNeto, // NEGATIVO
+        FUDetalle: `Credit note return - ${data.MCDescripcion}`,
+        FUTieneImpuesto: itemOriginal.FUTieneImpuesto,
+        FULote: itemOriginal.FULote,
+        FULoteNroDocumento: itemOriginal.FULoteNroDocumento,
         usuario,
       });
 
-      // Guardar información para crear movimientos
+      // Preparar movimiento de inventario
       movimientosACrear.push({
         itemOriginal,
-        cantidad: devolucion.DOUCantidad,
-        lote: itemOriginal.DOULote,
+        cantidad: itemDevolucion.cantidad,
+        lote: itemOriginal.FULote,
+        loteNroDocumento: itemOriginal.FULoteNroDocumento,
       });
     }
 
-    // 8. Crear items de devolución
-    await tx.dispatchOrderU.createMany({
-      data: itemsACrear,
+    // 5. Crear MovCXC
+    const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
+      organizacionId,
+      factura.FGId,
+      tx,
+    );
+
+    const movimientoNotaCredito = await tx.movCXC.create({
+      data: {
+        MCOrganizacionId: organizacionId,
+        MCFacturaId: factura.FGId,
+        MCTipoMovimientoId: tipoMovimientoCredito.TId,
+        MCNro: factura.FGNro,
+        MCNroDocumento: data.MCNroDocumento,
+        MCDescripcion: data.MCDescripcion,
+        MCValor: totalCreditoCalculado,
+        MCTipoPago: factura.FGPago,
+        MCFecha: new Date(),
+        MCSecuencia: siguienteNumero,
+        usuario,
+      },
     });
 
-    // 9. Crear movimientos de inventario de ENTRADA inmediatamente
+    // 6. Crear Facturau negativos (link a MovCXC)
+    for (const item of facturaItemsACrear) {
+      await tx.facturau.create({
+        data: { ...item, FUMovCXCId: movimientoNotaCredito.MCId },
+      });
+    }
+
+    // 7. Crear movimientos de inventario de ENTRADA
     const fechaDevolucion = new Date();
     for (const movimiento of movimientosACrear) {
-      const { itemOriginal, cantidad, lote } = movimiento;
+      const { itemOriginal, cantidad, lote, loteNroDocumento } = movimiento;
 
       // Validar kardex y lote
       const kardex = await tx.kardex.findFirst({
         where: {
           KOrganizacionId: organizacionId,
-          KInvcaruniId: itemOriginal.DOUInvcaruniId,
+          KInvcaruniId: itemOriginal.FUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
       });
 
       if (!kardex) {
         throw new EntityValidationError(
-          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`
+          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
         );
       }
 
@@ -847,86 +1605,139 @@ export const crearDevoluciones = async (
         where: {
           KLKardexId: kardex.KId,
           KLLote: lote,
+          KLNroDocumento: loteNroDocumento,
           KLOrganizacionId: organizacionId,
         },
       });
 
       if (!kardexLote) {
         throw new EntityValidationError(
-          `Lot ${lote} not found for product ${itemOriginal.invcaruni.CKDescripcion}`
+          `Lot ${lote} not found for product ${itemOriginal.invcaruni.CKDescripcion}`,
         );
       }
 
       // Calcular MVImpuesto
-      const mvImpuesto = itemOriginal.DOUTieneImpuesto
+      const mvImpuesto = itemOriginal.FUTieneImpuesto
         ? Number(itemOriginal.invcaruni.CKIva)
         : 0;
+
+      // Obtener costo promedio
+      const costoPromedio = await obtenerCostoPromedioProducto(
+        tx,
+        organizacionId,
+        itemOriginal.FUInvcaruniId,
+        almacen.ALId,
+      );
 
       // Crear movimiento de ENTRADA
       await crearMovimientoConTx(
         tx,
         {
-          MVTipoMovimientoId: tipoMovimientoEntrada.TId,
+          MVTipoMovimientoId: tipoMovimientoDevolucion.TId,
           MVCantidad: cantidad,
-          MVClienteId: dispatchOrder.DOGClienteId,
+          MVClienteId: factura.FGClienteId,
           MVProveedorId: null,
-          MVNroDocumento: dispatchOrder.DOGNro,
+          MVNroDocumento: factura.FGNro.toString(),
           MVFecha: fechaDevolucion,
           MVPedido: 0,
-          MVCostoPrecio: 0, // Se calcula automáticamente para entradas
-          MVDescuento: Number(itemOriginal.DOUDescuento),
+          MVCostoPrecio: Number(itemOriginal.FUVrUnitario),
+          MVCostoSalida: costoPromedio.costoPromedio,
+          MVDescuento: Number(itemOriginal.FUDescuento),
           MVImpuesto: mvImpuesto,
           MVEsCostoTemporalCero: false,
           MVLote: lote,
-          invcaruniId: itemOriginal.DOUInvcaruniId,
+          MVLoteNroDocumento: loteNroDocumento,
+          invcaruniId: itemOriginal.FUInvcaruniId,
           almacenId: almacen.ALId,
           organizacionId: organizacionId,
-          ciudadId: dispatchOrder.DOGCiudadId,
+          ciudadId: factura.FGCiudadId,
         },
         usuario,
-        true // Activar opcion de devolucion
+        true, // Activar opción de devolución
       );
     }
 
-    // 10. Recalcular totales del dispatch order
-    const todosLosItems = await tx.dispatchOrderU.findMany({
-      where: {
-        DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+    // 8. Actualizar balance
+    const nuevoBalance = Number(factura.FGSaldo) - totalCreditoCalculado;
+
+    // Si es factura de saldo actualizar el item
+    if (factura.FGFacturaDeSaldo) {
+      const facturaItem = await tx.facturau.findFirst({
+        where: {
+          FUFacturaId: factura.FGId,
+          FUOrganizacionId: organizacionId,
+          FUCantidad: { gt: 0 }, // Solo el item original
+        },
+      });
+
+      if (facturaItem) {
+        await tx.facturau.update({
+          where: { FUId: facturaItem.FUId },
+          data: {
+            FUVrNeto: nuevoBalance,
+            FUVrBruto: nuevoBalance,
+            FUVrUnitario: nuevoBalance,
+          },
+        });
+      }
+    }
+
+    const facturaActualizada = await tx.facturag.update({
+      where: { FGId: factura.FGId },
+      data: { FGSaldo: nuevoBalance },
+      include: {
+        cltemae: true,
+        vendedor: true,
       },
     });
 
-    const valorTotalNeto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrNeto),
-      0
-    );
-    const valorTotalBruto = todosLosItems.reduce(
-      (sum, item) => sum + Number(item.DOUVrBruto),
-      0
-    );
+    return facturaActualizada;
+  });
+};
 
-    await tx.dispatchOrderG.update({
-      where: { DOGId: dispatchOrder.DOGId },
-      data: {
-        DOGValorTotalNeto: valorTotalNeto,
-        DOGValorTotalBruto: valorTotalBruto,
-      },
-    });
-
-    // 11. Retornar items creados
-    const itemsCreados = await tx.dispatchOrderU.findMany({
+/**
+ * Obtiene todos los movimientos CXC de una factura y calcula el balance actual
+ */
+export const getMovimientosCXC = async (
+  FGId: number,
+  organizacionId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar que la factura existe
+    const factura = await tx.facturag.findUnique({
       where: {
-        DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
-        DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
+        FGId: FGId,
       },
       include: {
-        invcaruni: true,
+        cltemae: true,
+        vendedor: true,
       },
-      orderBy: { DOUId: "desc" },
-      take: itemsACrear.length,
     });
 
-    return itemsCreados;
+    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
+
+    // 2. Obtener todos los movimientos CXC de la factura
+    const movimientos = await tx.movCXC.findMany({
+      where: {
+        MCFacturaId: factura.FGId,
+      },
+      include: {
+        tipoMovimiento: true,
+      },
+      orderBy: {
+        creadoOModificado: "desc",
+      },
+    });
+
+    // 3. Calcular balance actual
+    const balance = await calcularBalanceFactura(
+      factura.FGId,
+      organizacionId,
+      tx,
+    );
+
+    return movimientos;
   });
 };
