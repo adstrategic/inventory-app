@@ -27,4 +27,4 @@ ENV KC_METRICS_ENABLED=true
 # Comando de inicio
 ENTRYPOINT ["/opt/keycloak/bin/kc.sh"]
 
-CMD ["start", "--optimized", "--import-realm"]
+CMD ["start", "--optimized"]
