@@ -2,11 +2,80 @@ import {
   CrearProveedorDto,
   ActualizarProveedorDto,
 } from "./proveedores.validator";
-import { prisma } from "../../server";
 import activarCiudad from "../../utils/activarCiudad";
 import { verificarYDesactivarCiudad } from "../locations/locations.service";
 import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import { Prisma } from "@prisma/client";
+import { prisma } from "../../core/db";
+import { Prisma } from "../../generated/prisma/client";
+
+/**
+ * Obtiene una lista paginada y filtrada de proveedores.
+ * Lógica extraída de tu endpoint GET /.
+ */
+export const listProveedores = async (options: {
+  page: number;
+  limit: number;
+  search?: string;
+  organizacionId: string;
+}) => {
+  const { page, limit, organizacionId, search } = options;
+
+  const skip = (page - 1) * limit;
+  const where: Prisma.MprovedWhereInput = search
+    ? {
+        MPOrganizacionId: organizacionId,
+        OR: [
+          { MPDescripcion: { contains: search, mode: "insensitive" as const } },
+          { MPResponsable: { contains: search, mode: "insensitive" as const } },
+        ],
+      }
+    : { MPOrganizacionId: organizacionId };
+
+  const [proveedores, total] = await prisma.$transaction([
+    prisma.mproved.findMany({
+      where,
+      include: {
+        ciudad: {
+          include: {
+            estado: {
+              include: {
+                pais: true,
+              },
+            },
+          },
+        },
+      },
+      skip,
+      take: limit,
+    }),
+    prisma.mproved.count({ where }),
+  ]);
+
+  return {
+    proveedores,
+    total,
+  };
+};
+
+/**
+ * Obtiene un proveedor por su Nro/NIT.
+ */
+export const getProveedorBySecuencia = async (
+  orgSecuencia: number,
+  organizacionId: string
+) => {
+  return prisma.mproved.findUnique({
+    where: {
+      MPOrganizacionId_MPOrgSecuencia: {
+        MPOrganizacionId: organizacionId,
+        MPOrgSecuencia: orgSecuencia,
+      },
+    },
+    include: {
+      ciudad: { include: { estado: { include: { pais: true } } } },
+    },
+  });
+};
 
 /**
  * Crea un nuevo proveedor.
@@ -103,73 +172,6 @@ export const updateProveedor = async (
 };
 
 /**
- * Obtiene un proveedor por su Nro/NIT.
- */
-export const getProveedorBySecuencia = async (
-  orgSecuencia: number,
-  organizacionId: string
-) => {
-  return prisma.mproved.findUnique({
-    where: {
-      MPOrganizacionId_MPOrgSecuencia: {
-        MPOrganizacionId: organizacionId,
-        MPOrgSecuencia: orgSecuencia,
-      },
-    },
-    include: {
-      ciudad: { include: { estado: { include: { pais: true } } } },
-    },
-  });
-};
-
-/**
- * Obtiene una lista paginada y filtrada de proveedores.
- * Lógica extraída de tu endpoint GET /.
- */
-export const listProveedores = async (
-  page: number,
-  limit: number,
-  search: string | undefined,
-  organizacionId: string
-) => {
-  const skip = (page - 1) * limit;
-  const where: Prisma.MprovedWhereInput = search
-    ? {
-        MPOrganizacionId: organizacionId,
-        OR: [
-          { MPDescripcion: { contains: search, mode: "insensitive" as const } },
-          { MPResponsable: { contains: search, mode: "insensitive" as const } },
-        ],
-      }
-    : { MPOrganizacionId: organizacionId };
-
-  const [proveedores, total] = await prisma.$transaction([
-    prisma.mproved.findMany({
-      where,
-      include: {
-        ciudad: {
-          include: {
-            estado: {
-              include: {
-                pais: true,
-              },
-            },
-          },
-        },
-      },
-      skip,
-      take: limit,
-    }),
-    prisma.mproved.count({ where }),
-  ]);
-
-  return {
-    proveedores,
-    total,
-  };
-};
-
-/**
  * Elimina un proveedor.
  * Lógica extraída de tu endpoint DELETE.
  */
@@ -179,10 +181,10 @@ export const deleteProveedor = async (id: number, organizacionId: string) => {
       where: { MPId: id },
     });
 
-    await verificarYDesactivarCiudad(
-      deletedProveedor.MPCiudadId,
-      organizacionId
-    );
+    // await verificarYDesactivarCiudad(
+    //   deletedProveedor.MPCiudadId,
+    //   organizacionId
+    // );
 
     return deletedProveedor;
   } catch (error) {

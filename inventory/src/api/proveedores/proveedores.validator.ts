@@ -20,12 +20,7 @@ export const getProveedorBySecuenciaSchema = z.object({
   secuencia: z.coerce
     .number()
     .int()
-    .positive("La secuencia debe ser un número positivo"),
-});
-
-// Esquema para obtener proveedor por ID
-export const getProveedorByIdSchema = z.object({
-  id: z.coerce.number().int().positive("El ID debe ser un número positivo"),
+    .positive("The sequence must be a positive number"),
 });
 
 // Esquema para la creación de un proveedor
@@ -63,14 +58,21 @@ export const crearProveedorSchema = z.object({
 });
 
 // Esquema para la actualización - inherits all the same behavior from create schema
-export const actualizarProveedorSchema = crearProveedorSchema.partial();
+export const actualizarProveedorSchema = {
+  params: z.object({
+    id: z.coerce.number().int().positive("The ID must be a positive number"),
+  }),
+  body: crearProveedorSchema.partial(),
+};
 
-// ===== DTOs TYPESCRIPT (para tipado en controllers) =====
+// Esquema para la eliminación - inherits all the same behavior from create schema
+export const eliminarProveedorSchema = z.object({
+  id: z.coerce.number().int().positive("The ID must be a positive number"),
+});
 
-export type ListProveedoresDto = z.infer<typeof listProveedoresSchema>;
-export type GetProveedorBySecuenciaDto = z.infer<
-  typeof getProveedorBySecuenciaSchema
->;
-export type GetProveedorByIdDto = z.infer<typeof getProveedorByIdSchema>;
+// ===== DTOs (para el servicio) =====
+
 export type CrearProveedorDto = z.infer<typeof crearProveedorSchema>;
-export type ActualizarProveedorDto = z.infer<typeof actualizarProveedorSchema>;
+export type ActualizarProveedorDto = z.infer<
+  typeof actualizarProveedorSchema.body
+>;
