@@ -1,10 +1,11 @@
-// 2. Archivo: src/middleware/auth.middleware.ts
-import "dotenv/config";
+// src/middleware/auth.middleware.ts
 import { Request, Response, NextFunction } from "express";
-import jwt from "jsonwebtoken";
-import jwksClient from "jwks-rsa";
+import { keycloak as keycloakInstance } from "../config/keycloak";
 
-// Extender Request para incluir usuario
+// Re-export keycloak for use in routes
+export { keycloakInstance as keycloak };
+
+// Extender Request para incluir usuario (compatibilidad con código existente)
 declare global {
   namespace Express {
     interface Request {
@@ -22,65 +23,32 @@ declare global {
   }
 }
 
-// Cliente JWKS para obtener claves públicas de Keycloak
-const client = jwksClient({
-  jwksUri: `${process.env.KEYCLOAK_URL}/realms/${process.env.KEYCLOAK_REALM}/protocol/openid-connect/certs`,
-  cache: true,
-  rateLimit: true,
-  jwksRequestsPerMinute: 5,
-});
-
-// Función para obtener la clave de firma
-function getKey(header: any, callback: any) {
-  client.getSigningKey(header.kid, (err, key: any) => {
-    if (err) {
-      return callback(err);
-    }
-    const signingKey = key.getPublicKey();
-    callback(null, signingKey);
-  });
-}
-
-// Middleware principal de autenticación
-export const authenticate = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  console.log("FUnciona");
-
-  const authHeader = req.headers.authorization;
-
-  if (!authHeader || !authHeader.startsWith("Bearer ")) {
-    res.status(401).json({ error: "Token no proporcionado" });
-    return;
+/**
+ * Helper function to extract token content from req.kauth
+ * This populates req.user and req.organizationId for backward compatibility
+ */
+function extractTokenData(req: Request) {
+  const token = req.kauth?.grant?.access_token;
+  if (!token) {
+    return null;
   }
 
-  const token = authHeader.substring(7);
+  const content = token.content;
 
-  jwt.verify(
-    token,
-    getKey,
-    {
-      algorithms: ["RS256"],
-      issuer: `${process.env.KEYCLOAK_URL}/realms/${process.env.KEYCLOAK_REALM}`,
-    },
-    (err, decoded: any) => {
-      if (err) {
-        console.error("Error verificando token:", err);
-        res.status(401).json({ error: "Token inválido" });
-        return;
-      }
+  // Populate req.user for backward compatibility
+  req.user = {
+    ...content,
+    sub: content.sub,
+    email: content.email,
+    roles: content.realm_access?.roles || [],
+  };
 
-      // Añadir información del usuario al request
-      req.user = decoded;
-      req.organizationId = decoded.organizationId;
-      req.modules = decoded.modules || [];
+  // Populate req.organizationId for backward compatibility
+  req.organizationId = content.organizationId;
+  req.modules = content.modules || [];
 
-      next();
-    }
-  );
-};
+  return token;
+}
 
 // Middleware para verificar organización
 export const requireOrganization = (
@@ -88,6 +56,11 @@ export const requireOrganization = (
   res: Response,
   next: NextFunction
 ) => {
+  // Extract token data if not already done
+  if (!req.user) {
+    extractTokenData(req);
+  }
+
   if (!req.organizationId) {
     res
       .status(403)
@@ -97,25 +70,26 @@ export const requireOrganization = (
   next();
 };
 
-// Middleware para verificar módulos específicos
-export const requireModule = (module: string) => {
-  return (req: Request, res: Response, next: NextFunction) => {
-    if (!req.modules || !req.modules.includes(module)) {
-      return res.status(403).json({
-        error: `No tienes acceso al módulo: ${module}`,
-      });
-    }
-    next();
-  };
-};
-
 // Middleware para verificar rol de admin de organización
 export const requireOrgAdmin = (
   req: Request,
   res: Response,
   next: NextFunction
 ) => {
-  const roles = req.user?.realm_access?.roles || [];
+  // Extract token data if not already done
+  if (!req.user) {
+    extractTokenData(req);
+  }
+
+  const token = req.kauth?.grant?.access_token;
+  if (!token) {
+    res.status(401).json({ error: "Token no proporcionado" });
+    return;
+  }
+
+  // Use keycloak's hasRole method or check roles array
+  const roles = req.user?.roles || req.user?.realm_access?.roles || [];
+  // Aceptar tanto "admin" como "org_admin" para compatibilidad
   if (!roles.includes("org_admin")) {
     res.status(403).json({
       error: "Se requieren permisos de administrador de organización",

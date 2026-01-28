@@ -1,15 +1,25 @@
 // 5. Archivo: src/routes/organization.routes.ts
 import { Router } from "express";
 import { keycloakAdmin } from "../utils/keycloak-admin";
-import { requireOrgAdmin } from "../middleware/auth.middleware";
-import { prisma } from "../server";
+import {
+  requireOrganization,
+  requireOrgAdmin,
+  keycloak,
+} from "../middleware/auth.middleware";
+import { extractContext } from "../middleware/context.middleware";
+import { prisma } from "../core/db";
+import * as invitationController from "../api/organization-invitations/organization-invitations.controller";
+import * as invitationValidator from "../api/organization-invitations/organization-invitations.validator";
+import { processRequest } from "zod-express-middleware";
+import asyncHandler from "../middleware/async-handler";
 
 const router = Router();
 
 // Crear organización - Todo manejado en Express
-router.post("/create", async (req, res) => {
-  const transaction = await prisma.$transaction(async (tx) => {
-    try {
+// Nota: keycloak.protect() se aplica en server.ts para todas las rutas de /api/organizations
+router.post("/create", keycloak.protect(), async (req, res) => {
+  try {
+    const transaction = await prisma.$transaction(async (tx) => {
       const { name, domain, description, address, phone } = req.body;
       const userId = req.user.sub;
       const userEmail = req.user.email;
@@ -54,13 +64,8 @@ router.post("/create", async (req, res) => {
 
       await keycloakAdmin.addOrganizationToUserAttributes(userId, orgId);
 
-      // 3. Asignar todos los roles al creador
-      await keycloakAdmin.assignRolesToUser(userId, [
-        "org_admin",
-        "inventario",
-        "facturacion",
-        "cartera",
-      ]);
+      // 3. Asignar rol de admin al creador
+      await keycloakAdmin.assignRolesToUser(userId, ["admin"]);
 
       // 4. Guardar en base de datos local
       const organization = await tx.organizacion.create({
@@ -105,58 +110,74 @@ router.post("/create", async (req, res) => {
       //   },
       // });
 
-      res.json({
+      return {
         organization,
         orgId,
         // welcomeCode,
-      });
-    } catch (error: any) {
-      console.error("Error en transacción:", error);
-      throw error;
-    }
-  });
+      };
+    });
+
+    res.json(transaction);
+  } catch (error: any) {
+    console.error("Error creando organización:", error);
+    res.status(500).json({
+      error: "Error al crear la organización",
+      message: error.message,
+    });
+  }
 });
 
-// Unirse a organización
-// router.post("/join", async (req, res) => {
-//   try {
-//     const { joinCode } = req.body;
-//     const userId = req.user.sub;
+// ===============================================
+// RUTAS DE INVITACIONES
+// ===============================================
 
-//     // Aquí deberías validar el código de invitación
-//     // y obtener el ID de la organización
+// POST /api/organizations/invitations - Crear invitación (solo admin)
+router.post(
+  "/invitations",
+  keycloak.protect(),
+  requireOrganization,
+  extractContext,
+  keycloak.enforcer(["user:invite"]),
+  processRequest({
+    body: invitationValidator.createInvitationSchema,
+  }),
+  asyncHandler(invitationController.createInvitationHandler)
+);
 
-//     // Por ahora, ejemplo simplificado
-//     const orgId = joinCode; // En producción, esto vendría de una tabla de invitaciones
+// GET /api/organizations/invitations - Listar invitaciones (solo admin)
+router.get(
+  "/invitations",
+  requireOrganization as any,
+  extractContext as any,
+  keycloak.protect() as any,
+  keycloak.enforcer(["user:invite"]) as any,
+  processRequest({
+    query: invitationValidator.listInvitationsSchema,
+  }),
+  asyncHandler(invitationController.listInvitationsHandler)
+);
 
-//     await keycloakAdmin.addUserToOrganization(userId, orgId);
+// GET /api/organizations/members - Listar miembros de la organización (solo admin)
+router.get(
+  "/members",
+  keycloak.protect(),
+  requireOrganization,
+  extractContext,
+  keycloak.enforcer(["user:invite"]),
+  asyncHandler(invitationController.listOrganizationMembersHandler)
+);
 
-//     res.json({
-//       success: true,
-//       message: "Te has unido a la organización exitosamente",
-//     });
-//   } catch (error) {
-//     console.error("Error uniéndose a organización:", error);
-//     res.status(500).json({ error: "Error al unirse a la organización" });
-//   }
-// });
-
-// Asignar módulos a usuario (solo org_admin)
-// router.post("/users/:userId/modules", requireOrgAdmin, async (req, res) => {
-//   try {
-//     const { userId } = req.params;
-//     const { modules } = req.body;
-
-//     await keycloakAdmin.assignModulesToUser(userId, modules);
-
-//     res.json({
-//       success: true,
-//       message: "Módulos asignados exitosamente",
-//     });
-//   } catch (error) {
-//     console.error("Error asignando módulos:", error);
-//     res.status(500).json({ error: "Error al asignar módulos" });
-//   }
-// });
+// DELETE /api/organizations/members/:userId - Eliminar usuario de la organización (solo admin)
+router.delete(
+  "/members/:userId",
+  keycloak.protect(),
+  requireOrganization,
+  extractContext,
+  requireOrgAdmin,
+  processRequest({
+    params: invitationValidator.deleteUserSchema,
+  }),
+  asyncHandler(invitationController.deleteUserHandler)
+);
 
 export default router;

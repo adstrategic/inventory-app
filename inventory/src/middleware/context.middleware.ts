@@ -21,7 +21,8 @@ declare global {
 
 /**
  * Middleware para extraer y estandarizar organizacionId y usuario del request
- * Este middleware debe ejecutarse después de authenticate y requireOrganization
+ * Este middleware debe ejecutarse después de keycloak.protect() y requireOrganization
+ * Now extracts from req.kauth.grant.access_token.content
  */
 export const extractContext = (
   req: Request,
@@ -29,15 +30,29 @@ export const extractContext = (
   next: NextFunction
 ) => {
   try {
+    // Extract from keycloak token structure
+    const token = req.kauth?.grant?.access_token;
+    if (!token) {
+      return res.status(401).json({
+        error: "Token no encontrado en el contexto de la petición",
+        code: "MISSING_TOKEN",
+      });
+    }
+
+    const tokenContent = token.content;
+
     // Extraer organizacionId de manera consistente
-    const organizacionIdRaw = req.organizationId;
+    // Try from token content first, then fallback to req.organizationId (for backward compatibility)
+    const organizacionIdRaw = tokenContent.organizationId || req.organizationId;
     const organizacionId = organizacionIdRaw
-      ? (Object.values(organizacionIdRaw)[0] as { id: string }).id
+      ? (Object.values(organizacionIdRaw)[0] as { id: string })?.id ||
+        (typeof organizacionIdRaw === "string" ? organizacionIdRaw : null)
       : null;
 
     // Extraer usuario de manera consistente
-    const usuarioRaw = req.user;
-    const usuario = usuarioRaw?.email || null;
+    // Use token content email, fallback to req.user.email
+    const usuarioRaw = tokenContent;
+    const usuario = tokenContent.email || req.user?.email || null;
 
     // Validar que ambos datos estén presentes
     if (!organizacionId) {
@@ -68,44 +83,6 @@ export const extractContext = (
     res.status(500).json({
       error: "Error interno del servidor al procesar el contexto",
       code: "CONTEXT_EXTRACTION_ERROR",
-    });
-  }
-};
-
-/**
- * Middleware opcional para extraer solo organizacionId (para casos donde no se requiere usuario)
- */
-export const extractOrganizationOnly = (
-  req: Request,
-  res: Response,
-  next: NextFunction
-) => {
-  try {
-    const organizacionIdRaw = req.organizationId;
-    const organizacionId = organizacionIdRaw
-      ? (Object.values(organizacionIdRaw)[0] as { id: string }).id
-      : null;
-
-    if (!organizacionId) {
-      return res.status(400).json({
-        error: "Organización no encontrada en el contexto de la petición",
-        code: "MISSING_ORGANIZATION",
-      });
-    }
-
-    req.context = {
-      organizacionId,
-      usuario: req.user?.email || "",
-      organizacionIdRaw,
-      usuarioRaw: req.user,
-    };
-
-    next();
-  } catch (error) {
-    console.error("Error extrayendo organización:", error);
-    res.status(500).json({
-      error: "Error interno del servidor al procesar la organización",
-      code: "ORGANIZATION_EXTRACTION_ERROR",
     });
   }
 };

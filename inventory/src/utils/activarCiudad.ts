@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "../server";
+import { Prisma } from "../generated/prisma/client";
+import { prisma } from "../core/db";
 
 export default async function activarCiudad(
   ciudadId: number,

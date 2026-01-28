@@ -1,8 +1,6 @@
-import { PrismaClient } from "@prisma/client";
+import { prisma } from "../core/db";
 import * as XLSX from "xlsx";
 import * as path from "path";
-
-const prisma = new PrismaClient();
 
 // Type definition for Excel record
 interface ExcelRecord {

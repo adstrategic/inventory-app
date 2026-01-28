@@ -1,9 +1,7 @@
 import fs from "fs";
 import path from "path";
 import { parse } from "csv-parse";
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+import { prisma } from "../core/db";
 
 const CSV_DIR = path.join(__dirname, "../../csv"); // Ajusta si tu carpeta csv está en otro lugar
 
