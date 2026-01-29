@@ -228,7 +228,7 @@ const obtenerTipoMovimientoFactura = async (
 
   if (!tipoMovimiento) {
     throw new EntityValidationError(
-      "No outbound movement type configured for invoices was found. Please configure a movement type with purpose DISPATCH_ORDER or with TFactura=true.",
+      "No outbound movement type configured for invoices was found. Please configure a movement type with purpose DISPATCH_ORDER",
     );
   }
 
