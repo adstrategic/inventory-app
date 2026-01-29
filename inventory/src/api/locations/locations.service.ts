@@ -10,7 +10,7 @@ export const createPais = (data: PaisDto, organizacionId: string) => {
 export const updatePais = (
   id: number,
   data: Partial<PaisDto>,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.pais.update({ where: { id, organizacionId }, data });
 };
@@ -28,7 +28,7 @@ export const deletePais = async (id: number, organizacionId: string) => {
 export const createEstado = (
   data: EstadoDto,
   // paisId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // TODO: Validar que el pais exista y sea de la organizacion
 
@@ -37,7 +37,7 @@ export const createEstado = (
 export const updateEstado = (
   id: number,
   data: Partial<EstadoDto>,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.estado.update({ where: { id, organizacionId }, data });
 };
@@ -54,7 +54,7 @@ export const deleteEstado = async (id: number, organizacionId: string) => {
 export const createCiudad = (
   data: CiudadDto,
   // estadoId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // TODO: Validar que el estado exista y sea de la organizacion
 
@@ -64,7 +64,7 @@ export const createCiudad = (
 export const updateCiudad = async (
   id: number,
   data: Partial<CiudadDto>,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // Actualizar la ciudad solo si es de la organización
   const ciudad = await prisma.ciudad.findUnique({
@@ -163,7 +163,7 @@ interface ListCiudadesConRelacionesOptions {
 }
 
 export const listCiudadesConRelaciones = async (
-  options: ListCiudadesConRelacionesOptions
+  options: ListCiudadesConRelacionesOptions,
 ) => {
   const { page, limit, search, organizacionId } = options;
   const skip = (page - 1) * limit;
@@ -274,7 +274,7 @@ export const listCiudadesConRelaciones = async (
  */
 export const verificarYDesactivarCiudad = async (
   ciudadId: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // Contamos las relaciones activas en todas las tablas relevantes
   const [proveedoresCount, clientesCount, pedidosCount, movkarCount] =
@@ -300,9 +300,6 @@ export const verificarYDesactivarCiudad = async (
 
   // Si no quedan relaciones, eliminamos el enlace de "ciudad activa"
   if (totalRelaciones === 0) {
-    console.log(
-      `Desactivando ciudad ${ciudadId} para la organización ${organizacionId}`
-    );
     await prisma.organizacionCiudad
       .delete({
         where: {

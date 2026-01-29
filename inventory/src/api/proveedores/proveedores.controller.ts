@@ -12,7 +12,7 @@ import { TypedRequest } from "zod-express-middleware";
 
 export const listProveedoresHandler = async (
   req: TypedRequest<any, typeof listProveedoresSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -43,7 +43,7 @@ export const listProveedoresHandler = async (
 
 export const getProveedorBySecuenciaHandler = async (
   req: TypedRequest<typeof getProveedorBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -51,7 +51,7 @@ export const getProveedorBySecuenciaHandler = async (
 
     const proveedor = await service.getProveedorBySecuencia(
       secuencia,
-      organizacionId
+      organizacionId,
     );
     if (!proveedor) {
       return res.status(404).json({ message: "Supplier not found" });
@@ -64,7 +64,7 @@ export const getProveedorBySecuenciaHandler = async (
 
 export const createProveedorHandler = async (
   req: TypedRequest<any, any, typeof crearProveedorSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -73,11 +73,10 @@ export const createProveedorHandler = async (
     const nuevoProveedor = await service.createProveedor(
       data,
       organizacionId,
-      usuario
+      usuario,
     );
     res.status(201).json(nuevoProveedor);
   } catch (error: any) {
-    console.log(error);
     res.status(400).json({ message: error.message });
   }
 };
@@ -88,7 +87,7 @@ export const updateProveedorHandler = async (
     any,
     typeof actualizarProveedorSchema.body
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -98,18 +97,17 @@ export const updateProveedorHandler = async (
     const proveedorActualizado = await service.updateProveedor(
       id,
       data,
-      organizacionId
+      organizacionId,
     );
     res.status(200).json(proveedorActualizado);
   } catch (error: any) {
-    console.log(error);
     res.status(400).json({ message: error.message });
   }
 };
 
 export const deleteProveedorHandler = async (
   req: TypedRequest<typeof eliminarProveedorSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);

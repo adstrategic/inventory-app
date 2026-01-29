@@ -867,7 +867,6 @@ async function actualizarKardexPadre(
 
   // Calcular costo promedio solo para entradas que afectan inventario
   let costoPromedio = 0;
-  console.log("calcularCostoPromedio", calcularCostoPromedio);
   if (calcularCostoPromedio) {
     // Obtener fechas del mes actual
     const hoy = new Date();

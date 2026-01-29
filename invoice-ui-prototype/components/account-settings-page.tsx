@@ -22,7 +22,7 @@ export function AccountSettingsPage() {
 
   const handleSave = () => {
     const data = document.getElementById(
-      "account-settings-data"
+      "account-settings-data",
     ) as HTMLInputElement;
     if (data) {
       const parsed = JSON.parse(data.value);

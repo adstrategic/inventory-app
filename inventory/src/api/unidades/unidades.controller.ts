@@ -33,7 +33,7 @@ export const listUnidadesHandler = async (req: Request, res: Response) => {
 
 export const getUnidadBySecuenciaHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -41,7 +41,7 @@ export const getUnidadBySecuenciaHandler = async (
 
     const unidad = await service.getUnidadBySecuencia(
       Number(secuencia),
-      organizacionId
+      organizacionId,
     );
 
     if (!unidad) return res.status(404).json({ message: "Unit not found." });
@@ -58,7 +58,7 @@ export const createUnidadHandler = async (req: Request, res: Response) => {
     const unidad = await service.createUnidad(
       req.body,
       organizacionId,
-      usuario
+      usuario,
     );
     res.status(201).json(unidad);
   } catch (error: any) {
@@ -70,7 +70,7 @@ export const updateUnidadHandler = async (req: Request, res: Response) => {
   try {
     const unidad = await service.updateUnidad(
       parseInt(req.params.id),
-      req.body
+      req.body,
     );
     res.status(200).json(unidad);
   } catch (error: any) {
@@ -89,7 +89,7 @@ export const deleteUnidadHandler = async (req: Request, res: Response) => {
 
 export const getProductosByUnidadHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -117,7 +117,6 @@ export const getProductosByUnidadHandler = async (
       },
     });
   } catch (error: any) {
-    console.log(error);
     res.status(500).json({ message: "Internal server error." });
   }
 };

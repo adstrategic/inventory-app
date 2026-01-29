@@ -16,8 +16,6 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    console.log(body);
-
     // Delegar completamente a Express
     const response = await fetch(
       `${EXPRESS_API_URL}/api/organizations/create`,
@@ -28,7 +26,7 @@ export async function POST(request: NextRequest) {
           Authorization: `Bearer ${session.accessToken}`,
         },
         body: JSON.stringify(body),
-      }
+      },
     );
 
     const data = await response.json();
@@ -36,7 +34,7 @@ export async function POST(request: NextRequest) {
     if (!response.ok) {
       return NextResponse.json(
         { error: data.error || "Error al crear organización" },
-        { status: response.status }
+        { status: response.status },
       );
     }
 
@@ -45,7 +43,7 @@ export async function POST(request: NextRequest) {
     console.error("Error creating organization:", error);
     return NextResponse.json(
       { error: "Error de conexión con el servidor" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

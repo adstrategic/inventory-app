@@ -15,8 +15,6 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
 
-    console.log("Join organization body:", body);
-
     // Delegar completamente a Express
     const response = await fetch(`${EXPRESS_API_URL}/api/organizations/join`, {
       method: "POST",
@@ -32,7 +30,7 @@ export async function POST(request: NextRequest) {
     if (!response.ok) {
       return NextResponse.json(
         { error: data.error || "Error al unirse a la organización" },
-        { status: response.status }
+        { status: response.status },
       );
     }
 
@@ -41,7 +39,7 @@ export async function POST(request: NextRequest) {
     console.error("Error joining organization:", error);
     return NextResponse.json(
       { error: "Error de conexión con el servidor" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 }

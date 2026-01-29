@@ -45,7 +45,6 @@ export const getKardexBySecuenciaHandler = async (
       Number(secuencia)
     );
 
-    console.log("kardex", kardex);
     if (!kardex) return res.status(404).json({ message: "Kardex not found." });
     res.status(200).json(kardex);
   } catch (error: any) {

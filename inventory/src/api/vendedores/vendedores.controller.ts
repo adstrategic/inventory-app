@@ -15,7 +15,7 @@ import {
  */
 export const listVendedoresHandler = async (
   req: TypedRequest<any, typeof listVendedoresSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -50,7 +50,7 @@ export const listVendedoresHandler = async (
  */
 export const getVendedorBySecuenciaHandler = async (
   req: TypedRequest<typeof getVendedorBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -58,7 +58,7 @@ export const getVendedorBySecuenciaHandler = async (
 
     const vendedor = await service.getVendedorBySecuencia(
       secuencia,
-      organizacionId
+      organizacionId,
     );
 
     if (!vendedor) {
@@ -77,7 +77,7 @@ export const getVendedorBySecuenciaHandler = async (
  */
 export const createVendedorHandler = async (
   req: TypedRequest<any, any, typeof crearVendedorSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -86,7 +86,7 @@ export const createVendedorHandler = async (
     const vendedor = await service.createVendedor(
       data,
       organizacionId,
-      usuario
+      usuario,
     );
 
     res.status(201).json({
@@ -120,13 +120,12 @@ export const updateVendedorHandler = async (
     any,
     typeof actualizarVendedorSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
-    console.log(data);
 
     const vendedor = await service.updateVendedor(id, data, organizacionId);
 
@@ -153,7 +152,7 @@ export const updateVendedorHandler = async (
  */
 export const deleteVendedorHandler = async (
   req: TypedRequest<typeof getVendedorByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);

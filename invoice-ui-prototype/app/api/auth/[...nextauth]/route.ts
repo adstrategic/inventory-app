@@ -52,8 +52,6 @@ async function refreshAccessToken(token: JWT) {
     });
 
     const refreshedTokens = await response.json();
-    console.log("refreshedTokens:");
-    console.log(refreshedTokens);
 
     if (!response.ok) {
       throw refreshedTokens;
@@ -95,11 +93,6 @@ export const authOptions: NextAuthOptions = {
       if (account && profile) {
         // TODO: delete:
         const decodedToken: any = jwt.decode(account.access_token!);
-
-        console.log("decodedToken:");
-        console.log(decodedToken);
-
-        console.log(process.env.KEYCLOAK_ISSUER);
 
         return {
           ...token,
@@ -153,7 +146,7 @@ export const authOptions: NextAuthOptions = {
         }/protocol/openid-connect/logout?id_token_hint=${
           token.idToken
         }&post_logout_redirect_uri=${encodeURIComponent(
-          process.env.NEXTAUTH_URL!
+          process.env.NEXTAUTH_URL!,
         )}`;
 
         try {
