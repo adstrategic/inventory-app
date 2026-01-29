@@ -43,29 +43,6 @@ export function useCrearMovimiento() {
   });
 }
 
-// Hook para obtener tipos de movimiento
-export function useTiposMovimiento() {
-  const queries = useMovementsQueries();
-
-  return useQuery({
-    queryKey: queries.keys.tiposMovimiento(),
-    queryFn: () => movementsApi.obtenerTiposMovimiento(),
-    staleTime: 30 * 60 * 1000, // 30 minutos
-  });
-}
-
-// Hook para obtener productos
-export function useProductos(search?: string) {
-  const queries = useMovementsQueries();
-
-  return useQuery({
-    queryKey: queries.keys.productos(search),
-    queryFn: () => movementsApi.obtenerProductos(search),
-    enabled: !search || search.length >= 2,
-    staleTime: 15 * 60 * 1000, // 15 minutos
-  });
-}
-
 // Hook para obtener almacenes
 export function useAlmacenes() {
   const queries = useMovementsQueries();

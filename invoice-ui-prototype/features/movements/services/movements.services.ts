@@ -6,7 +6,6 @@ import type {
   Movimiento,
   MovimientosResponse,
   FiltrosMovimientos,
-  TipoMovimiento,
   Almacen,
   LoteDisponible,
 } from "../types/server-types";
@@ -88,19 +87,6 @@ export const movementsApi = {
     });
 
     return handleApiResponse<{ message: string; data: Movimiento }>(response);
-  },
-
-  // Obtener tipos de movimiento
-  async obtenerTiposMovimiento(): Promise<TipoMovimiento[]> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/tmovkar`, {
-      method: "GET",
-      headers: await getAuthHeaders(),
-    });
-
-    const result = await handleApiResponse<{ data: TipoMovimiento[] }>(
-      response
-    );
-    return result.data;
   },
 
   // Obtener productos
@@ -271,7 +257,6 @@ export const useMovementsQueries = () => {
           ...useMovementsQueries().keys.detailsBySequence(),
           secuencial,
         ] as const,
-      tiposMovimiento: () => ["tipos-movimiento"] as const,
       productos: (search?: string) => ["productos", search] as const,
       almacenes: () => ["almacenes"] as const,
       ciudades: (query: string) => ["ciudades", query] as const,

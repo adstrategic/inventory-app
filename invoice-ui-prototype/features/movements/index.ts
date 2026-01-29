@@ -17,8 +17,6 @@ export {
   useMovements,
   useMovement,
   useCrearMovimiento,
-  useTiposMovimiento,
-  useProductos,
   useAlmacenes,
   useBuscarCiudades,
 } from "./hooks/useMovements";
@@ -40,7 +38,6 @@ export type {
   Movimiento,
   MovimientosResponse,
   FiltrosMovimientos,
-  TipoMovimiento,
   Almacen,
   LoteDisponible,
 } from "./types/server-types";

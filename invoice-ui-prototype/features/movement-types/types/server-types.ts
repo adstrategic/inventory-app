@@ -3,6 +3,7 @@
 export enum TipoPropositoMovkar {
   DISPATCH_ORDER = "DISPATCH_ORDER",
   DISPATCH_ORDER_DEVOLUCION = "DISPATCH_ORDER_DEVOLUCION",
+  DISPATCH_ORDER_ANULACION = "DISPATCH_ORDER_ANULACION",
   FACTURA_DEVOLUCION = "FACTURA_DEVOLUCION",
   NOTA_CREDITO = "NOTA_CREDITO",
   NOTA_CREDITO_CON_DEVOLUCION = "NOTA_CREDITO_CON_DEVOLUCION",
@@ -40,8 +41,7 @@ export interface CrearTipoMovimientoData {
   TProposito?: TipoPropositoMovkar | null;
 }
 
-export interface ActualizarTipoMovimientoData
-  extends Partial<CrearTipoMovimientoData> {}
+export interface ActualizarTipoMovimientoData extends Partial<CrearTipoMovimientoData> {}
 
 export interface TiposMovimientoResponse {
   data: TipoMovimiento[];

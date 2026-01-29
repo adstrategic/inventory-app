@@ -25,11 +25,8 @@ import { Loader2 } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { cn } from "@/lib/utils";
-import {
-  useTiposMovimiento,
-  useAlmacenes,
-  useUltimoLote,
-} from "../hooks/useMovements";
+import { useAlmacenes, useUltimoLote } from "../hooks/useMovements";
+import type { TipoMovimiento } from "@/features/movement-types";
 import { useCostoPromedio } from "../hooks/useCostoPromedio";
 import { useLotesDisponibles } from "../hooks/useLotesDisponibles";
 import {
@@ -48,6 +45,7 @@ interface MovementFormProps {
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
   isLoading?: boolean;
+  tiposMovimiento?: TipoMovimiento[];
 }
 
 export function MovementForm({
@@ -55,13 +53,13 @@ export function MovementForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  tiposMovimiento,
 }: MovementFormProps) {
   const [lotesSeleccionados, setLotesSeleccionados] = useState<
     LoteSeleccionado[]
   >([]);
 
   // Hooks para obtener datos
-  const { data: tiposMovimiento } = useTiposMovimiento();
   const { data: almacenes } = useAlmacenes();
 
   // Observar campos del formulario
@@ -93,7 +91,8 @@ export function MovementForm({
   const { data: ultimoLoteData, isLoading: loadingUltimoLote } = useUltimoLote({
     productoId,
     almacenId,
-    nroDocumento: nroDocumento && nroDocumento.trim().length > 0 ? nroDocumento : undefined,
+    nroDocumento:
+      nroDocumento && nroDocumento.trim().length > 0 ? nroDocumento : undefined,
     enabled: !esSalida && !!productoId && !!almacenId,
   });
 
@@ -135,7 +134,14 @@ export function MovementForm({
       const nuevoLote = ultimoLoteData.ultimoLote + 1;
       form.setValue("MVLote", nuevoLote);
     }
-  }, [ultimoLoteData, productoId, almacenId, esSalida, loadingUltimoLote, nroDocumento]);
+  }, [
+    ultimoLoteData,
+    productoId,
+    almacenId,
+    esSalida,
+    loadingUltimoLote,
+    nroDocumento,
+  ]);
 
   // Efecto para limpiar lotes seleccionados cuando cambia el modo, producto o almacén
   useEffect(() => {

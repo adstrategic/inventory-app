@@ -10,7 +10,7 @@ export interface Movimiento {
   MVClienteId?: number | null;
   MVFecha: string;
   MVPedido: number;
-  MVNroDocumento: number;
+  MVNroDocumento: string;
   MVCantidad: number;
   MVCostoPrecio: number;
   MVCostoSalida: number;
@@ -79,17 +79,6 @@ export interface FiltrosMovimientos {
   proveedorId?: number;
   clienteId?: number;
   nroDocumento?: number;
-}
-
-// Tipos para selectores
-export interface TipoMovimiento {
-  TId: number;
-  TDescripcion: string;
-  TTipo: number;
-  TAfecta: boolean;
-  TProv: boolean;
-  TRequiere: boolean;
-  TAbreviatura: string;
 }
 
 export interface Almacen {

@@ -104,6 +104,7 @@ export function MovementContent() {
         onSubmit={movementManager.onSubmit}
         isLoadingTiposMovimiento={movementManager.isLoadingTiposMovimiento}
         hasTiposMovimiento={movementManager.hasTiposMovimiento}
+        tiposMovimiento={movementManager.tiposMovimiento}
       />
     </div>
   );

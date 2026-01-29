@@ -7,9 +7,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { MovementForm } from "./MovementForm";
-import { useMovementManager } from "../hooks/useMovementManager";
 import { Loader2 } from "lucide-react";
 import { UseFormReturn } from "react-hook-form";
+import type { TipoMovimiento } from "@/features/movement-types";
 import { MovementFormData } from "../schemas/movement-form-schema";
 
 interface MovementFormModalProps {
@@ -21,6 +21,7 @@ interface MovementFormModalProps {
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   isLoadingTiposMovimiento?: boolean;
   hasTiposMovimiento?: boolean;
+  tiposMovimiento?: TipoMovimiento[];
 }
 
 export function MovementFormModal({
@@ -31,6 +32,7 @@ export function MovementFormModal({
   onSubmit,
   isLoadingTiposMovimiento = false,
   hasTiposMovimiento = true,
+  tiposMovimiento,
 }: MovementFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -63,6 +65,7 @@ export function MovementFormModal({
             onSubmit={onSubmit}
             onCancel={onClose}
             isLoading={isMutating}
+            tiposMovimiento={tiposMovimiento}
           />
         )}
       </DialogContent>

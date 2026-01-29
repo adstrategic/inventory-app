@@ -10,7 +10,7 @@ import {
 import { useMovementActions } from "./useMovementActions";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
-import { useTiposMovimiento } from "./useMovements";
+import { useMovementTypes } from "@/features/movement-types";
 
 interface UseMovementManagerOptions {
   onAfterSubmit?: () => void;
@@ -23,7 +23,7 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
   // === ACCIONES ===
   const actions = useMovementActions();
   const { data: tiposMovimiento, isLoading: isLoadingTiposMovimiento } =
-    useTiposMovimiento();
+    useMovementTypes();
 
   // === CONFIGURACIÓN DEL FORMULARIO ===
   const defaultValues: DefaultValues<MovementFormData> = {
@@ -38,8 +38,8 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
   };
 
   // Crear schema dinámicamente con validaciones condicionales
-  const schema = tiposMovimiento
-    ? createMovementFormSchema(tiposMovimiento)
+  const schema = tiposMovimiento?.data
+    ? createMovementFormSchema(tiposMovimiento.data)
     : undefined;
 
   const form = useForm<MovementFormData>({
@@ -74,8 +74,8 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     async (data) => {
       try {
         // Determinar si es salida
-        const tipoMovimientoSeleccionado = tiposMovimiento?.find(
-          (tipo) => tipo.TId === data.MVTipoMovimientoId
+        const tipoMovimientoSeleccionado = tiposMovimiento?.data?.find(
+          (tipo) => tipo.TId === data.MVTipoMovimientoId,
         );
         const esSalida = tipoMovimientoSeleccionado?.TTipo === 2;
 
@@ -118,12 +118,11 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
       }
     },
     (errors) => {
-      console.log("errors", errors);
       const firstErrorField = Object.keys(errors)[0];
       if (firstErrorField) {
         scrollToField(firstErrorField);
       }
-    }
+    },
   );
 
   return {
@@ -139,6 +138,8 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
 
     // Estados de tipos de movimiento
     isLoadingTiposMovimiento,
-    hasTiposMovimiento: tiposMovimiento && tiposMovimiento.length > 0,
+    hasTiposMovimiento:
+      tiposMovimiento?.data && tiposMovimiento.data.length > 0,
+    tiposMovimiento: tiposMovimiento?.data,
   };
 }

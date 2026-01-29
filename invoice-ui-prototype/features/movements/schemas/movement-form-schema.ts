@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TipoMovimiento } from "../types/server-types";
+import { TipoMovimiento } from "@/features/movement-types";
 
 // Factory function para crear el schema con validaciones condicionales
 export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
@@ -50,7 +50,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
           {
             message:
               "Date must be between the start of the current month and today",
-          }
+          },
         ),
       MVCantidad: z.coerce
         .number()
@@ -65,7 +65,9 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         .min(0, "Exit cost must be greater than or equal to 0")
         .optional(),
       MVNroDocumento: z
-        .string({ required_error: "Document number is required." }).trim().max(100, { message: "Document number cannot exceed 100 characters." }),
+        .string({ required_error: "Document number is required." })
+        .trim()
+        .max(100, { message: "Document number cannot exceed 100 characters." }),
       MVPedido: z.coerce
         .number({
           required_error: "Purchase Order is required",
@@ -86,7 +88,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
             lote: z.number(),
             nroDocumento: z.string(),
             cantidad: z.number(),
-          })
+          }),
         )
         .optional(),
     })
@@ -101,7 +103,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       {
         message: "You must select at least one lot when exit mode is manual",
         path: ["lotesManual"],
-      }
+      },
     )
     .refine(
       (data) => {
@@ -114,7 +116,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       {
         message: "Lot number is required",
         path: ["MVLote"],
-      }
+      },
     )
     .refine(
       (data) => {
@@ -127,7 +129,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       {
         message: "Quantity is required",
         path: ["MVCantidad"],
-      }
+      },
     )
     .refine(
       (data) => {
@@ -140,7 +142,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       {
         message: "Cost/price must be 0 when marked as temporary zero cost",
         path: ["MVCostoPrecio"],
-      }
+      },
     )
     .refine(
       (data) => {
@@ -154,7 +156,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         message:
           "Cost/price must be greater than 0 or you must check the temporary zero cost option",
         path: ["MVCostoPrecio"],
-      }
+      },
     )
     .superRefine((data, ctx) => {
       // Only validate if user has selected a movement type
@@ -163,7 +165,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       }
 
       const tipo = tiposMovimiento.find(
-        (t) => t.TId === data.MVTipoMovimientoId
+        (t) => t.TId === data.MVTipoMovimientoId,
       );
 
       // Check proveedor requirement
@@ -199,4 +201,6 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
 };
 
 // Type export for form data
-export type MovementFormData = z.infer<ReturnType<typeof createMovementFormSchema>>;
+export type MovementFormData = z.infer<
+  ReturnType<typeof createMovementFormSchema>
+>;
