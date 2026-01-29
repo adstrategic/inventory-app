@@ -124,6 +124,7 @@ export const listDispatchOrders = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
@@ -172,7 +173,11 @@ export const getDispatchOrderBySecuencia = async (
             },
           },
         },
-        orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+        orderBy: [
+          { invcaruni: { CKDescripcion: "asc" } },
+          { DOULote: "asc" },
+          { DOUId: "asc" },
+        ],
       },
     },
   });
@@ -402,6 +407,32 @@ const obtenerTipoMovimientoDevolucion = async (
     throw new Error(
       "No inbound movement type configured for returns was found. " +
         "Please configure a movement type with purpose DISPATCH_ORDER_DEVOLUCION or with TTipo=1 (Inbound) and TAfecta=true.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento de entrada configurado para anulacion
+ * Busca por propósito ANULACION_DISPATCH_ORDER
+ */
+const obtenerTipoMovimientoAnulacion = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER_ANULACION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new Error(
+      "No movement type configured for dispatch order cancellation was found. " +
+        "Please configure a movement type with purpose DISPATCH_ORDER_ANULACION.",
     );
   }
 
@@ -877,6 +908,7 @@ export const updateDispatchOrder = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
@@ -912,6 +944,7 @@ export const emitInvoice = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
@@ -981,6 +1014,7 @@ export const emitInvoice = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
@@ -1199,6 +1233,7 @@ export const dispatchOrder = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
@@ -1616,7 +1651,11 @@ export const addDispatchOrderItem = async (
       include: {
         invcaruni: true,
       },
-      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+      orderBy: [
+        { invcaruni: { CKDescripcion: "asc" } },
+        { DOULote: "asc" },
+        { DOUId: "asc" },
+      ],
     });
 
     const totals = calculateOrderTotalsFromItems(todosLosItems);
@@ -1952,6 +1991,7 @@ export const updateDispatchOrderItem = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         });
 
@@ -2076,6 +2116,7 @@ export const updateDispatchOrderItem = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         });
 
@@ -2349,7 +2390,11 @@ export const updateDispatchOrderItem = async (
           DOUOrganizacionId: organizacionId,
         },
         include: { invcaruni: true },
-        orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+        orderBy: [
+          { invcaruni: { CKDescripcion: "asc" } },
+          { DOULote: "asc" },
+          { DOUId: "asc" },
+        ],
       });
 
       const totals = calculateOrderTotalsFromItems(todosLosItems);
@@ -2444,7 +2489,11 @@ export const deleteDispatchOrderItem = async (
         DOUOrganizacionId: organizacionId,
       },
       include: { invcaruni: true },
-      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+      orderBy: [
+        { invcaruni: { CKDescripcion: "asc" } },
+        { DOULote: "asc" },
+        { DOUId: "asc" },
+      ],
     });
 
     const totals = calculateOrderTotalsFromItems(todosLosItems);
@@ -2595,7 +2644,11 @@ export const updateCantidadDevuelta = async (
           },
         },
       },
-      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+      orderBy: [
+        { invcaruni: { CKDescripcion: "asc" } },
+        { DOULote: "asc" },
+        { DOUId: "asc" },
+      ],
     });
 
     return items;
@@ -2709,7 +2762,11 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
           },
         },
       },
-      orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { DOULote: "asc" }],
+      orderBy: [
+        { invcaruni: { CKDescripcion: "asc" } },
+        { DOULote: "asc" },
+        { DOUId: "asc" },
+      ],
     });
 
     // 5. Obtener tipo de movimiento de entrada para devoluciones
@@ -3205,7 +3262,7 @@ export const anularDispatchOrder = async (
       organizacionId,
       tx,
     );
-    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoAnulacion(
       organizacionId,
       tx,
     );
@@ -3474,6 +3531,7 @@ export const anularDispatchOrder = async (
           orderBy: [
             { invcaruni: { CKDescripcion: "asc" } },
             { DOULote: "asc" },
+            { DOUId: "asc" },
           ],
         },
       },
