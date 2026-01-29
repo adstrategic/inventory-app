@@ -25,7 +25,10 @@ import { dispatchOrderItemSchema } from "../../schemas/dispatch-order-schema";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector } from "@/components/shared/selectors/LotSelector";
 import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
-import { DispatchOrder } from "../../types/server-types";
+import type {
+  DispatchOrder,
+  ServerDispatchOrderItem,
+} from "../../types/server-types";
 import { useSelectedProductLots } from "../hooks/useSelectedProductLots";
 import { useCostoPromedio } from "@/features/movements/hooks/useCostoPromedio";
 import { useDebouncedFieldUpdate } from "../hooks/useDebouncedFieldUpdate";
@@ -48,6 +51,8 @@ interface DispatchOrderItemRowProps {
   onRemove: (index: number) => void;
   DOGPago: "CONTADO" | "CANJE" | "CREDITO";
   details?: DispatchOrder["dispatchOrderU"];
+  /** Resolved by DOUId from parent so row order is preserved when form order differs from server order */
+  existingItem?: ServerDispatchOrderItem;
   manualLotSelection: "MANUAL" | "AUTOMATICO";
 }
 
@@ -60,12 +65,16 @@ export function DispatchOrderItemRow({
   onRemove,
   DOGPago,
   details,
+  existingItem: existingItemProp,
   manualLotSelection,
 }: DispatchOrderItemRowProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
   const queries = useDispatchOrderQueries();
   const form = useFormContext<DispatchOrderFormData>();
+
+  // Use existingItem from parent (resolved by DOUId); fallback to details?.[index] for backward compatibility
+  const existingItem = existingItemProp ?? details?.[index];
 
   // Watch form values
   const productoId = useWatch({
@@ -101,8 +110,6 @@ export function DispatchOrderItemRow({
     name: `dispatchOrderU.${index}.DOUReservar`,
   });
 
-  // Get item from details (if exists in DB)
-  const existingItem = details?.[index];
   const itemExistsInDb = !!existingItem?.DOUId;
   // Use existing item's mode if it exists, otherwise use the current selection mode
   const itemModoSalida = existingItem?.DOUModoSalida || manualLotSelection;
@@ -130,7 +137,8 @@ export function DispatchOrderItemRow({
   const { getSelectedLotsForProduct } = useSelectedProductLots(
     control,
     index,
-    details
+    details,
+    existingItem?.DOUId,
   );
 
   // Get excluded lots for this product
@@ -269,7 +277,7 @@ export function DispatchOrderItemRow({
       queries,
       toast,
       form,
-    ]
+    ],
   );
 
   // Handle lot selection in manual mode
@@ -338,7 +346,7 @@ export function DispatchOrderItemRow({
       toast,
       form,
       index,
-    ]
+    ],
   );
 
   // Unified update handler
@@ -350,10 +358,9 @@ export function DispatchOrderItemRow({
         | "DOUDescuento"
         | "DOUTieneImpuesto"
         | "DOUReservar",
-      newValue: any
+      newValue: any,
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
-
 
       // 0. Check for empty value explicitly (to prevent Zod coercing "" to 0)
       if (newValue === "" || newValue === null || newValue === undefined)
@@ -426,7 +433,7 @@ export function DispatchOrderItemRow({
         // Check for warnings
         if (result.warnings) {
           const priceWarningItem = result.warnings.find(
-            (w) => w.field === "DOUVrUnitario"
+            (w) => w.field === "DOUVrUnitario",
           );
           if (priceWarningItem) {
             setPriceWarning(priceWarningItem.message);
@@ -477,18 +484,18 @@ export function DispatchOrderItemRow({
       form,
       index,
       toast,
-    ]
+    ],
   );
 
   // Debounced update for numeric fields
   const handleDebouncedUpdate = useCallback(
     async (
       fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
-      value: any
+      value: any,
     ) => {
       await handleFieldUpdate(fieldName, value);
     },
-    [handleFieldUpdate]
+    [handleFieldUpdate],
   );
 
   // Setup debounced updates
@@ -605,17 +612,15 @@ export function DispatchOrderItemRow({
             render={({ field: formField }) => {
               const lotField = {
                 value:
-                  lote && nroDocumento
-                    ? { lote, nroDocumento }
-                    : undefined,
+                  lote && nroDocumento ? { lote, nroDocumento } : undefined,
                 onChange: (
-                  value: { lote: number; nroDocumento: string } | undefined
+                  value: { lote: number; nroDocumento: string } | undefined,
                 ) => {
                   if (value) {
                     formField.onChange(value.lote);
                     setValue(
                       `dispatchOrderU.${index}.DOUNroDocumento`,
-                      value.nroDocumento
+                      value.nroDocumento,
                     );
                     if (selectedProductRef.current) {
                       handleLotSelectInManualMode(value);

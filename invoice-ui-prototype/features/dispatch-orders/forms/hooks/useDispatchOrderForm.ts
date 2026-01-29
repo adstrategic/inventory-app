@@ -92,6 +92,7 @@ export function useDispatchOrderForm({
       DOGCondicion3: apiData.DOGCondicion3 || "",
       // DOGModoSalida: apiData.DOGModoSalida ?? "AUTOMATICO",
       dispatchOrderU: (apiData.dispatchOrderU || []).map((item) => ({
+        DOUId: item.DOUId,
         DOUInvcaruniId: item.DOUInvcaruniId,
         DOUCantidad: Number(item.DOUCantidad),
         DOUVrUnitario: Number(item.DOUVrUnitario), // Use unit price from response
@@ -138,7 +139,7 @@ export function useDispatchOrderForm({
    * - Items are always excluded - they are managed separately via real-time API calls
    */
   const processFormData = (
-    data: DispatchOrderFormData
+    data: DispatchOrderFormData,
   ): UpdateDispatchOrderData | CreateDispatchOrderHeaderData => {
     let headerData: Partial<DispatchOrderFormData>;
 

@@ -1,6 +1,11 @@
 "use client";
 
-import { Control, FieldArrayWithId, UseFormSetValue } from "react-hook-form";
+import {
+  Control,
+  FieldArrayWithId,
+  UseFormSetValue,
+  useWatch,
+} from "react-hook-form";
 import {
   Table,
   TableBody,
@@ -10,7 +15,10 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
-import { DispatchOrder } from "../../types/server-types";
+import type {
+  DispatchOrder,
+  ServerDispatchOrderItem,
+} from "../../types/server-types";
 import { DispatchOrderItemRow } from "./DispatchOrderItemRow";
 
 interface DispatchOrderItemsTableProps {
@@ -34,6 +42,8 @@ export function DispatchOrderItemsTable({
   details,
   manualLotSelection,
 }: DispatchOrderItemsTableProps) {
+  const formItems = useWatch({ control, name: "dispatchOrderU" });
+
   return (
     <div className="overflow-x-auto">
       <Table>
@@ -61,12 +71,16 @@ export function DispatchOrderItemsTable({
             </TableRow>
           ) : (
             fields.map((field, index) => {
-              // Use stable key: database ID if item exists, field.id as fallback
-              const existingItem = details?.[index];
-              const stableKey = existingItem?.DOUId 
-                ? `item-${existingItem.DOUId}` 
+              // Match server item by DOUId so row order (form order) is preserved
+              const formRow = formItems?.[index];
+              const existingItem: ServerDispatchOrderItem | undefined =
+                formRow?.DOUId != null
+                  ? details?.find((d) => d.DOUId === formRow.DOUId)
+                  : undefined;
+              const stableKey = existingItem?.DOUId
+                ? `item-${existingItem.DOUId}`
                 : field.id;
-              
+
               return (
                 <DispatchOrderItemRow
                   key={stableKey}
@@ -78,6 +92,7 @@ export function DispatchOrderItemsTable({
                   onRemove={onRemove}
                   DOGPago={DOGPago}
                   details={details}
+                  existingItem={existingItem}
                   manualLotSelection={manualLotSelection}
                 />
               );

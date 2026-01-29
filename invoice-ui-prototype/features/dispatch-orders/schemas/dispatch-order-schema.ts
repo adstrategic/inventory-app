@@ -2,7 +2,9 @@ import { nullableOptional } from "@/lib/utils";
 import { z } from "zod";
 
 // Dispatch order item schema (matches server request DTO)
+// DOUId is optional and used only as stable key for merging server data (not sent on create/update)
 export const dispatchOrderItemSchema = z.object({
+  DOUId: z.number().int().positive().optional(),
   DOUInvcaruniId: z.coerce
     .number({
       required_error: "Product is required",
@@ -47,7 +49,7 @@ const dispatchOrderBaseSchema = z.object({
     .int()
     .positive("Customer ID must be a positive number"),
   DOGPurchaseOrder: nullableOptional(
-    z.string().max(50, "Purchase order must be 50 characters or less")
+    z.string().max(50, "Purchase order must be 50 characters or less"),
   ),
 
   // Payment type (CONTADO, CANJE, CREDITO)
@@ -75,14 +77,14 @@ const dispatchOrderBaseSchema = z.object({
     .min(1, "Phone is required")
     .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   DOGTelefono2: nullableOptional(
-    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   DOGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
 
   DOGCorreo2: nullableOptional(
-    z.string().email("Email 2 must be a valid email")
+    z.string().email("Email 2 must be a valid email"),
   ),
   DOGDireccionEntrega: z
     .string()
@@ -119,7 +121,7 @@ export const createDispatchOrderHeaderSchema = dispatchOrderHeaderSchema.refine(
     message:
       "At least one payment condition is required for credit dispatch orders",
     path: ["DOGCondicion1"],
-  }
+  },
 );
 
 // Schema for updating dispatch order header only (DRAFT only)
@@ -142,7 +144,7 @@ export const createDispatchOrderSchema = dispatchOrderBaseSchema.refine(
     message:
       "At least one payment condition is required for credit dispatch orders",
     path: ["DOGCondicion1"],
-  }
+  },
 );
 
 // =============================================================================

@@ -81,26 +81,26 @@ export function DispatchOrdersContent() {
   const activeData = isAllTab
     ? allData
     : isUnissuedTab
-    ? unissuedData
-    : isIssuedTab
-    ? issuedData
-    : dispatchedData;
+      ? unissuedData
+      : isIssuedTab
+        ? issuedData
+        : dispatchedData;
 
   const activeIsFetching = isAllTab
     ? isFetchingAll
     : isUnissuedTab
-    ? isFetchingUnissued
-    : isIssuedTab
-    ? isFetchingIssued
-    : isFetchingDispatched;
+      ? isFetchingUnissued
+      : isIssuedTab
+        ? isFetchingIssued
+        : isFetchingDispatched;
 
   const activeError = isAllTab
     ? allError
     : isUnissuedTab
-    ? unissuedError
-    : isIssuedTab
-    ? issuedError
-    : dispatchedError;
+      ? unissuedError
+      : isIssuedTab
+        ? issuedError
+        : dispatchedError;
 
   // Error handling
   if (activeError) {
@@ -169,6 +169,7 @@ export function DispatchOrdersContent() {
                   totalPages={activeData?.pagination.totalPages || 1}
                   totalItems={activeData?.pagination.totalItems || 0}
                   onPageChange={setPage}
+                  onDelete={dispatchOrderModal.openDeleteModal}
                 />
               </TabsContent>
             ))}

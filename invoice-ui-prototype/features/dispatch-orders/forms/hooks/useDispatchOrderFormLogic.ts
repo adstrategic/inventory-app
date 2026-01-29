@@ -3,8 +3,23 @@ import { useDispatchOrderForm } from "./useDispatchOrderForm";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { DispatchOrder } from "../../types/server-types";
+import type { ServerDispatchOrderItem } from "../../types/server-types";
 import { useDispatchOrderActions } from "./useDispatchOrderActions";
 import { useEffect } from "react";
+
+function transformServerItemToFormItem(serverItem: ServerDispatchOrderItem) {
+  return {
+    DOUId: serverItem.DOUId,
+    DOUInvcaruniId: serverItem.DOUInvcaruniId,
+    DOUCantidad: Number(serverItem.DOUCantidad),
+    DOUVrUnitario: Number(serverItem.DOUVrUnitario),
+    DOUDescuento: Number(serverItem.DOUDescuento),
+    DOUTieneImpuesto: serverItem.DOUTieneImpuesto,
+    DOULote: serverItem.DOULote,
+    DOUNroDocumento: serverItem.DOUNroDocumento,
+    DOUReservar: serverItem.DOUReservar,
+  };
+}
 
 interface UseDispatchOrderFormLogicProps {
   initialData?: DispatchOrder;
@@ -46,22 +61,40 @@ export function useDispatchOrderFormLogic({
     name: "dispatchOrderU",
   });
 
-  // Sync form items with server data when initialData changes
+  // Sync form items with server data when initialData changes.
+  // Preserve current row order by merging server data by DOUId instead of replacing.
   useEffect(() => {
-    if (initialData?.dispatchOrderU) {
-      const transformedItems = initialData.dispatchOrderU.map((item) => ({
-        DOUInvcaruniId: item.DOUInvcaruniId,
-        DOUCantidad: Number(item.DOUCantidad),
-        DOUVrUnitario: Number(item.DOUVrUnitario),
-        DOUDescuento: Number(item.DOUDescuento),
-        DOUTieneImpuesto: item.DOUTieneImpuesto,
-        DOULote: item.DOULote,
-        DOUNroDocumento: item.DOUNroDocumento,
-        DOUReservar: item.DOUReservar,
-      }));
-      replace(transformedItems);
+    if (!initialData?.dispatchOrderU) return;
+
+    const serverItems = initialData.dispatchOrderU;
+    const serverMap = new Map(serverItems.map((i) => [i.DOUId, i]));
+    const currentRows = form.getValues().dispatchOrderU;
+
+    // First load or no existing rows: use server order with DOUId included
+    if (!currentRows?.length) {
+      replace(serverItems.map(transformServerItemToFormItem));
+      return;
     }
-  }, [initialData, replace]);
+
+    // Preserve current order: drop rows whose DOUId is no longer on server, update others from server
+    let merged = currentRows.filter(
+      (row) => row.DOUId == null || serverMap.has(row.DOUId),
+    );
+    merged = merged.map((row) =>
+      row.DOUId != null && serverMap.has(row.DOUId)
+        ? transformServerItemToFormItem(serverMap.get(row.DOUId)!)
+        : row,
+    );
+
+    // Append server-only items (e.g. added elsewhere or by add-item API)
+    for (const id of serverMap.keys()) {
+      if (!merged.some((m) => m.DOUId === id)) {
+        merged.push(transformServerItemToFormItem(serverMap.get(id)!));
+      }
+    }
+
+    replace(merged);
+  }, [initialData, replace, form]);
 
   // Watch items for totals calculation
   const watchedItems = useWatch({
@@ -98,7 +131,7 @@ export function useDispatchOrderFormLogic({
       if (firstErrorField) {
         scrollToField(firstErrorField);
       }
-    }
+    },
   );
 
   return {
