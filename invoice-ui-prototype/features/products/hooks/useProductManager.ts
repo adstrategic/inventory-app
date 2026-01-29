@@ -51,7 +51,7 @@ export function useProductManager(options?: UseProductManagerOptions) {
     CKPorcenMargenTopeDesc: 0,
     CKTopeDescuento: 0,
     CKIva: 0,
-    CKExento: false,
+    CKExento: true,
   };
 
   const form = useForm<ProductFormData>({
@@ -168,7 +168,7 @@ export function useProductManager(options?: UseProductManagerOptions) {
       if (firstErrorField) {
         scrollToField(firstErrorField);
       }
-    }
+    },
   );
 
   return {
