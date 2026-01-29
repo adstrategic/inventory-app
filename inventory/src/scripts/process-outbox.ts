@@ -2,17 +2,21 @@ import "dotenv/config";
 import { processOutboxEvents } from "../workers/outbox-worker";
 
 async function main() {
-  console.log("Starting outbox event processing...");
+  const startTime = new Date();
+  console.log(`[CRON] Starting outbox event processing at ${startTime.toISOString()}`);
 
   try {
     await processOutboxEvents();
-    console.log("Outbox processing completed");
+    const endTime = new Date();
+    const duration = endTime.getTime() - startTime.getTime();
+    console.log(`[CRON] Outbox processing completed at ${endTime.toISOString()} (duration: ${duration}ms)`);
   } catch (error) {
-    console.error("Error processing outbox events:", error);
+    const endTime = new Date();
+    console.error(`[CRON] Error processing outbox events at ${endTime.toISOString()}:`, error);
     process.exit(1);
   } finally {
-    // Note: We don't disconnect prisma here as it's a singleton
-    // and may be used by other parts of the application
+    // Note: Prisma connection will be closed when process exits
+    // For cron jobs, explicit disconnection isn't necessary
     process.exit(0);
   }
 }
