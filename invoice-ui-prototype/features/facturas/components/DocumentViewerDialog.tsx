@@ -8,11 +8,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Loader2, FileText, Image } from "lucide-react";
-import type { DispatchOrderDocument } from "../services/dispatch-order-documents.service";
+import type { Document } from "@/features/documents/types/documents-types";
 import { useDocumentDownloadUrl } from "@/features/documents/hooks/useDocuments";
 
 interface DocumentViewerDialogProps {
-  document: DispatchOrderDocument | null;
+  document: Document | null;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }

@@ -3,10 +3,10 @@
 import { useState } from "react";
 import { useFactura } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
-import { useDispatchOrderDocuments } from "../hooks/useDispatchOrderDocuments";
+import { useDocumentsForDocument } from "@/features/documents/hooks/useDocuments";
 import { FacturasEmitModal } from "./FacturasEmitModal";
-import { facturaUtils, facturaApi } from "../services/factura-api";
-// import { FacturasDocumentList } from "./FacturasDocumentList";
+import { facturaUtils } from "../services/factura-api";
+import { FacturasDocumentList } from "./FacturasDocumentList";
 // import { FacturasReturnDialog } from "./FacturasReturnDialog";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import {
@@ -27,10 +27,8 @@ import {
   Send,
   Edit,
   Trash2,
-  Package,
   Mail,
   RotateCcw,
-  Download,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -80,6 +78,12 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
 
   // State for return dialog
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
+
+  const { data: documentsData } = useDocumentsForDocument(
+    "invoice",
+    factura?.FGOrgSecuencia ?? 0,
+    !!factura
+  );
 
   // Prepare information sections
   const sections: EntitySection[] = factura
@@ -736,27 +740,27 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
               },
             ]
           : []),
+        ...(factura
+          ? [
+              {
+                title: "Invoice Documents",
+                icon: <FileText className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <div className="mt-4">
+                    <FacturasDocumentList
+                      documents={documentsData?.documents ?? []}
+                    />
+                  </div>
+                ),
+              },
+            ]
+          : []),
       ]
     : [];
 
   // Prepare quick actions
-  const baseActions: EntityAction[] = factura
-    ? [
-        {
-          label: "Download PDF",
-          icon: <Download className="h-6 w-6" />,
-          onClick: async () => {
-            try {
-              await facturaApi.downloadFacturaPDF(factura.FGOrgSecuencia);
-            } catch (error) {
-              console.error("Error downloading PDF:", error);
-              alert("Error downloading PDF. Please try again.");
-            }
-          },
-          variant: "outline" as const,
-        },
-      ]
-    : [];
+  const baseActions: EntityAction[] = factura ? [] : [];
 
   const transactionActions: EntityAction[] =
     factura && !isPaid

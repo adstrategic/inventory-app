@@ -19,6 +19,7 @@ import {
 import { MovementTypeFormData } from "../../schemas/movement-type-schema";
 import { TipoPropositoMovkar } from "../../types/server-types";
 import { usePropositosDisponibles } from "../../hooks/useMovementTypes";
+import { formatPurpose } from "../../lib/utils";
 
 interface ConfigurationFieldsProps {
   control: Control<MovementTypeFormData>;
@@ -37,7 +38,7 @@ export function ConfigurationFields({
 }: ConfigurationFieldsProps) {
   const { data: availablePurposes, isLoading: isLoadingPurposes } =
     usePropositosDisponibles(
-      mode === "edit" && movementTypeId ? movementTypeId : undefined
+      mode === "edit" && movementTypeId ? movementTypeId : undefined,
     );
 
   const canEditPurpose =
@@ -104,7 +105,7 @@ export function ConfigurationFields({
                   <div className="flex items-center h-10 px-3 py-2 text-sm border rounded-md bg-muted">
                     {existingPurpose ? (
                       <span className="text-muted-foreground">
-                        {existingPurpose.replace(/_/g, " ")}
+                        {formatPurpose(existingPurpose)}
                       </span>
                     ) : (
                       <span className="text-muted-foreground italic">
@@ -121,7 +122,7 @@ export function ConfigurationFields({
                       field.onChange(
                         value === "__NONE__"
                           ? undefined
-                          : (value as TipoPropositoMovkar)
+                          : (value as TipoPropositoMovkar),
                       )
                     }
                     disabled={isLoading || isLoadingPurposes}
@@ -133,7 +134,7 @@ export function ConfigurationFields({
                       <SelectItem value="__NONE__">None (optional)</SelectItem>
                       {availablePurposes?.map((purpose) => (
                         <SelectItem key={purpose} value={purpose}>
-                          {purpose.replace(/_/g, " ")}
+                          {formatPurpose(purpose)}
                         </SelectItem>
                       ))}
                     </SelectContent>

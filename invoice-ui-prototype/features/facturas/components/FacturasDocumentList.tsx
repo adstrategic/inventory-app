@@ -12,21 +12,20 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import type { DispatchOrderDocument } from "../services/dispatch-order-documents.service";
+import type { Document } from "@/features/documents/types/documents-types";
 import { useToast } from "@/hooks/use-toast";
 import { DocumentViewerDialog } from "./DocumentViewerDialog";
 import { useDocumentDownloadUrl } from "@/features/documents/hooks/useDocuments";
 
-interface DispatchOrderDocumentListProps {
-  documents: DispatchOrderDocument[];
+interface FacturasDocumentListProps {
+  documents: Document[];
 }
 
-export function DispatchOrderDocumentList({
+export function FacturasDocumentList({
   documents,
-}: DispatchOrderDocumentListProps) {
+}: FacturasDocumentListProps) {
   const { toast } = useToast();
-  const [documentToView, setDocumentToView] =
-    useState<DispatchOrderDocument | null>(null);
+  const [documentToView, setDocumentToView] = useState<Document | null>(null);
 
   const downloadMutation = useDocumentDownloadUrl();
 

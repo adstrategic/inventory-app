@@ -72,27 +72,38 @@ export function BasicInfoFields({
           control={control}
           name="TTipo"
           disabled={mode === "edit"}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Movement Type *</FormLabel>
-              <FormControl>
-                <Select
-                  value={field.value?.toString() || ""}
-                  onValueChange={(value) => field.onChange(parseInt(value))}
-                  disabled={isLoading || mode === "edit"}
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select type" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="1">1 - Entry</SelectItem>
-                    <SelectItem value="2">2 - Exit</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
+          render={({ field }) => {
+            // Safely convert value to string, handling NaN and invalid values
+            const safeValue =
+              typeof field.value === "number" && !Number.isNaN(field.value)
+                ? field.value.toString()
+                : "";
+
+            return (
+              <FormItem>
+                <FormLabel>Movement Type *</FormLabel>
+                <FormControl>
+                  <Select
+                    value={safeValue}
+                    onValueChange={(value) => {
+                      const parsed = parseInt(value, 10);
+                      field.onChange(Number.isNaN(parsed) ? 1 : parsed);
+                    }}
+                    disabled={isLoading || mode === "edit"}
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="1">1 - Entry</SelectItem>
+                      <SelectItem value="2">2 - Exit</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            );
+          }}
         />
 
         {/* Movement Class */}
@@ -100,38 +111,49 @@ export function BasicInfoFields({
           control={control}
           name="TClase"
           disabled={mode === "edit"}
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Movement Class *</FormLabel>
-              <FormControl>
-                <Input
-                  type="number"
-                  min={1}
-                  max={99}
-                  placeholder={
-                    isLoadingNextClass
-                      ? "Loading..."
-                      : nextClassData?.nextClass
-                      ? `Suggested: ${nextClassData.nextClass}`
-                      : "Enter value (1-99)"
-                  }
-                  disabled={isLoading || mode === "edit"}
-                  {...field}
-                  value={field.value || ""}
-                  onChange={(e) =>
-                    field.onChange(parseInt(e.target.value) || 0)
-                  }
-                />
-              </FormControl>
-              {tTipo && nextClassData && mode === "create" && (
-                <p className="text-xs text-muted-foreground">
-                  Next available class for {tTipo === 1 ? "Entry" : "Exit"}:{" "}
-                  {nextClassData.nextClass}
-                </p>
-              )}
-              <FormMessage />
-            </FormItem>
-          )}
+          render={({ field }) => {
+            // Safely convert value for display, handling NaN and invalid values
+            const safeValue =
+              typeof field.value === "number" && !Number.isNaN(field.value)
+                ? field.value.toString()
+                : "";
+
+            return (
+              <FormItem>
+                <FormLabel>Movement Class *</FormLabel>
+                <FormControl>
+                  <Input
+                    type="number"
+                    min={1}
+                    max={99}
+                    placeholder={
+                      isLoadingNextClass
+                        ? "Loading..."
+                        : nextClassData?.nextClass
+                        ? `Suggested: ${nextClassData.nextClass}`
+                        : "Enter value (1-99)"
+                    }
+                    disabled={isLoading || mode === "edit"}
+                    ref={field.ref}
+                    name={field.name}
+                    onBlur={field.onBlur}
+                    value={safeValue}
+                    onChange={(e) => {
+                      const parsed = parseInt(e.target.value, 10);
+                      field.onChange(Number.isNaN(parsed) ? 0 : parsed);
+                    }}
+                  />
+                </FormControl>
+                {tTipo && nextClassData && mode === "create" && (
+                  <p className="text-xs text-muted-foreground">
+                    Next available class for {tTipo === 1 ? "Entry" : "Exit"}:{" "}
+                    {nextClassData.nextClass}
+                  </p>
+                )}
+                <FormMessage />
+              </FormItem>
+            );
+          }}
         />
 
         {/* Description */}

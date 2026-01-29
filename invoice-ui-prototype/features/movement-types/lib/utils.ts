@@ -5,6 +5,18 @@
 
 import { TipoPropositoMovkar } from "../types/server-types";
 
+/** English labels for movement purpose enum values */
+const PURPOSE_LABELS: Record<TipoPropositoMovkar, string> = {
+  [TipoPropositoMovkar.DISPATCH_ORDER]: "Dispatch Order",
+  [TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION]: "Dispatch Order Return",
+  [TipoPropositoMovkar.DISPATCH_ORDER_ANULACION]: "Dispatch Order Cancellation",
+  [TipoPropositoMovkar.FACTURA_DEVOLUCION]: "Invoice Return",
+  [TipoPropositoMovkar.NOTA_CREDITO]: "Credit Note",
+  [TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION]: "Credit Note with Return",
+  [TipoPropositoMovkar.NOTA_DEBITO]: "Debit Note",
+  [TipoPropositoMovkar.ABONO]: "Payment",
+};
+
 /**
  * Get movement type label (Entry/Exit)
  */
@@ -23,23 +35,27 @@ export function getMovementTypeDescription(tipo: number): string {
  * Check if purpose can be edited
  */
 export function canEditPurpose(
-  purpose: TipoPropositoMovkar | null | undefined
+  purpose: TipoPropositoMovkar | null | undefined,
 ): boolean {
   return purpose === null || purpose === undefined;
 }
 
 /**
- * Format purpose for display
+ * Format purpose for display (English labels)
  */
-export function formatPurpose(purpose: TipoPropositoMovkar | null | undefined): string {
+export function formatPurpose(
+  purpose: TipoPropositoMovkar | null | undefined,
+): string {
   if (!purpose) return "No purpose assigned";
-  return purpose.replace(/_/g, " ");
+  return PURPOSE_LABELS[purpose] ?? purpose.replace(/_/g, " ");
 }
 
 /**
  * Get badge variant for boolean field
  */
-export function getBooleanBadgeVariant(value: boolean): "default" | "secondary" {
+export function getBooleanBadgeVariant(
+  value: boolean,
+): "default" | "secondary" {
   return value ? "default" : "secondary";
 }
 
