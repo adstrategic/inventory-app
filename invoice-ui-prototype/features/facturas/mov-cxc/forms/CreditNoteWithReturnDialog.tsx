@@ -76,9 +76,7 @@ export function CreditNoteWithReturnDialog({
   const queries = useFacturaQueries();
 
   // Fetch available items for return
-  const { data: items, isLoading: isLoadingItems } = useQuery<
-    ReturnItem[]
-  >({
+  const { data: items, isLoading: isLoadingItems } = useQuery<ReturnItem[]>({
     queryKey: [
       ...queries.keys.detail(facturaId),
       "credit-note",
@@ -88,7 +86,7 @@ export function CreditNoteWithReturnDialog({
     enabled: open && facturaId > 0,
   });
 
-//   // Reset when dialog closes
+  //   // Reset when dialog closes
   useEffect(() => {
     if (!open) {
       setReturnQuantities({});
@@ -121,7 +119,7 @@ export function CreditNoteWithReturnDialog({
     // Update form items array
     const currentItems = form.getValues("items") || [];
     const itemIndex = currentItems.findIndex((i) => i.FUId === FUId);
-    
+
     if (cantidad > 0) {
       if (itemIndex >= 0) {
         // Update existing item
@@ -136,7 +134,7 @@ export function CreditNoteWithReturnDialog({
         currentItems.splice(itemIndex, 1);
       }
     }
-    
+
     form.setValue("items", currentItems);
   };
 
@@ -165,7 +163,10 @@ export function CreditNoteWithReturnDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-4xl max-h-[90vh] overflow-y-auto"
+      >
         <DialogHeader>
           <DialogTitle>Create Credit Note with Inventory Return</DialogTitle>
           <DialogDescription>
@@ -219,79 +220,81 @@ export function CreditNoteWithReturnDialog({
               />
             </div>
 
-          {/* Items Table */}
-          {isLoadingItems ? (
-            <div className="flex items-center justify-center p-8">
-              <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-              <span className="ml-2 text-muted-foreground">
-                Loading items...
-              </span>
-            </div>
-          ) : (
-            <div className="space-y-4">
-              {!items || items.length === 0 ? (
-                <p className="text-center text-muted-foreground py-8">
-                  No items available for return
-                </p>
-              ) : (
-                <div className="border rounded-md">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Product</TableHead>
-                        <TableHead>Lot</TableHead>
-                        <TableHead className="text-right">
-                          Original Quantity
-                        </TableHead>
-                        <TableHead className="text-right">
-                          Already Returned
-                        </TableHead>
-                        <TableHead className="text-right">Available</TableHead>
-                        <TableHead className="text-right">
-                          Quantity to Return
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {items.map((item) => (
-                        <TableRow key={item.FUId}>
-                          <TableCell className="font-medium">
-                            {item.producto.CKDescripcion}
-                          </TableCell>
-                          <TableCell>{item.lote}</TableCell>
-                          <TableCell className="text-right">
-                            {item.cantidadOriginal}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {item.cantidadYaDevuelta}
-                          </TableCell>
-                          <TableCell className="text-right font-semibold">
-                            {item.cantidadDisponible}
-                          </TableCell>
-                          <TableCell>
-                            <Input
-                              type="number"
-                              min={0}
-                              max={item.cantidadDisponible}
-                              value={returnQuantities[item.FUId] || 0}
-                              onChange={(e) =>
-                                handleQuantityChange(
-                                  item.FUId,
-                                  Number(e.target.value)
-                                )
-                              }
-                              className="w-24 ml-auto"
-                              disabled={isLoading}
-                            />
-                          </TableCell>
+            {/* Items Table */}
+            {isLoadingItems ? (
+              <div className="flex items-center justify-center p-8">
+                <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                <span className="ml-2 text-muted-foreground">
+                  Loading items...
+                </span>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {!items || items.length === 0 ? (
+                  <p className="text-center text-muted-foreground py-8">
+                    No items available for return
+                  </p>
+                ) : (
+                  <div className="border rounded-md">
+                    <Table>
+                      <TableHeader>
+                        <TableRow>
+                          <TableHead>Product</TableHead>
+                          <TableHead>Lot</TableHead>
+                          <TableHead className="text-right">
+                            Original Quantity
+                          </TableHead>
+                          <TableHead className="text-right">
+                            Already Returned
+                          </TableHead>
+                          <TableHead className="text-right">
+                            Available
+                          </TableHead>
+                          <TableHead className="text-right">
+                            Quantity to Return
+                          </TableHead>
                         </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </div>
-          )}
+                      </TableHeader>
+                      <TableBody>
+                        {items.map((item) => (
+                          <TableRow key={item.FUId}>
+                            <TableCell className="font-medium">
+                              {item.producto.CKDescripcion}
+                            </TableCell>
+                            <TableCell>{item.lote}</TableCell>
+                            <TableCell className="text-right">
+                              {item.cantidadOriginal}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {item.cantidadYaDevuelta}
+                            </TableCell>
+                            <TableCell className="text-right font-semibold">
+                              {item.cantidadDisponible}
+                            </TableCell>
+                            <TableCell>
+                              <Input
+                                type="number"
+                                min={0}
+                                max={item.cantidadDisponible}
+                                value={returnQuantities[item.FUId] || 0}
+                                onChange={(e) =>
+                                  handleQuantityChange(
+                                    item.FUId,
+                                    Number(e.target.value),
+                                  )
+                                }
+                                className="w-24 ml-auto"
+                                disabled={isLoading}
+                              />
+                            </TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </div>
+                )}
+              </div>
+            )}
 
             <DialogFooter>
               <Button

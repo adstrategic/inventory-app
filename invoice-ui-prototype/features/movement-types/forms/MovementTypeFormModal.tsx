@@ -44,14 +44,20 @@ export function MovementTypeFormModal({
   if (movementTypeError && mode === "edit") {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+        <DialogContent
+          onInteractOutside={(e) => e.preventDefault()}
+          className="max-w-4xl max-h-[90vh] p-0"
+        >
           <DialogHeader className="px-6 py-4 border-b">
             <DialogTitle>{modalTitle}</DialogTitle>
           </DialogHeader>
           <ErrorBoundary
             error={movementTypeError}
             entityName="Movement Type"
-            url={{ path: "/movement-types", displayText: "Back to Movement Types" }}
+            url={{
+              path: "/movement-types",
+              displayText: "Back to Movement Types",
+            }}
           />
         </DialogContent>
       </Dialog>
@@ -62,7 +68,10 @@ export function MovementTypeFormModal({
   if (isLoadingMovementType && mode === "edit") {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+        <DialogContent
+          onInteractOutside={(e) => e.preventDefault()}
+          className="max-w-4xl max-h-[90vh] p-0"
+        >
           <DialogHeader className="px-6 py-4 border-b">
             <DialogTitle>{modalTitle}</DialogTitle>
           </DialogHeader>
@@ -79,7 +88,10 @@ export function MovementTypeFormModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-4xl max-h-[90vh] p-0"
+      >
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>

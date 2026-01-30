@@ -28,7 +28,10 @@ export function PaymentFormModal({
 }: PaymentFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-lg">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-lg"
+      >
         <DialogHeader>
           <DialogTitle>Register Payment</DialogTitle>
         </DialogHeader>

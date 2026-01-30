@@ -28,7 +28,10 @@ export function CreditNoteFormModal({
 }: CreditNoteFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-2xl">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-2xl"
+      >
         <DialogHeader>
           <DialogTitle>Register Credit Note</DialogTitle>
           <DialogDescription>

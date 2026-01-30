@@ -27,7 +27,10 @@ export function DebitNoteFormModal({
 }: DebitNoteFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-md">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-md"
+      >
         <DialogHeader>
           <DialogTitle>Register Debit Note</DialogTitle>
         </DialogHeader>
@@ -41,5 +44,3 @@ export function DebitNoteFormModal({
     </Dialog>
   );
 }
-
-

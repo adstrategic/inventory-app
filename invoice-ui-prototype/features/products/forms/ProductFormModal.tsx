@@ -78,7 +78,10 @@ export function ProductFormModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-4xl max-h-[90vh] p-0"
+      >
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>

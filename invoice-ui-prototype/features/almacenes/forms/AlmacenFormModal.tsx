@@ -37,13 +37,17 @@ export function AlmacenFormModal({
   isLoadingAlmacen = false,
   almacenError = null,
 }: AlmacenFormModalProps) {
-  const modalTitle = mode === "create" ? "Create New Warehouse" : "Edit Warehouse";
+  const modalTitle =
+    mode === "create" ? "Create New Warehouse" : "Edit Warehouse";
 
   // Handle error state - if almacen was not found, show error and close modal
   if (almacenError && mode === "edit") {
     return (
       <Dialog open={isOpen} onOpenChange={onClose}>
-        <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+        <DialogContent
+          onInteractOutside={(e) => e.preventDefault()}
+          className="max-w-4xl max-h-[90vh] p-0"
+        >
           <DialogHeader className="px-6 py-4 border-b">
             <DialogTitle>{modalTitle}</DialogTitle>
           </DialogHeader>
@@ -78,7 +82,10 @@ export function AlmacenFormModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl max-h-[90vh] p-0">
+      <DialogContent
+        onInteractOutside={(e) => e.preventDefault()}
+        className="max-w-4xl max-h-[90vh] p-0"
+      >
         <DialogHeader className="px-6 py-4 border-b">
           <DialogTitle>{modalTitle}</DialogTitle>
         </DialogHeader>
@@ -99,4 +106,3 @@ export function AlmacenFormModal({
     </Dialog>
   );
 }
-
