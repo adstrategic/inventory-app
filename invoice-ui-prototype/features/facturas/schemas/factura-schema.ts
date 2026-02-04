@@ -33,11 +33,19 @@ const facturaBaseSchema = z.object({
     .int()
     .positive("Customer ID must be a positive number"),
   FGPurchaseOrder: nullableOptional(
-    z.string().max(50, "Purchase order must be 50 characters or less")
+    z.string().max(50, "Purchase order must be 50 characters or less"),
   ),
 
-  // Payment type (CONTADO, CANJE, CREDITO)
-  FGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
+  // Payment type (matches Prisma TipoPago and PaymentForm)
+  FGPago: z.enum([
+    "CONTADO",
+    "CANJE",
+    "CREDITO",
+    "WALLET",
+    "CREDIT_CARD",
+    "TRANSFER",
+    "CHECK",
+  ]),
 
   // Payment conditions (required if FGPago = CREDITO)
   FGCondicion1: z
@@ -59,14 +67,14 @@ const facturaBaseSchema = z.object({
     .min(1, "Phone is required")
     .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   FGTelefono2: nullableOptional(
-    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   FGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
 
   FGCorreo2: nullableOptional(
-    z.string().email("Email 2 must be a valid email")
+    z.string().email("Email 2 must be a valid email"),
   ),
   FGDireccionEntrega: z
     .string()
@@ -99,7 +107,7 @@ export const createFacturaSchema = facturaBaseSchema.refine(
   {
     message: "At least one payment condition is required for credit facturas",
     path: ["FGCondicion1"],
-  }
+  },
 );
 
 // Schema for updating factura (DRAFT only)
@@ -138,7 +146,7 @@ export const submitFacturaSchema = facturaHeaderOnlySchema.refine(
   {
     message: "At least one payment condition is required for credit facturas",
     path: ["FGCondicion1"],
-  }
+  },
 );
 
 // Generate all TypeScript types from Zod schemas (single source of truth)
@@ -147,7 +155,3 @@ export type CreateFacturaData = z.infer<typeof createFacturaSchema>;
 export type UpdateFacturaData = z.infer<typeof updateFacturaSchema>;
 export type CreateFacturaHeaderData = z.infer<typeof createFacturaHeaderSchema>;
 export type SubmitFacturaData = z.infer<typeof submitFacturaSchema>;
-
-
-
-

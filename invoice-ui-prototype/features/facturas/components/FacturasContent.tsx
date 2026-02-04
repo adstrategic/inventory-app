@@ -1,24 +1,36 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { FacturasTable } from "./FacturasTable";
 import { FacturasFilter } from "./FacturasFilter";
 import { FacturasActions } from "./FacturasActions";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { FacturasEmitModal } from "./FacturasEmitModal";
+import { RemindStatementDialog } from "./RemindStatementDialog";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useFacturas } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
+import { useFacturasDateRangeParams } from "../hooks/useFacturasDateRangeParams";
 import { EstadoFactura } from "../types/server-types";
 
 export function FacturasContent() {
+  const [remindStatementOpen, setRemindStatementOpen] = useState(false);
   // URL parameter management hooks
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
+
+  const {
+    dateRange,
+    dateFrom,
+    dateTo,
+    setDateRange,
+  } = useFacturasDateRangeParams();
 
   const { selectedTab, setTab } = useTabState({
     defaultValue: "all",
@@ -43,6 +55,8 @@ export function FacturasContent() {
   } = useFacturas({
     page: currentPage,
     search: debouncedSearch || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
     enabled: isAllTab, // Only fetch when this tab is active
   });
 
@@ -54,6 +68,8 @@ export function FacturasContent() {
     page: currentPage,
     estado: EstadoFactura.ACTIVE,
     search: debouncedSearch || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
     enabled: isActiveTab, // Only fetch when this tab is active
   });
 
@@ -65,6 +81,8 @@ export function FacturasContent() {
     page: currentPage,
     estado: EstadoFactura.PAID,
     search: debouncedSearch || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
     enabled: isPaidTab, // Only fetch when this tab is active
   });
 
@@ -76,6 +94,8 @@ export function FacturasContent() {
     page: currentPage,
     estado: EstadoFactura.OVERDUE,
     search: debouncedSearch || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
     enabled: isOverdueTab, // Only fetch when this tab is active
   });
 
@@ -87,6 +107,8 @@ export function FacturasContent() {
     page: currentPage,
     estado: EstadoFactura.ANULATED,
     search: debouncedSearch || undefined,
+    dateFrom: dateFrom || undefined,
+    dateTo: dateTo || undefined,
     enabled: isAnulatedTab, // Only fetch when this tab is active
   });
 
@@ -135,13 +157,29 @@ export function FacturasContent() {
           <p className="text-sm text-muted-foreground">Manage invoices</p>
         </div>
 
-        {/* <FacturasActions /> */}
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => setRemindStatementOpen(true)}
+        >
+          Remind statement
+        </Button>
       </div>
+
+      <RemindStatementDialog
+        open={remindStatementOpen}
+        onOpenChange={setRemindStatementOpen}
+      />
 
       {/* Main Content */}
       <Card>
         <CardHeader className="p-4">
-          <FacturasFilter searchTerm={searchTerm} onSearchChange={setSearch} />
+          <FacturasFilter
+            searchTerm={searchTerm}
+            onSearchChange={setSearch}
+            dateRange={dateRange}
+            onDateRangeChange={(from, to) => setDateRange(from, to)}
+          />
         </CardHeader>
 
         <CardContent className="p-0">

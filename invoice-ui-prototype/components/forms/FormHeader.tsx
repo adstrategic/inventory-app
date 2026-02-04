@@ -5,7 +5,7 @@ import Link from "next/link";
 interface FormHeaderProps {
   title: string;
   description: string;
-  backHref?: string;
+  backHref: string;
   backLabel?: string;
 }
 
@@ -17,7 +17,7 @@ export function FormHeader({
   title,
   description,
   backHref,
-  backLabel = "Back",
+  backLabel = "Go Back",
 }: FormHeaderProps) {
   return (
     <div className="flex items-center justify-between">
@@ -25,23 +25,15 @@ export function FormHeader({
         <h2 className="text-lg font-semibold">{title}</h2>
         <p className="text-sm text-muted-foreground">{description}</p>
       </div>
-      {/* {backHref && (
+      {backHref && (
         <Button variant="outline" asChild>
           <Link href={backHref}>
             <ArrowLeft className="h-4 w-4 mr-2" />
             {backLabel}
           </Link>
         </Button>
-      )} */}
+      )}
 
-      <div className="flex gap-4 justify-end">
-        <Button variant="outline" asChild>
-          <Link href="/balance-invoices">
-            <ArrowLeft className="h-4 w-4 mr-2" />
-            Back to Balance Invoices
-          </Link>
-        </Button>
-      </div>
     </div>
   );
 }

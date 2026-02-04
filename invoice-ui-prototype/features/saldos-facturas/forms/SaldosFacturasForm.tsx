@@ -57,9 +57,6 @@ export function SaldosFacturasForm({
       mode,
     });
 
-  console.log(form.getValues(), "form");
-  console.log(isDirty, "isDirty");
-
   const FGPago = form.watch("FGPago") || "CONTADO";
   // Watch FGValorTotal to pass to items form for validation
   const FGValorTotal = form.watch("FGValorTotal");
@@ -137,9 +134,8 @@ export function SaldosFacturasForm({
         <FormHeader
           title={formTitle}
           description={formDescription}
-          // canDownloadPDF={canDownloadPDF}
-          // handleDownloadPDF={handleDownloadPDF}
-          // isDownloadingPDF={isDownloadingPDF}
+          backHref="/balance-invoices"
+          backLabel="Go Back to Balance Invoices"
         />
 
         <Separator />

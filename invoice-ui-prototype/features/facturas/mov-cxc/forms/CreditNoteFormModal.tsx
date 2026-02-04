@@ -17,6 +17,7 @@ interface CreditNoteFormModalProps {
   form: UseFormReturn<CreditNoteFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function CreditNoteFormModal({
@@ -25,6 +26,7 @@ export function CreditNoteFormModal({
   form,
   onSubmit,
   isLoading = false,
+  invoiceCreatedAt,
 }: CreditNoteFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -44,6 +46,7 @@ export function CreditNoteFormModal({
           onSubmit={onSubmit}
           onCancel={onClose}
           isLoading={isLoading}
+          invoiceCreatedAt={invoiceCreatedAt}
         />
       </DialogContent>
     </Dialog>

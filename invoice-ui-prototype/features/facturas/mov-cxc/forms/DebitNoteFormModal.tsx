@@ -16,6 +16,7 @@ interface DebitNoteFormModalProps {
   form: UseFormReturn<DebitNoteFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function DebitNoteFormModal({
@@ -24,6 +25,7 @@ export function DebitNoteFormModal({
   form,
   onSubmit,
   isLoading = false,
+  invoiceCreatedAt,
 }: DebitNoteFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -39,6 +41,7 @@ export function DebitNoteFormModal({
           onSubmit={onSubmit}
           onCancel={onClose}
           isLoading={isLoading}
+          invoiceCreatedAt={invoiceCreatedAt}
         />
       </DialogContent>
     </Dialog>

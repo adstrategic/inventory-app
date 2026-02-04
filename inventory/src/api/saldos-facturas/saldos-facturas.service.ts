@@ -44,7 +44,7 @@ interface ListSaldosFacturasOptions extends ListSaldosFacturasQuery {
  * Lista todas las facturas con paginación y filtros
  */
 export const listSaldosFacturas = async (
-  options: ListSaldosFacturasOptions
+  options: ListSaldosFacturasOptions,
 ) => {
   const {
     page,
@@ -127,7 +127,7 @@ export const listSaldosFacturas = async (
  */
 export const getSaldosFacturaBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   // 1. Obtener factura con todos los items
   const factura = await prisma.facturag.findUnique({
@@ -193,7 +193,7 @@ export const calculateInvoiceTotals = async (
   tx: Prisma.TransactionClient,
   items: SaldosFacturaItemDto[],
   organizacionId: string,
-  isManual: boolean
+  isManual: boolean,
 ): Promise<CalculatedTotals> => {
   const calculatedItems = [];
   let valorTotalNeto = 0;
@@ -219,7 +219,7 @@ export const calculateInvoiceTotals = async (
 
     if (!producto) {
       throw new EntityNotFoundError(
-        `Product with ID ${item.FUInvcaruniId} not found`
+        `Product with ID ${item.FUInvcaruniId} not found`,
       );
     }
 
@@ -228,7 +228,7 @@ export const calculateInvoiceTotals = async (
 
     if (cantidadProducto === 0) {
       throw new EntityValidationError(
-        `Quantity is required for product ${producto.CKDescripcion}`
+        `Quantity is required for product ${producto.CKDescripcion}`,
       );
     }
 
@@ -236,7 +236,7 @@ export const calculateInvoiceTotals = async (
     if (Number(producto.CKPorcenMargenTopeDesc) > 0) {
       if (item.FUDescuento > Number(producto.CKPorcenMargenTopeDesc)) {
         throw new EntityValidationError(
-          `Discount ${item.FUDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`
+          `Discount ${item.FUDescuento}% exceeds maximum allowed ${producto.CKPorcenMargenTopeDesc}% for ${producto.CKDescripcion}`,
         );
       }
     }
@@ -292,7 +292,7 @@ export const calculateInvoiceTotals = async (
 export const updateSaldosFactura = async (
   id: number,
   data: ActualizarSaldosFacturaDto,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar factura
@@ -319,7 +319,7 @@ export const updateSaldosFactura = async (
 
     if (factura.movCXC.length > 0) {
       throw new EntityValidationError(
-        "Can only update balance invoices that have no payments"
+        "Can only update balance invoices that have no payments",
       );
     }
 
@@ -367,7 +367,7 @@ export const updateSaldosFactura = async (
 export const createSaldosFacturaHeader = async (
   data: CrearSaldosFacturaHeaderDto,
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que el cliente existe
@@ -376,7 +376,7 @@ export const createSaldosFacturaHeader = async (
     });
     if (!cliente || cliente.COrganizacionId !== organizacionId) {
       throw new EntityNotFoundError(
-        "Customer not found or does not belong to organization"
+        "Customer not found or does not belong to organization",
       );
     }
 
@@ -386,7 +386,7 @@ export const createSaldosFacturaHeader = async (
     });
     if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
       throw new EntityNotFoundError(
-        "Vendor not found or does not belong to organization"
+        "Vendor not found or does not belong to organization",
       );
     }
 
@@ -472,6 +472,7 @@ export const createSaldosFacturaHeader = async (
         FUTieneImpuesto: false,
         FULote: 0,
         FULoteNroDocumento: "",
+        FUCostoPromedio: 0,
         usuario,
       },
     });
@@ -489,7 +490,7 @@ export const addSaldosFacturaItem = async (
   facturaSequence: number,
   item: AgregarSaldosFacturaItemDto,
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la factura existe y está en DRAFT
@@ -516,7 +517,7 @@ export const addSaldosFacturaItem = async (
 
     if (factura.movCXC.length > 0) {
       throw new EntityValidationError(
-        "Can only add items to balance invoices that have no payments"
+        "Can only add items to balance invoices that have no payments",
       );
     }
 
@@ -547,6 +548,7 @@ export const addSaldosFacturaItem = async (
 
     await tx.facturau.create({
       data: {
+        FUCostoPromedio: 0,
         FUFacturaId: factura.FGId,
         FUOrganizacionId: organizacionId,
         FUInvcaruniId: item.FUInvcaruniId,
@@ -593,7 +595,7 @@ export const updateSaldosFacturaItem = async (
     FUVrUnitario: number;
   },
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar factura
@@ -615,13 +617,13 @@ export const updateSaldosFacturaItem = async (
 
     if (!factura.FGFacturaDeSaldo) {
       throw new EntityValidationError(
-        "Can only update items in balance invoices"
+        "Can only update items in balance invoices",
       );
     }
 
     if (factura.movCXC.length > 0) {
       throw new EntityValidationError(
-        "Can only update items in balance invoices that have no payments"
+        "Can only update items in balance invoices that have no payments",
       );
     }
 
@@ -683,7 +685,7 @@ export const updateSaldosFacturaItem = async (
  */
 export const deleteSaldosFactura = async (
   id: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     const factura = await tx.facturag.findUnique({
@@ -708,7 +710,7 @@ export const deleteSaldosFactura = async (
 
     if (factura.movCXC.length > 0) {
       throw new EntityValidationError(
-        "Can only delete balance invoices that have no payments"
+        "Can only delete balance invoices that have no payments",
       );
     }
 

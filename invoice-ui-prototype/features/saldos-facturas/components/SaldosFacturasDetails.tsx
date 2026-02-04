@@ -92,19 +92,16 @@ export function SaldosFacturasDetails({
             },
             {
               label: "Created Date",
-              value: formatearFecha(factura.FGFechaCreado),
-              icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Issue Date",
-              value: formatearFecha(factura.FGFechaVencimiento),
+              value: formatearFecha(factura.FGFechaCreado, { conTiempo: true }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             ...(factura.FGFechaPago
               ? [
                   {
-                    label: "Dispatch Date",
-                    value: formatearFecha(factura.FGFechaPago),
+                    label: "Payment Date",
+                    value: formatearFecha(factura.FGFechaPago, {
+                      conTiempo: true,
+                    }),
                     icon: (
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -113,7 +110,9 @@ export function SaldosFacturasDetails({
               : []),
             {
               label: "Due Date",
-              value: formatearFecha(factura.FGFechaVencimiento),
+              value: formatearFecha(factura.FGFechaVencimiento, {
+                conTiempo: true,
+              }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
@@ -337,6 +336,7 @@ export function SaldosFacturasDetails({
         error={error}
         notFoundMessage="The invoice you are looking for does not exist or has been deleted."
         notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
+        onBack={() => router.push("/balance-invoices")}
       />
 
       {/* Emit Confirmation Modal */}

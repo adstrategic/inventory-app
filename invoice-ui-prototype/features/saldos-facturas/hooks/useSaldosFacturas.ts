@@ -9,6 +9,7 @@ import type {
   UpdateSaldosFacturaData,
 } from "../schemas/saldos-factura-schema";
 import { EstadoFactura } from "../types/server-types";
+import { useFacturaQueries } from "@/features/facturas/services/factura-api";
 
 // Hook to get list of facturas
 export function useSaldosFacturas(params?: {
@@ -59,6 +60,7 @@ export function useNextFacturaNumber() {
 export function useUpdateSaldosFactura() {
   const queryClient = useQueryClient();
   const queries = useSaldosFacturaQueries();
+  const facturasQueries = useFacturaQueries();
 
   return useMutation({
     mutationFn: ({
@@ -74,6 +76,7 @@ export function useUpdateSaldosFactura() {
       queryClient.invalidateQueries({
         queryKey: queries.keys.detail(variables.sequence),
       });
+      queryClient.invalidateQueries({ queryKey: facturasQueries.keys.lists() });
     },
   });
 }
@@ -96,6 +99,7 @@ export function useDeleteSaldosFactura() {
 export function useCreateSaldosFacturaHeader() {
   const queryClient = useQueryClient();
   const queries = useSaldosFacturaQueries();
+  const facturasQueries = useFacturaQueries();
 
   return useMutation({
     mutationFn: (data: CreateSaldosFacturaHeaderData) =>
@@ -103,9 +107,10 @@ export function useCreateSaldosFacturaHeader() {
     onSuccess: (factura) => {
       // Invalidate lists and add the new factura to cache
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({ queryKey: facturasQueries.keys.lists() });
       queryClient.setQueryData(
         queries.keys.detail(factura.FGOrgSecuencia),
-        factura
+        factura,
       );
     },
   });
@@ -166,6 +171,7 @@ export function useUpdateSaldosFacturaItem() {
 export function useDeleteSaldosFacturaItem() {
   const queryClient = useQueryClient();
   const queries = useSaldosFacturaQueries();
+  const facturasQueries = useFacturaQueries();
 
   return useMutation({
     mutationFn: ({
@@ -179,6 +185,9 @@ export function useDeleteSaldosFacturaItem() {
       // Invalidate the specific factura
       queryClient.invalidateQueries({
         queryKey: queries.keys.detail(variables.facturaId),
+      });
+      queryClient.invalidateQueries({
+        queryKey: facturasQueries.keys.lists(),
       });
     },
   });

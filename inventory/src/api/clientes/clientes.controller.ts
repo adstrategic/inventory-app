@@ -16,7 +16,7 @@ import { keycloakAdmin } from "../../utils/keycloak-admin";
  */
 export const listClientesHandler = async (
   req: TypedRequest<any, typeof listClientesSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -30,8 +30,6 @@ export const listClientesHandler = async (
       search,
       organizacionId,
     });
-
-    console.log(clientes);
 
     res.status(200).json({
       data: clientes,
@@ -53,7 +51,7 @@ export const listClientesHandler = async (
  */
 export const getClienteBySecuenciaHandler = async (
   req: TypedRequest<typeof getClienteBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -61,7 +59,7 @@ export const getClienteBySecuenciaHandler = async (
 
     const cliente = await service.getClienteBySecuencia(
       secuencia,
-      organizacionId
+      organizacionId,
     );
 
     if (!cliente) {
@@ -80,13 +78,11 @@ export const getClienteBySecuenciaHandler = async (
  */
 export const createClienteHandler = async (
   req: TypedRequest<any, any, typeof crearClienteSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const data = req.body;
-
-    console.log(data.CFechaIngreso);
 
     const cliente = await service.createCliente(data, organizacionId, usuario);
 
@@ -121,20 +117,17 @@ export const updateClienteHandler = async (
     any,
     typeof actualizarClienteSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
-    console.log(data);
 
     const cliente = await service.updateCliente(id, data, organizacionId);
 
     res.status(200).json(cliente);
   } catch (error: any) {
-    console.error("Error updating customer:", error);
-
     // Handle field-specific validation errors
     if (error.fieldErrors) {
       return res.status(400).json({
@@ -154,7 +147,7 @@ export const updateClienteHandler = async (
  */
 export const deleteClienteHandler = async (
   req: TypedRequest<typeof getClienteByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);

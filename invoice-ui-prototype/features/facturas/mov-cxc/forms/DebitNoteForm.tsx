@@ -2,7 +2,7 @@
 
 import { Form } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
-import { Loader2 } from "lucide-react";
+import { Loader2, CalendarIcon } from "lucide-react";
 import {
   FormControl,
   FormField,
@@ -12,14 +12,25 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { toDateOnly } from "@/lib/dateUtils";
 import type { UseFormReturn } from "react-hook-form";
 import type { DebitNoteFormData } from "../schemas/mov-cxc-schema";
+import { NumericFormat } from "react-number-format";
 
 interface DebitNoteFormProps {
   form: UseFormReturn<DebitNoteFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function DebitNoteForm({
@@ -27,6 +38,7 @@ export function DebitNoteForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  invoiceCreatedAt,
 }: DebitNoteFormProps) {
   return (
     <Form {...form}>
@@ -39,12 +51,18 @@ export function DebitNoteForm({
             <FormItem>
               <FormLabel>Amount *</FormLabel>
               <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Enter debit amount..."
+                <NumericFormat
+                  value={field.value}
+                  onValueChange={(values) => {
+                    field.onChange(values.floatValue);
+                  }}
                   disabled={isLoading}
-                  {...field}
-                  onChange={(e) => field.onChange(Number(e.target.value))}
+                  placeholder="0,00"
+                  thousandSeparator="."
+                  decimalSeparator=","
+                  decimalScale={2}
+                  prefix="$"
+                  customInput={Input}
                 />
               </FormControl>
               <FormMessage />
@@ -88,6 +106,56 @@ export function DebitNoteForm({
                   {...field}
                 />
               </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Date of Registration */}
+        <FormField
+          control={form.control}
+          name="MCFecha"
+          render={({ field }) => (
+            <FormItem className="flex flex-col">
+              <FormLabel>Date of Registration *</FormLabel>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <FormControl>
+                    <Button
+                      variant="outline"
+                      className={cn(
+                        "w-full pl-3 text-left font-normal",
+                        !field.value && "text-muted-foreground",
+                      )}
+                      disabled={isLoading}
+                    >
+                      {field.value ? (
+                        format(field.value, "PPP")
+                      ) : (
+                        <span>Pick a date</span>
+                      )}
+                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                    </Button>
+                  </FormControl>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={field.value}
+                    onSelect={(date) => date && field.onChange(date)}
+                    disabled={(date) => {
+                      const d = toDateOnly(new Date(date));
+                      const today = toDateOnly(new Date());
+                      if (invoiceCreatedAt != null) {
+                        const invDate = toDateOnly(invoiceCreatedAt);
+                        return d < invDate || d > today;
+                      }
+                      return d > today || d < new Date("1900-01-01");
+                    }}
+                    initialFocus
+                  />
+                </PopoverContent>
+              </Popover>
               <FormMessage />
             </FormItem>
           )}

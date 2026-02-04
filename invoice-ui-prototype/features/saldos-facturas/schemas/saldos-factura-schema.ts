@@ -1,3 +1,4 @@
+import { TipoPago } from "@/features/facturas/types/server-types";
 import { nullableOptional } from "@/lib/utils";
 import { z } from "zod";
 
@@ -20,7 +21,7 @@ export const saldosFacturaItemSchema = z.object({
         (val > 0 && val <= 9999999.99) || (val < 0 && val >= -9999999.99),
       {
         message: "Balance must be greater or less than 0",
-      }
+      },
     ),
 });
 
@@ -42,7 +43,7 @@ const saldosFacturaBaseSchema = z.object({
     .int()
     .positive("Customer ID must be a positive number"),
   FGPurchaseOrder: nullableOptional(
-    z.string().max(50, "Purchase order must be 50 characters or less")
+    z.string().max(50, "Purchase order must be 50 characters or less"),
   ),
   FGNro: z
     .number({ required_error: "Invoice number is required" })
@@ -50,7 +51,15 @@ const saldosFacturaBaseSchema = z.object({
     .positive("Invoice number must be a positive number"),
 
   // Payment type (CONTADO, CANJE, CREDITO)
-  FGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
+  FGPago: z.enum([
+    "CONTADO",
+    "CANJE",
+    "CREDITO",
+    "WALLET",
+    "CREDIT_CARD",
+    "TRANSFER",
+    "CHECK",
+  ]),
   FGValorTotal: z
     .number({ required_error: "Total value is required" })
     .positive("Total value must be greater than 0"),
@@ -75,14 +84,14 @@ const saldosFacturaBaseSchema = z.object({
     .min(1, "Phone is required")
     .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   FGTelefono2: nullableOptional(
-    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   FGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
 
   FGCorreo2: nullableOptional(
-    z.string().email("Email 2 must be a valid email")
+    z.string().email("Email 2 must be a valid email"),
   ),
   FGDireccionEntrega: z
     .string()
@@ -131,7 +140,7 @@ export const createSaldosFacturaHeaderSchema = saldosFacturaHeaderSchema
     {
       message: "At least one payment condition is required for credit facturas",
       path: ["FGCondicion1"],
-    }
+    },
   )
   .refine(
     (data) => {
@@ -144,7 +153,7 @@ export const createSaldosFacturaHeaderSchema = saldosFacturaHeaderSchema
     {
       message: "Due date must be after issue date",
       path: ["FGFechaVencimiento"],
-    }
+    },
   );
 
 // Generate all TypeScript types from Zod schemas (single source of truth)

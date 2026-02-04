@@ -44,6 +44,12 @@ interface ListFacturasOptions extends ListFacturasQuery {
   limit: number;
 }
 
+function startOfDay(date: Date): Date {
+  const copy = new Date(date);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+}
+
 // ===== SERVICIOS DE LISTADO Y CONSULTA =====
 
 /**
@@ -57,8 +63,8 @@ export const listFacturas = async (options: ListFacturasOptions) => {
     estado,
     clienteId,
     vendedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
     organizacionId,
   } = options;
 
@@ -80,27 +86,86 @@ export const listFacturas = async (options: ListFacturasOptions) => {
     where.FGVendedorId = vendedorId;
   }
 
-  if (fechaDesde || fechaHasta) {
-    where.FGFechaCreado = {};
-    if (fechaDesde) {
-      where.FGFechaCreado.gte = fechaDesde;
-    }
-    if (fechaHasta) {
-      where.FGFechaCreado.lte = fechaHasta;
-    }
+  // Date range: match if EITHER issue date OR due date falls in range
+  let dateOrConditions: Prisma.FacturagWhereInput[] | undefined;
+  if (dateFrom || dateTo) {
+    const dateRange: Prisma.DateTimeFilter = {};
+    if (dateFrom) dateRange.gte = dateFrom;
+    if (dateTo) dateRange.lte = dateTo;
+    dateOrConditions = [
+      { FGFechaCreado: dateRange },
+      { FGFechaVencimiento: dateRange },
+    ];
   }
 
   if (search) {
-    const searchNumber = parseInt(search);
+    const searchTrimmed = search.trim();
+    const searchLower = searchTrimmed.toLowerCase();
+    const searchUpper = searchTrimmed.toUpperCase();
+    const searchNumber = parseInt(searchTrimmed, 10);
+    const searchDecimal = parseFloat(searchTrimmed);
     const isNumber = !isNaN(searchNumber);
-    where.OR = [
-      { FGPurchaseOrder: { contains: search, mode: "insensitive" } },
-      ...(isNumber ? [{ FGNro: searchNumber }] : []),
-      { cltemae: { CRazonSocial: { contains: search, mode: "insensitive" } } },
+    const isDecimal =
+      !isNaN(searchDecimal) &&
+      searchTrimmed !== "" &&
+      Number.isFinite(searchDecimal);
+
+    const orConditions: Prisma.FacturagWhereInput[] = [
+      { FGPurchaseOrder: { contains: searchTrimmed, mode: "insensitive" } },
       {
-        vendedor: { VNombre: { contains: search, mode: "insensitive" } },
+        cltemae: {
+          CRazonSocial: { contains: searchTrimmed, mode: "insensitive" },
+        },
+      },
+      {
+        cltemae: {
+          CNombreCliente: { contains: searchTrimmed, mode: "insensitive" },
+        },
+      },
+      {
+        vendedor: { VNombre: { contains: searchTrimmed, mode: "insensitive" } },
       },
     ];
+
+    if (isNumber) {
+      orConditions.push({ FGNro: searchNumber });
+    }
+
+    const statusValues: EstadoFactura[] = [
+      EstadoFactura.ACTIVE,
+      EstadoFactura.PAID,
+      EstadoFactura.OVERDUE,
+      EstadoFactura.ANULATED,
+    ];
+    if (statusValues.includes(searchUpper as EstadoFactura)) {
+      orConditions.push({ FGEstado: searchUpper as EstadoFactura });
+    }
+
+    if (isDecimal) {
+      orConditions.push({ FGValorTotalNeto: searchDecimal });
+      orConditions.push({ FGSaldo: searchDecimal });
+    }
+
+    const initialLoadKeywords = ["initial", "saldo", "carga", "load"];
+    if (initialLoadKeywords.some((k) => searchLower.includes(k))) {
+      orConditions.push({ FGFacturaDeSaldo: true });
+    }
+    const dispatchKeywords = ["dispatch", "order", "pedido"];
+    if (dispatchKeywords.some((k) => searchLower.includes(k))) {
+      orConditions.push({ FGFacturaDeSaldo: false });
+    }
+
+    where.OR = orConditions;
+  }
+
+  // Apply date filter: OR (issue date in range, due date in range); if search too, AND with search OR
+  if (dateOrConditions) {
+    if (where.OR) {
+      where.AND = [{ OR: dateOrConditions }, { OR: where.OR }];
+      delete where.OR;
+    } else {
+      where.OR = dateOrConditions;
+    }
   }
 
   const [facturas, total] = await prisma.$transaction([
@@ -165,10 +230,10 @@ export const getFacturaBySecuencia = async (
       movCXC: {
         include: {
           tipoMovimiento: true,
-          walletPayment: true,
-          creditCardPayment: true,
-          transferPayment: true,
-          checkPayment: true,
+          walletPayment: { include: { bank: true } },
+          creditCardPayment: { include: { bank: true } },
+          transferPayment: { include: { bank: true } },
+          checkPayment: { include: { bank: true } },
         },
         orderBy: [{ MCSecuencia: "asc" }],
       },
@@ -194,6 +259,60 @@ export const getFacturaBySecuencia = async (
       MCValor: Number(mov.MCValor),
     })),
   };
+};
+
+/**
+ * Obtiene los datos para el statement de un cliente: facturas con saldo > 0 (excluye anuladas).
+ * Usado para generar el PDF de statement y enviarlo por email.
+ */
+export const getStatementData = async (
+  clienteId: number,
+  organizacionId: string,
+) => {
+  const facturas = await prisma.facturag.findMany({
+    where: {
+      FGOrganizacionId: organizacionId,
+      FGClienteId: clienteId,
+      FGSaldo: { gt: 0 },
+      FGEstado: { not: EstadoFactura.ANULATED },
+    },
+    orderBy: { FGFechaCreado: "asc" },
+    include: { cltemae: true },
+  });
+
+  const clientName =
+    facturas[0]?.cltemae?.CRazonSocial ||
+    facturas[0]?.cltemae?.CNombreCliente ||
+    "N/A";
+
+  const rows = facturas.map((f) => ({
+    date: f.FGFechaCreado,
+    invoiceNumber: f.FGNro,
+    amount: Number(f.FGSaldo),
+  }));
+
+  const total = rows.reduce((sum, r) => sum + r.amount, 0);
+
+  return { rows, clientName, total };
+};
+
+/**
+ * Obtiene los IDs de clientes que tienen al menos una factura con saldo pendiente
+ * (estado ACTIVE u OVERDUE). Usado para filtrar el selector de clientes en el envío de statements.
+ */
+export const getClienteIdsWithOutstandingBalance = async (
+  organizacionId: string,
+): Promise<number[]> => {
+  const rows = await prisma.facturag.findMany({
+    where: {
+      FGOrganizacionId: organizacionId,
+      FGSaldo: { gt: 0 },
+      FGEstado: { in: [EstadoFactura.ACTIVE, EstadoFactura.OVERDUE] },
+    },
+    select: { FGClienteId: true },
+    distinct: ["FGClienteId"],
+  });
+  return rows.map((r) => r.FGClienteId);
 };
 
 /**
@@ -239,7 +358,33 @@ const obtenerTipoMovimientoFactura = async (
  * Obtiene el tipo de movimiento de entrada configurado para devoluciones
  * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
  */
-const obtenerTipoMovimientoDevolucion = async (
+const obtenerTipoMovimientoDispatchDevolucion = async (
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  // Try to find by purpose first
+  let tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizacionId: organizacionId,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No inbound movement type configured for returns was found. " +
+        "Please configure a movement type with purpose DISPATCH_ORDER_DEVOLUCION.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Obtiene el tipo de movimiento de entrada configurado para devoluciones
+ * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
+ */
+const obtenerTipoMovimientoFacturaDevolucion = async (
   organizacionId: string,
   tx: Prisma.TransactionClient,
 ) => {
@@ -311,7 +456,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       dispatchOrder.DOGOrganizacionId,
       tx,
     );
-    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoDispatchDevolucion(
       dispatchOrder.DOGOrganizacionId,
       tx,
     );
@@ -477,7 +622,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         FGOrgSecuencia: siguienteSecuencial,
         FGClienteId: dispatchOrder.DOGClienteId,
         FGVendedorId: dispatchOrder.DOGVendedorId,
-        FGPago: dispatchOrder.DOGPago,
+        FGPago: data.pago,
         FGValorTotalNeto: valorTotalNeto,
         FGValorTotalBruto: valorTotalBruto,
         FGTotalDescuento: totalDescuento,
@@ -516,6 +661,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         FUTieneImpuesto: item.DOUTieneImpuesto,
         FULote: item.DOULote,
         FULoteNroDocumento: item.DOUNroDocumento,
+        FUCostoPromedio: item.DOUCostoPromedio,
         usuario,
       }),
     );
@@ -554,9 +700,8 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
           clienteEmail2: dispatchOrder.DOGCorreo2,
           nro: factura.FGNro,
           clienteNombre:
-            dispatchOrder.cltemae?.CRazonSocial ||
-            dispatchOrder.cltemae?.CNombreCliente ||
-            "N/A",
+            dispatchOrder.cltemae.CRazonSocial ||
+            dispatchOrder.cltemae.CNombreCliente,
           usuario,
         },
         status: "PENDING",
@@ -677,7 +822,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     });
 
     // 5. Obtener tipo de movimiento de entrada para devoluciones
-    const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
+    const tipoMovimientoEntrada = await obtenerTipoMovimientoFacturaDevolucion(
       organizacionId,
       tx,
     );
@@ -948,6 +1093,12 @@ export const registrarPago = async (
       );
     }
 
+    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+      throw new EntityValidationError(
+        `Payment date cannot be before the invoice issue date. Current date: ${data.MCFecha}`,
+      );
+    }
+
     // 4. Obtener tipo de movimiento para pagos
     const tipoMovimiento = await obtenerTipoMovimientoAbono(organizacionId, tx);
 
@@ -984,7 +1135,7 @@ export const registrarPago = async (
         data: {
           WPMovCXCId: movimientoPago.MCId,
           WPOrganizacionId: organizacionId,
-          WPBanco: data.walletDetails.WPBanco,
+          WPBancoId: data.walletDetails.WPBancoId,
           WPNombreWallet: data.walletDetails.WPNombreWallet,
           WPTelefonoOClave: data.walletDetails.WPTelefonoOClave,
           usuario,
@@ -995,7 +1146,7 @@ export const registrarPago = async (
         data: {
           CCPMovCXCId: movimientoPago.MCId,
           CCPOrganizacionId: organizacionId,
-          CCPBanco: data.creditCardDetails.CCPBanco,
+          CCPBancoId: data.creditCardDetails.CCPBancoId,
           CCPMarca: data.creditCardDetails.CCPMarca,
           CCPUltimos4Digitos: data.creditCardDetails.CCPUltimos4Digitos,
           usuario,
@@ -1006,8 +1157,7 @@ export const registrarPago = async (
         data: {
           TPMovCXCId: movimientoPago.MCId,
           TPOrganizacionId: organizacionId,
-          TPBanco: data.transferDetails.TPBanco,
-
+          TPBancoId: data.transferDetails.TPBancoId,
           TPTipoCuenta: data.transferDetails.TPTipoCuenta,
           TPNumeroCuenta: data.transferDetails.TPNumeroCuenta,
           usuario,
@@ -1018,7 +1168,7 @@ export const registrarPago = async (
         data: {
           CHPMovCXCId: movimientoPago.MCId,
           CHPOrganizacionId: organizacionId,
-          CHPBanco: data.checkDetails.CHPBanco,
+          CHPBancoId: data.checkDetails.CHPBancoId,
           CHPNumeroCheque: data.checkDetails.CHPNumeroCheque,
           CHPFechaCheque: data.checkDetails.CHPFechaCheque,
           usuario,
@@ -1108,13 +1258,20 @@ export const registrarNotaDebito = async (
       );
     }
 
-    // 3. Obtener tipo de movimiento para notas débito
+    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
+    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+      throw new EntityValidationError(
+        `Movement date cannot be before the invoice issue date.`,
+      );
+    }
+
+    // 4. Obtener tipo de movimiento para notas débito
     const tipoMovimiento = await obtenerTipoMovimientoNotaDebito(
       organizacionId,
       tx,
     );
 
-    // 4. Obtener siguiente número de movimiento
+    // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
       organizacionId,
       factura.FGId,
@@ -1132,7 +1289,7 @@ export const registrarNotaDebito = async (
         MCDescripcion: data.MCDescripcion,
         MCValor: data.MCValor,
         MCTipoPago: factura.FGPago, // Usar el tipo de pago de la factura
-        MCFecha: new Date(),
+        MCFecha: data.MCFecha,
         MCSecuencia: siguienteNumero,
         usuario,
       },
@@ -1216,6 +1373,13 @@ export const registrarNotaCredito = async (
       );
     }
 
+    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
+    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+      throw new EntityValidationError(
+        `Movement date cannot be before the invoice issue date.`,
+      );
+    }
+
     // 4. Obtener tipo de movimiento para notas crédito
     const tipoMovimiento = await obtenerTipoMovimientoNotaCredito(
       organizacionId,
@@ -1240,7 +1404,7 @@ export const registrarNotaCredito = async (
         MCDescripcion: data.MCDescripcion,
         MCValor: data.MCValor,
         MCTipoPago: factura.FGPago,
-        MCFecha: new Date(),
+        MCFecha: data.MCFecha,
         MCSecuencia: siguienteNumero,
         usuario,
       },
@@ -1418,13 +1582,18 @@ export const registrarNotaCreditoConDevolucion = async (
       );
     }
 
-    // 3. Obtener tipos de movimiento y almacén
+    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
+    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+      throw new EntityValidationError(
+        `Movement date cannot be before the invoice issue date.`,
+      );
+    }
+
+    // 4. Obtener tipos de movimiento y almacén
     const tipoMovimientoCredito =
       await obtenerTipoMovimientoNotaCreditoConDevolucion(organizacionId, tx);
-    const tipoMovimientoDevolucion = await obtenerTipoMovimientoDevolucion(
-      organizacionId,
-      tx,
-    );
+    const tipoMovimientoDevolucion =
+      await obtenerTipoMovimientoFacturaDevolucion(organizacionId, tx);
     const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
 
     // 4. Validar items a devolver
@@ -1470,6 +1639,7 @@ export const registrarNotaCreditoConDevolucion = async (
       FUTieneImpuesto: boolean;
       FULote: number;
       FULoteNroDocumento: string;
+      FUCostoPromedio: typeof factura.facturau[0]["FUCostoPromedio"];
       usuario: string;
     }> = [];
     const movimientosACrear: Array<{
@@ -1539,6 +1709,7 @@ export const registrarNotaCreditoConDevolucion = async (
         FUTieneImpuesto: itemOriginal.FUTieneImpuesto,
         FULote: itemOriginal.FULote,
         FULoteNroDocumento: itemOriginal.FULoteNroDocumento,
+        FUCostoPromedio: itemOriginal.FUCostoPromedio,
         usuario,
       });
 
@@ -1568,7 +1739,7 @@ export const registrarNotaCreditoConDevolucion = async (
         MCDescripcion: data.MCDescripcion,
         MCValor: totalCreditoCalculado,
         MCTipoPago: factura.FGPago,
-        MCFecha: new Date(),
+        MCFecha: data.MCFecha,
         MCSecuencia: siguienteNumero,
         usuario,
       },
@@ -1582,7 +1753,7 @@ export const registrarNotaCreditoConDevolucion = async (
     }
 
     // 7. Crear movimientos de inventario de ENTRADA
-    const fechaDevolucion = new Date();
+    const fechaDevolucion = data.MCFecha;
     for (const movimiento of movimientosACrear) {
       const { itemOriginal, cantidad, lote, loteNroDocumento } = movimiento;
 

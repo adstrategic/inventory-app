@@ -9,6 +9,7 @@ import type {
   TipoMovimiento,
   TipoPropositoMovkar,
 } from "@/features/movement-types";
+import { Bank } from "@/features/banks";
 
 /**
  * Server response for a factura item
@@ -104,30 +105,30 @@ export type TipoPago =
 
 export interface WalletPaymentDetails {
   WPId: number;
-  WPBanco: string;
   WPNombreWallet: string;
   WPTelefonoOClave: string;
+  bank: Bank;
 }
 
 export interface CreditCardPaymentDetails {
   CCPId: number;
-  CCPBanco: string;
   CCPMarca: "VISA" | "MASTERCARD" | "AMEX" | "DISCOVER" | "OTHER";
   CCPUltimos4Digitos: string;
+  bank: Bank;
 }
 
 export interface TransferPaymentDetails {
   TPId: number;
-  TPBanco: string;
   TPTipoCuenta: "CHECKING" | "SAVINGS" | "OTHER";
   TPNumeroCuenta: string;
+  bank: Bank;
 }
 
 export interface CheckPaymentDetails {
   CHPId: number;
-  CHPBanco: string;
   CHPNumeroCheque: string;
   CHPFechaCheque: string;
+  bank: Bank;
 }
 
 /**

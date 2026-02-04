@@ -10,6 +10,7 @@ import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormReset } from "@/lib/hooks/useFormReset";
 import { parsearFechaSinZonaHoraria } from "@/lib/utils";
 import { useEffect } from "react";
+import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 
 interface UseSaldosFacturasFormProps {
   initialData?: Factura;
@@ -66,7 +67,7 @@ export function useSaldosFacturasForm({
       FGCiudadId: apiData.FGCiudadId,
       FGFechaCreado: parsearFechaSinZonaHoraria(apiData.FGFechaCreado),
       FGFechaVencimiento: parsearFechaSinZonaHoraria(
-        apiData.FGFechaVencimiento
+        apiData.FGFechaVencimiento,
       ),
       FGCondicion1: apiData.FGCondicion1 || "",
       FGCondicion2: apiData.FGCondicion2 || "",
@@ -107,17 +108,26 @@ export function useSaldosFacturasForm({
    * - Items siempre se excluyen - se manejan por separado en useSaldosFacturasItemsForm
    */
   const processFormData = (
-    data: SaldosFacturasFormData
+    data: SaldosFacturasFormData,
   ): UpdateSaldosFacturaData | CreateSaldosFacturaHeaderData => {
     let headerData: Partial<SaldosFacturasFormData>;
 
     if (mode === "create") {
       // En CREATE mode, necesitamos TODOS los campos requeridos, no solo los dirty
       // Extraer todos los campos del header del form data
-      headerData = data;
+      headerData = {
+        ...data,
+        FGFechaCreado: combineDateWithCurrentTimeUTC(data.FGFechaCreado),
+      };
     } else {
       // En EDIT/EMIT mode, solo enviar campos modificados (dirty)
       headerData = getDirtyValues(data) as Partial<SaldosFacturasFormData>;
+
+      if ("FGFechaCreado" in headerData && headerData.FGFechaCreado) {
+        headerData.FGFechaCreado = combineDateWithCurrentTimeUTC(
+          headerData.FGFechaCreado,
+        );
+      }
     }
 
     // Type assertion: En CREATE mode, todos los campos requeridos están presentes

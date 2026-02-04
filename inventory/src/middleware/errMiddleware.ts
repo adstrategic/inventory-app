@@ -12,10 +12,8 @@ export function errorHandler(
   err: Error,
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ): void {
-  console.log(err);
-
   if (err instanceof FormFieldError) {
     res.status(400).json({
       message: err.message,

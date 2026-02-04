@@ -32,10 +32,12 @@ import {
 import { facturaUtils } from "../services/factura-api";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
-// import { FacturaDialog } from "./FacturaDialog";
-import { FacturaReturnDialog } from "./FacturasReturnDialog";
 import { useState } from "react";
-import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import {
+  formatearFecha,
+  formatearMoneda,
+  getDaysFromDueDate,
+} from "@/lib/utils";
 import {
   usePaymentManager,
   useDebitNoteManager,
@@ -46,6 +48,7 @@ import {
   CreditNoteFormModal,
   CreditNoteWithReturnDialog,
 } from "../mov-cxc";
+import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 interface DispatchOrdersTableProps {
   facturas: Factura[];
@@ -66,10 +69,6 @@ export const FacturasTable = ({
   totalItems,
   onPageChange,
 }: DispatchOrdersTableProps) => {
-  const [returnDialogOpen, setReturnDialogOpen] = useState(false);
-  const [selectedFacturaForReturn, setSelectedFacturaForReturn] =
-    useState<Factura | null>(null);
-
   // Payment and Debit Note managers
   const paymentManager = usePaymentManager();
   const debitNoteManager = useDebitNoteManager();
@@ -104,16 +103,18 @@ export const FacturasTable = ({
 
   return (
     <div className="py-4">
-      <div className="overflow-auto">
-        <Table>
+      <ScrollArea>
+        <Table className="w-max">
           <TableHeader>
             <TableRow>
               <TableHead>Invoice Number</TableHead>
               <TableHead>Original Load</TableHead>
               <TableHead>Purchase Order</TableHead>
               <TableHead>Client</TableHead>
+              <TableHead>Vendor</TableHead>
               <TableHead>Issued Date</TableHead>
               <TableHead>Due Date</TableHead>
+              <TableHead>Due</TableHead>
               <TableHead>Total Amount</TableHead>
               <TableHead>Balance</TableHead>
               <TableHead>Status</TableHead>
@@ -126,6 +127,10 @@ export const FacturasTable = ({
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;
               const isAnulated = factura.FGEstado === EstadoFactura.ANULATED;
+              const { days: daysFromDue, isOverdue30 } = getDaysFromDueDate(
+                factura.FGFechaVencimiento,
+              );
+              const showRedAmounts = (isActive || isOverdue) && isOverdue30;
 
               const getStatusBadgeVariant = () => {
                 if (isActive) return "outline";
@@ -161,18 +166,52 @@ export const FacturasTable = ({
                     </Badge>
                   </TableCell>
                   <TableCell>{factura.FGPurchaseOrder || "N/A"}</TableCell>
-                  <TableCell>{factura.cltemae.CRazonSocial || "N/A"}</TableCell>
-                  <TableCell>{formatearFecha(factura.FGFechaCreado)}</TableCell>
                   <TableCell>
-                    {formatearFecha(factura.FGFechaVencimiento)}
+                    {factura.cltemae.CRazonSocial
+                      ? `${factura.cltemae.CRazonSocial}`
+                      : "N/A"}
+                  </TableCell>
+                  <TableCell>{factura.vendedor?.VNombre || "N/A"}</TableCell>
+                  <TableCell>
+                    {formatearFecha(factura.FGFechaCreado, { conTiempo: true })}
                   </TableCell>
                   <TableCell>
-                    <span className="text-muted-foreground">
+                    {formatearFecha(factura.FGFechaVencimiento, {
+                      conTiempo: true,
+                    })}
+                  </TableCell>
+                  <TableCell>
+                    {isPaid ? (
+                      "Paid"
+                    ) : daysFromDue === null ? (
+                      "—"
+                    ) : daysFromDue < 0 ? (
+                      <span className="text-blue-600">
+                        (-{Math.abs(daysFromDue)})
+                      </span>
+                    ) : (
+                      <span className="text-red-600">({daysFromDue})</span>
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <span
+                      className={
+                        showRedAmounts
+                          ? "text-red-600 font-medium"
+                          : "text-muted-foreground"
+                      }
+                    >
                       {formatearMoneda(factura.FGValorTotalNeto)}
                     </span>
                   </TableCell>
                   <TableCell>
-                    <span className="text-muted-foreground">
+                    <span
+                      className={
+                        showRedAmounts
+                          ? "text-red-600 font-medium"
+                          : "text-muted-foreground"
+                      }
+                    >
                       {formatearMoneda(factura.FGSaldo)}
                     </span>
                   </TableCell>
@@ -207,7 +246,13 @@ export const FacturasTable = ({
                           <>
                             <DropdownMenuItem
                               className="text-green-600"
-                              onClick={() => paymentManager.open(factura.FGId)}
+                              onClick={() =>
+                                paymentManager.open(
+                                  factura.FGId,
+                                  new Date(factura.FGFechaCreado),
+                                  factura.FGPago,
+                                )
+                              }
                             >
                               <DollarSign className="h-4 w-4 mr-2" />
                               Add payment
@@ -215,7 +260,12 @@ export const FacturasTable = ({
 
                             <DropdownMenuItem
                               className="text-orange-600"
-                              onClick={() => debitNoteManager.open(factura.FGId)}
+                              onClick={() =>
+                                debitNoteManager.open(
+                                  factura.FGId,
+                                  new Date(factura.FGFechaCreado),
+                                )
+                              }
                             >
                               <FileText className="h-4 w-4 mr-2" />
                               Debit Note
@@ -223,21 +273,31 @@ export const FacturasTable = ({
 
                             <DropdownMenuItem
                               className="text-blue-600"
-                              onClick={() => creditNoteManager.open(factura.FGId)}
+                              onClick={() =>
+                                creditNoteManager.open(
+                                  factura.FGId,
+                                  new Date(factura.FGFechaCreado),
+                                )
+                              }
                             >
                               <FileText className="h-4 w-4 mr-2" />
                               Credit Note
                             </DropdownMenuItem>
 
-                            <DropdownMenuItem
-                              className="text-purple-600"
-                              onClick={() =>
-                                creditNoteWithReturnManager.open(factura.FGId)
-                              }
-                            >
-                              <RotateCcw className="h-4 w-4 mr-2" />
-                              Return with Credit
-                            </DropdownMenuItem>
+                            {!factura.FGFacturaDeSaldo && (
+                              <DropdownMenuItem
+                                className="text-purple-600"
+                                onClick={() =>
+                                  creditNoteWithReturnManager.open(
+                                    factura.FGId,
+                                    new Date(factura.FGFechaCreado),
+                                  )
+                                }
+                              >
+                                <RotateCcw className="h-4 w-4 mr-2" />
+                                Return inventory
+                              </DropdownMenuItem>
+                            )}
                           </>
                         )}
                       </DropdownMenuContent>
@@ -248,7 +308,8 @@ export const FacturasTable = ({
             })}
           </TableBody>
         </Table>
-      </div>
+        <ScrollBar orientation="horizontal" />
+      </ScrollArea>
 
       {/* Pagination Controls */}
       <TablePagination
@@ -277,20 +338,6 @@ export const FacturasTable = ({
         />
       )} */}
 
-      {/* Return Inventory Dialog */}
-      {/* {selectedFacturaForReturn && (
-        <FacturaReturnDialog
-          open={returnDialogOpen}
-          onOpenChange={(open) => {
-            setReturnDialogOpen(open);
-            if (!open) {
-              setSelectedFacturaForReturn(null);
-            }
-          }}
-          factura={selectedFacturaForReturn}
-        />
-      )} */}
-
       {/* Payment Modal */}
       <PaymentFormModal
         isOpen={paymentManager.isOpen}
@@ -298,6 +345,7 @@ export const FacturasTable = ({
         form={paymentManager.form}
         onSubmit={paymentManager.onSubmit}
         isLoading={paymentManager.isMutating}
+        invoiceCreatedAt={paymentManager.invoiceCreatedAt}
       />
 
       {/* Debit Note Modal */}
@@ -307,6 +355,7 @@ export const FacturasTable = ({
         form={debitNoteManager.form}
         onSubmit={debitNoteManager.onSubmit}
         isLoading={debitNoteManager.isMutating}
+        invoiceCreatedAt={debitNoteManager.invoiceCreatedAt}
       />
 
       {/* Credit Note Modal */}
@@ -316,6 +365,7 @@ export const FacturasTable = ({
         form={creditNoteManager.form}
         onSubmit={creditNoteManager.onSubmit}
         isLoading={creditNoteManager.isMutating}
+        invoiceCreatedAt={creditNoteManager.invoiceCreatedAt}
       />
 
       {/* Credit Note with Return Dialog */}
@@ -327,6 +377,7 @@ export const FacturasTable = ({
           form={creditNoteWithReturnManager.form}
           onSubmit={creditNoteWithReturnManager.onSubmit}
           isLoading={creditNoteWithReturnManager.isMutating}
+          invoiceCreatedAt={creditNoteWithReturnManager.invoiceCreatedAt}
         />
       )}
     </div>

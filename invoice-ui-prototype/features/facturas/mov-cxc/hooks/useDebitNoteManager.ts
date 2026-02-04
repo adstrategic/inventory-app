@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   debitNoteFormSchema,
@@ -10,6 +10,7 @@ import {
 import { useRegistrarNotaDebito } from "./useMovCXC";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
+import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
 
 interface UseDebitNoteManagerOptions {
   onAfterSubmit?: () => void;
@@ -19,15 +20,16 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
   // === UI STATE ===
   const [isOpen, setIsOpen] = useState(false);
   const [facturaId, setFacturaId] = useState<number | null>(null);
+  const [invoiceCreatedAt, setInvoiceCreatedAt] = useState<Date | null>(null);
 
   // === MUTATIONS ===
   const registrarNotaDebitoMutation = useRegistrarNotaDebito();
 
   // === FORM CONFIGURATION ===
-  const defaultValues: DebitNoteFormData = {
-    MCValor: 0,
-    MCNroDocumento: 0,
+  const defaultValues: DefaultValues<DebitNoteFormData> = {
+    MCNroDocumento: "",
     MCDescripcion: "",
+    MCFecha: new Date(),
   };
 
   const form = useForm<DebitNoteFormData>({
@@ -47,8 +49,9 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
   // === HANDLERS ===
 
   // Open modal for a specific invoice
-  const open = (invoiceId: number) => {
+  const open = (invoiceId: number, invoiceCreatedAtDate: Date) => {
     setFacturaId(invoiceId);
+    setInvoiceCreatedAt(invoiceCreatedAtDate);
     form.reset(defaultValues);
     setIsOpen(true);
   };
@@ -56,6 +59,7 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
   const close = () => {
     setIsOpen(false);
     setFacturaId(null);
+    setInvoiceCreatedAt(null);
     form.reset(defaultValues);
   };
 
@@ -67,10 +71,24 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
         return;
       }
 
+      if (
+        invoiceCreatedAt != null &&
+        toDateOnly(data.MCFecha) < toDateOnly(invoiceCreatedAt)
+      ) {
+        form.setError("MCFecha", {
+          message: "Date cannot be before the invoice creation date",
+        });
+        return;
+      }
+
       try {
+        const dataToSend = {
+          ...data,
+          MCFecha: combineDateWithCurrentTimeUTC(data.MCFecha),
+        };
         await registrarNotaDebitoMutation.mutateAsync({
           facturaId,
-          data,
+          data: dataToSend,
         });
 
         toast.success("Debit note registered successfully");
@@ -85,11 +103,11 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
       const firstErrorField = Object.keys(errors)[0];
       if (firstErrorField) {
         const element = document.querySelector(
-          `[name="${firstErrorField}"]`
+          `[name="${firstErrorField}"]`,
         ) as HTMLElement;
         element?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-    }
+    },
   );
 
   return {
@@ -98,6 +116,7 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
     open,
     close,
     facturaId,
+    invoiceCreatedAt,
 
     // Form
     form,
@@ -105,5 +124,3 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
     isMutating: registrarNotaDebitoMutation.isPending,
   };
 }
-
-

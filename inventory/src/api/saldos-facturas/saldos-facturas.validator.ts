@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns";
-import { EstadoFactura } from "../../generated/prisma/enums";
+import { EstadoFactura, TipoPago } from "../../generated/prisma/enums";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 
@@ -81,7 +81,9 @@ const saldosFacturaBaseSchema = z.object({
     .positive("Customer ID must be a positive number"),
 
   // Payment type (CONTADO, CANJE, CREDITO)
-  FGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
+  FGPago: z.nativeEnum(TipoPago, {
+    required_error: "Payment type is required ",
+  }),
   FGValorTotal: z.number().positive("Total value must be greater than 0"),
   FGNro: z.coerce.number().int().positive("Nro must be a positive number"),
   // Payment conditions (required if DOGPago = CREDITO)
@@ -104,14 +106,14 @@ const saldosFacturaBaseSchema = z.object({
     .min(1, "Phone is required")
     .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   FGTelefono2: nullableOptional(
-    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   FGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
 
   FGCorreo2: nullableOptional(
-    z.string().email("Email 2 must be a valid email")
+    z.string().email("Email 2 must be a valid email"),
   ),
   FGPurchaseOrder: z.string().nullish(),
   FGDireccionEntrega: z
@@ -147,7 +149,7 @@ export const crearSaldosFacturaSchema = saldosFacturaBaseSchema
     {
       message: "At least one payment condition is required for credit facturas",
       path: ["FGCondicion1"],
-    }
+    },
   )
   .refine(
     (data) => {
@@ -160,7 +162,7 @@ export const crearSaldosFacturaSchema = saldosFacturaBaseSchema
     {
       message: "Due date must be after issue date",
       path: ["FGFechaVencimiento"],
-    }
+    },
   );
 // Esquema para la actualización de factura (solo DRAFT)
 export const actualizarSaldosFacturaSchema = saldosFacturaBaseSchema
@@ -222,7 +224,7 @@ export const crearFacturaDevolucionesSchema = z.object({
           .int()
           .positive("Quantity must be greater than 0")
           .max(999999, "Quantity cannot exceed 999999"),
-      })
+      }),
     )
     .min(1, "At least one return item is required"),
 });

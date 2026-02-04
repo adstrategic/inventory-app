@@ -28,7 +28,16 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Loader2 } from "lucide-react";
+import { Calendar } from "@/components/ui/calendar";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+import { format } from "date-fns";
+import { toDateOnly } from "@/lib/dateUtils";
+import { Loader2, CalendarIcon } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { movCxcApi } from "../services/mov-cxc-api";
@@ -59,6 +68,7 @@ interface CreditNoteWithReturnDialogProps {
   form: UseFormReturn<CreditNoteWithReturnFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function CreditNoteWithReturnDialog({
@@ -68,6 +78,7 @@ export function CreditNoteWithReturnDialog({
   form,
   onSubmit,
   isLoading = false,
+  invoiceCreatedAt,
 }: CreditNoteWithReturnDialogProps) {
   const [returnQuantities, setReturnQuantities] = useState<
     Record<number, number>
@@ -214,6 +225,56 @@ export function CreditNoteWithReturnDialog({
                         {...field}
                       />
                     </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Date of Registration */}
+              <FormField
+                control={form.control}
+                name="MCFecha"
+                render={({ field }) => (
+                  <FormItem className="flex flex-col">
+                    <FormLabel>Date of Registration *</FormLabel>
+                    <Popover>
+                      <PopoverTrigger asChild>
+                        <FormControl>
+                          <Button
+                            variant="outline"
+                            className={cn(
+                              "w-full pl-3 text-left font-normal",
+                              !field.value && "text-muted-foreground",
+                            )}
+                            disabled={isLoading}
+                          >
+                            {field.value ? (
+                              format(field.value, "PPP")
+                            ) : (
+                              <span>Pick a date</span>
+                            )}
+                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
+                          </Button>
+                        </FormControl>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-auto p-0" align="start">
+                        <Calendar
+                          mode="single"
+                          selected={field.value}
+                          onSelect={(date) => date && field.onChange(date)}
+                          disabled={(date) => {
+                            const d = toDateOnly(new Date(date));
+                            const today = toDateOnly(new Date());
+                            if (invoiceCreatedAt != null) {
+                              const invDate = toDateOnly(invoiceCreatedAt);
+                              return d < invDate || d > today;
+                            }
+                            return d > today || d < new Date("1900-01-01");
+                          }}
+                          initialFocus
+                        />
+                      </PopoverContent>
+                    </Popover>
                     <FormMessage />
                   </FormItem>
                 )}

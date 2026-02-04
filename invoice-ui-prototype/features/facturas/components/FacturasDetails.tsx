@@ -39,7 +39,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import {
+  formatearFecha,
+  formatearMoneda,
+  getDaysFromDueDate,
+} from "@/lib/utils";
 import { EstadoFactura } from "../types/server-types";
 import {
   usePaymentManager,
@@ -82,10 +86,17 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const { data: documentsData } = useDocumentsForDocument(
     "invoice",
     factura?.FGOrgSecuencia ?? 0,
-    !!factura
+    !!factura,
   );
 
   // Prepare information sections
+  const dueDaysInfo = factura
+    ? getDaysFromDueDate(factura.FGFechaVencimiento)
+    : { days: null, isOverdue30: false };
+  const isOverdue = factura?.FGEstado === EstadoFactura.OVERDUE;
+  const showRedAmounts =
+    !!factura && (isActive || isOverdue) && dueDaysInfo.isOverdue30;
+
   const sections: EntitySection[] = factura
     ? [
         {
@@ -109,19 +120,41 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             },
             {
               label: "Created Date",
-              value: formatearFecha(factura.FGFechaCreado),
+              value: formatearFecha(factura.FGFechaCreado, {
+                conTiempo: true,
+              }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
               label: "Due Date",
-              value: formatearFecha(factura.FGFechaVencimiento),
+              value: (
+                <>
+                  {formatearFecha(factura.FGFechaVencimiento, {
+                    conTiempo: true,
+                  })}
+                  {isPaid ? (
+                    " Paid"
+                  ) : dueDaysInfo.days === null ? (
+                    " —"
+                  ) : dueDaysInfo.days < 0 ? (
+                    <span className="text-blue-600">
+                      {" "}
+                      (- {Math.abs(dueDaysInfo.days)})
+                    </span>
+                  ) : (
+                    <span className="text-red-600"> ({dueDaysInfo.days})</span>
+                  )}
+                </>
+              ),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             ...(factura.FGFechaPago
               ? [
                   {
                     label: "Dispatch Date",
-                    value: formatearFecha(factura.FGFechaPago),
+                    value: formatearFecha(factura.FGFechaPago, {
+                      conTiempo: true,
+                    }),
                     icon: (
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -337,7 +370,13 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                   </div>
                   <div className="flex justify-between border-t pt-2">
                     <span className="font-semibold">Total:</span>
-                    <span className="font-bold text-lg">
+                    <span
+                      className={
+                        showRedAmounts
+                          ? "font-bold text-lg text-red-600"
+                          : "font-bold text-lg"
+                      }
+                    >
                       {formatearMoneda(factura.FGValorTotalNeto)}
                     </span>
                   </div>
@@ -471,7 +510,9 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                 <TableRow key={payment.MCId}>
                                   <TableCell>
                                     {payment.MCFecha
-                                      ? formatearFecha(payment.MCFecha)
+                                      ? formatearFecha(payment.MCFecha, {
+                                          conTiempo: true,
+                                        })
                                       : "N/A"}
                                   </TableCell>
                                   <TableCell>
@@ -485,7 +526,8 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                           <div>
                                             Bank:{" "}
-                                            {payment.walletPayment.WPBanco}
+                                            {payment.walletPayment.bank
+                                              ?.BNombre ?? "—"}
                                           </div>
                                           <div>
                                             Wallet:{" "}
@@ -507,7 +549,8 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                           <div>
                                             Bank:{" "}
-                                            {payment.creditCardPayment.CCPBanco}
+                                            {payment.creditCardPayment.bank
+                                              ?.BNombre ?? "—"}
                                           </div>
                                           <div>
                                             Brand:{" "}
@@ -526,7 +569,8 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                           <div>
                                             Bank:{" "}
-                                            {payment.transferPayment.TPBanco}
+                                            {payment.transferPayment.bank
+                                              ?.BNombre ?? "—"}
                                           </div>
 
                                           <div>
@@ -546,7 +590,8 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                         <div className="text-xs text-muted-foreground space-y-0.5">
                                           <div>
                                             Bank:{" "}
-                                            {payment.checkPayment.CHPBanco}
+                                            {payment.checkPayment.bank
+                                              ?.BNombre ?? "—"}
                                           </div>
                                           <div>
                                             Check #:{" "}
@@ -561,6 +606,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                               ? formatearFecha(
                                                   payment.checkPayment
                                                     .CHPFechaCheque,
+                                                  { conTiempo: true },
                                                 )
                                               : "N/A"}
                                           </div>
@@ -608,7 +654,9 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                 <TableRow key={debitNote.MCId}>
                                   <TableCell>
                                     {debitNote.MCFecha
-                                      ? formatearFecha(debitNote.MCFecha)
+                                      ? formatearFecha(debitNote.MCFecha, {
+                                          conTiempo: true,
+                                        })
                                       : "N/A"}
                                   </TableCell>
                                   <TableCell>
@@ -657,7 +705,9 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                 <TableRow key={creditNote.MCId}>
                                   <TableCell>
                                     {creditNote.MCFecha
-                                      ? formatearFecha(creditNote.MCFecha)
+                                      ? formatearFecha(creditNote.MCFecha, {
+                                          conTiempo: true,
+                                        })
                                       : "N/A"}
                                   </TableCell>
                                   <TableCell>
@@ -696,7 +746,13 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                             <span className="text-muted-foreground">
                               Invoice Total:
                             </span>
-                            <span className="font-medium">
+                            <span
+                              className={
+                                showRedAmounts
+                                  ? "font-medium text-red-600"
+                                  : "font-medium"
+                              }
+                            >
                               {formatearMoneda(factura.FGValorTotalNeto)}
                             </span>
                           </div>
@@ -728,7 +784,13 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                             <span className="font-semibold">
                               Current Balance:
                             </span>
-                            <span className="font-bold text-lg">
+                            <span
+                              className={
+                                showRedAmounts
+                                  ? "font-bold text-lg text-red-600"
+                                  : "font-bold text-lg"
+                              }
+                            >
                               {formatearMoneda(factura.FGSaldo)}
                             </span>
                           </div>
@@ -769,7 +831,11 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             label: "Add Payment",
             icon: <DollarSign className="h-6 w-6" />,
             onClick: () => {
-              paymentManager.open(factura.FGId);
+              paymentManager.open(
+                factura.FGId,
+                new Date(factura.FGFechaCreado),
+                factura.FGPago,
+              );
             },
             variant: "outline" as const,
           },
@@ -777,7 +843,10 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             label: "Debit Note",
             icon: <FileText className="h-6 w-6" />,
             onClick: () => {
-              debitNoteManager.open(factura.FGId);
+              debitNoteManager.open(
+                factura.FGId,
+                new Date(factura.FGFechaCreado),
+              );
             },
             variant: "outline" as const,
           },
@@ -785,18 +854,28 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             label: "Credit Note",
             icon: <FileText className="h-6 w-6" />,
             onClick: () => {
-              creditNoteManager.open(factura.FGId);
+              creditNoteManager.open(
+                factura.FGId,
+                new Date(factura.FGFechaCreado),
+              );
             },
             variant: "outline" as const,
           },
-          {
-            label: "Return Inventory",
-            icon: <RotateCcw className="h-6 w-6" />,
-            onClick: () => {
-              creditNoteWithReturnManager.open(factura.FGId);
-            },
-            variant: "outline" as const,
-          },
+          ...(factura.FGFacturaDeSaldo
+            ? []
+            : [
+                {
+                  label: "Return Inventory",
+                  icon: <RotateCcw className="h-6 w-6" />,
+                  onClick: () => {
+                    creditNoteWithReturnManager.open(
+                      factura.FGId,
+                      new Date(factura.FGFechaCreado),
+                    );
+                  },
+                  variant: "outline" as const,
+                },
+              ]),
         ]
       : [];
 
@@ -815,6 +894,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         quickActions={quickActions}
         notFoundMessage="The invoice you are looking for does not exist or has been deleted."
         notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
+        onBack={() => router.push("/invoices")}
       />
 
       {/* Emit Confirmation Modal */}
@@ -861,6 +941,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         form={paymentManager.form}
         onSubmit={paymentManager.onSubmit}
         isLoading={paymentManager.isMutating}
+        invoiceCreatedAt={paymentManager.invoiceCreatedAt}
       />
 
       {/* Debit Note Modal */}
@@ -870,6 +951,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         form={debitNoteManager.form}
         onSubmit={debitNoteManager.onSubmit}
         isLoading={debitNoteManager.isMutating}
+        invoiceCreatedAt={debitNoteManager.invoiceCreatedAt}
       />
 
       {/* Credit Note Modal */}
@@ -879,6 +961,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         form={creditNoteManager.form}
         onSubmit={creditNoteManager.onSubmit}
         isLoading={creditNoteManager.isMutating}
+        invoiceCreatedAt={creditNoteManager.invoiceCreatedAt}
       />
 
       {/* Credit Note with Return Dialog */}
@@ -889,6 +972,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         form={creditNoteWithReturnManager.form}
         onSubmit={creditNoteWithReturnManager.onSubmit}
         isLoading={creditNoteWithReturnManager.isMutating}
+        invoiceCreatedAt={creditNoteWithReturnManager.invoiceCreatedAt}
       />
     </>
   );

@@ -176,7 +176,7 @@ export function CreditNoteDetail({
                 fields: [
                   {
                     label: "Bank",
-                    value: creditNote.walletPayment.WPBanco,
+                    value: creditNote.walletPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -207,7 +207,7 @@ export function CreditNoteDetail({
                 fields: [
                   {
                     label: "Bank",
-                    value: creditNote.creditCardPayment.CCPBanco,
+                    value: creditNote.creditCardPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -238,7 +238,7 @@ export function CreditNoteDetail({
                 fields: [
                   {
                     label: "Bank",
-                    value: creditNote.transferPayment.TPBanco,
+                    value: creditNote.transferPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -269,7 +269,7 @@ export function CreditNoteDetail({
                 fields: [
                   {
                     label: "Bank",
-                    value: creditNote.checkPayment.CHPBanco,
+                    value: creditNote.checkPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),

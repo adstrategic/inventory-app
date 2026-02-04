@@ -15,6 +15,7 @@ import vendedoresRoutes from "../api/vendedores/vendedores.routes";
 import reservationsRoutes from "../api/reservations/reservations.routes";
 import documentsRoutes from "../api/documents/documents.routes";
 import saldosFacturasRoutes from "../api/saldos-facturas/saldos-facturas.routes";
+import banksRoutes from "../api/banks/banks.routes";
 import facturaRoutes from "../api/factura/factura.routes";
 import movCXCRoutes from "../api/mov-cxc/mov-cxc.routes";
 import { Prisma } from "../generated/prisma/client";
@@ -33,6 +34,7 @@ router.use(
   keycloak.protect("realm:org_admin"),
   saldosFacturasRoutes,
 );
+router.use("/banks", keycloak.protect("realm:org_admin"), banksRoutes);
 router.use("/facturas", keycloak.protect("realm:org_admin"), facturaRoutes);
 router.use("/mov-cxc", keycloak.protect("realm:org_admin"), movCXCRoutes);
 router.use("/documents", keycloak.protect("realm:org_admin"), documentsRoutes);

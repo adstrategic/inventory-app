@@ -180,6 +180,12 @@ export const useMovementTypesQueries = () => {
           "next-available-class",
           tipo,
         ] as const,
+      /** Prefix to invalidate all next-available-class queries (e.g. from movements feature after creating a movement). */
+      nextAvailableClassPrefix: () =>
+        [
+          ...useMovementTypesQueries().keys.all,
+          "next-available-class",
+        ] as const,
     },
   };
 };

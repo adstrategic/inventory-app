@@ -33,6 +33,7 @@ import { cn } from "@/lib/utils";
 import { Movimiento } from "../types/server-types";
 import { useRouter } from "next/navigation";
 import { TablePagination } from "@/components/shared/TablePagination";
+import { parseISO } from "date-fns";
 
 interface MovementTableProps {
   movimientos: Movimiento[];
@@ -110,7 +111,6 @@ export const MovementTable = ({
               <TableHead className="w-20 text-right">Qty.</TableHead>
               <TableHead className="w-28 text-right">Cost/Price</TableHead>
               <TableHead className="w-32">Supplier/Customer</TableHead>
-              <TableHead className="w-16 text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -195,7 +195,7 @@ export const MovementTable = ({
                       {movimiento.tmovkar.TTipo === 1 ? (
                         // Entries: Show MVCostoPrecio (inventory cost)
                         <>
-                          {formatearMoneda(movimiento.MVCostoPrecio)}
+                          {formatearMoneda(movimiento.MVCostoUltimo)}
                           {esCostoTemporalCero && (
                             <Badge
                               variant="outline"
@@ -208,11 +208,14 @@ export const MovementTable = ({
                       ) : (
                         // Exits: Show MVCostoSalida (inventory cost) and optionally MVCostoPrecio (sale price)
                         <>
+                          <span className="text-xs text-green-950">
+                            Average cost:{" "}
+                          </span>
                           {formatearMoneda(movimiento.MVCostoSalida ?? 0)}
                           {movimiento.MVCostoPrecio &&
                             movimiento.MVCostoPrecio > 0 && (
                               <span className="text-xs text-gray-500">
-                                Sale:{" "}
+                                Sale price:{" "}
                                 {formatearMoneda(movimiento.MVCostoPrecio)}
                               </span>
                             )}

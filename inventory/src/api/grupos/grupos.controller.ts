@@ -14,7 +14,7 @@ import {
 
 export const listGruposHandler = async (
   req: TypedRequest<any, typeof listGruposSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -39,14 +39,13 @@ export const listGruposHandler = async (
       },
     });
   } catch (error: any) {
-    console.log(error);
     res.status(500).json({ message: "Internal server error." });
   }
 };
 
 export const getGrupoBySecuenciaHandler = async (
   req: TypedRequest<typeof getGrupoBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -62,13 +61,12 @@ export const getGrupoBySecuenciaHandler = async (
 
 export const getSiguienteNumeroGrupoHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
-    const siguienteNumero = await service.getSiguienteNumeroGrupo(
-      organizacionId
-    );
+    const siguienteNumero =
+      await service.getSiguienteNumeroGrupo(organizacionId);
     res.status(200).json({ siguienteNumero });
   } catch (error: any) {
     res.status(500).json({ message: "Internal server error." });
@@ -77,7 +75,7 @@ export const getSiguienteNumeroGrupoHandler = async (
 
 export const getProductosByGrupoHandler = async (
   req: TypedRequest<any, typeof listProductosByGrupoSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -104,14 +102,13 @@ export const getProductosByGrupoHandler = async (
       },
     });
   } catch (error: any) {
-    console.log(error);
     res.status(500).json({ message: "Internal server error." });
   }
 };
 
 export const createGrupoHandler = async (
   req: TypedRequest<any, any, typeof crearGrupoSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -130,7 +127,7 @@ export const updateGrupoHandler = async (
     any,
     typeof actualizarGrupoSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -146,7 +143,7 @@ export const updateGrupoHandler = async (
 
 export const deleteGrupoHandler = async (
   req: TypedRequest<typeof getGrupoByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);

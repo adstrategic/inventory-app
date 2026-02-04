@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   paymentFormSchema,
   type PaymentFormData,
 } from "../schemas/mov-cxc-schema";
+import type { TipoPago } from "../../types/server-types";
 import { useRegistrarPago } from "./useMovCXC";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
+import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
 
 interface UsePaymentManagerOptions {
   onAfterSubmit?: () => void;
@@ -19,13 +21,13 @@ export function usePaymentManager(options?: UsePaymentManagerOptions) {
   // === UI STATE ===
   const [isOpen, setIsOpen] = useState(false);
   const [facturaId, setFacturaId] = useState<number | null>(null);
+  const [invoiceCreatedAt, setInvoiceCreatedAt] = useState<Date | null>(null);
 
   // === MUTATIONS ===
   const registrarPagoMutation = useRegistrarPago();
 
   // === FORM CONFIGURATION ===
-  const defaultValues: PaymentFormData = {
-    MCValor: 0,
+  const defaultValues: DefaultValues<PaymentFormData> = {
     MCTipoPago: "CONTADO",
     MCNroDocumento: "",
     MCDescripcion: "",
@@ -52,16 +54,25 @@ export function usePaymentManager(options?: UsePaymentManagerOptions) {
 
   // === HANDLERS ===
 
-  // Open modal for a specific invoice
-  const open = (invoiceId: number) => {
+  // Open modal for a specific invoice (invoicePaymentType defaults the payment type selector)
+  const open = (
+    invoiceId: number,
+    invoiceCreatedAtDate: Date,
+    invoicePaymentType?: TipoPago,
+  ) => {
     setFacturaId(invoiceId);
-    form.reset(defaultValues);
+    setInvoiceCreatedAt(invoiceCreatedAtDate);
+    form.reset({
+      ...defaultValues,
+      MCTipoPago: invoicePaymentType ?? defaultValues.MCTipoPago,
+    });
     setIsOpen(true);
   };
 
   const close = () => {
     setIsOpen(false);
     setFacturaId(null);
+    setInvoiceCreatedAt(null);
     form.reset(defaultValues);
   };
 
@@ -73,10 +84,27 @@ export function usePaymentManager(options?: UsePaymentManagerOptions) {
         return;
       }
 
+      if (
+        invoiceCreatedAt != null &&
+        toDateOnly(data.MCFecha) < toDateOnly(invoiceCreatedAt)
+      ) {
+        form.setError("MCFecha", {
+          message: "Date cannot be before the invoice creation date",
+        });
+        return;
+      }
+
       try {
+        const mcFechaToSend = combineDateWithCurrentTimeUTC(data.MCFecha);
+
+        const dataToSend = {
+          ...data,
+          MCFecha: mcFechaToSend,
+        };
+
         await registrarPagoMutation.mutateAsync({
           facturaId,
-          data,
+          data: dataToSend,
         });
 
         toast.success("Payment registered successfully");
@@ -105,6 +133,7 @@ export function usePaymentManager(options?: UsePaymentManagerOptions) {
     open,
     close,
     facturaId,
+    invoiceCreatedAt,
 
     // Form
     form,

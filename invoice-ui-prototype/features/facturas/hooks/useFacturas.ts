@@ -13,8 +13,8 @@ export function useFacturas(params?: {
   estado?: EstadoFactura;
   clienteId?: number;
   vendedorId?: number;
-  fechaDesde?: string;
-  fechaHasta?: string;
+  dateFrom?: string;
+  dateTo?: string;
   search?: string;
   enabled?: boolean;
 }) {

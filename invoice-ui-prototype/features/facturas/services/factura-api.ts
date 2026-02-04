@@ -41,8 +41,8 @@ export const facturaApi = {
     estado?: EstadoFactura;
     clienteId?: number;
     vendedorId?: number;
-    fechaDesde?: string;
-    fechaHasta?: string;
+    dateFrom?: string;
+    dateTo?: string;
   }): Promise<ServerFacturasResponse> {
     const searchParams = new URLSearchParams();
 
@@ -54,8 +54,8 @@ export const facturaApi = {
       searchParams.set("clienteId", params.clienteId.toString());
     if (params?.vendedorId)
       searchParams.set("vendedorId", params.vendedorId.toString());
-    if (params?.fechaDesde) searchParams.set("fechaDesde", params.fechaDesde);
-    if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
+    if (params?.dateFrom) searchParams.set("dateFrom", params.dateFrom);
+    if (params?.dateTo) searchParams.set("dateTo", params.dateTo);
 
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/facturas?${searchParams}`,
@@ -270,6 +270,61 @@ export const facturaApi = {
     window.URL.revokeObjectURL(url);
     document.body.removeChild(a);
   },
+
+  // Download statement PDF for a client
+  async downloadStatementPDF(clienteId: number): Promise<void> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/facturas/statement/pdf?clienteId=${clienteId}`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({
+        message: "Error downloading statement PDF",
+      }));
+      throw new Error(error.message || "Error downloading statement PDF");
+    }
+
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `statement-${clienteId}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+
+  // Send statement by email for a client
+  async enviarStatement(clienteId: number, email: string): Promise<void> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/facturas/statement/send`,
+      {
+        method: "POST",
+        headers: await getAuthHeaders(),
+        body: JSON.stringify({ clienteId, email }),
+      }
+    );
+
+    return handleApiResponse<void>(response);
+  },
+
+  // Get client IDs that have at least one invoice with outstanding balance (ACTIVE or OVERDUE)
+  async obtenerClienteIdsConSaldoPendiente(): Promise<number[]> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/inventario/facturas/statement/clients-with-outstanding`,
+      {
+        method: "GET",
+        headers: await getAuthHeaders(),
+      }
+    );
+    const result = await handleApiResponse<{ clienteIds: number[] }>(response);
+    return result.clienteIds;
+  },
 };
 
 // Hook helpers for React Query keys
@@ -282,13 +337,18 @@ export const useFacturaQueries = () => {
         page?: number;
         estado?: EstadoFactura;
         clienteId?: number;
+        vendedorId?: number;
         search?: string;
+        dateFrom?: string;
+        dateTo?: string;
       }) => [...useFacturaQueries().keys.lists(), params] as const,
       details: () => [...useFacturaQueries().keys.all, "detail"] as const,
       detail: (secuencia: number) =>
         [...useFacturaQueries().keys.details(), secuencia] as const,
       siguienteNumero: () =>
         [...useFacturaQueries().keys.all, "siguienteNumero"] as const,
+      statementOutstandingClients: () =>
+        [...useFacturaQueries().keys.all, "statement", "clients-with-outstanding"] as const,
     },
   };
 };

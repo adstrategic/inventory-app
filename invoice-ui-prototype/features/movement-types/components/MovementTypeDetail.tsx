@@ -23,11 +23,7 @@ export function MovementTypeDetail({ sequence }: MovementTypeDetailProps) {
   const router = useRouter();
 
   // Hook para obtener el tipo de movimiento
-  const {
-    data: tipoMovimiento,
-    isLoading,
-    error,
-  } = useMovementType(sequence);
+  const { data: tipoMovimiento, isLoading, error } = useMovementType(sequence);
 
   // Hook para manejo del Formulario (Create/Edit)
   const movementTypeManager = useMovementTypeManager();
@@ -138,7 +134,6 @@ export function MovementTypeDetail({ sequence }: MovementTypeDetailProps) {
             movementTypeDelete.openDeleteModal(
               tipoMovimiento.TId,
               tipoMovimiento.TDescripcion,
-              tipoMovimiento.TOrgSecuencia
             );
           }
         }}

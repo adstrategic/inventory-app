@@ -36,11 +36,12 @@ import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import type { Factura } from "../../types/server-types";
 import { NumericFormat } from "react-number-format";
 import { useSaldosClienteAutofill } from "../hooks/useSaldosClienteAutofill";
+import { TipoPago } from "@/features/facturas/types/server-types";
 
 interface SaldosFacturasHeaderFieldsProps {
   control: Control<CreateSaldosFacturaHeaderData>;
   factura?: Factura;
-  FGPago: "CONTADO" | "CANJE" | "CREDITO";
+  FGPago: TipoPago;
 }
 
 export function SaldosFacturasHeaderFields({
@@ -208,7 +209,7 @@ export function SaldosFacturasHeaderFields({
                       variant="outline"
                       className={cn(
                         "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground"
+                        !field.value && "text-muted-foreground",
                       )}
                       type="button"
                     >
@@ -249,7 +250,7 @@ export function SaldosFacturasHeaderFields({
                       variant="outline"
                       className={cn(
                         "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground"
+                        !field.value && "text-muted-foreground",
                       )}
                       type="button"
                       disabled={!fechaCreado}

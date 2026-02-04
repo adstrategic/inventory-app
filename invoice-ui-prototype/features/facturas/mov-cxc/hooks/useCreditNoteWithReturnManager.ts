@@ -10,17 +10,19 @@ import {
 import { useRegistrarNotaCreditoConDevolucion } from "./useMovCXC";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
+import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
 
 interface UseCreditNoteWithReturnManagerOptions {
   onAfterSubmit?: () => void;
 }
 
 export function useCreditNoteWithReturnManager(
-  options?: UseCreditNoteWithReturnManagerOptions
+  options?: UseCreditNoteWithReturnManagerOptions,
 ) {
   // === UI STATE ===
   const [isOpen, setIsOpen] = useState(false);
   const [facturaId, setFacturaId] = useState<number | null>(null);
+  const [invoiceCreatedAt, setInvoiceCreatedAt] = useState<Date | null>(null);
 
   // === MUTATIONS ===
   const registrarNotaCreditoConDevolucionMutation =
@@ -30,6 +32,7 @@ export function useCreditNoteWithReturnManager(
   const defaultValues: CreditNoteWithReturnFormData = {
     MCNroDocumento: "",
     MCDescripcion: "",
+    MCFecha: new Date(),
     items: [],
   };
 
@@ -50,8 +53,9 @@ export function useCreditNoteWithReturnManager(
   // === HANDLERS ===
 
   // Open modal for a specific invoice
-  const open = (invoiceId: number) => {
+  const open = (invoiceId: number, invoiceCreatedAtDate: Date) => {
     setFacturaId(invoiceId);
+    setInvoiceCreatedAt(invoiceCreatedAtDate);
     form.reset(defaultValues);
     setIsOpen(true);
   };
@@ -59,6 +63,7 @@ export function useCreditNoteWithReturnManager(
   const close = () => {
     setIsOpen(false);
     setFacturaId(null);
+    setInvoiceCreatedAt(null);
     form.reset(defaultValues);
   };
 
@@ -70,10 +75,24 @@ export function useCreditNoteWithReturnManager(
         return;
       }
 
+      if (
+        invoiceCreatedAt != null &&
+        toDateOnly(data.MCFecha) < toDateOnly(invoiceCreatedAt)
+      ) {
+        form.setError("MCFecha", {
+          message: "Date cannot be before the invoice creation date",
+        });
+        return;
+      }
+
       try {
+        const dataToSend = {
+          ...data,
+          MCFecha: combineDateWithCurrentTimeUTC(data.MCFecha),
+        };
         await registrarNotaCreditoConDevolucionMutation.mutateAsync({
           facturaId,
-          data,
+          data: dataToSend,
         });
 
         toast.success("Credit note with return registered successfully");
@@ -88,11 +107,11 @@ export function useCreditNoteWithReturnManager(
       const firstErrorField = Object.keys(errors)[0];
       if (firstErrorField) {
         const element = document.querySelector(
-          `[name="${firstErrorField}"]`
+          `[name="${firstErrorField}"]`,
         ) as HTMLElement;
         element?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-    }
+    },
   );
 
   return {
@@ -101,6 +120,7 @@ export function useCreditNoteWithReturnManager(
     open,
     close,
     facturaId,
+    invoiceCreatedAt,
 
     // Form
     form,

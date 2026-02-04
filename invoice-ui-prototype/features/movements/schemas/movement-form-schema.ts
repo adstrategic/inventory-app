@@ -36,7 +36,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
       MVClienteId: z.coerce.number().optional(),
       MVProveedorId: z.coerce.number().optional(),
       MVLote: z.coerce.number().min(1, "Lot must be greater than 0").optional(),
-      MVFecha: z
+      MVFecha: z.coerce
         .date({
           required_error: "Select the movement date",
         })

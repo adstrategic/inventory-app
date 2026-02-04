@@ -4,6 +4,8 @@ import {
   crearFacturaSchema,
   listFacturasSchema,
   getFacturaBySecuenciaSchema,
+  sendStatementSchema,
+  getStatementPdfSchema,
   registrarPagoSchema,
   registrarNotaDebitoSchema,
   registrarNotaCreditoSchema,
@@ -21,6 +23,26 @@ router.get(
   "/",
   processRequest({ query: listFacturasSchema }),
   asyncHandler(controller.listFacturasHandler)
+);
+
+// GET /api/inventario/facturas/statement/clients-with-outstanding - Clientes con saldo pendiente
+router.get(
+  "/statement/clients-with-outstanding",
+  asyncHandler(controller.getClientsWithOutstandingBalanceHandler)
+);
+
+// GET /api/inventario/facturas/statement/pdf - Descargar PDF de statement
+router.get(
+  "/statement/pdf",
+  processRequest({ query: getStatementPdfSchema }),
+  asyncHandler(controller.downloadStatementPDFHandler)
+);
+
+// POST /api/inventario/facturas/statement/send - Enviar statement por email
+router.post(
+  "/statement/send",
+  processRequest({ body: sendStatementSchema }),
+  asyncHandler(controller.sendStatementHandler)
 );
 
 // POST /api/inventario/facturas/:id/pagos - Registrar un pago

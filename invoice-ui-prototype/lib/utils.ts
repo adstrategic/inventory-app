@@ -57,7 +57,7 @@ export const getPageNumbers = (totalPages: number, currentPage: number) => {
 export const nullableOptional = <T extends z.ZodTypeAny>(schema: T) =>
   z.preprocess(
     (val) => (val === "" || val === undefined ? null : val),
-    schema.nullable()
+    schema.nullable(),
   );
 
 /**
@@ -80,23 +80,37 @@ export const parsearFechaSinZonaHoraria = (fechaISO: string): Date => {
  * Acepta tanto strings ISO como Date objects.
  *
  * @param fecha - String ISO o Date object
+ * @param conTiempo - Si true, incluye la hora en el formato (ej: "Dec 2, 2025 10:00 AM")
  * @returns String formateado (ej: "Dec 2, 2025")
  */
-export const formatearFecha = (fecha: string | Date | null): string => {
+export const formatearFecha = (
+  fecha: string | Date | null,
+  { conTiempo = false } = {},
+): string => {
   if (!fecha) {
     return "N/A";
   }
 
-  // Si es un Date object, úsalo directamente
-  // Si es un string, parsea sin problemas de zona horaria
-  const fechaParseada =
-    fecha instanceof Date ? fecha : parsearFechaSinZonaHoraria(fecha);
+  if (conTiempo) {
+    const fechaParseada = new Date(fecha);
 
-  return fechaParseada.toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-  });
+    return fechaParseada.toLocaleString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  } else {
+    // Si es un Date object, úsalo directamente
+    // Si es un string, parsea sin problemas de zona horaria
+    const fechaParseada =
+      fecha instanceof Date ? fecha : parsearFechaSinZonaHoraria(fecha);
+
+    return fechaParseada.toLocaleDateString("en-US", {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  }
 };
 
 // Format currency
@@ -108,3 +122,36 @@ export const formatearMoneda = (valor: number): string => {
     maximumFractionDigits: 2,
   }).format(valor);
 };
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/**
+ * Days from due date: negative = days until due, zero = due today, positive = days past due.
+ * Uses date-only comparison to avoid timezone shifts.
+ *
+ * @param dueDate - ISO string or Date (or null)
+ * @returns { days: number | null, isOverdue30: boolean } - days null if no date; isOverdue30 true when days >= 30
+ */
+export function getDaysFromDueDate(dueDate: string | Date | null): {
+  days: number | null;
+  isOverdue30: boolean;
+} {
+  if (dueDate == null || dueDate === "") {
+    return { days: null, isOverdue30: false };
+  }
+  const due =
+    dueDate instanceof Date ? dueDate : parsearFechaSinZonaHoraria(dueDate);
+  const today = new Date();
+  const dueStart = new Date(due.getFullYear(), due.getMonth(), due.getDate());
+  const todayStart = new Date(
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate(),
+  );
+  const diffMs = dueStart.getTime() - todayStart.getTime();
+  const days = Math.round(diffMs / MS_PER_DAY);
+  return {
+    days: -days,
+    isOverdue30: -days >= 30,
+  };
+}

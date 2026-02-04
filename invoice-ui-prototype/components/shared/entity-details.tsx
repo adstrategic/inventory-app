@@ -9,7 +9,7 @@ import { useRouter } from "next/navigation";
 
 export interface EntityField {
   label: string;
-  value: string | number | null | undefined;
+  value: string | number | React.ReactNode | null | undefined;
   icon?: React.ReactNode;
   type?: "text" | "email" | "phone" | "address" | "url";
 }
@@ -164,7 +164,7 @@ export function EntityDetails({
                         <div className="flex-1">
                           <p className="text-sm font-medium">{field.label}</p>
                           <p className="text-sm text-muted-foreground">
-                            {field.value || "N/A"}
+                            {field.value ?? "N/A"}
                           </p>
                         </div>
                       </div>

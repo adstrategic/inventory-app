@@ -11,6 +11,7 @@ import { useMovementActions } from "./useMovementActions";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { useMovementTypes } from "@/features/movement-types";
+import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 
 interface UseMovementManagerOptions {
   onAfterSubmit?: () => void;
@@ -85,12 +86,14 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
             ? data.lotesManual.reduce((sum, lote) => sum + lote.cantidad, 0)
             : data.MVCantidad || 0;
 
+        const mvFechaToSend = combineDateWithCurrentTimeUTC(data.MVFecha);
+
         const movimientoData: MovementFormData = {
           MVTipoMovimientoId: data.MVTipoMovimientoId,
           MVLote: data.MVLote || 0, // 0 si es salida manual
           MVProveedorId: data.MVProveedorId || 0,
           MVClienteId: data.MVClienteId || 0,
-          MVFecha: data.MVFecha,
+          MVFecha: mvFechaToSend,
           MVPedido: data.MVPedido,
           MVNroDocumento: data.MVNroDocumento,
           MVCantidad: cantidadTotal,
@@ -109,6 +112,8 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
           almacenId: data.almacenId,
           ciudadId: data.ciudadId,
         };
+
+        console.log("movimientoData", movimientoData);
         await actions.handleCrearMovimiento(movimientoData);
 
         close(); // Cerrar modal tras éxito

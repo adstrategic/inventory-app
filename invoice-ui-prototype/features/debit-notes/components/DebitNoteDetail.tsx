@@ -140,7 +140,7 @@ export function DebitNoteDetail({ debitNoteSequence }: DebitNoteDetailProps) {
                 fields: [
                   {
                     label: "Bank",
-                    value: debitNote.walletPayment.WPBanco,
+                    value: debitNote.walletPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -171,7 +171,7 @@ export function DebitNoteDetail({ debitNoteSequence }: DebitNoteDetailProps) {
                 fields: [
                   {
                     label: "Bank",
-                    value: debitNote.creditCardPayment.CCPBanco,
+                    value: debitNote.creditCardPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -202,7 +202,7 @@ export function DebitNoteDetail({ debitNoteSequence }: DebitNoteDetailProps) {
                 fields: [
                   {
                     label: "Bank",
-                    value: debitNote.transferPayment.TPBanco,
+                    value: debitNote.transferPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -233,7 +233,7 @@ export function DebitNoteDetail({ debitNoteSequence }: DebitNoteDetailProps) {
                 fields: [
                   {
                     label: "Bank",
-                    value: debitNote.checkPayment.CHPBanco,
+                    value: debitNote.checkPayment.bank?.BNombre ?? "—",
                     icon: (
                       <Building2 className="h-4 w-4 text-muted-foreground" />
                     ),

@@ -8,6 +8,8 @@ import {
   crearFacturaSchema,
   listFacturasSchema,
   getFacturaBySecuenciaSchema,
+  sendStatementSchema,
+  getStatementPdfSchema,
   registrarPagoSchema,
   registrarNotaDebitoSchema,
   registrarNotaCreditoSchema,
@@ -16,6 +18,8 @@ import {
 } from "./factura.validator";
 import { getDocumentByIdSchema } from "../documents/documents.validator";
 import { generateFacturaPDF } from "./pdf/factura-pdf.service";
+import { generateStatementPDF } from "./pdf/statement-pdf.service";
+import { sendStatementEmail } from "../../utils/email.service";
 
 /**
  * Handler para listar facturas con paginación y filtros
@@ -32,8 +36,8 @@ export const listFacturasHandler = async (
     estado,
     clienteId,
     vendedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
   } = req.query;
 
   const limit = 10;
@@ -45,8 +49,8 @@ export const listFacturasHandler = async (
     estado,
     clienteId,
     vendedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
     organizacionId,
   });
 
@@ -300,4 +304,95 @@ export const generatePDFHandler = async (
       message: error.message || "Error generating PDF",
     });
   }
+};
+
+/**
+ * Handler para obtener IDs de clientes con saldo pendiente (ACTIVE u OVERDUE)
+ */
+export const getClientsWithOutstandingBalanceHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  const { organizacionId } = getContext(req);
+  const clienteIds = await service.getClienteIdsWithOutstandingBalance(
+    organizacionId,
+  );
+  res.status(200).json({ clienteIds });
+};
+
+/**
+ * Handler para descargar PDF de statement de un cliente
+ */
+export const downloadStatementPDFHandler = async (
+  req: TypedRequest<any, typeof getStatementPdfSchema, any>,
+  res: Response,
+) => {
+  try {
+    const { organizacionId } = getContext(req);
+    const { clienteId } = req.query as { clienteId: number };
+
+    const { rows, clientName } = await service.getStatementData(
+      clienteId,
+      organizacionId,
+    );
+
+    if (rows.length === 0) {
+      return res.status(400).json({
+        message: "No invoices with balance found for this client.",
+      });
+    }
+
+    const pdfBuffer = await generateStatementPDF(clienteId, organizacionId);
+    const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
+    const filename = `statement-${safeName}.pdf`;
+
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="${filename}"`,
+    );
+    res.setHeader("Content-Length", pdfBuffer.length.toString());
+    res.send(pdfBuffer);
+  } catch (error: unknown) {
+    console.error("Error generating statement PDF:", error);
+    res.status(400).json({
+      message:
+        error instanceof Error ? error.message : "Error generating statement PDF",
+    });
+  }
+};
+
+/**
+ * Handler para enviar statement por email a un cliente
+ */
+export const sendStatementHandler = async (
+  req: TypedRequest<any, any, typeof sendStatementSchema>,
+  res: Response,
+) => {
+  const { organizacionId } = getContext(req);
+  const { clienteId, email } = req.body;
+
+  const { rows, clientName } = await service.getStatementData(
+    clienteId,
+    organizacionId,
+  );
+
+  if (rows.length === 0) {
+    return res.status(400).json({
+      message: "No invoices with balance found for this client.",
+    });
+  }
+
+  const statementDate = new Date().toLocaleDateString("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    year: "numeric",
+  });
+
+  const pdfBuffer = await generateStatementPDF(clienteId, organizacionId);
+  await sendStatementEmail(email, clientName, statementDate, pdfBuffer);
+
+  res.status(200).json({
+    message: "Statement sent successfully.",
+  });
 };

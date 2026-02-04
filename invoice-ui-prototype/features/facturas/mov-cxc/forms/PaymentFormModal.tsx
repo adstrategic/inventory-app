@@ -17,6 +17,7 @@ interface PaymentFormModalProps {
   form: UseFormReturn<PaymentFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function PaymentFormModal({
@@ -25,6 +26,7 @@ export function PaymentFormModal({
   form,
   onSubmit,
   isLoading = false,
+  invoiceCreatedAt,
 }: PaymentFormModalProps) {
   return (
     <Dialog open={isOpen} onOpenChange={onClose}>
@@ -43,6 +45,7 @@ export function PaymentFormModal({
               onSubmit={onSubmit}
               onCancel={onClose}
               isLoading={isLoading}
+              invoiceCreatedAt={invoiceCreatedAt}
             />
           </div>
         </ScrollArea>

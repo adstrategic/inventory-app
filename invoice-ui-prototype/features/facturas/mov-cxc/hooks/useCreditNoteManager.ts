@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   creditNoteFormSchema,
@@ -10,6 +10,7 @@ import {
 import { useRegistrarNotaCredito } from "./useMovCXC";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
+import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
 
 interface UseCreditNoteManagerOptions {
   onAfterSubmit?: () => void;
@@ -19,15 +20,16 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
   // === UI STATE ===
   const [isOpen, setIsOpen] = useState(false);
   const [facturaId, setFacturaId] = useState<number | null>(null);
+  const [invoiceCreatedAt, setInvoiceCreatedAt] = useState<Date | null>(null);
 
   // === MUTATIONS ===
   const registrarNotaCreditoMutation = useRegistrarNotaCredito();
 
   // === FORM CONFIGURATION ===
-  const defaultValues: CreditNoteFormData = {
-    MCValor: 0,
+  const defaultValues: DefaultValues<CreditNoteFormData> = {
     MCNroDocumento: "",
     MCDescripcion: "",
+    MCFecha: new Date(),
   };
 
   const form = useForm<CreditNoteFormData>({
@@ -47,8 +49,9 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
   // === HANDLERS ===
 
   // Open modal for a specific invoice
-  const open = (invoiceId: number) => {
+  const open = (invoiceId: number, invoiceCreatedAtDate: Date) => {
     setFacturaId(invoiceId);
+    setInvoiceCreatedAt(invoiceCreatedAtDate);
     form.reset(defaultValues);
     setIsOpen(true);
   };
@@ -56,6 +59,7 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
   const close = () => {
     setIsOpen(false);
     setFacturaId(null);
+    setInvoiceCreatedAt(null);
     form.reset(defaultValues);
   };
 
@@ -67,10 +71,24 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
         return;
       }
 
+      if (
+        invoiceCreatedAt != null &&
+        toDateOnly(data.MCFecha) < toDateOnly(invoiceCreatedAt)
+      ) {
+        form.setError("MCFecha", {
+          message: "Date cannot be before the invoice creation date",
+        });
+        return;
+      }
+
       try {
+        const dataToSend = {
+          ...data,
+          MCFecha: combineDateWithCurrentTimeUTC(data.MCFecha),
+        };
         await registrarNotaCreditoMutation.mutateAsync({
           facturaId,
-          data,
+          data: dataToSend,
         });
 
         toast.success("Credit note registered successfully");
@@ -85,11 +103,11 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
       const firstErrorField = Object.keys(errors)[0];
       if (firstErrorField) {
         const element = document.querySelector(
-          `[name="${firstErrorField}"]`
+          `[name="${firstErrorField}"]`,
         ) as HTMLElement;
         element?.scrollIntoView({ behavior: "smooth", block: "center" });
       }
-    }
+    },
   );
 
   return {
@@ -98,6 +116,7 @@ export function useCreditNoteManager(options?: UseCreditNoteManagerOptions) {
     open,
     close,
     facturaId,
+    invoiceCreatedAt,
 
     // Form
     form,

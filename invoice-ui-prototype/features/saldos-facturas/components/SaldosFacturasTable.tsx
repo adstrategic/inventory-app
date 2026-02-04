@@ -128,7 +128,9 @@ export const SaldosFacturasTable = ({
                   </TableCell>
                   <TableCell>{factura.FGPurchaseOrder || "N/A"}</TableCell>
                   <TableCell>{factura.cltemae.CRazonSocial || "N/A"}</TableCell>
-                  <TableCell>{formatearFecha(factura.FGFechaCreado)}</TableCell>
+                  <TableCell>
+                    {formatearFecha(factura.FGFechaCreado, { conTiempo: true })}
+                  </TableCell>
                   <TableCell>{factura.vendedor?.VNombre || "N/A"}</TableCell>
                   <TableCell>
                     <span className="text-muted-foreground">
@@ -224,20 +226,6 @@ export const SaldosFacturasTable = ({
           onSuccess={() => {
             onDispatch?.();
           }}
-        />
-      )} */}
-
-      {/* Return Inventory Dialog */}
-      {/* {selectedFacturaForReturn && (
-        <FacturaReturnDialog
-          open={returnDialogOpen}
-          onOpenChange={(open) => {
-            setReturnDialogOpen(open);
-            if (!open) {
-              setSelectedFacturaForReturn(null);
-            }
-          }}
-          factura={selectedFacturaForReturn}
         />
       )} */}
     </div>

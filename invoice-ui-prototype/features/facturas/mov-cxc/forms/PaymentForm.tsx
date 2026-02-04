@@ -31,12 +31,16 @@ import { format } from "date-fns";
 import type { UseFormReturn } from "react-hook-form";
 import type { PaymentFormData } from "../schemas/mov-cxc-schema";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { toDateOnly } from "@/lib/dateUtils";
+import { NumericFormat } from "react-number-format";
+import { BankSelector } from "@/features/banks";
 
 interface PaymentFormProps {
   form: UseFormReturn<PaymentFormData>;
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
   isLoading?: boolean;
+  invoiceCreatedAt?: Date | null;
 }
 
 export function PaymentForm({
@@ -44,6 +48,7 @@ export function PaymentForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  invoiceCreatedAt,
 }: PaymentFormProps) {
   const selectedPaymentType = form.watch("MCTipoPago");
 
@@ -73,12 +78,18 @@ export function PaymentForm({
             <FormItem>
               <FormLabel>Amount *</FormLabel>
               <FormControl>
-                <Input
-                  type="number"
-                  placeholder="Enter payment amount..."
+                <NumericFormat
+                  value={field.value}
+                  onValueChange={(values) => {
+                    field.onChange(values.floatValue);
+                  }}
                   disabled={isLoading}
-                  {...field}
-                  onChange={(e) => field.onChange(Number(e.target.value))}
+                  placeholder="0,00"
+                  thousandSeparator="."
+                  decimalSeparator=","
+                  decimalScale={2}
+                  prefix="$"
+                  customInput={Input}
                 />
               </FormControl>
               <FormMessage />
@@ -192,10 +203,16 @@ export function PaymentForm({
                   <Calendar
                     mode="single"
                     selected={field.value}
-                    onSelect={field.onChange}
-                    disabled={(date) =>
-                      date > new Date() || date < new Date("1900-01-01")
-                    }
+                    onSelect={(date) => date && field.onChange(date)}
+                    disabled={(date) => {
+                      const d = toDateOnly(new Date(date));
+                      const today = toDateOnly(new Date());
+                      if (invoiceCreatedAt != null) {
+                        const invDate = toDateOnly(invoiceCreatedAt);
+                        return d < invDate || d > today;
+                      }
+                      return d > today || d < new Date("1900-01-01");
+                    }}
                     initialFocus
                   />
                 </PopoverContent>
@@ -224,17 +241,15 @@ export function PaymentForm({
               )}
             <FormField
               control={form.control}
-              name="walletDetails.WPBanco"
+              name="walletDetails.WPBancoId"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bank *</FormLabel>
                   <FormControl>
-                    <Input
-                      {...field}
-                      placeholder="Enter bank name..."
-                      disabled={isLoading}
-                      onChange={field.onChange}
+                    <BankSelector
                       value={field.value}
+                      onChange={field.onChange}
+                      disabled={isLoading}
                     />
                   </FormControl>
                   <FormMessage />
@@ -253,7 +268,7 @@ export function PaymentForm({
                       disabled={isLoading}
                       {...field}
                       onChange={field.onChange}
-                      value={field.value}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                   <FormMessage />
@@ -272,7 +287,7 @@ export function PaymentForm({
                       disabled={isLoading}
                       {...field}
                       onChange={field.onChange}
-                      value={field.value}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                   <FormMessage />
@@ -301,17 +316,15 @@ export function PaymentForm({
               )}
             <FormField
               control={form.control}
-              name="creditCardDetails.CCPBanco"
+              name="creditCardDetails.CCPBancoId"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bank *</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="Enter bank name..."
-                      disabled={isLoading}
-                      {...field}
-                      onChange={field.onChange}
+                    <BankSelector
                       value={field.value}
+                      onChange={field.onChange}
+                      disabled={isLoading}
                     />
                   </FormControl>
                   <FormMessage />
@@ -359,6 +372,7 @@ export function PaymentForm({
                       maxLength={4}
                       disabled={isLoading}
                       {...field}
+                      value={field.value ?? ""}
                       onChange={(e) => {
                         const value = e.target.value.replace(/\D/g, "");
                         if (value.length <= 4) {
@@ -393,17 +407,15 @@ export function PaymentForm({
               )}
             <FormField
               control={form.control}
-              name="transferDetails.TPBanco"
+              name="transferDetails.TPBancoId"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bank *</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="Enter bank name..."
-                      disabled={isLoading}
-                      {...field}
-                      onChange={field.onChange}
+                    <BankSelector
                       value={field.value}
+                      onChange={field.onChange}
+                      disabled={isLoading}
                     />
                   </FormControl>
                   <FormMessage />
@@ -449,7 +461,7 @@ export function PaymentForm({
                       disabled={isLoading}
                       {...field}
                       onChange={field.onChange}
-                      value={field.value}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                   <FormMessage />
@@ -478,17 +490,15 @@ export function PaymentForm({
               )}
             <FormField
               control={form.control}
-              name="checkDetails.CHPBanco"
+              name="checkDetails.CHPBancoId"
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>Bank *</FormLabel>
                   <FormControl>
-                    <Input
-                      placeholder="Enter bank name..."
-                      disabled={isLoading}
-                      {...field}
-                      onChange={field.onChange}
+                    <BankSelector
                       value={field.value}
+                      onChange={field.onChange}
+                      disabled={isLoading}
                     />
                   </FormControl>
                   <FormMessage />
@@ -507,7 +517,7 @@ export function PaymentForm({
                       disabled={isLoading}
                       {...field}
                       onChange={field.onChange}
-                      value={field.value}
+                      value={field.value ?? ""}
                     />
                   </FormControl>
                   <FormMessage />

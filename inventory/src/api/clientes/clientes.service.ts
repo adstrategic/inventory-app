@@ -72,7 +72,7 @@ export const listClientes = async (options: ListClientesOptions) => {
  */
 export const getClienteBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.cltemae.findUnique({
     where: {
@@ -101,7 +101,7 @@ export const getClienteBySecuencia = async (
  */
 export const getSiguienteNumeroCliente = async (
   tx: Prisma.TransactionClient,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   const ultimoCliente = await tx.cltemae.findFirst({
     where: { COrganizacionId: organizacionId },
@@ -119,7 +119,7 @@ export const getSiguienteNumeroCliente = async (
 export const createCliente = async (
   data: CrearClienteDto,
   organizacionId: string,
-  usuario: string
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la ciudad existe
@@ -152,14 +152,14 @@ export const createCliente = async (
 
     if (clienteExistente) {
       throw new Error(
-        `Customer with NIT/Cedula ${data.CNitCedula} already exists`
+        `Customer with NIT/Cedula ${data.CNitCedula} already exists`,
       );
     }
 
     // 4. Calcular siguiente secuencia
     const siguienteSecuencia = await getSiguienteNumeroCliente(
       tx,
-      organizacionId
+      organizacionId,
     );
 
     // 5. Crear cliente
@@ -188,7 +188,7 @@ export const createCliente = async (
 export const updateCliente = async (
   id: number,
   data: ActualizarClienteDto,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar cliente
@@ -235,12 +235,10 @@ export const updateCliente = async (
 
       if (nitExistente) {
         throw new Error(
-          `Customer with NIT/Cedula ${data.CNitCedula} already exists`
+          `Customer with NIT/Cedula ${data.CNitCedula} already exists`,
         );
       }
     }
-
-    console.log(data.CFechaIngreso);
 
     return tx.cltemae.update({
       where: {

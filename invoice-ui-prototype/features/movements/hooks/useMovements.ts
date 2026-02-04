@@ -3,6 +3,7 @@ import {
   movementsApi,
   useMovementsQueries,
 } from "../services/movements.services";
+import { useMovementTypesQueries } from "@/features/movement-types/services/movement-types.services";
 import type { FiltrosMovimientos } from "../types/server-types";
 import type { MovementFormData } from "../schemas/movement-form-schema";
 
@@ -33,12 +34,17 @@ export function useMovement(secuencial: number) {
 export function useCrearMovimiento() {
   const queryClient = useQueryClient();
   const queries = useMovementsQueries();
+  const movementTypesQueries = useMovementTypesQueries();
 
   return useMutation({
     mutationFn: (data: MovementFormData) => movementsApi.crearMovimiento(data),
     onSuccess: () => {
       // Invalidar todas las listas de movimientos
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      // Invalidar next-available-class para que el cache no devuelva un valor obsoleto
+      queryClient.invalidateQueries({
+        queryKey: movementTypesQueries.keys.nextAvailableClassPrefix(),
+      });
     },
   });
 }

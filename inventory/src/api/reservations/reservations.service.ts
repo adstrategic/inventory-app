@@ -35,7 +35,8 @@ export async function getReservedQuantityByLote(
   kardexLoteId: number,
   organizacionId: string,
   tx: Prisma.TransactionClient,
-  excludeDispatchOrderGId?: number
+  excludeDispatchOrderGId?: number,
+  excludeDispatchOrderUId?: number
 ) {
   const where: Prisma.InventoryReservationWhereInput = {
     IRKardexLoteId: kardexLoteId,
@@ -60,6 +61,12 @@ export async function getReservedQuantityByLote(
 
     const dispatchOrderUIds = dispatchOrderItems.map((item) => item.DOUId);
     excludeDispatchOrderUIds.push(...dispatchOrderUIds);
+  }
+
+  // If excludeDispatchOrderUId is provided, exclude that single item's reservation
+  // Used when updating an item so "available" does not count this item's own reservation
+  if (excludeDispatchOrderUId != null && !excludeDispatchOrderUIds.includes(excludeDispatchOrderUId)) {
+    excludeDispatchOrderUIds.push(excludeDispatchOrderUId);
   }
 
   // Apply exclusion filter if we have any IDs to exclude

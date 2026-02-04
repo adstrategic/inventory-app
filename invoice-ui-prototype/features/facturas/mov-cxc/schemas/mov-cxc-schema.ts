@@ -1,14 +1,20 @@
 import { z } from "zod";
 
-// Payment detail schemas
+// Payment detail schemas (bank fields are bank IDs from Bank table)
 const walletPaymentDetailsSchema = z.object({
-  WPBanco: z.string().min(1, "Bank name is required").max(100),
+  WPBancoId: z
+    .number({ required_error: "Bank is required" })
+    .int()
+    .positive("Bank is required"),
   WPNombreWallet: z.string().min(1, "Wallet name is required").max(100),
   WPTelefonoOClave: z.string().min(1, "Phone or key is required").max(50),
 });
 
 const creditCardPaymentDetailsSchema = z.object({
-  CCPBanco: z.string().min(1, "Bank name is required").max(100),
+  CCPBancoId: z
+    .number({ required_error: "Bank is required" })
+    .int()
+    .positive("Bank is required"),
   CCPMarca: z.enum(["VISA", "MASTERCARD", "AMEX", "DISCOVER", "OTHER"], {
     required_error: "Card brand is required",
   }),
@@ -19,7 +25,10 @@ const creditCardPaymentDetailsSchema = z.object({
 });
 
 const transferPaymentDetailsSchema = z.object({
-  TPBanco: z.string().min(1, "Bank name is required").max(100),
+  TPBancoId: z
+    .number({ required_error: "Bank is required" })
+    .int()
+    .positive("Bank is required"),
   TPTipoCuenta: z.enum(["CHECKING", "SAVINGS", "OTHER"], {
     required_error: "Account type is required",
   }),
@@ -27,7 +36,10 @@ const transferPaymentDetailsSchema = z.object({
 });
 
 const checkPaymentDetailsSchema = z.object({
-  CHPBanco: z.string().min(1, "Bank name is required").max(100),
+  CHPBancoId: z
+    .number({ required_error: "Bank is required" })
+    .int()
+    .positive("Bank is required"),
   CHPNumeroCheque: z.string().min(1, "Check number is required").max(50),
   CHPFechaCheque: z.date({ required_error: "Check date is required" }),
 });
@@ -35,12 +47,14 @@ const checkPaymentDetailsSchema = z.object({
 // Enhanced payment form schema
 export const paymentFormSchema = z
   .object({
-    MCValor: z.coerce
+    MCValor: z
       .number({
         required_error: "Payment amount is required",
       })
-      .int("Amount must be a whole number")
-      .positive("Payment amount must be greater than 0"),
+      .positive("Payment amount must be greater than 0")
+      .refine((val) => val > 0 && val <= 9999999.99, {
+        message: "Payment amount must be greater than 0",
+      }),
 
     MCTipoPago: z.enum(
       [
@@ -90,8 +104,8 @@ export const paymentFormSchema = z
       // Individual field errors for granular feedback
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["walletDetails", "WPBanco"],
+        message: "Bank is required",
+        path: ["walletDetails", "WPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -114,8 +128,8 @@ export const paymentFormSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["creditCardDetails", "CCPBanco"],
+        message: "Bank is required",
+        path: ["creditCardDetails", "CCPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -138,8 +152,8 @@ export const paymentFormSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["transferDetails", "TPBanco"],
+        message: "Bank is required",
+        path: ["transferDetails", "TPBancoId"],
       });
 
       ctx.addIssue({
@@ -163,8 +177,8 @@ export const paymentFormSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["checkDetails", "CHPBanco"],
+        message: "Bank is required",
+        path: ["checkDetails", "CHPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -181,12 +195,14 @@ export const paymentFormSchema = z
 
 // Debit note form validation schema
 export const debitNoteFormSchema = z.object({
-  MCValor: z.coerce
+  MCValor: z
     .number({
-      required_error: "Debit amount is required",
+      required_error: "Payment amount is required",
     })
-    .int("Amount must be a whole number")
-    .positive("Debit amount must be greater than 0"),
+    .positive("Payment amount must be greater than 0")
+    .refine((val) => val > 0 && val <= 9999999.99, {
+      message: "Payment amount must be greater than 0",
+    }),
 
   MCNroDocumento: z
     .string({ required_error: "Document number is required" })
@@ -200,14 +216,20 @@ export const debitNoteFormSchema = z.object({
     })
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+
+  MCFecha: z.date({ required_error: "Date of registration is required" }),
 });
 
 // Credit note form validation schema (simple)
 export const creditNoteFormSchema = z.object({
-  MCValor: z.coerce
-    .number({ required_error: "Credit amount is required" })
-    .int("Amount must be a whole number")
-    .positive("Credit amount must be greater than 0"),
+  MCValor: z
+    .number({
+      required_error: "Payment amount is required",
+    })
+    .positive("Payment amount must be greater than 0")
+    .refine((val) => val > 0 && val <= 9999999.99, {
+      message: "Payment amount must be greater than 0",
+    }),
   MCNroDocumento: z
     .string({ required_error: "Document number is required" })
     .trim()
@@ -217,6 +239,7 @@ export const creditNoteFormSchema = z.object({
     .string({ required_error: "Description is required" })
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+  MCFecha: z.date({ required_error: "Date of registration is required" }),
 });
 
 // Credit note with return form validation
@@ -230,6 +253,7 @@ export const creditNoteWithReturnFormSchema = z.object({
     .string({ required_error: "Description is required" })
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+  MCFecha: z.date({ required_error: "Date of registration is required" }),
   items: z
     .array(
       z.object({

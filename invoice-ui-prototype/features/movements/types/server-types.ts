@@ -14,6 +14,7 @@ export interface Movimiento {
   MVCantidad: number;
   MVCostoPrecio: number;
   MVCostoSalida: number;
+  MVCostoUltimo: number
   MVDescuento: number;
   MVImpuesto: number;
   MVEsCostoTemporalCero: boolean;

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns";
+import { TipoPago } from "../../generated/prisma/client";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 
@@ -10,8 +11,8 @@ export const listFacturasSchema = z.object({
   estado: z.enum(["ACTIVE", "PAID", "OVERDUE", "ANULATED"]).optional(),
   clienteId: z.coerce.number().int().positive().optional(),
   vendedorId: z.coerce.number().int().positive().optional(),
-  fechaDesde: z.coerce.date().optional(),
-  fechaHasta: z.coerce.date().optional(),
+  dateFrom: z.coerce.date().optional(),
+  dateTo: z.coerce.date().optional(),
 });
 
 // Esquema para obtener factura por ID
@@ -27,6 +28,17 @@ export const getFacturaBySecuenciaSchema = z.object({
     .positive("The sequence must be a positive number"),
 });
 
+// Esquema para enviar statement por email
+export const sendStatementSchema = z.object({
+  clienteId: z.coerce.number().int().positive("Cliente is required"),
+  email: z.string().email("Valid email is required"),
+});
+
+// Esquema para descargar PDF de statement (query)
+export const getStatementPdfSchema = z.object({
+  clienteId: z.coerce.number().int().positive("Cliente is required"),
+});
+
 // Base schema for facturas (without refinements)
 export const crearFacturaSchema = z.object({
   dispatchOrderId: z.coerce
@@ -38,6 +50,12 @@ export const crearFacturaSchema = z.object({
     .int()
     .min(1, "Days must be 1 or greater")
     .max(365, "Days cannot exceed 365"),
+  // pago: z.enum(["CONTADO", "CANJE", "CREDITO"], {
+  //   required_error: "Payment type is required",
+  // }),
+  pago: z.nativeEnum(TipoPago, {
+    required_error: "Payment type is required",
+  }),
 });
 
 // Esquema para crear devoluciones
@@ -56,15 +74,15 @@ export const crearFacturaDevolucionesSchema = z.object({
     .min(1, "At least one return item is required"),
 });
 
-// Payment detail schemas
+// Payment detail schemas (bank fields are bank IDs from Bank table)
 export const walletPaymentDetailsSchema = z.object({
-  WPBanco: z.string().min(1, "Bank name is required").max(100),
+  WPBancoId: z.coerce.number().int().positive("Bank is required"),
   WPNombreWallet: z.string().min(1, "Wallet name is required").max(100),
   WPTelefonoOClave: z.string().min(1, "Phone or key is required").max(50),
 });
 
 export const creditCardPaymentDetailsSchema = z.object({
-  CCPBanco: z.string().min(1, "Bank name is required").max(100),
+  CCPBancoId: z.coerce.number().int().positive("Bank is required"),
   CCPMarca: z.enum(["VISA", "MASTERCARD", "AMEX", "DISCOVER", "OTHER"], {
     required_error: "Card brand is required",
   }),
@@ -75,7 +93,7 @@ export const creditCardPaymentDetailsSchema = z.object({
 });
 
 export const transferPaymentDetailsSchema = z.object({
-  TPBanco: z.string().min(1, "Bank name is required").max(100),
+  TPBancoId: z.coerce.number().int().positive("Bank is required"),
   TPTipoCuenta: z.enum(["CHECKING", "SAVINGS", "OTHER"], {
     required_error: "Account type is required",
   }),
@@ -83,7 +101,7 @@ export const transferPaymentDetailsSchema = z.object({
 });
 
 export const checkPaymentDetailsSchema = z.object({
-  CHPBanco: z.string().min(1, "Bank name is required").max(100),
+  CHPBancoId: z.coerce.number().int().positive("Bank is required"),
   CHPNumeroCheque: z.string().min(1, "Check number is required").max(50),
   CHPFechaCheque: z.coerce.date({ required_error: "Check date is required" }),
 });
@@ -92,21 +110,14 @@ export const checkPaymentDetailsSchema = z.object({
 export const registrarPagoSchema = z
   .object({
     MCValor: z.coerce
-      .number()
-      .int()
-      .positive("Payment value must be greater than 0"),
-    MCTipoPago: z.enum(
-      [
-        "CONTADO",
-        "CANJE",
-        "CREDITO",
-        "WALLET",
-        "CREDIT_CARD",
-        "TRANSFER",
-        "CHECK",
-      ],
-      { required_error: "Payment type is required" },
-    ),
+      .number({ required_error: "Payment amount is required" })
+      .positive("Payment amount must be greater than 0")
+      .refine((val) => val > 0 && val <= 9999999.99, {
+        message: "Payment amount must be greater than 0",
+      }),
+    MCTipoPago: z.nativeEnum(TipoPago, {
+      required_error: "Payment type is required",
+    }),
     MCNroDocumento: z
       .string({ required_error: "Document number is required" })
       .trim()
@@ -138,8 +149,8 @@ export const registrarPagoSchema = z
       // Individual field errors for granular feedback
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["walletDetails", "WPBanco"],
+        message: "Bank is required",
+        path: ["walletDetails", "WPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -162,8 +173,8 @@ export const registrarPagoSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["creditCardDetails", "CCPBanco"],
+        message: "Bank is required",
+        path: ["creditCardDetails", "CCPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -186,8 +197,8 @@ export const registrarPagoSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["transferDetails", "TPBanco"],
+        message: "Bank is required",
+        path: ["transferDetails", "TPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -210,8 +221,8 @@ export const registrarPagoSchema = z
       // Individual field errors
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        message: "Bank name is required",
-        path: ["checkDetails", "CHPBanco"],
+        message: "Bank is required",
+        path: ["checkDetails", "CHPBancoId"],
       });
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
@@ -228,10 +239,14 @@ export const registrarPagoSchema = z
 
 // Esquema para registrar una nota débito
 export const registrarNotaDebitoSchema = z.object({
-  MCValor: z.coerce
-    .number()
-    .int()
-    .positive("Debit note value must be greater than 0"),
+  MCValor: z
+    .number({
+      required_error: "Payment amount is required",
+    })
+    .positive("Payment amount must be greater than 0")
+    .refine((val) => val > 0 && val <= 9999999.99, {
+      message: "Payment amount must be greater than 0",
+    }),
   MCNroDocumento: z
     .string({ required_error: "Document number is required" })
     .trim()
@@ -241,14 +256,19 @@ export const registrarNotaDebitoSchema = z.object({
     .string()
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+  MCFecha: z.coerce.date({ required_error: "Date is required" }),
 });
 
 // Esquema para registrar una nota crédito (simple)
 export const registrarNotaCreditoSchema = z.object({
-  MCValor: z.coerce
-    .number()
-    .int()
-    .positive("Credit note value must be greater than 0"),
+  MCValor: z
+    .number({
+      required_error: "Payment amount is required",
+    })
+    .positive("Payment amount must be greater than 0")
+    .refine((val) => val > 0 && val <= 9999999.99, {
+      message: "Payment amount must be greater than 0",
+    }),
   MCNroDocumento: z
     .string({ required_error: "Document number is required" })
     .trim()
@@ -258,6 +278,7 @@ export const registrarNotaCreditoSchema = z.object({
     .string()
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+  MCFecha: z.coerce.date({ required_error: "Date is required" }),
 });
 
 // Esquema para registrar una nota crédito con devolución de inventario
@@ -271,6 +292,7 @@ export const registrarNotaCreditoConDevolucionSchema = z.object({
     .string()
     .min(1, "Description is required")
     .max(255, "Description cannot exceed 255 characters"),
+  MCFecha: z.coerce.date({ required_error: "Date is required" }),
   items: z
     .array(
       z.object({

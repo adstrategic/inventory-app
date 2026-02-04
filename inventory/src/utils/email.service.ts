@@ -149,6 +149,57 @@ export async function sendInvoiceEmail(
 }
 
 /**
+ * Sends statement email to client with PDF attachment
+ */
+export async function sendStatementEmail(
+  toEmail: string,
+  clientName: string,
+  statementDate: string,
+  pdfBuffer: Buffer
+): Promise<void> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    console.warn("Email service not configured. Statement email not sent.");
+    return;
+  }
+
+  if (!toEmail || toEmail === "N/A") {
+    console.log(`No valid email address for statement to ${clientName}`);
+    return;
+  }
+
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  const subject = `Statement - ${clientName} - ${statementDate}`;
+  const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
+  const filename = `statement-${safeName}-${statementDate.replace(/\//g, "-")}.pdf`;
+
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #333;">Account Statement</h2>
+      <p>Dear ${clientName},</p>
+      <p>Please find attached your account statement as of ${statementDate}.</p>
+      <p>If you have any questions, please don't hesitate to contact us.</p>
+      <p>Regards,<br>CIMA PRODUCE INC.</p>
+    </div>
+  `;
+
+  const textContent = `Dear ${clientName},\n\nPlease find attached your account statement as of ${statementDate}.\n\nRegards,\nCIMA PRODUCE INC.`;
+
+  await resend.emails.send({
+    from: fromEmail,
+    to: toEmail,
+    subject: subject,
+    html: htmlContent,
+    text: textContent,
+    attachments: [
+      {
+        content: pdfBuffer.toString("base64"),
+        filename,
+      },
+    ],
+  });
+}
+
+/**
  * Builds HTML content for invoice email
  */
 function buildInvoiceEmailHtml(
