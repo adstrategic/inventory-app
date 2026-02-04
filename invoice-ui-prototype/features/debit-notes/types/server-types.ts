@@ -1,5 +1,6 @@
 import { TipoPropositoMovkar } from "@/features/movement-types";
 import { TipoPago } from "@/features/facturas/types/server-types";
+import { Bank } from "@/features/banks";
 
 /**
  * Server response for a debit note (MovCXC with NOTA_DEBITO)
@@ -42,22 +43,22 @@ export interface DebitNote {
   };
   // Optional payment details
   walletPayment?: {
-    WPBanco: string;
+    bank: Bank;
     WPNombreWallet: string;
     WPTelefonoOClave: string;
   } | null;
   creditCardPayment?: {
-    CCPBanco: string;
+    bank: Bank;
     CCPNumeroTarjeta: string;
     CCPFechaVencimiento: string;
   } | null;
   transferPayment?: {
-    TPBanco: string;
+    bank: Bank;
     TPNroCuenta: string;
     TPTipoCuenta: string;
   } | null;
   checkPayment?: {
-    CHPBanco: string;
+    bank: Bank;
     CHPNroCheque: string;
     CHPFecha: string;
   } | null;
