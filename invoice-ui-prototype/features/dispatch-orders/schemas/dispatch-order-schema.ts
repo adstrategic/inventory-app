@@ -51,11 +51,7 @@ const dispatchOrderBaseSchema = z.object({
   DOGPurchaseOrder: nullableOptional(
     z.string().max(50, "Purchase order must be 50 characters or less"),
   ),
-
-  // Payment type (CONTADO, CANJE, CREDITO)
-  DOGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
-
-  // Payment conditions (required if DOGPago = CREDITO)
+  // Payment conditions (optional on dispatch order)
   DOGCondicion1: z
     .string()
     .max(40, "Condition must be 40 characters or less")
@@ -109,20 +105,7 @@ export const dispatchOrderHeaderSchema = dispatchOrderBaseSchema.omit({
   dispatchOrderU: true,
 });
 
-export const createDispatchOrderHeaderSchema = dispatchOrderHeaderSchema.refine(
-  (data) => {
-    // If credit (DOGPago = CREDITO), must have at least one condition
-    if (data.DOGPago === "CREDITO") {
-      return data.DOGCondicion1 || data.DOGCondicion2 || data.DOGCondicion3;
-    }
-    return true;
-  },
-  {
-    message:
-      "At least one payment condition is required for credit dispatch orders",
-    path: ["DOGCondicion1"],
-  },
-);
+export const createDispatchOrderHeaderSchema = dispatchOrderHeaderSchema;
 
 // Schema for updating dispatch order header only (DRAFT only)
 // Note: Items are updated separately via real-time API calls, not through form submit
@@ -132,20 +115,7 @@ export const updateDispatchOrderSchema = dispatchOrderHeaderSchema.partial();
  * @deprecated Legacy schema - use createDispatchOrderHeaderSchema for header creation
  * and add items separately via the items API
  */
-export const createDispatchOrderSchema = dispatchOrderBaseSchema.refine(
-  (data) => {
-    // If credit (DOGPago = CREDITO), must have at least one condition
-    if (data.DOGPago === "CREDITO") {
-      return data.DOGCondicion1 || data.DOGCondicion2 || data.DOGCondicion3;
-    }
-    return true;
-  },
-  {
-    message:
-      "At least one payment condition is required for credit dispatch orders",
-    path: ["DOGCondicion1"],
-  },
-);
+export const createDispatchOrderSchema = dispatchOrderBaseSchema;
 
 // =============================================================================
 // TYPE EXPORTS - Single source of truth from Zod schemas

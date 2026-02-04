@@ -722,6 +722,9 @@ export function DispatchOrderItemRow({
                 {priceWarning && (
                   <p className="text-sm font-medium text-amber-600 dark:text-amber-500 mt-1">
                     ⚠️ {priceWarning}
+                    {costoPromedio > 0
+                      ? ` (${costoPromedio.toFixed(2)})`
+                      : ""}
                   </p>
                 )}
                 <FormMessage />

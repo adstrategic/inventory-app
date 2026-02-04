@@ -1,4 +1,5 @@
 // features/dispatch-orders/hooks/useDispatchOrders.ts
+import type { TipoPago } from "@/features/facturas/types/server-types";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   dispatchOrderApi,
@@ -129,7 +130,7 @@ export function useCreateDispatchOrderHeader() {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.setQueryData(
         queries.keys.detail(dispatchOrder.DOGOrgSecuencia),
-        dispatchOrder
+        dispatchOrder,
       );
     },
   });
@@ -227,13 +228,16 @@ export function useCreateFacturaFromDispatchOrder() {
     mutationFn: ({
       dispatchOrderId,
       diasParaVencimiento,
+      pago,
     }: {
       dispatchOrderId: number;
       diasParaVencimiento: number;
+      pago: TipoPago;
     }) =>
       dispatchOrderApi.crearFacturaDesdeDispatchOrder(
         dispatchOrderId,
-        diasParaVencimiento
+        diasParaVencimiento,
+        pago,
       ),
     onSuccess: () => {
       // Invalidate dispatch order lists to reflect the change

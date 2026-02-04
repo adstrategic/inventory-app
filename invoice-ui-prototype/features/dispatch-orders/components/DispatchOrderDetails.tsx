@@ -88,7 +88,7 @@ export function DispatchOrderDetails({
   const { data: documentsData, isLoading: isLoadingDocuments } =
     useDispatchOrderDocuments(
       parseInt(dispatchOrderSequence),
-      isDispatched && !!dispatchOrder
+      isDispatched && !!dispatchOrder,
     );
 
   // Prepare information sections
@@ -111,25 +111,31 @@ export function DispatchOrderDetails({
             {
               label: "Status",
               value: dispatchOrderUtils.obtenerEstadoLabel(
-                dispatchOrder.DOGEstado
+                dispatchOrder.DOGEstado,
               ),
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
             {
               label: "Created Date",
-              value: formatearFecha(dispatchOrder.DOGFechaCreado),
+              value: formatearFecha(dispatchOrder.DOGFechaCreado, {
+                conTiempo: true,
+              }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             {
               label: "Issue Date",
-              value: formatearFecha(dispatchOrder.DOGFechaEmision),
+              value: formatearFecha(dispatchOrder.DOGFechaEmision, {
+                conTiempo: true,
+              }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
             ...(dispatchOrder.DOGFechaDespacho
               ? [
                   {
                     label: "Dispatch Date",
-                    value: formatearFecha(dispatchOrder.DOGFechaDespacho),
+                    value: formatearFecha(dispatchOrder.DOGFechaDespacho, {
+                      conTiempo: true,
+                    }),
                     icon: (
                       <Calendar className="h-4 w-4 text-muted-foreground" />
                     ),
@@ -138,15 +144,10 @@ export function DispatchOrderDetails({
               : []),
             {
               label: "Due Date",
-              value: formatearFecha(dispatchOrder.DOGFechaVencimiento),
+              value: formatearFecha(dispatchOrder.DOGFechaVencimiento, {
+                conTiempo: true,
+              }),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Payment Type",
-              value: dispatchOrderUtils.obtenerTipoPagoLabel(
-                dispatchOrder.DOGPago
-              ),
-              icon: <DollarSign className="h-4 w-4 text-muted-foreground" />,
             },
           ],
         },
@@ -222,52 +223,6 @@ export function DispatchOrderDetails({
             },
           ],
         },
-        ...(dispatchOrder.DOGPago === "CREDITO" &&
-        (dispatchOrder.DOGCondicion1 ||
-          dispatchOrder.DOGCondicion2 ||
-          dispatchOrder.DOGCondicion3)
-          ? [
-              {
-                title: "Payment Conditions",
-                icon: <FileText className="h-5 w-5" />,
-                fields: [
-                  ...(dispatchOrder.DOGCondicion1
-                    ? [
-                        {
-                          label: "Condition 1",
-                          value: dispatchOrder.DOGCondicion1,
-                          icon: (
-                            <FileText className="h-4 w-4 text-muted-foreground" />
-                          ),
-                        },
-                      ]
-                    : []),
-                  ...(dispatchOrder.DOGCondicion2
-                    ? [
-                        {
-                          label: "Condition 2",
-                          value: dispatchOrder.DOGCondicion2,
-                          icon: (
-                            <FileText className="h-4 w-4 text-muted-foreground" />
-                          ),
-                        },
-                      ]
-                    : []),
-                  ...(dispatchOrder.DOGCondicion3
-                    ? [
-                        {
-                          label: "Condition 3",
-                          value: dispatchOrder.DOGCondicion3,
-                          icon: (
-                            <FileText className="h-4 w-4 text-muted-foreground" />
-                          ),
-                        },
-                      ]
-                    : []),
-                ],
-              },
-            ]
-          : []),
         {
           title: "Dispatch Order Items",
           icon: <FileText className="h-5 w-5" />,
@@ -383,16 +338,16 @@ export function DispatchOrderDetails({
                   const returns = dispatchOrder.dispatchOrderReturns.filter(
                     (item) =>
                       item.tipoMovimiento?.TProposito ===
-                      TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION
+                      TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
                   );
 
                   const totalReturns = returns.reduce(
                     (sum, r) => sum + Number(r.DOUVrNeto),
-                    0
+                    0,
                   );
                   const totalQuantityReturned = returns.reduce(
                     (sum, r) => sum + Number(r.DOUCantidad),
-                    0
+                    0,
                   );
 
                   return (
@@ -424,7 +379,9 @@ export function DispatchOrderDetails({
                                 <TableRow key={returnItem.DOUId}>
                                   <TableCell>
                                     {returnItem.creadoOModificado
-                                      ? formatearFecha(returnItem.creadoOModificado)
+                                      ? formatearFecha(
+                                          returnItem.creadoOModificado,
+                                        )
                                       : "N/A"}
                                   </TableCell>
                                   <TableCell>
@@ -449,12 +406,12 @@ export function DispatchOrderDetails({
                                     <>
                                       <TableCell>
                                         {formatearMoneda(
-                                          Number(returnItem.DOUVrUnitario || 0)
+                                          Number(returnItem.DOUVrUnitario || 0),
                                         )}
                                       </TableCell>
                                       <TableCell className="font-medium text-red-600">
                                         {formatearMoneda(
-                                          Number(returnItem.DOUVrNeto)
+                                          Number(returnItem.DOUVrNeto),
                                         )}
                                       </TableCell>
                                     </>
@@ -564,13 +521,18 @@ export function DispatchOrderDetails({
           : []),
         ...((isDispatched || isEmitted) && dispatchOrder
           ? [
-              ...(isDispatched ? [{
-                label: "Convert to Invoice",
-                icon: <FileText className="h-6 w-6" />,
-                onClick: () => {
-                  dispatchOrder && invoiceConversion.openModal(dispatchOrder);
-                },
-              }] : []),
+              ...(isDispatched
+                ? [
+                    {
+                      label: "Convert to Invoice",
+                      icon: <FileText className="h-6 w-6" />,
+                      onClick: () => {
+                        dispatchOrder &&
+                          invoiceConversion.openModal(dispatchOrder);
+                      },
+                    },
+                  ]
+                : []),
               {
                 label: "Return Inventory",
                 icon: <RotateCcw className="h-6 w-6" />,
@@ -609,6 +571,7 @@ export function DispatchOrderDetails({
         quickActions={quickActions}
         notFoundMessage="The dispatch order you are looking for does not exist or has been deleted."
         notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
+        onBack={() => router.push("/dispatch-orders")}
       />
 
       {/* Emit Confirmation Modal */}

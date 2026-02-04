@@ -10,6 +10,7 @@ import type { DispatchOrder } from "../../types/server-types";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormReset } from "@/lib/hooks/useFormReset";
 import { parsearFechaSinZonaHoraria } from "@/lib/utils";
+import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 
 interface UseDispatchOrderFormProps {
   initialData?: DispatchOrder;
@@ -54,7 +55,6 @@ export function useDispatchOrderForm({
     DOGClienteId: 0,
     DOGVendedorId: 0,
     DOGPurchaseOrder: null,
-    DOGPago: "CONTADO",
     DOGTipo: 1,
     DOGZona: 0,
     DOGTelefono1: "",
@@ -77,7 +77,6 @@ export function useDispatchOrderForm({
       DOGVendedorId: apiData.DOGVendedorId,
       DOGClienteId: apiData.DOGClienteId,
       DOGPurchaseOrder: apiData.DOGPurchaseOrder,
-      DOGPago: apiData.DOGPago,
       DOGTipo: apiData.DOGTipo,
       DOGZona: apiData.DOGZona,
       DOGTelefono1: apiData.DOGTelefono1,
@@ -147,10 +146,21 @@ export function useDispatchOrderForm({
       // In CREATE mode, we need ALL required fields, not just dirty ones
       // Extract all header fields from form data
       const { dispatchOrderU, ...allHeaderFields } = data;
-      headerData = allHeaderFields;
+      headerData = {
+        ...allHeaderFields,
+        DOGFechaCreado: combineDateWithCurrentTimeUTC(
+          allHeaderFields.DOGFechaCreado,
+        ),
+      };
     } else {
       // In EDIT/EMIT mode, only send dirty (modified) fields
       headerData = getDirtyValues(data) as Partial<DispatchOrderFormData>;
+
+      if ("DOGFechaCreado" in headerData && headerData.DOGFechaCreado) {
+        headerData.DOGFechaCreado = combineDateWithCurrentTimeUTC(
+          headerData.DOGFechaCreado,
+        );
+      }
 
       // Remove items if they somehow got included
       if ("dispatchOrderU" in headerData) {

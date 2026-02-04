@@ -12,13 +12,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { FileText, Loader2 } from "lucide-react";
+import type { TipoPago } from "@/features/facturas/types/server-types";
 import { DispatchOrder } from "../types/server-types";
 
 interface DispatchOrderToInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (diasParaVencimiento: number) => Promise<void>;
+  onConfirm: (diasParaVencimiento: number, pago: TipoPago) => Promise<void>;
   dispatchOrder: DispatchOrder | null;
   isCreating: boolean;
 }
@@ -34,6 +42,7 @@ export function DispatchOrderToInvoiceModal({
   const [diasParaVencimiento, setDiasParaVencimiento] = useState<
     number | string
   >(defaultDays);
+  const [pago, setPago] = useState<TipoPago>("CONTADO");
   const [error, setError] = useState<string>("");
 
   // Reset to default when modal opens or dispatch order changes
@@ -41,6 +50,7 @@ export function DispatchOrderToInvoiceModal({
     if (isOpen && dispatchOrder) {
       const defaultDays = dispatchOrder.cltemae?.CDiasParaVencerFactura ?? 30;
       setDiasParaVencimiento(defaultDays);
+      setPago("CONTADO");
       setError("");
     }
   }, [isOpen, dispatchOrder]);
@@ -96,7 +106,7 @@ export function DispatchOrderToInvoiceModal({
 
     // Clear any previous errors
     setError("");
-    await onConfirm(numValue);
+    await onConfirm(numValue, pago);
   };
 
   return (
@@ -114,37 +124,63 @@ export function DispatchOrderToInvoiceModal({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-2 py-4">
-          <Label htmlFor="diasParaVencimiento">Days to Due Date *</Label>
-          <Input
-            id="diasParaVencimiento"
-            type="number"
-            min={1}
-            max={365}
-            step={1}
-            value={diasParaVencimiento}
-            onChange={handleInputChange}
-            onBlur={() => {
-              // Validate on blur to show error if user leaves field empty
-              const numValue =
-                typeof diasParaVencimiento === "string"
-                  ? parseInt(diasParaVencimiento, 10)
-                  : diasParaVencimiento;
-              const validationError = validateInput(numValue);
-              setError(validationError);
-            }}
-            disabled={isCreating}
-            placeholder="Enter days"
-            className={error ? "border-red-500" : ""}
-            required
-          />
-          {error ? (
-            <p className="text-xs text-red-500">{error}</p>
-          ) : (
+        <div className="space-y-4 py-4">
+          <div className="space-y-2">
+            <Label htmlFor="pago">Payment Type *</Label>
+            <Select
+              value={pago}
+              onValueChange={(value) => setPago(value as TipoPago)}
+              disabled={isCreating}
+            >
+              <SelectTrigger id="pago">
+                <SelectValue placeholder="Select payment type..." />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="CONTADO">Cash</SelectItem>
+                <SelectItem value="CANJE">Exchange</SelectItem>
+                <SelectItem value="CREDITO">Credit</SelectItem>
+                <SelectItem value="WALLET">Digital Wallet</SelectItem>
+                <SelectItem value="CREDIT_CARD">Credit Card</SelectItem>
+                <SelectItem value="TRANSFER">Bank Transfer</SelectItem>
+                <SelectItem value="CHECK">Check</SelectItem>
+              </SelectContent>
+            </Select>
             <p className="text-xs text-muted-foreground">
-              Number of days until the invoice due date (1-365)
+              Payment type for the invoice
             </p>
-          )}
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="diasParaVencimiento">Days to Due Date *</Label>
+            <Input
+              id="diasParaVencimiento"
+              type="number"
+              min={1}
+              max={365}
+              step={1}
+              value={diasParaVencimiento}
+              onChange={handleInputChange}
+              onBlur={() => {
+                // Validate on blur to show error if user leaves field empty
+                const numValue =
+                  typeof diasParaVencimiento === "string"
+                    ? parseInt(diasParaVencimiento, 10)
+                    : diasParaVencimiento;
+                const validationError = validateInput(numValue);
+                setError(validationError);
+              }}
+              disabled={isCreating}
+              placeholder="Enter days"
+              className={error ? "border-red-500" : ""}
+              required
+            />
+            {error ? (
+              <p className="text-xs text-red-500">{error}</p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Number of days until the invoice due date (1-365)
+              </p>
+            )}
+          </div>
         </div>
 
         <DialogFooter className="flex space-x-2">

@@ -69,7 +69,7 @@ export const getDispatchOrderItemByIdSchema = z.object({
 });
 
 // Base schema for dispatch orders (without refinements)
-const dispatchOrderBaseSchema = z.object({
+const baseDispatchOrderSchema = z.object({
   // Vendor data (nullable)
   DOGVendedorId: z.coerce
     .number({ required_error: "Vendor ID is required" })
@@ -80,9 +80,6 @@ const dispatchOrderBaseSchema = z.object({
     .number({ required_error: "Customer ID is required" })
     .int()
     .positive("Customer ID must be a positive number"),
-
-  // Payment type (CONTADO, CANJE, CREDITO)
-  DOGPago: z.enum(["CONTADO", "CANJE", "CREDITO"]),
 
   // Payment conditions (required if DOGPago = CREDITO)
   DOGCondicion1: z
@@ -106,14 +103,14 @@ const dispatchOrderBaseSchema = z.object({
     .min(1, "Phone is required")
     .regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   DOGTelefono2: nullableOptional(
-    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number")
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   DOGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
 
   DOGCorreo2: nullableOptional(
-    z.string().email("Email 2 must be a valid email")
+    z.string().email("Email 2 must be a valid email"),
   ),
   DOGPurchaseOrder: z.string().nullish(),
   DOGDireccionEntrega: z
@@ -135,70 +132,15 @@ const dispatchOrderBaseSchema = z.object({
     .max(999, "Cannot exceed 999 dispatchOrderU"),
 });
 
-// Esquema para la creación de dispatch order (DRAFT) - with refinement
-export const crearDispatchOrderSchema = dispatchOrderBaseSchema.refine(
-  (data) => {
-    // Si es crédito (DOGPago = CREDITO), debe tener al menos una condición
-    if (data.DOGPago === "CREDITO") {
-      return data.DOGCondicion1 || data.DOGCondicion2 || data.DOGCondicion3;
-    }
-    return true;
-  },
-  {
-    message:
-      "At least one payment condition is required for credit dispatch orders",
-    path: ["DOGCondicion1"],
-  }
-);
-// .refine(
-//   (data) => {
-//     // Si es modo manual, todos los items deben tener DOULote
-//     if (data.DOGModoSalida === "MANUAL") {
-//       return data.dispatchOrderU.every(
-//         (item) => item.DOULote && item.DOULote > 0
-//       );
-//     }
-//     return true;
-//   },
-//   {
-//     message:
-//       "All items must have a lot selected when manual selection is enabled",
-//     path: ["dispatchOrderU"],
-//   }
-// )
-// .refine(
-//   (data) => {
-//     // Si es modo manual, no puede haber combinaciones duplicadas de producto+lote
-//     if (data.DOGModoSalida === "MANUAL") {
-//       const combinations = new Set<string>();
-//       for (const item of data.dispatchOrderU) {
-//         if (item.DOUInvcaruniId && item.DOULote) {
-//           const key = `${item.DOUInvcaruniId}-${item.DOULote}`;
-//           if (combinations.has(key)) {
-//             return false;
-//           }
-//           combinations.add(key);
-//         }
-//       }
-//     }
-//     return true;
-//   },
-//   {
-//     message:
-//       "Cannot have duplicate product and lot combinations in manual mode",
-//     path: ["dispatchOrderU"],
-//   }
-// );
-
 // Esquema para la actualización de dispatch order (solo DRAFT)
-export const actualizarDispatchOrderSchema = dispatchOrderBaseSchema
+export const actualizarDispatchOrderSchema = baseDispatchOrderSchema
   .partial()
   .omit({
     dispatchOrderU: true,
   });
 
 // Esquema para emitir dispatch order (cambiar estado a EMITTED)
-export const emitirDispatchOrderSchema = dispatchOrderBaseSchema
+export const emitirDispatchOrderSchema = baseDispatchOrderSchema
   .partial()
   .extend({
     dispatchOrderU: z
@@ -211,7 +153,7 @@ export const emitirDispatchOrderSchema = dispatchOrderBaseSchema
 // ===== NUEVOS ESQUEMAS PARA PERSISTENCIA EN TIEMPO REAL =====
 
 // Esquema para crear solo el header (sin items)
-export const crearDispatchOrderHeaderSchema = dispatchOrderBaseSchema.omit({
+export const crearDispatchOrderHeaderSchema = baseDispatchOrderSchema.omit({
   dispatchOrderU: true,
 });
 
@@ -283,7 +225,7 @@ export const actualizarDispatchOrderItemSchema = z
     },
     {
       message: "At least one field must be provided for update",
-    }
+    },
   );
 
 // Esquema para actualizar cantidad devuelta (temporal para tiempo real)
@@ -310,7 +252,7 @@ export const crearDevolucionesSchema = z.object({
           .int()
           .positive("Quantity must be greater than 0")
           .max(999999, "Quantity cannot exceed 999999"),
-      })
+      }),
     )
     .min(1, "At least one return item is required"),
 });
@@ -321,7 +263,6 @@ export const anularDispatchOrderSchema = z.object({
 });
 
 // Tipos para usar en el resto de la aplicación
-export type CrearDispatchOrderDto = z.infer<typeof crearDispatchOrderSchema>;
 export type ActualizarDispatchOrderDto = z.infer<
   typeof actualizarDispatchOrderSchema
 >;
@@ -344,7 +285,7 @@ export type CrearDevolucionesDto = z.infer<typeof crearDevolucionesSchema>;
 export type GetItemsDisponiblesDevolucionQuery = z.infer<
   typeof getItemsDisponiblesDevolucionSchema
 >;
-export type AnularDispatchOrderDto = z.infer<typeof anularDispatchOrderSchema>;// ===== TYPES FOR WARNINGS =====
+export type AnularDispatchOrderDto = z.infer<typeof anularDispatchOrderSchema>; // ===== TYPES FOR WARNINGS =====
 
 export interface FieldWarning {
   field: string;

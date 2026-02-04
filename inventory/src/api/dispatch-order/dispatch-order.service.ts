@@ -7,7 +7,7 @@ import {
 } from "../../generated/prisma/client";
 import { TipoPropositoMovkar } from "../../generated/prisma/enums";
 import {
-  CrearDispatchOrderDto,
+  CrearDispatchOrderHeaderDto,
   ActualizarDispatchOrderDto,
   DispatchOrderItemDto,
   ListDispatchOrdersQuery,
@@ -481,6 +481,48 @@ async function getKardexLoteIdByLoteNumber(
 }
 
 /**
+ * Obtiene el KardexLoteId a partir del número de lote y número de documento.
+ * KardexLote is uniquely identified by (KLKardexId, KLCiudadId, KLLote, KLNroDocumento, KLMes, KLAno).
+ */
+async function getKardexLoteIdByLoteAndDocument(
+  lote: number,
+  nroDocumento: string,
+  invcaruniId: number,
+  almacenId: number,
+  organizacionId: string,
+  tx: Prisma.TransactionClient,
+): Promise<number> {
+  const kardex = await tx.kardex.findFirst({
+    where: {
+      KOrganizacionId: organizacionId,
+      KInvcaruniId: invcaruniId,
+      KAlmacenId: almacenId,
+    },
+  });
+
+  if (!kardex) {
+    throw new Error("Kardex not found");
+  }
+
+  const kardexLote = await tx.kardexLote.findFirst({
+    where: {
+      KLKardexId: kardex.KId,
+      KLLote: lote,
+      KLNroDocumento: nroDocumento,
+      KLOrganizacionId: organizacionId,
+    },
+  });
+
+  if (!kardexLote) {
+    throw new Error(
+      `KardexLote not found for lot ${lote} (Doc: ${nroDocumento})`,
+    );
+  }
+
+  return kardexLote.KLId;
+}
+
+/**
  * Obtiene o crea la configuración de reservas para una organización
  */
 async function getOrCreateReservationConfig(
@@ -514,15 +556,17 @@ async function createReservationForItem(
   dispatchOrderUId: number,
   invcaruniId: number,
   lote: number,
+  nroDocumento: string,
   cantidad: number,
   almacenId: number,
   organizacionId: string,
   usuario: string,
   tx: Prisma.TransactionClient,
 ) {
-  // 1. Obtener kardexLoteId
-  const kardexLoteId = await getKardexLoteIdByLoteNumber(
+  // 1. Obtener kardexLoteId (lot + document number)
+  const kardexLoteId = await getKardexLoteIdByLoteAndDocument(
     lote,
+    nroDocumento,
     invcaruniId,
     almacenId,
     organizacionId,
@@ -545,10 +589,14 @@ async function createReservationForItem(
     kardexLoteId,
     organizacionId,
     tx,
-    dispatchOrderUId, // Excluir reserva actual si existe
+    undefined, // excludeDispatchOrderGId - not excluding by order
+    dispatchOrderUId, // exclude this item's reservation if it exists
   );
 
   const existenciaDisponible = Number(kardexLote.KLExistenciaFin) - reservedQty;
+
+  console.log(existenciaDisponible);
+
   if (cantidad > existenciaDisponible) {
     throw new Error(
       `Insufficient available stock for reservation. Available: ${existenciaDisponible}, Requested: ${cantidad}`,
@@ -747,117 +795,6 @@ export const calculateInvoiceTotals = async (
 };
 
 // ===== CREACIÓN Y ACTUALIZACIÓN =====
-
-/**
- * Crea una nueva dispatch order en estado DRAFT
- */
-export const createDispatchOrder = async (
-  data: CrearDispatchOrderDto,
-  organizacionId: string,
-  usuario: string,
-) => {
-  // return prisma.$transaction(async (tx) => {
-  //   // 1. Validar que el cliente existe
-  //   const cliente = await tx.cltemae.findUnique({
-  //     where: { CId: data.DOGClienteId },
-  //   });
-  //   if (!cliente || cliente.COrganizacionId !== organizacionId) {
-  //     throw new Error("Customer not found or does not belong to organization");
-  //   }
-  //   // 2. Validar vendedor si se proporciona
-  //   if (data.DOGVendedorId) {
-  //     const vendedor = await tx.vendedor.findUnique({
-  //       where: { VId: data.DOGVendedorId },
-  //     });
-  //     if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
-  //       throw new Error("Vendor not found or does not belong to organization");
-  //     }
-  //   }
-  //   // 3. Validar stock disponible
-  //   const stockValidation = await validateStockAvailability(
-  //     data.dispatchOrderU,
-  //     organizacionId
-  //   );
-  //   if (!stockValidation.valid) {
-  //     throw new Error(
-  //       `Stock validation failed: ${stockValidation.errors.join(", ")}`
-  //     );
-  //   }
-  //   // 4. Calcular totales
-  //   const totals = await calculateInvoiceTotals(
-  //     tx,
-  //     data.dispatchOrderU,
-  //     organizacionId,
-  //     data.DOGModoSalida === "MANUAL"
-  //   );
-  //   // 5. Obtener siguiente número de dispatch order
-  //   const siguienteNumero = await getSiguienteNumeroDispatchOrder(
-  //     organizacionId
-  //   );
-  //   // 6. Calcular siguiente secuencia
-  //   const ultimoSecuencial = await tx.dispatchOrderG.findFirst({
-  //     where: { DOGOrganizacionId: organizacionId },
-  //     orderBy: { DOGOrgSecuencia: "desc" },
-  //   });
-  //   const siguienteSecuencial = (ultimoSecuencial?.DOGOrgSecuencia || 0) + 1;
-  //   // 7. Crear dispatch order header
-  //   const dispatchOrder = await tx.dispatchOrderG.create({
-  //     data: {
-  //       DOGOrganizacionId: organizacionId,
-  //       DOGNro: siguienteNumero,
-  //       DOGOrgSecuencia: siguienteSecuencial,
-  //       DOGClienteId: data.DOGClienteId,
-  //       DOGVendedorId: data.DOGVendedorId || null,
-  //       DOGPago: data.DOGPago,
-  //       DOGTipo: data.DOGTipo,
-  //       DOGZona: data.DOGZona,
-  //       DOGValorTotalNeto: totals.valorTotalNeto,
-  //       DOGValorTotalBruto: totals.valorTotalBruto,
-  //       DOGAprobado: "",
-  //       DOGDespachado: "",
-  //       DOGFechaCreado: data.DOGFechaCreado,
-  //       DOGTelefono1: data.DOGTelefono1,
-  //       DOGTelefono2: data.DOGTelefono2 || null,
-  //       DOGCorreo1: data.DOGCorreo1,
-  //       DOGCorreo2: data.DOGCorreo2 || null,
-  //       DOGDireccionEntrega: data.DOGDireccionEntrega,
-  //       DOGCiudadId: data.DOGCiudadId,
-  //       DOGCondicion1: data.DOGCondicion1 || null,
-  //       DOGCondicion2: data.DOGCondicion2 || null,
-  //       DOGCondicion3: data.DOGCondicion3 || null,
-  //       DOGEstado: EstadoDispatchOrder.DRAFT,
-  //       usuario,
-  //     },
-  //   });
-  //   // 8. Crear dispatchOrderU de dispatch order (COBOL GRABAR-DETALLE lines 672-686)
-  //   await tx.dispatchOrderU.createMany({
-  //     data: totals.dispatchOrderU.map((calcItem, index) => {
-  //       // Use index to get correct original item (order is preserved)
-  //       const originalItem = data.dispatchOrderU[index];
-  //       return {
-  //         DOUNro: siguienteNumero,
-  //         DOUOrganizacionId: organizacionId,
-  //         DOUInvcaruniId: calcItem.productoId,
-  //         DOUDispatchOrderGId: dispatchOrder.DOGId,
-  //         DOUCantidad: calcItem.cantidad,
-  //         DOUVrBruto: calcItem.precioBruto,
-  //         DOUVrNeto: calcItem.precioNeto,
-  //         DOUVrUnitario: calcItem.precioUnitario,
-  //         DOUDescuento: calcItem.descuento,
-  //         DOUTieneImpuesto: calcItem.tieneIva,
-  //         DOUDetalle: "",
-  //         DOUReservado: false,
-  //         DOULote: originalItem?.DOULote,
-  //         usuario,
-  //       };
-  //     }),
-  //   });
-  //   return {
-  //     dispatchOrder,
-  //     totals,
-  //   };
-  // });
-};
 
 /**
  * Actualiza una dispatch order en estado DRAFT
@@ -1089,6 +1026,11 @@ export const emitInvoice = async (
         almacen.ALId,
       );
 
+      await tx.dispatchOrderU.update({
+        where: { DOUId: item.DOUId },
+        data: { DOUCostoPromedio: costoPromedio.costoPromedio },
+      });
+
       try {
         // Crear movimiento en modo manual usando el lote del item
         await crearMovimientoConTx(
@@ -1252,7 +1194,7 @@ export const dispatchOrder = async (
  * Crea solo el encabezado (header) de una dispatch order en estado DRAFT
  */
 export const createDispatchOrderHeader = async (
-  data: Omit<CrearDispatchOrderDto, "dispatchOrderU">,
+  data: CrearDispatchOrderHeaderDto,
   organizacionId: string,
   usuario: string,
 ) => {
@@ -1291,7 +1233,6 @@ export const createDispatchOrderHeader = async (
         DOGClienteId: data.DOGClienteId,
         DOGVendedorId: data.DOGVendedorId,
         DOGPurchaseOrder: data.DOGPurchaseOrder,
-        DOGPago: data.DOGPago,
         DOGTipo: data.DOGTipo,
         DOGZona: data.DOGZona,
         DOGValorTotalNeto: 0,
@@ -1397,7 +1338,15 @@ export const addDispatchOrderItem = async (
       tx,
     );
 
-    // 4. Procesar según modo
+    // 4. Obtener costo promedio del producto para almacenar en el item
+    const { costoPromedio } = await obtenerCostoPromedioProducto(
+      tx,
+      organizacionId,
+      item.DOUInvcaruniId,
+      almacen.ALId,
+    );
+
+    // 5. Procesar según modo
     let itemsACrear: Array<{
       DOUNro: number;
       DOUOrganizacionId: string;
@@ -1415,6 +1364,7 @@ export const addDispatchOrderItem = async (
       DOULote: number;
       DOUNroDocumento: string;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
+      DOUCostoPromedio: number;
       usuario: string;
     }> = [];
 
@@ -1432,6 +1382,7 @@ export const addDispatchOrderItem = async (
             lote: item.DOULote!,
             nroDocumento: item.DOUNroDocumento!,
           })),
+        dispatchOrder.DOGId, // exclude this order's reservations
       );
 
       // Calcular valores financieros
@@ -1476,8 +1427,9 @@ export const addDispatchOrderItem = async (
           DOUDetalle: "",
           DOUReservado: false,
           DOULote: lote,
-          DOUNroDocumento: nroDocumento || "", // Default to empty string if not provided
+          DOUNroDocumento: nroDocumento || "",
           DOUModoSalida: modoSalida,
+          DOUCostoPromedio: costoPromedio,
           usuario,
         });
       }
@@ -1541,6 +1493,7 @@ export const addDispatchOrderItem = async (
       const existenciaDisponible =
         Number(kardexLote.KLExistenciaFin) - reservedQty;
       if (item.DOUCantidad > existenciaDisponible) {
+        console.log(existenciaDisponible);
         throw new Error(
           `Insufficient stock in lot ${item.DOULote}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`,
         );
@@ -1588,6 +1541,7 @@ export const addDispatchOrderItem = async (
         DOULote: item.DOULote,
         DOUNroDocumento: item.DOUNroDocumento,
         DOUModoSalida: modoSalida,
+        DOUCostoPromedio: costoPromedio,
         usuario,
       });
     }
@@ -1692,8 +1646,6 @@ export const updateDispatchOrderItem = async (
     DOUVrUnitario?: number;
     DOUDescuento?: number;
     DOUTieneImpuesto?: boolean;
-    DOULote?: number;
-    DOUNroDocumento?: string;
     DOUDetalle?: string;
     DOUReservar?: boolean;
   },
@@ -1824,6 +1776,8 @@ export const updateDispatchOrderItem = async (
           itemActual.DOUInvcaruniId,
           almacen.ALId,
           nuevaCantidad,
+          undefined, // skipLotes
+          dispatchOrder.DOGId, // exclude this order's reservations
         );
 
         // 2. Buscar el lote original del item en la distribución
@@ -1891,6 +1845,14 @@ export const updateDispatchOrderItem = async (
 
         // 7. CREAR items adicionales (si hay más lotes en la distribución)
         if (lotesAdicionales.length > 0) {
+          const { costoPromedio: costoPromedioItem } =
+            await obtenerCostoPromedioProducto(
+              tx,
+              organizacionId,
+              itemActual.DOUInvcaruniId,
+              almacen.ALId,
+            );
+
           const itemsAdicionalesData = lotesAdicionales.map(
             ({ lote, nroDocumento, cantidad }) => {
               // VrBruto = valor antes de descuento (cantidad × precio unitario)
@@ -1923,11 +1885,12 @@ export const updateDispatchOrderItem = async (
                 DOUDescuento: nuevoDescuento,
                 DOUTieneImpuesto: nuevoTieneImpuesto,
                 DOUDetalle: nuevoDetalle,
-                DOUReservado: false, // Items adicionales nunca tienen reserva
+                DOUReservado: false,
                 DOULote: lote,
-                DOUNroDocumento: nroDocumento || "", // Default to empty string if not provided
-                DOUModoSalida: "MANUAL" as const, // Items adicionales son MANUAL
+                DOUNroDocumento: nroDocumento || "",
+                DOUModoSalida: "MANUAL" as const,
                 DOUTipoMovimientoId: tipoMovimiento.TId,
+                DOUCostoPromedio: costoPromedioItem,
                 usuario,
               };
             },
@@ -1956,6 +1919,7 @@ export const updateDispatchOrderItem = async (
               itemId,
               itemActual.DOUInvcaruniId,
               loteOriginal,
+              nroDocumentoOriginal,
               cantidadItemOriginal,
               almacen.ALId,
               organizacionId,
@@ -2092,11 +2056,12 @@ export const updateDispatchOrderItem = async (
         } else if (quiereReservar && !tieneReserva) {
           // Crear nueva reserva si no existe
           const loteFinal = itemActual.DOULote;
-          if (loteFinal) {
+          if (loteFinal && itemActual.DOUNroDocumento) {
             await createReservationForItem(
               itemId,
               itemActual.DOUInvcaruniId,
               loteFinal,
+              itemActual.DOUNroDocumento,
               cantidadActual,
               almacen.ALId,
               organizacionId,
@@ -2143,45 +2108,11 @@ export const updateDispatchOrderItem = async (
         };
       }
     } else {
-      // Modo manual: validar lotes
-      // Check for duplicate product+lot+document if the lot or document is being changed
-      const nuevoLote = updateData.DOULote ?? itemActual.DOULote;
-      const nuevoNroDocumento =
-        updateData.DOUNroDocumento ?? itemActual.DOUNroDocumento;
+      // Modo manual: lot and document are read-only; use item actual values
+      const nuevoLote = itemActual.DOULote;
+      const nuevoNroDocumento = itemActual.DOUNroDocumento;
 
-      if (
-        (updateData.DOULote !== undefined &&
-          updateData.DOULote !== itemActual.DOULote) ||
-        (updateData.DOUNroDocumento !== undefined &&
-          updateData.DOUNroDocumento !== itemActual.DOUNroDocumento)
-      ) {
-        if (!nuevoLote || !nuevoNroDocumento) {
-          throw new Error(
-            "Both lot and document number are required when updating lot",
-          );
-        }
-
-        const existingDuplicateItem = await tx.dispatchOrderU.findFirst({
-          where: {
-            DOUNro: dispatchOrder.DOGNro,
-            DOUOrganizacionId: organizacionId,
-            DOUInvcaruniId: itemActual.DOUInvcaruniId,
-            DOULote: nuevoLote,
-            DOUNroDocumento: nuevoNroDocumento,
-            NOT: {
-              DOUId: itemId, // Exclude current item
-            },
-          },
-        });
-
-        if (existingDuplicateItem) {
-          throw new Error(
-            `This product with lot ${nuevoLote} (Doc: ${nuevoNroDocumento}) is already used in this order. Please select a different lot.`,
-          );
-        }
-      }
-
-      // Validar stock del lote (puede ser el actual o uno nuevo)
+      // Validar stock del lote
       const kardex = await tx.kardex.findFirst({
         where: {
           KOrganizacionId: organizacionId,
@@ -2218,11 +2149,14 @@ export const updateDispatchOrderItem = async (
         kardexLote.KLId,
         organizacionId,
         tx,
+        undefined, // excludeDispatchOrderGId
         itemActual.DOUId, // exclude this item's reservation
       );
+
       const existenciaDisponible =
         Number(kardexLote.KLExistenciaFin) - reservedQty;
       if (nuevaCantidad > existenciaDisponible) {
+        console.log(existenciaDisponible);
         throw new Error(
           `Insufficient stock in lot ${nuevoLote}. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
         );
@@ -2296,77 +2230,50 @@ export const updateDispatchOrderItem = async (
         });
       } else if (quiereReservar) {
         const loteFinal = nuevoLote ?? itemActual.DOULote;
+        const nroDocumentoFinal =
+          nuevoNroDocumento ?? itemActual.DOUNroDocumento;
 
-        if (!loteFinal) {
-          throw new Error("Lot is required to create reservation");
+        if (!loteFinal || !nroDocumentoFinal) {
+          throw new Error(
+            "Lot and document number are required to create reservation",
+          );
         }
 
         if (tieneReserva) {
-          // Actualizar reserva existente
-          const reserva = reservasActivas[0]; // Tomar la primera
+          // Actualizar cantidad de reserva existente si cambió
+          const reserva = reservasActivas[0];
+          if (updateData.DOUCantidad !== undefined) {
+            const kardexLoteId = reserva.IRKardexLoteId;
+            const kardexLote = await tx.kardexLote.findUnique({
+              where: { KLId: kardexLoteId },
+            });
 
-          // Si cambió el lote, liberar y crear nueva
-          if (
-            updateData.DOULote !== undefined &&
-            updateData.DOULote !== itemActual.DOULote
-          ) {
-            // Liberar reserva anterior
+            if (!kardexLote) {
+              throw new Error("KardexLote not found");
+            }
+
+            const reservedQty = await getReservedQuantityByLote(
+              kardexLoteId,
+              organizacionId,
+              tx,
+              undefined, // excludeDispatchOrderGId
+              itemId, // exclude this item's reservation
+            );
+            const existenciaDisponible =
+              Number(kardexLote.KLExistenciaFin) - reservedQty;
+
+            if (nuevaCantidad > existenciaDisponible) {
+              throw new Error(
+                `Insufficient available stock for reservation update. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
+              );
+            }
+
             await tx.inventoryReservation.update({
               where: { IRId: reserva.IRId },
               data: {
-                IREstado: EstadoReserva.RELEASED,
-                IRFechaLiberacion: new Date(),
-                IRMotivo: "Lot changed",
+                IRCantidadReservada: nuevaCantidad,
               },
             });
-
-            // Crear nueva reserva con nuevo lote
-            await createReservationForItem(
-              itemId,
-              itemActual.DOUInvcaruniId,
-              loteFinal,
-              nuevaCantidad,
-              almacen.ALId,
-              organizacionId,
-              usuario,
-              tx,
-            );
-          } else {
-            // Solo actualizar cantidad si cambió
-            if (updateData.DOUCantidad !== undefined) {
-              // Validar nueva cantidad disponible
-              const kardexLoteId = reserva.IRKardexLoteId;
-              const kardexLote = await tx.kardexLote.findUnique({
-                where: { KLId: kardexLoteId },
-              });
-
-              if (!kardexLote) {
-                throw new Error("KardexLote not found");
-              }
-
-              const reservedQty = await getReservedQuantityByLote(
-                kardexLoteId,
-                organizacionId,
-                tx,
-                itemId,
-              );
-              const existenciaDisponible =
-                Number(kardexLote.KLExistenciaFin) - reservedQty;
-
-              if (nuevaCantidad > existenciaDisponible) {
-                throw new Error(
-                  `Insufficient available stock for reservation update. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
-                );
-              }
-
-              // Actualizar cantidad de reserva
-              await tx.inventoryReservation.update({
-                where: { IRId: reserva.IRId },
-                data: {
-                  IRCantidadReservada: nuevaCantidad,
-                },
-              });
-            }
           }
         } else {
           // Crear nueva reserva
@@ -2374,6 +2281,7 @@ export const updateDispatchOrderItem = async (
             itemId,
             itemActual.DOUInvcaruniId,
             loteFinal,
+            nroDocumentoFinal,
             nuevaCantidad,
             almacen.ALId,
             organizacionId,
@@ -2945,6 +2853,7 @@ export const crearDevoluciones = async (
       DOULote: number;
       DOUNroDocumento: string;
       DOUModoSalida: "MANUAL";
+      DOUCostoPromedio: number;
       usuario: string;
     }> = [];
 
@@ -3024,6 +2933,7 @@ export const crearDevoluciones = async (
         DOULote: itemOriginal.DOULote,
         DOUNroDocumento: itemOriginal.DOUNroDocumento,
         DOUModoSalida: "MANUAL",
+        DOUCostoPromedio: Number(itemOriginal.DOUCostoPromedio),
         usuario,
       });
 
@@ -3394,6 +3304,7 @@ export const anularDispatchOrder = async (
         DOULote: itemOriginal.DOULote,
         DOUNroDocumento: itemOriginal.DOUNroDocumento,
         DOUModoSalida: "MANUAL" as const,
+        DOUCostoPromedio: Number(itemOriginal.DOUCostoPromedio),
         usuario,
       });
     }

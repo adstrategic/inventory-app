@@ -80,7 +80,7 @@ export const DispatchOrdersTable = ({
   const annulment = useDispatchOrderAnnulment();
   const { hasAnyRole } = useRole();
   const canViewPrices = hasAnyRole(["admin", "org_admin"]);
-  
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -118,9 +118,7 @@ export const DispatchOrdersTable = ({
               <TableHead>Client</TableHead>
               <TableHead>Date</TableHead>
               <TableHead>Vendor</TableHead>
-              {canViewPrices && (
-                <TableHead>Total Amount</TableHead>
-              )}
+              {canViewPrices && <TableHead>Total Amount</TableHead>}
 
               <TableHead>Status</TableHead>
               <TableHead className="w-[80px]"></TableHead>
@@ -143,6 +141,7 @@ export const DispatchOrdersTable = ({
                 if (isDraft) return "border-yellow-500 text-yellow-700";
                 if (isDispatched) return "bg-blue-600 text-white";
                 if (isAnulated) return "bg-gray-600 text-white";
+                if (isEmitted) return "bg-purple-600 text-white";
                 return "bg-green-600 text-white";
               };
 
@@ -158,12 +157,9 @@ export const DispatchOrdersTable = ({
                     {dispatchOrder.cltemae.CRazonSocial || "N/A"}
                   </TableCell>
                   <TableCell>
-                    {formatearFecha(
-                      isDraft
-                        ? dispatchOrder.DOGFechaCreado
-                        : dispatchOrder.DOGFechaEmision ||
-                            dispatchOrder.DOGFechaCreado
-                    )}
+                    {formatearFecha(dispatchOrder.DOGFechaCreado, {
+                      conTiempo: true,
+                    })}
                   </TableCell>
                   <TableCell>
                     {dispatchOrder.vendedor?.VNombre || "N/A"}
@@ -181,7 +177,7 @@ export const DispatchOrdersTable = ({
                       className={getStatusBadgeClassName()}
                     >
                       {dispatchOrderUtils.obtenerEstadoLabel(
-                        dispatchOrder.DOGEstado
+                        dispatchOrder.DOGEstado,
                       )}
                     </Badge>
                   </TableCell>
@@ -216,7 +212,10 @@ export const DispatchOrdersTable = ({
                               </DropdownMenuItem>
                             )}
                             {isDraft && (
-                              <DropdownMenuItem asChild className="text-blue-600">
+                              <DropdownMenuItem
+                                asChild
+                                className="text-blue-600"
+                              >
                                 <Link
                                   href={`/dispatch-orders/emit/${dispatchOrder.DOGOrgSecuencia}`}
                                 >
@@ -230,7 +229,7 @@ export const DispatchOrdersTable = ({
                                 className="text-purple-600"
                                 onClick={() => {
                                   setSelectedDispatchOrderSequence(
-                                    dispatchOrder.DOGOrgSecuencia
+                                    dispatchOrder.DOGOrgSecuencia,
                                   );
                                   setDispatchDialogOpen(true);
                                 }}
@@ -254,7 +253,9 @@ export const DispatchOrdersTable = ({
                               <DropdownMenuItem
                                 className="text-orange-600"
                                 onClick={() => {
-                                  setSelectedDispatchOrderForReturn(dispatchOrder);
+                                  setSelectedDispatchOrderForReturn(
+                                    dispatchOrder,
+                                  );
                                   setReturnDialogOpen(true);
                                 }}
                               >

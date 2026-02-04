@@ -71,12 +71,13 @@ export function DispatchOrderReturnDialog({
     ],
     queryFn: () =>
       dispatchOrderApi.obtenerItemsDisponiblesParaDevolucion(
-        dispatchOrder.DOGOrgSecuencia
+        dispatchOrder.DOGOrgSecuencia,
       ),
-    enabled: open && (dispatchOrder.DOGEstado === "DISPATCHED" || dispatchOrder.DOGEstado === "EMITTED"),
+    enabled:
+      open &&
+      (dispatchOrder.DOGEstado === "DISPATCHED" ||
+        dispatchOrder.DOGEstado === "EMITTED"),
   });
-
-
 
   // Reset when dialog closes
   useEffect(() => {
@@ -112,11 +113,11 @@ export function DispatchOrderReturnDialog({
   // Mutation to create returns
   const createReturnsMutation = useMutation({
     mutationFn: async (
-      devoluciones: Array<{ DOUId: number; DOUCantidad: number }>
+      devoluciones: Array<{ DOUId: number; DOUCantidad: number }>,
     ) => {
       return dispatchOrderApi.crearDevoluciones(
         dispatchOrder.DOGOrgSecuencia,
-        devoluciones
+        devoluciones,
       );
     },
     onSuccess: () => {
@@ -239,7 +240,7 @@ export function DispatchOrderReturnDialog({
                             onChange={(e) =>
                               handleQuantityChange(
                                 item.DOUId,
-                                Number(e.target.value)
+                                Number(e.target.value),
                               )
                             }
                             className="w-24 ml-auto"

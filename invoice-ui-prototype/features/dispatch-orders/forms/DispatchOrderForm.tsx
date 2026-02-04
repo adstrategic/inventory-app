@@ -1,10 +1,12 @@
 "use client";
 
+import { useEffect, useRef } from "react";
 import { Form } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Loader2 } from "lucide-react";
 import { useRouter } from "next/navigation";
+import { useToast } from "@/hooks/use-toast";
 import { useDispatchOrderFormLogic } from "./hooks/useDispatchOrderFormLogic";
 import { useDispatchOrderRealTime } from "./hooks/useDispatchOrderRealTime";
 import { DispatchOrderHeaderFields } from "./form-fields/DispatchOrderHeaderFields";
@@ -25,6 +27,7 @@ interface DispatchOrderFormProps {
  */
 export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   const router = useRouter();
+  const { toast } = useToast();
 
   // Real-time operations hook (fetching, header creation)
   // This hook handles data fetching and header creation
@@ -56,22 +59,56 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
     mode,
   });
 
-  const DOGPago = form.watch("DOGPago") || "CONTADO";
+  // Capture initial DOGEstado once when we first get data (edit/emit only).
+  // Redirect only when the order was already not DRAFT on load, not when it
+  // transitions to EMITTED after a successful emit in this session.
+  const initialEstadoRef = useRef<
+    "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED" | null
+  >(null);
+  if (
+    (mode === "edit" || mode === "emit") &&
+    currentDispatchOrder &&
+    initialEstadoRef.current === null
+  ) {
+    initialEstadoRef.current = currentDispatchOrder.DOGEstado;
+  }
+
+  const shouldRedirect =
+    (mode === "edit" || mode === "emit") &&
+    currentDispatchOrder &&
+    initialEstadoRef.current !== null &&
+    initialEstadoRef.current !== "DRAFT";
+
+  useEffect(() => {
+    if (!shouldRedirect) return;
+    toast({
+      title:
+        mode === "edit"
+          ? "This order can no longer be edited"
+          : "This order has already been emitted or dispatched",
+      variant: "default",
+    });
+    router.replace("/dispatch-orders");
+  }, [shouldRedirect, mode, router, toast]);
+
+  if (shouldRedirect) {
+    return null;
+  }
 
   // Form header configuration
   const formTitle =
     mode === "create"
       ? "Create Dispatch Order"
       : mode === "emit"
-      ? "Emit Dispatch Order"
-      : "Edit Dispatch Order";
+        ? "Emit Dispatch Order"
+        : "Edit Dispatch Order";
 
   const formDescription =
     mode === "create"
       ? "Fill in the information below to create a new dispatch order. After creating the header, you can add items."
       : mode === "emit"
-      ? "Review and update the dispatch order. All products must have a cost greater than 0 to emit."
-      : "Update the dispatch order header information below. Items are saved automatically in real-time.";
+        ? "Review and update the dispatch order. All products must have a cost greater than 0 to emit."
+        : "Update the dispatch order header information below. Items are saved automatically in real-time.";
 
   // Form actions configuration
   // CREATE mode: Creates header via form submit, then redirects to edit page
@@ -81,8 +118,8 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
     mode === "create"
       ? "Create Order"
       : mode === "edit"
-      ? "Update Header"
-      : "Emit Dispatch Order";
+        ? "Update Header"
+        : "Emit Dispatch Order";
 
   if (isLoadingDispatchOrder) {
     return (
@@ -109,7 +146,12 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={handleSubmit} className="m-12 space-y-6">
-        <FormHeader title={formTitle} description={formDescription} />
+        <FormHeader
+          title={formTitle}
+          description={formDescription}
+          backHref="/dispatch-orders"
+          backLabel="Go Back to Dispatch Orders"
+        />
 
         <Separator />
 
@@ -124,7 +166,6 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
             <DispatchOrderHeaderFields
               control={form.control}
               dispatchOrder={currentDispatchOrder}
-              DOGPago={DOGPago}
             />
           </CardContent>
         </Card>
@@ -144,7 +185,7 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
             fields={fields}
             control={form.control}
             setValue={form.setValue}
-            DOGPago={DOGPago}
+            DOGPago="CONTADO"
             details={currentDispatchOrder?.dispatchOrderU}
             onAppend={() =>
               append({

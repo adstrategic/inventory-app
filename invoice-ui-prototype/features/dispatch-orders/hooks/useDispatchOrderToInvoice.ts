@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
+import type { TipoPago } from "@/features/facturas/types/server-types";
 import { useCreateFacturaFromDispatchOrder } from "./useDispatchOrders";
 import { DispatchOrder } from "../types/server-types";
 
@@ -44,12 +45,14 @@ export function useDispatchOrderToInvoice() {
   // Handle invoice creation
   const handleCreateInvoice = async (
     dispatchOrderId: number,
-    diasParaVencimiento: number
+    diasParaVencimiento: number,
+    pago: TipoPago,
   ): Promise<{ success: boolean }> => {
     try {
       const result = await createFacturaMutation.mutateAsync({
         dispatchOrderId,
         diasParaVencimiento,
+        pago,
       });
 
       toast({
@@ -86,12 +89,13 @@ export function useDispatchOrderToInvoice() {
     }, 200);
   };
 
-  const handleConfirm = async (diasParaVencimiento: number) => {
+  const handleConfirm = async (diasParaVencimiento: number, pago: TipoPago) => {
     if (!selectedDispatchOrder) return;
 
     const result = await handleCreateInvoice(
       selectedDispatchOrder.DOGId,
-      diasParaVencimiento
+      diasParaVencimiento,
+      pago,
     );
 
     if (result.success) {

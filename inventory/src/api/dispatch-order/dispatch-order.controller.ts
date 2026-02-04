@@ -5,7 +5,6 @@ import { DocumentType } from "../../generated/prisma/client";
 import { getContext } from "../../middleware/context.middleware";
 import { TypedRequest } from "zod-express-middleware";
 import {
-  crearDispatchOrderSchema,
   actualizarDispatchOrderSchema,
   emitirDispatchOrderSchema,
   listDispatchOrdersSchema,
@@ -134,35 +133,6 @@ export const getDispatchOrderBySecuenciaHandler = async (
   }
 };
 
-/**
- * Handler para crear una nueva factura en estado DRAFT
- */
-export const createDispatchOrderHandler = async (
-  req: TypedRequest<any, any, typeof crearDispatchOrderSchema>,
-  res: Response,
-) => {
-  try {
-    const { organizacionId, usuario } = getContext(req);
-    const data = req.body;
-
-    const result = await service.createDispatchOrder(
-      data,
-      organizacionId,
-      usuario,
-    );
-
-    res.status(201).json({
-      message: "Invoice created successfully in DRAFT state",
-      // dispatchOrder: result.dispatchOrder,
-      // totals: result.totals,
-    });
-  } catch (error: any) {
-    console.error("Error creating invoice:", error);
-    res.status(400).json({
-      message: error.message || "Error creating invoice",
-    });
-  }
-};
 
 /**
  * Handler para actualizar una factura en estado DRAFT
@@ -482,7 +452,6 @@ export const updateDispatchOrderItemHandler = async (
       warnings: result.warnings,
     });
   } catch (error: any) {
-    console.error("Error updating item:", error);
     const errorMessage = error.message || "Error updating item";
 
     // Try to map to field-specific error

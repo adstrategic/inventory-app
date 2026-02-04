@@ -13,6 +13,7 @@ import type {
   ServerUpdateDispatchOrderResponse,
   ServerEmitDispatchOrderResponse,
 } from "../types/server-types";
+import type { TipoPago } from "@/features/facturas/types/server-types";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -61,7 +62,7 @@ export const dispatchOrderApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<ServerDispatchOrdersResponse>(response);
@@ -74,7 +75,7 @@ export const dispatchOrderApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<ServerDispatchOrder>(response);
@@ -87,7 +88,7 @@ export const dispatchOrderApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<ServerNextNumberResponse>(response);
@@ -96,7 +97,7 @@ export const dispatchOrderApi = {
 
   // Create dispatch order header only (DRAFT)
   async crearDispatchOrderHeader(
-    data: Omit<CreateDispatchOrderData, "dispatchOrderU">
+    data: Omit<CreateDispatchOrderData, "dispatchOrderU">,
   ): Promise<ServerDispatchOrder> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/headers`,
@@ -104,7 +105,7 @@ export const dispatchOrderApi = {
         method: "POST",
         headers: await getAuthHeaders(),
         body: JSON.stringify(data),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -117,7 +118,7 @@ export const dispatchOrderApi = {
   // Note: Items are updated separately via agregarDispatchOrderItem, actualizarDispatchOrderItem, etc.
   async actualizarDispatchOrder(
     id: number,
-    data: UpdateDispatchOrderData
+    data: UpdateDispatchOrderData,
   ): Promise<ServerUpdateDispatchOrderResponse> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
@@ -125,7 +126,7 @@ export const dispatchOrderApi = {
         method: "PUT",
         headers: await getAuthHeaders(),
         body: JSON.stringify(data),
-      }
+      },
     );
 
     return handleApiResponse<ServerUpdateDispatchOrderResponse>(response);
@@ -134,7 +135,7 @@ export const dispatchOrderApi = {
   // Emit dispatch order (DRAFT → EMITTED)
   async emitirDispatchOrder(
     id: number,
-    data: UpdateDispatchOrderData
+    data: UpdateDispatchOrderData,
   ): Promise<ServerEmitDispatchOrderResponse> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}/emit`,
@@ -142,7 +143,7 @@ export const dispatchOrderApi = {
         method: "PATCH",
         headers: await getAuthHeaders(),
         body: JSON.stringify(data),
-      }
+      },
     );
 
     return handleApiResponse<ServerEmitDispatchOrderResponse>(response);
@@ -155,7 +156,7 @@ export const dispatchOrderApi = {
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<void>(response);
@@ -174,7 +175,7 @@ export const dispatchOrderApi = {
       DOUNroDocumento: string | null;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
       DOUReservar?: boolean;
-    }
+    },
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items`,
@@ -182,7 +183,7 @@ export const dispatchOrderApi = {
         method: "POST",
         headers: await getAuthHeaders(),
         body: JSON.stringify(itemData),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -204,7 +205,7 @@ export const dispatchOrderApi = {
       DOUNroDocumento?: string | null;
       DOUDetalle?: string;
       DOUReservar?: boolean;
-    }
+    },
   ): Promise<{
     items: ServerDispatchOrder["dispatchOrderU"];
     warnings?: Array<{ field: string; message: string; type: string }>;
@@ -215,7 +216,7 @@ export const dispatchOrderApi = {
         method: "PUT",
         headers: await getAuthHeaders(),
         body: JSON.stringify(updateData),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -231,14 +232,14 @@ export const dispatchOrderApi = {
   // Delete dispatch order item
   async eliminarDispatchOrderItem(
     orderId: number,
-    itemId: number
+    itemId: number,
   ): Promise<void> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
         method: "DELETE",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<void>(response);
@@ -264,7 +265,7 @@ export const dispatchOrderApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -288,7 +289,7 @@ export const dispatchOrderApi = {
   async actualizarCantidadDevuelta(
     secuencia: number,
     itemId: number,
-    DOUCantidadDevuelta: number
+    DOUCantidadDevuelta: number,
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/items/${itemId}/cantidad-devuelta`,
@@ -296,7 +297,7 @@ export const dispatchOrderApi = {
         method: "PATCH",
         headers: await getAuthHeaders(),
         body: JSON.stringify({ DOUCantidadDevuelta }),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -320,7 +321,7 @@ export const dispatchOrderApi = {
         headers: {
           Authorization: `Bearer ${session.accessToken}`,
         },
-      }
+      },
     );
 
     if (!response.ok) {
@@ -366,7 +367,7 @@ export const dispatchOrderApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -396,7 +397,7 @@ export const dispatchOrderApi = {
     devoluciones: Array<{
       DOUId: number;
       DOUCantidad: number;
-    }>
+    }>,
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/devoluciones`,
@@ -404,7 +405,7 @@ export const dispatchOrderApi = {
         method: "POST",
         headers: await getAuthHeaders(),
         body: JSON.stringify({ devoluciones }),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -416,7 +417,7 @@ export const dispatchOrderApi = {
   // Annul dispatch order (EMITTED or DISPATCHED -> ANULATED)
   async anularDispatchOrder(
     secuencia: number,
-    razonAnulacion?: string
+    razonAnulacion?: string,
   ): Promise<ServerDispatchOrder> {
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/anular`,
@@ -424,7 +425,7 @@ export const dispatchOrderApi = {
         method: "PATCH",
         headers: await getAuthHeaders(),
         body: JSON.stringify({ razonAnulacion }),
-      }
+      },
     );
 
     const result = await handleApiResponse<{
@@ -436,7 +437,8 @@ export const dispatchOrderApi = {
   // Create invoice from dispatch order
   async crearFacturaDesdeDispatchOrder(
     dispatchOrderId: number,
-    diasParaVencimiento: number
+    diasParaVencimiento: number,
+    pago: TipoPago,
   ): Promise<{ FGOrgSecuencia: number }> {
     const response = await fetch(`${API_BASE_URL}/api/inventario/facturas`, {
       method: "POST",
@@ -444,6 +446,7 @@ export const dispatchOrderApi = {
       body: JSON.stringify({
         dispatchOrderId,
         diasParaVencimiento,
+        pago,
       }),
     });
 
@@ -480,7 +483,7 @@ export const useDispatchOrderQueries = () => {
 export const dispatchOrderUtils = {
   // Get status label in English
   obtenerEstadoLabel: (
-    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED"
+    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED",
   ): string => {
     switch (estado) {
       case "DRAFT":
