@@ -66,6 +66,7 @@ model Organizacion {
   creditCardPayments    CreditCardPayment[]
   transferPayments      TransferPayment[]
   checkPayments         CheckPayment[]
+  banks                 Bank[]
 
   // @@index([keycloakId])
   @@map("organizaciones")
@@ -246,7 +247,7 @@ model UnidadMedida {
   UMOrgSecuencia Int
 
   // Auditoria:
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [UMOrganizacionId], references: [id])
@@ -288,7 +289,7 @@ model Almacen {
   ALOrgSecuencia   Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String
 
   // Relaciones
@@ -363,7 +364,7 @@ model Invcaruni {
   variantes         Invcaruni[] @relation("ProductVariants")
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion   Organizacion @relation(fields: [CKOrganizacionId], references: [id])
@@ -402,7 +403,7 @@ model Invgrupos {
   GOrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [GOrganizacionId], references: [id])
@@ -445,7 +446,7 @@ model Kardex {
   KOrgSecuencia     Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones
@@ -489,14 +490,14 @@ model KardexLote {
   KLCostoPromedio      Decimal   @default(0) @db.Decimal(9, 2)
   KLValorCostoUltimo   Decimal   @default(0) @db.Decimal(9, 2)
   KLValorCostoPromedio Decimal   @default(0) @db.Decimal(9, 2)
-  KLFechaUltimaEntrada DateTime  @db.Date
+  KLFechaUltimaEntrada DateTime
   KLFechaUltimoConteo  DateTime? @db.Date
   KLUltimoConteo       Decimal?  @default(0) @db.Decimal(9, 2)
   KLMes                Int       @db.SmallInt
   KLAno                Int       @db.SmallInt
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones - Solo las necesarias
@@ -540,7 +541,7 @@ model KardexDet {
   KDMes               Int      @db.SmallInt
   KDAno               Int      @db.SmallInt
 
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones - Solo la necesaria
@@ -580,15 +581,16 @@ model Movkar {
   MVPedido              Decimal  @db.Decimal(3, 0)
   MVNroDocumento        String
   MVCantidad            Decimal  @db.Decimal(7, 0)
-  MVCostoPrecio         Decimal  @db.Decimal(9, 2)
   MVCostoSalida         Decimal? @db.Decimal(9, 2)
+  MVCostoUltimo         Decimal  @db.Decimal(9, 2)
+  MVCostoPrecio         Decimal  @db.Decimal(9, 2)
   MVDescuento           Decimal  @db.Decimal(6, 2)
   MVImpuesto            Decimal  @db.Decimal(6, 2)
   MVEsCostoTemporalCero Boolean  @default(false)
   MVOrgSecuencia        Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones - Optimizadas
@@ -648,7 +650,7 @@ model Tmovkar {
   TOrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [TOrganizacionId], references: [id])
@@ -684,7 +686,7 @@ model Rotado {
   ROrgSecuencia   Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [ROrganizacionId], references: [id])
@@ -711,7 +713,7 @@ model Karrev {
   RKOrgSecuencia   Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   kardex       Kardex       @relation(fields: [RKKardexId], references: [KId])
@@ -737,7 +739,7 @@ model MprovedAcum {
   MPAOrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [MPAOrganizacionId], references: [id])
@@ -766,7 +768,7 @@ model Mproved {
   MPOrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   ciudad       Ciudad       @relation(fields: [MPCiudadId], references: [id])
@@ -798,7 +800,7 @@ model Proved {
   POrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [POrganizacionId], references: [id])
@@ -833,7 +835,7 @@ model Paprovee {
   PPOrgSecuencia      Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [PPOrganizacionId], references: [id])
@@ -872,7 +874,7 @@ model Pclteu {
   PUOrgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion  Organizacion @relation(fields: [PUOrganizacionId], references: [id])
@@ -922,7 +924,7 @@ model Pclteg {
   PGOrgSecuencia     Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   ciudad       Ciudad       @relation(fields: [PGCiudadId], references: [id])
@@ -997,7 +999,7 @@ model Cltemae {
   COrgSecuencia            Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   pclteg   Pclteg[]
@@ -1033,7 +1035,7 @@ model KardexFacturacion {
   orgSecuencia Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [organizacionId], references: [id])
@@ -1176,13 +1178,13 @@ model DispatchOrderG {
   DOGPurchaseOrder String?
 
   // Información comercial
-  DOGPago            TipoPago
-  DOGTipo            Int      @db.SmallInt
-  DOGZona            Int      @db.SmallInt
-  DOGValorTotalNeto  Decimal  @db.Decimal(9, 2)
-  DOGValorTotalBruto Decimal  @db.Decimal(9, 2)
-  DOGTotalDescuento  Decimal  @db.Decimal(9, 2)
-  DOGTotalIVA        Decimal  @db.Decimal(9, 2)
+  DOGTipo            Int     @db.SmallInt
+  DOGZona            Int     @db.SmallInt
+  DOGValorTotalNeto  Decimal @db.Decimal(9, 2)
+  DOGValorTotalBruto Decimal @db.Decimal(9, 2)
+  DOGTotalDescuento  Decimal @db.Decimal(9, 2)
+  DOGTotalIVA        Decimal @db.Decimal(9, 2)
+  // DOGCostoPromedio   Decimal  @db.Decimal(9, 2)
 
   // Estados y aprobaciones
   DOGEstado     EstadoDispatchOrder @default(DRAFT)
@@ -1190,10 +1192,10 @@ model DispatchOrderG {
   DOGDespachado String              @db.VarChar(5)
 
   // Fechas del ciclo de vida
-  DOGFechaCreado      DateTime  @db.Date
-  DOGFechaEmision     DateTime? @db.Date
-  DOGFechaDespacho    DateTime? @db.Date
-  DOGFechaFacturacion DateTime? @db.Date
+  DOGFechaCreado      DateTime
+  DOGFechaEmision     DateTime?
+  DOGFechaDespacho    DateTime?
+  DOGFechaFacturacion DateTime?
 
   // Información de contacto y entrega
   DOGTelefono1        String
@@ -1208,7 +1210,7 @@ model DispatchOrderG {
   DOGCondicion3 String? @db.VarChar(40)
 
   // Auditoria:
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50) // Usuario de Keycloak
 
   // pedido       PCLTEG?      @relation(fields: [pedidoId], references: [id])
@@ -1224,7 +1226,6 @@ model DispatchOrderG {
 
   @@unique([DOGOrganizacionId, DOGOrgSecuencia])
   @@unique([DOGOrganizacionId, DOGNro])
-  @@index([DOGPago])
   @@index([DOGEstado])
   @@index([DOGOrganizacionId, DOGEstado])
   @@map("dispatch_order_g")
@@ -1248,11 +1249,12 @@ model DispatchOrderU {
   DOUDetalle       String
   DOUTieneImpuesto Boolean @default(false)
   DOUReservado     Boolean @default(false)
+  DOUCostoPromedio Decimal @db.Decimal(9, 2)
   DOULote          Int // Store manual lot selection: [{ lote: number, cantidad: number }]
   DOUNroDocumento  String  @db.VarChar(50) // Document number for lot lookup (composite key with DOULote)
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones
@@ -1277,7 +1279,7 @@ model ReservationConfig {
   RCNotificarAntes       Int     @default(1)
   RCAutoLiberarExpiradas Boolean @default(true)
 
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion Organizacion @relation(fields: [RCOrganizacionId], references: [id])
@@ -1300,7 +1302,7 @@ model InventoryReservation {
   IRMotivo            String?       @db.VarChar(100)
   IROrgSecuencia      Int
 
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   organizacion   Organizacion   @relation(fields: [IROrganizacionId], references: [id])
@@ -1362,6 +1364,7 @@ model Facturag {
   FGTotalDescuento  Decimal  @db.Decimal(9, 2)
   FGTotalIVA        Decimal  @db.Decimal(9, 2)
   FGSaldo           Decimal  @db.Decimal(9, 2)
+  // FGCostoPromedio   Decimal  @db.Decimal(9, 2)
 
   // Estados y aprobaciones
   FGEstado         EstadoFactura @default(ACTIVE)
@@ -1370,9 +1373,9 @@ model Facturag {
   // Fechas del ciclo de vida
   // FGFechaEmision     DateTime? @db.Date
   // FGFechaFacturacion DateTime? @db.Date
-  FGFechaCreado      DateTime  @db.Date // cuando se crea la factura
-  FGFechaVencimiento DateTime  @db.Date // cuando vence la factura
-  FGFechaPago        DateTime? @db.Date // cuando se paga la factura
+  FGFechaCreado      DateTime
+  FGFechaVencimiento DateTime // cuando vence la factura
+  FGFechaPago        DateTime?
 
   // Información de contacto y entrega
   FGTelefono1        String
@@ -1387,7 +1390,7 @@ model Facturag {
   FGCondicion3 String? @db.VarChar(40)
 
   // Auditoria:
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50) // Usuario de Keycloak
 
   // pedido       PCLTEG?      @relation(fields: [pedidoId], references: [id])
@@ -1418,13 +1421,13 @@ model MovCXC {
   MCNro          Int
   MCNroDocumento String
   MCDescripcion  String
-  MCValor        Decimal   @db.Decimal(9, 2)
+  MCValor        Decimal  @db.Decimal(9, 2)
   MCTipoPago     TipoPago
-  MCFecha        DateTime? @db.Date
+  MCFecha        DateTime
   MCSecuencia    Int
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones
@@ -1444,6 +1447,31 @@ model MovCXC {
 }
 
 // ============================================
+// MÓDULO: BANKS
+// ============================================
+
+model Bank {
+  BId             Int    @id @default(autoincrement())
+  BOrganizacionId String
+  BNombre         String
+  BOrgSecuencia   Int
+
+  // Auditoria
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  organizacion       Organizacion        @relation(fields: [BOrganizacionId], references: [id])
+  walletPayments     WalletPayment[]
+  creditCardPayments CreditCardPayment[]
+  transferPayments   TransferPayment[]
+  checkPayments      CheckPayment[]
+
+  @@unique([BOrganizacionId, BNombre])
+  @@unique([BOrganizacionId, BOrgSecuencia])
+  @@map("banks")
+}
+
+// ============================================
 // MÓDULO: PAYMENT DETAILS
 // ============================================
 
@@ -1453,7 +1481,7 @@ model WalletPayment {
   WPMovCXCId       Int    @unique
   WPOrganizacionId String
 
-  WPBanco          String @db.VarChar(100) // Bank name
+  WPBancoId        Int // FK to Bank
   WPNombreWallet   String @db.VarChar(100) // Wallet name (e.g., "Zelle", "Nequi")
   WPTelefonoOClave String @db.VarChar(50) // Phone number or key
 
@@ -1462,6 +1490,7 @@ model WalletPayment {
 
   movCXC       MovCXC       @relation(fields: [WPMovCXCId], references: [MCId], onDelete: Cascade)
   organizacion Organizacion @relation(fields: [WPOrganizacionId], references: [id])
+  bank         Bank         @relation(fields: [WPBancoId], references: [BId])
 
   @@map("wallet_payments")
 }
@@ -1472,7 +1501,7 @@ model CreditCardPayment {
   CCPMovCXCId       Int    @unique
   CCPOrganizacionId String
 
-  CCPBanco           String @db.VarChar(100) // Bank name
+  CCPBancoId         Int // FK to Bank
   CCPMarca           String @db.VarChar(50) // Brand (Visa, Mastercard, Amex, etc.)
   CCPUltimos4Digitos String @db.VarChar(4) // Last 4 digits only
 
@@ -1481,6 +1510,7 @@ model CreditCardPayment {
 
   movCXC       MovCXC       @relation(fields: [CCPMovCXCId], references: [MCId], onDelete: Cascade)
   organizacion Organizacion @relation(fields: [CCPOrganizacionId], references: [id])
+  bank         Bank         @relation(fields: [CCPBancoId], references: [BId])
 
   @@map("credit_card_payments")
 }
@@ -1491,7 +1521,7 @@ model TransferPayment {
   TPMovCXCId       Int    @unique
   TPOrganizacionId String
 
-  TPBanco        String @db.VarChar(100) // Bank name
+  TPBancoId      Int // FK to Bank
   TPTipoCuenta   String @db.VarChar(50) // Account type (Checking, Savings, etc.)
   TPNumeroCuenta String @db.VarChar(50) // Account number
 
@@ -1500,6 +1530,7 @@ model TransferPayment {
 
   movCXC       MovCXC       @relation(fields: [TPMovCXCId], references: [MCId], onDelete: Cascade)
   organizacion Organizacion @relation(fields: [TPOrganizacionId], references: [id])
+  bank         Bank         @relation(fields: [TPBancoId], references: [BId])
 
   @@map("transfer_payments")
 }
@@ -1510,7 +1541,7 @@ model CheckPayment {
   CHPMovCXCId       Int    @unique
   CHPOrganizacionId String
 
-  CHPBanco        String   @db.VarChar(100) // Bank name
+  CHPBancoId      Int // FK to Bank
   CHPNumeroCheque String   @db.VarChar(50) // Check number
   CHPFechaCheque  DateTime @db.Date // Check due date
 
@@ -1519,6 +1550,7 @@ model CheckPayment {
 
   movCXC       MovCXC       @relation(fields: [CHPMovCXCId], references: [MCId], onDelete: Cascade)
   organizacion Organizacion @relation(fields: [CHPOrganizacionId], references: [id])
+  bank         Bank         @relation(fields: [CHPBancoId], references: [BId])
 
   @@map("check_payments")
 }
@@ -1541,9 +1573,10 @@ model Facturau {
   FULote             Int
   FULoteNroDocumento String  @db.VarChar(50)
   FUMovCXCId         Int?
+  FUCostoPromedio    Decimal @db.Decimal(9, 2)
 
   // Auditoria
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones
@@ -1585,7 +1618,7 @@ model Rclteg {
   RGOrgSecuencia     Int
 
   // Auditoria:
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50) // Usuario de Keycloak
 
   organizacion Organizacion @relation(fields: [RGOrganizacionId], references: [id])
@@ -1616,7 +1649,7 @@ model Rclteu {
   RUVrUnitario  Decimal @db.Decimal(8, 3)
 
   // Auditoria:
-  creadoOModificado DateTime @default(now()) @db.Date
+  creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50) // Usuario de Keycloak
 
   organizacion Organizacion @relation(fields: [RUOrganizacionId], references: [id])
