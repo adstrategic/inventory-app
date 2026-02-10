@@ -301,7 +301,8 @@ export const getStatementData = async (
     "N/A";
 
   const rows = facturas.map((f) => ({
-    date: f.FGFechaCreado,
+    issueDate: f.FGFechaCreado,
+    dueDate: f.FGFechaVencimiento,
     invoiceNumber: f.FGNro,
     amount: Number(f.FGSaldo),
   }));

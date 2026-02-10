@@ -28,6 +28,14 @@ function formatCurrency(amount: number | string): string {
   return `$${num.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
+function isMoreThanThirtyDaysPastDue(date: Date | string): boolean {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const today = new Date();
+  const diffInMs = today.getTime() - d.getTime();
+  const diffInDays = diffInMs / (1000 * 60 * 60 * 24);
+  return diffInDays > 30;
+}
+
 /**
  * Generates a statement PDF for a client: header + table DATE | INVOICE | AMOUNT + total.
  */
@@ -61,7 +69,7 @@ export async function generateStatementPDF(
       {
         text: `STATEMENT ${clientName} ${statementDate}`,
         alignment: "center",
-        colSpan: 3,
+        colSpan: 4,
         bold: true,
         fillColor: "#333",
         color: "#fff",
@@ -69,10 +77,18 @@ export async function generateStatementPDF(
       },
       {},
       {},
+      {},
     ],
     [
       {
-        text: "DATE",
+        text: "ISSUE DATE",
+        style: "tableHeader",
+        bold: true,
+        fillColor: "#E5E5E5",
+        margin: [0, 10, 0, 10],
+      },
+      {
+        text: "DUE DATE",
         style: "tableHeader",
         bold: true,
         fillColor: "#E5E5E5",
@@ -94,14 +110,25 @@ export async function generateStatementPDF(
         margin: [0, 10, 0, 10],
       },
     ],
-    ...rows.map((r) => [
-      { text: `\n${formatDate(r.date)}\n` },
-      { text: `\n${r.invoiceNumber.toString()}`, alignment: "center" },
-      { text: `\n${formatCurrency(r.amount)}`, alignment: "center" as const },
-    ]),
+    ...rows.map((r) => {
+      const isOverdueMoreThanThirtyDays = isMoreThanThirtyDaysPastDue(r.dueDate);
+      const color = isOverdueMoreThanThirtyDays ? "red" : undefined;
+
+      return [
+        { text: `\n${formatDate(r.issueDate)}\n`, color },
+        { text: `\n${formatDate(r.dueDate)}\n`, color },
+        { text: `\n${r.invoiceNumber.toString()}`, alignment: "center", color },
+        {
+          text: `\n${formatCurrency(r.amount)}`,
+          alignment: "center" as const,
+          color,
+        },
+      ];
+    }),
     [
-      { text: `\nTOTAL`, colSpan: 2, bold: true },
-      { text: "" },
+      { text: `\nTOTAL`, colSpan: 3, bold: true, alignment: "center" as const },
+      {},
+      {},
       {
         text: `\n${formatCurrency(total)}`,
         bold: true,
@@ -170,10 +197,9 @@ export async function generateStatementPDF(
       {
         table: {
           headerRows: 2,
-          widths: ["auto", "auto", "*"],
+          widths: ["auto", "auto", "auto", "*"],
           body: tableBody as any,
         },
-        layout: "noBorders",
       },
     ],
     styles: {
