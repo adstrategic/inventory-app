@@ -1753,7 +1753,7 @@ export const updateDispatchOrderItem = async (
       if (costoPromedio > 0 && nuevoPrecioUnitario < costoPromedio) {
         warnings.push({
           field: "DOUVrUnitario",
-          message: "Unit price is less than average cost",
+          message: `Unit price is less than average cost (${costoPromedio})`,
           type: "price_below_cost",
         });
       }
