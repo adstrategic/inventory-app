@@ -456,7 +456,7 @@ export function DispatchOrderDetails({
               },
             ]
           : []),
-        ...(isDispatched && documentsData?.documents
+        ...(documentsData?.documents
           ? [
               {
                 title: "Dispatch Documents",

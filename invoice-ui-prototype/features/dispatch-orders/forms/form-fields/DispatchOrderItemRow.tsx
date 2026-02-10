@@ -166,7 +166,9 @@ export function DispatchOrderItemRow({
 
     // Check if price < average cost - Set warning
     if (costoPromedio > 0 && currentPrice > 0 && currentPrice < costoPromedio) {
-      setPriceWarning("Unit price is less than average cost");
+      setPriceWarning(
+        `Unit price is less than average cost (${costoPromedio})`,
+      );
     } else {
       setPriceWarning(null);
     }
@@ -722,9 +724,7 @@ export function DispatchOrderItemRow({
                 {priceWarning && (
                   <p className="text-sm font-medium text-amber-600 dark:text-amber-500 mt-1">
                     ⚠️ {priceWarning}
-                    {costoPromedio > 0
-                      ? ` (${costoPromedio.toFixed(2)})`
-                      : ""}
+                    {costoPromedio > 0 ? ` (${costoPromedio.toFixed(2)})` : ""}
                   </p>
                 )}
                 <FormMessage />
