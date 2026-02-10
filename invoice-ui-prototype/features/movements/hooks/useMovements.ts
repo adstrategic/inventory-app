@@ -5,7 +5,10 @@ import {
 } from "../services/movements.services";
 import { useMovementTypesQueries } from "@/features/movement-types/services/movement-types.services";
 import type { FiltrosMovimientos } from "../types/server-types";
-import type { MovementFormData } from "../schemas/movement-form-schema";
+import type {
+  MovementFormData,
+  MovementFormDataSingle,
+} from "../schemas/movement-form-schema";
 
 // Hook para obtener lista de movimientos
 export function useMovements(params?: FiltrosMovimientos) {
@@ -42,6 +45,25 @@ export function useCrearMovimiento() {
       // Invalidar todas las listas de movimientos
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       // Invalidar next-available-class para que el cache no devuelva un valor obsoleto
+      queryClient.invalidateQueries({
+        queryKey: movementTypesQueries.keys.nextAvailableClassPrefix(),
+      });
+    },
+  });
+}
+
+// Hook para crear múltiples movimientos en una sola petición (bulk)
+export function useCrearMovimientosBulk() {
+  const queryClient = useQueryClient();
+  const queries = useMovementsQueries();
+  const movementTypesQueries = useMovementTypesQueries();
+
+  return useMutation({
+    mutationFn: (payload: {
+      lineas: MovementFormDataSingle[];
+    }) => movementsApi.crearMovimientosBulk(payload),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.invalidateQueries({
         queryKey: movementTypesQueries.keys.nextAvailableClassPrefix(),
       });

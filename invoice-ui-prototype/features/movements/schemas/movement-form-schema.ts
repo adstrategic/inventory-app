@@ -1,6 +1,32 @@
 import { z } from "zod";
 import { TipoMovimiento } from "@/features/movement-types";
 
+/** One line: product, quantity, cost/price. Entry uses MVLote; exit manual uses lotesManual. */
+export const lineaSchema = z.object({
+  invcaruniId: z.coerce
+    .number({ required_error: "Select the product" })
+    .int()
+    .positive(),
+  MVCantidad: z.coerce.number().min(0.01, "Quantity must be greater than 0"),
+  MVCostoPrecio: z.coerce
+    .number()
+    .min(0, "Cost/price must be greater than or equal to 0"),
+  MVLote: z.coerce.number().int().min(0).optional(),
+  /** Lot document when using single-lot manual exit (with MVLote + MVCantidad). */
+  MVLoteNroDocumento: z.string().trim().optional(),
+  lotesManual: z
+    .array(
+      z.object({
+        lote: z.number(),
+        nroDocumento: z.string(),
+        cantidad: z.number(),
+      }),
+    )
+    .optional(),
+});
+
+export type LineaFormData = z.infer<typeof lineaSchema>;
+
 // Factory function para crear el schema con validaciones condicionales
 export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
   return z
@@ -9,13 +35,6 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         .number({
           required_error: "Select the movement type",
           invalid_type_error: "Select the movement type",
-        })
-        .int()
-        .positive(),
-      invcaruniId: z.coerce
-        .number({
-          required_error: "Select the product",
-          invalid_type_error: "Select the product",
         })
         .int()
         .positive(),
@@ -35,7 +54,6 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         .positive(),
       MVClienteId: z.coerce.number().optional(),
       MVProveedorId: z.coerce.number().optional(),
-      MVLote: z.coerce.number().min(1, "Lot must be greater than 0").optional(),
       MVFecha: z.coerce
         .date({
           required_error: "Select the movement date",
@@ -44,7 +62,6 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
           (fecha) => {
             const hoy = new Date();
             const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-
             return fecha >= inicioMes && fecha <= hoy;
           },
           {
@@ -52,18 +69,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
               "Date must be between the start of the current month and today",
           },
         ),
-      MVCantidad: z.coerce
-        .number()
-        .min(0.01, "Quantity must be greater than 0")
-        .optional(),
-      MVCostoPrecio: z.coerce
-        .number({ required_error: "Cost/price is required" })
-        .min(0, "Cost/price must be greater than or equal to 0"),
       MVEsCostoTemporalCero: z.boolean().default(false),
-      MVCostoSalida: z.coerce
-        .number()
-        .min(0, "Exit cost must be greater than or equal to 0")
-        .optional(),
       MVNroDocumento: z
         .string({ required_error: "Document number is required." })
         .trim()
@@ -77,98 +83,102 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         .positive(),
       MVDescuento: z.coerce.number().min(0).default(0),
       MVImpuesto: z.coerce.number().min(0).default(0),
-      // Nuevos campos para salida manual
       modoSalida: z
         .enum(["automatico", "manual"])
         .optional()
         .default("automatico"),
-      lotesManual: z
-        .array(
-          z.object({
-            lote: z.number(),
-            nroDocumento: z.string(),
-            cantidad: z.number(),
-          }),
-        )
-        .optional(),
+      lineas: z
+        .array(lineaSchema, {
+          required_error: "Add at least one product item",
+        })
+        .min(1, "Add at least one product item"),
     })
-    .refine(
-      (data) => {
-        // Si es salida manual, lotesManual es requerido
-        if (data.modoSalida === "manual") {
-          return data.lotesManual && data.lotesManual.length > 0;
-        }
-        return true;
-      },
-      {
-        message: "You must select at least one lot when exit mode is manual",
-        path: ["lotesManual"],
-      },
-    )
-    .refine(
-      (data) => {
-        // Si NO es salida manual ni automatica, lote es requerido
-        if (data.modoSalida !== "manual" && data.modoSalida !== "automatico") {
-          return data.MVLote !== undefined && data.MVLote > 0;
-        }
-        return true;
-      },
-      {
-        message: "Lot number is required",
-        path: ["MVLote"],
-      },
-    )
-    .refine(
-      (data) => {
-        // Si NO es salida manual, cantidad es requerida
-        if (data.modoSalida !== "manual") {
-          return data.MVCantidad !== undefined && data.MVCantidad > 0;
-        }
-        return true;
-      },
-      {
-        message: "Quantity is required",
-        path: ["MVCantidad"],
-      },
-    )
-    .refine(
-      (data) => {
-        // Si esCostoTemporalCero = true, entonces MVCostoPrecio debe ser 0 (solo para entradas)
-        if (data.MVEsCostoTemporalCero === true && data.MVCostoPrecio !== 0) {
-          return false;
-        }
-        return true;
-      },
-      {
-        message: "Cost/price must be 0 when marked as temporary zero cost",
-        path: ["MVCostoPrecio"],
-      },
-    )
-    .refine(
-      (data) => {
-        // Si esCostoTemporalCero = false y el costo es 0, debe fallar (solo para entradas)
-        if (data.MVEsCostoTemporalCero === false && data.MVCostoPrecio === 0) {
-          return false;
-        }
-        return true;
-      },
-      {
-        message:
-          "Cost/price must be greater than 0 or you must check the temporary zero cost option",
-        path: ["MVCostoPrecio"],
-      },
-    )
     .superRefine((data, ctx) => {
-      // Only validate if user has selected a movement type
       if (!data.MVTipoMovimientoId || data.MVTipoMovimientoId <= 0) {
-        return; // Skip these validations until movement type is selected
+        return;
       }
 
       const tipo = tiposMovimiento.find(
         (t) => t.TId === data.MVTipoMovimientoId,
       );
+      const esSalida = tipo?.TTipo === 2;
+      const entryWithoutCost = data.MVEsCostoTemporalCero === true;
 
-      // Check proveedor requirement
+      if (!data.lineas || data.lineas.length === 0) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          message: "Add at least one product line",
+          path: ["lineas"],
+        });
+        return;
+      }
+
+      data.lineas.forEach((linea, index) => {
+        if (linea.invcaruniId <= 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Select the product",
+            path: ["lineas", index, "invcaruniId"],
+          });
+        }
+        if (linea.MVCantidad < 0.01) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Quantity must be greater than 0",
+            path: ["lineas", index, "MVCantidad"],
+          });
+        }
+        if (linea.MVCostoPrecio < 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Cost/price must be greater than or equal to 0",
+            path: ["lineas", index, "MVCostoPrecio"],
+          });
+        }
+        if (!esSalida && entryWithoutCost && linea.MVCostoPrecio !== 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Cost must be 0 when entry without cost is checked",
+            path: ["lineas", index, "MVCostoPrecio"],
+          });
+        }
+        if (!esSalida && !entryWithoutCost && linea.MVCostoPrecio === 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message:
+              "Cost must be greater than 0 or check the temporary zero cost option",
+            path: ["lineas", index, "MVCostoPrecio"],
+          });
+        }
+        if (esSalida && data.modoSalida === "manual") {
+          const hasLotesManual =
+            linea.lotesManual && linea.lotesManual.length > 0;
+          const hasSingleLot =
+            (linea.MVLote ?? 0) > 0 &&
+            typeof linea.MVLoteNroDocumento === "string" &&
+            linea.MVLoteNroDocumento.trim().length > 0;
+          if (!hasLotesManual && !hasSingleLot) {
+            ctx.addIssue({
+              code: z.ZodIssueCode.custom,
+              message: "Select at least one lot for this line",
+              path: ["lineas", index, "lotesManual"],
+            });
+          } else if (hasLotesManual) {
+            const totalLotes = linea.lotesManual!.reduce(
+              (sum, l) => sum + l.cantidad,
+              0,
+            );
+            if (Math.abs(totalLotes - linea.MVCantidad) > 0.001) {
+              ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Lot quantities must match line quantity",
+                path: ["lineas", index, "lotesManual"],
+              });
+            }
+          }
+        }
+      });
+
       if (tipo?.TProv === true) {
         if (data.MVProveedorId === undefined || data.MVProveedorId <= 0) {
           ctx.addIssue({
@@ -179,7 +189,6 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         }
       }
 
-      // Check cliente requirement (runs regardless of proveedor check result)
       if (tipo?.TTipo === 2) {
         if (data.MVClienteId === undefined || data.MVClienteId <= 0) {
           ctx.addIssue({
@@ -188,19 +197,22 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
             path: ["MVClienteId"],
           });
         }
-        // For exits, MVCostoSalida is required
-        if (data.MVCostoSalida === undefined || data.MVCostoSalida === null) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: "Inventory cost is required for exits",
-            path: ["MVCostoSalida"],
-          });
-        }
       }
     });
 };
 
-// Type export for form data
+// Type export for form data (header + lineas; each line is LineaFormData)
 export type MovementFormData = z.infer<
   ReturnType<typeof createMovementFormSchema>
 >;
+
+// Backend expects one full movement per line; we build it from header + line
+export type MovementFormDataSingle = Omit<MovementFormData, "lineas"> & {
+  invcaruniId: number;
+  MVCantidad: number;
+  MVCostoPrecio: number;
+  MVLote?: number;
+  MVLoteNroDocumento?: string;
+  MVCostoSalida?: number;
+  lotesManual?: { lote: number; nroDocumento: string; cantidad: number }[];
+};

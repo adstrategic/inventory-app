@@ -577,7 +577,7 @@ model Movkar {
   MVCiudadId         Int
 
   MVSecuencial          Int
-  MVFecha               DateTime @db.Date
+  MVFecha               DateTime
   MVPedido              Decimal  @db.Decimal(3, 0)
   MVNroDocumento        String
   MVCantidad            Decimal  @db.Decimal(7, 0)
@@ -995,7 +995,7 @@ model Cltemae {
   CRecordatorioPostVencido Decimal  @db.Decimal(2, 0)
   CCupoAutorizado          Int      @default(0)
   CAbonos                  Int      @default(0)
-  CFechaIngreso            DateTime @db.Date
+  CFechaIngreso            DateTime
   COrgSecuencia            Int
 
   // Auditoria
@@ -1543,7 +1543,7 @@ model CheckPayment {
 
   CHPBancoId      Int // FK to Bank
   CHPNumeroCheque String   @db.VarChar(50) // Check number
-  CHPFechaCheque  DateTime @db.Date // Check due date
+  CHPFechaCheque  DateTime // Check due date
 
   creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)

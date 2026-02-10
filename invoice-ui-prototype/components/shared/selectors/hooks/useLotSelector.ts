@@ -31,7 +31,7 @@ export const useLotSelector = ({
       const isExcluded = excludedLots.some(
         (excluded) =>
           excluded.lote === lote.KLLote &&
-          excluded.nroDocumento === lote.KLNroDocumento
+          excluded.nroDocumento === lote.KLNroDocumento,
       );
       const isCurrent =
         currentLote &&
@@ -50,7 +50,7 @@ export const useLotSelector = ({
         const isExcluded = excludedLots.some(
           (excluded) =>
             excluded.lote === lote.KLLote &&
-            excluded.nroDocumento === lote.KLNroDocumento
+            excluded.nroDocumento === lote.KLNroDocumento,
         );
         const isCurrent =
           currentLote &&
@@ -68,7 +68,7 @@ export const useLotSelector = ({
     return lotesDisponiblesFiltrados.filter(
       (lote) =>
         lote.KLLote.toString().includes(searchQuery) ||
-        lote.KLNroDocumento.toLowerCase().includes(queryLower)
+        lote.KLNroDocumento.toLowerCase().includes(queryLower),
     );
   }, [lotesDisponiblesFiltrados, searchQuery]);
 
@@ -80,11 +80,11 @@ export const useLotSelector = ({
         lotesDisponibles.find(
           (l) =>
             l.KLLote === loteObj.lote &&
-            l.KLNroDocumento === loteObj.nroDocumento
+            l.KLNroDocumento === loteObj.nroDocumento,
         ) || null
       );
     },
-    [lotesDisponibles]
+    [lotesDisponibles],
   );
 
   // Handle search

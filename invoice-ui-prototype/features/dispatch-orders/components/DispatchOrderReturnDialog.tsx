@@ -27,6 +27,7 @@ import {
   useDispatchOrderQueries,
 } from "../services/dispatch-order-api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { NumericFormat } from "react-number-format";
 
 interface ReturnItem {
   DOUId: number;
@@ -97,11 +98,6 @@ export function DispatchOrderReturnDialog({
         description: `Quantity cannot exceed ${item.cantidadDisponible}`,
         variant: "destructive",
       });
-      return;
-    }
-
-    if (cantidad < 0) {
-      return;
     }
 
     setReturnQuantities((prev) => ({
@@ -232,7 +228,7 @@ export function DispatchOrderReturnDialog({
                           {item.cantidadDisponible}
                         </TableCell>
                         <TableCell>
-                          <Input
+                          {/* <Input
                             type="number"
                             min={0}
                             max={item.cantidadDisponible}
@@ -245,6 +241,22 @@ export function DispatchOrderReturnDialog({
                             }
                             className="w-24 ml-auto"
                             disabled={createReturnsMutation.isPending}
+                          /> */}
+                          <NumericFormat
+                            value={returnQuantities[item.DOUId] || 0}
+                            onValueChange={(values) => {
+                              handleQuantityChange(
+                                item.DOUId,
+                                values.floatValue || 0,
+                              );
+                            }}
+                            min={0}
+                            max={item.cantidadDisponible}
+                            disabled={createReturnsMutation.isPending}
+                            placeholder="0,00"
+                            thousandSeparator="."
+                            decimalSeparator=","
+                            customInput={Input}
                           />
                         </TableCell>
                       </TableRow>

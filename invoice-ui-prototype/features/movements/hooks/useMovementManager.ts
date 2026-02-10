@@ -1,11 +1,12 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState } from "react";
 import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   createMovementFormSchema,
   type MovementFormData,
+  type MovementFormDataSingle,
 } from "../schemas/movement-form-schema";
 import { useMovementActions } from "./useMovementActions";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
@@ -31,11 +32,18 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     modoSalida: "automatico",
     MVFecha: new Date(),
     MVClienteId: undefined,
-    MVCantidad: 0,
-    MVCostoPrecio: 0,
-    MVCostoSalida: 0,
+    MVProveedorId: undefined,
     MVDescuento: 0,
     MVImpuesto: 0,
+    lineas: [
+      {
+        invcaruniId: 0,
+        MVCantidad: 0,
+        MVCostoPrecio: 0,
+        MVLote: undefined,
+        MVLoteNroDocumento: undefined,
+      },
+    ],
   };
 
   // Crear schema dinámicamente con validaciones condicionales
@@ -70,53 +78,43 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     setIsOpen(false);
   };
 
-  // Envío del formulario
+  // Envío del formulario: build one full movement DTO per line and call bulk once
   const onSubmit = form.handleSubmit(
     async (data) => {
       try {
-        // Determinar si es salida
-        const tipoMovimientoSeleccionado = tiposMovimiento?.data?.find(
-          (tipo) => tipo.TId === data.MVTipoMovimientoId,
-        );
-        const esSalida = tipoMovimientoSeleccionado?.TTipo === 2;
+        const lineasForm = data.lineas ?? [];
+        const lineas: MovementFormDataSingle[] = lineasForm.map((linea) => {
+          const isManualExit = data.modoSalida === "manual";
+          const useSingleLot =
+            isManualExit &&
+            (linea.MVLote ?? 0) > 0 &&
+            typeof linea.MVLoteNroDocumento === "string" &&
+            linea.MVLoteNroDocumento.trim().length > 0;
+          return {
+            MVTipoMovimientoId: data.MVTipoMovimientoId,
+            almacenId: data.almacenId,
+            ciudadId: data.ciudadId,
+            MVProveedorId: data.MVProveedorId,
+            MVClienteId: data.MVClienteId,
+            MVFecha: data.MVFecha,
+            MVPedido: data.MVPedido,
+            MVNroDocumento: data.MVNroDocumento,
+            MVEsCostoTemporalCero: data.MVEsCostoTemporalCero ?? false,
+            modoSalida: data.modoSalida ?? "automatico",
+            MVDescuento: data.MVDescuento ?? 0,
+            MVImpuesto: data.MVImpuesto ?? 0,
+            invcaruniId: linea.invcaruniId,
+            MVCantidad: linea.MVCantidad,
+            MVCostoPrecio: linea.MVCostoPrecio,
+            MVLote: linea.MVLote,
+            MVLoteNroDocumento: linea.MVLoteNroDocumento,
+            lotesManual: useSingleLot ? undefined : linea.lotesManual,
+          };
+        });
 
-        // Calcular cantidad total si es salida manual
-        const cantidadTotal =
-          esSalida && data.modoSalida === "manual" && data.lotesManual
-            ? data.lotesManual.reduce((sum, lote) => sum + lote.cantidad, 0)
-            : data.MVCantidad || 0;
+        await actions.handleCrearMovimientosBulk({ lineas });
 
-        const mvFechaToSend = combineDateWithCurrentTimeUTC(data.MVFecha);
-
-        const movimientoData: MovementFormData = {
-          MVTipoMovimientoId: data.MVTipoMovimientoId,
-          MVLote: data.MVLote || 0, // 0 si es salida manual
-          MVProveedorId: data.MVProveedorId || 0,
-          MVClienteId: data.MVClienteId || 0,
-          MVFecha: mvFechaToSend,
-          MVPedido: data.MVPedido,
-          MVNroDocumento: data.MVNroDocumento,
-          MVCantidad: cantidadTotal,
-          MVCostoPrecio: data.MVCostoPrecio,
-          MVCostoSalida: data.MVCostoSalida,
-          MVDescuento: data.MVDescuento,
-          MVImpuesto: data.MVImpuesto,
-          MVEsCostoTemporalCero: !esSalida ? data.MVEsCostoTemporalCero : false,
-          modoSalida: esSalida ? data.modoSalida : "automatico",
-          lotesManual:
-            esSalida && data.modoSalida === "manual"
-              ? data.lotesManual
-              : undefined,
-
-          invcaruniId: data.invcaruniId,
-          almacenId: data.almacenId,
-          ciudadId: data.ciudadId,
-        };
-
-        console.log("movimientoData", movimientoData);
-        await actions.handleCrearMovimiento(movimientoData);
-
-        close(); // Cerrar modal tras éxito
+        close();
         options?.onAfterSubmit?.();
       } catch (error) {
         handleErrorWithToast(error);

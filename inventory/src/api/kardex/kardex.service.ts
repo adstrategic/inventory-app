@@ -8,7 +8,7 @@ import {
 } from "./kardex.validator";
 
 export const listKardex = async (
-  params: ListKardexDto & { organizacionId: string }
+  params: ListKardexDto & { organizacionId: string },
 ) => {
   const {
     page = 1,
@@ -64,7 +64,7 @@ export const listKardex = async (
 
 export const getKardexBySecuencia = async (
   organizacionId: string,
-  sequence: number
+  sequence: number,
 ) => {
   return prisma.kardex.findUnique({
     where: {
@@ -87,7 +87,7 @@ export const getKardexBySecuencia = async (
 export const updateKardexSettings = async (
   id: number,
   data: UpdateKardexSettingsDto,
-  organizacionId: string
+  organizacionId: string,
 ) => {
   const actual = await prisma.kardex.findUnique({ where: { KId: id } });
   if (!actual || actual.KOrganizacionId !== organizacionId) {
@@ -102,17 +102,15 @@ export const updateKardexSettings = async (
 
 export const listKardexLotes = async (
   kardexId: number,
-  params: ListKardexLotesDto & { organizacionId: string }
+  params: ListKardexLotesDto & { organizacionId: string },
 ) => {
-  const { page = 1, limit = 10, search, ciudadId, organizacionId } = params;
+  const { page = 1, limit = 10, search, organizacionId } = params;
   const skip = (page - 1) * limit;
 
   const where: Prisma.KardexLoteWhereInput = {
     KLKardexId: kardexId,
     KLOrganizacionId: organizacionId,
   };
-
-  if (ciudadId) where.KLCiudadId = ciudadId;
 
   if (search) {
     where.OR = [
@@ -142,9 +140,9 @@ export const listKardexLotes = async (
 };
 
 export const getLotesDisponiblesByProductoAlmacen = async (
-  params: GetLotesDisponiblesDto & { organizacionId: string }
+  params: GetLotesDisponiblesDto & { organizacionId: string },
 ) => {
-  const { productoId, almacenId, ciudadId, organizacionId } = params;
+  const { productoId, almacenId, organizacionId } = params;
 
   // Primero buscar el kardex padre para este producto y almacén
   const kardex = await prisma.kardex.findFirst({
@@ -170,10 +168,6 @@ export const getLotesDisponiblesByProductoAlmacen = async (
       gt: 0, // Solo lotes con inventario disponible
     },
   };
-
-  if (ciudadId) {
-    where.KLCiudadId = ciudadId;
-  }
 
   const lotes = await prisma.kardexLote.findMany({
     where,
@@ -209,7 +203,7 @@ export const getLotesDisponiblesByProductoAlmacen = async (
   const lotesConDisponibilidad = lotes.map((lote) => {
     const cantidadReservada = lote.inventoryReservations.reduce(
       (sum, r) => sum + Number(r.IRCantidadReservada),
-      0
+      0,
     );
     const cantidadDisponible = Number(lote.KLExistenciaFin) - cantidadReservada;
 

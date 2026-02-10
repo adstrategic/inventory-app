@@ -44,6 +44,7 @@ import { movCxcApi } from "../services/mov-cxc-api";
 import { useFacturaQueries } from "../../services/factura-api";
 import type { UseFormReturn } from "react-hook-form";
 import type { CreditNoteWithReturnFormData } from "../schemas/mov-cxc-schema";
+import { NumericFormat } from "react-number-format";
 
 interface ReturnItem {
   FUId: number;
@@ -97,7 +98,7 @@ export function CreditNoteWithReturnDialog({
     enabled: open && facturaId > 0,
   });
 
-  //   // Reset when dialog closes
+  // Reset when dialog closes
   useEffect(() => {
     if (!open) {
       setReturnQuantities({});
@@ -115,11 +116,6 @@ export function CreditNoteWithReturnDialog({
         description: `Quantity cannot exceed ${item.cantidadDisponible}`,
         variant: "destructive",
       });
-      return;
-    }
-
-    if (cantidad < 0) {
-      return;
     }
 
     setReturnQuantities((prev) => ({
@@ -333,19 +329,21 @@ export function CreditNoteWithReturnDialog({
                               {item.cantidadDisponible}
                             </TableCell>
                             <TableCell>
-                              <Input
-                                type="number"
-                                min={0}
-                                max={item.cantidadDisponible}
+                              <NumericFormat
                                 value={returnQuantities[item.FUId] || 0}
-                                onChange={(e) =>
+                                onValueChange={(values) => {
                                   handleQuantityChange(
                                     item.FUId,
-                                    Number(e.target.value),
-                                  )
-                                }
-                                className="w-24 ml-auto"
+                                    values.floatValue || 0,
+                                  );
+                                }}
+                                min={0}
+                                max={item.cantidadDisponible}
                                 disabled={isLoading}
+                                placeholder="0,00"
+                                thousandSeparator="."
+                                decimalSeparator=","
+                                customInput={Input}
                               />
                             </TableCell>
                           </TableRow>

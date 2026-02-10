@@ -44,6 +44,21 @@ interface ListFacturasOptions extends ListFacturasQuery {
   limit: number;
 }
 
+/** Business timezone for date-only comparisons (avoids UTC vs local mismatches). */
+const BUSINESS_TZ = "America/Bogota";
+
+/**
+ * Returns calendar date YYYY-MM-DD in business timezone.
+ * Use this to compare "issue date" vs "payment date" so that e.g. an invoice
+ * created at 9pm Colombia (stored as 2am next day UTC) is still considered "today".
+ */
+function toDateStringInTimezone(
+  date: Date,
+  timeZone: string = BUSINESS_TZ,
+): string {
+  return date.toLocaleDateString("en-CA", { timeZone });
+}
+
 function startOfDay(date: Date): Date {
   const copy = new Date(date);
   copy.setHours(0, 0, 0, 0);
@@ -1093,7 +1108,10 @@ export const registrarPago = async (
       );
     }
 
-    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+    if (
+      toDateStringInTimezone(data.MCFecha) <
+      toDateStringInTimezone(factura.FGFechaCreado)
+    ) {
       throw new EntityValidationError(
         `Payment date cannot be before the invoice issue date. Current date: ${data.MCFecha}`,
       );
@@ -1259,7 +1277,10 @@ export const registrarNotaDebito = async (
     }
 
     // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+    if (
+      toDateStringInTimezone(data.MCFecha) <
+      toDateStringInTimezone(factura.FGFechaCreado)
+    ) {
       throw new EntityValidationError(
         `Movement date cannot be before the invoice issue date.`,
       );
@@ -1374,7 +1395,10 @@ export const registrarNotaCredito = async (
     }
 
     // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+    if (
+      toDateStringInTimezone(data.MCFecha) <
+      toDateStringInTimezone(factura.FGFechaCreado)
+    ) {
       throw new EntityValidationError(
         `Movement date cannot be before the invoice issue date.`,
       );
@@ -1583,7 +1607,10 @@ export const registrarNotaCreditoConDevolucion = async (
     }
 
     // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (startOfDay(data.MCFecha) < startOfDay(factura.FGFechaCreado)) {
+    if (
+      toDateStringInTimezone(data.MCFecha) <
+      toDateStringInTimezone(factura.FGFechaCreado)
+    ) {
       throw new EntityValidationError(
         `Movement date cannot be before the invoice issue date.`,
       );
@@ -1639,7 +1666,7 @@ export const registrarNotaCreditoConDevolucion = async (
       FUTieneImpuesto: boolean;
       FULote: number;
       FULoteNroDocumento: string;
-      FUCostoPromedio: typeof factura.facturau[0]["FUCostoPromedio"];
+      FUCostoPromedio: (typeof factura.facturau)[0]["FUCostoPromedio"];
       usuario: string;
     }> = [];
     const movimientosACrear: Array<{

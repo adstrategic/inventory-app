@@ -34,7 +34,6 @@ export const getKardexLotesByKardexIdSchema = z.object({
 export const getLotesDisponiblesSchema = z.object({
   productoId: z.coerce.number().int().positive(),
   almacenId: z.coerce.number().int().positive(),
-  ciudadId: z.coerce.number().int().positive().optional(),
 });
 
 export type ListKardexDto = z.infer<typeof listKardexSchema>;

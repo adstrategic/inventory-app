@@ -25,7 +25,6 @@ interface UseLotesDisponiblesParams {
 export function useLotesDisponibles({
   productoId,
   almacenId,
-  ciudadId,
   enabled = true,
 }: UseLotesDisponiblesParams) {
   const queries = useMovementsQueries();
@@ -34,16 +33,12 @@ export function useLotesDisponibles({
   const shouldFetch = enabled && !!productoId && !!almacenId;
 
   return useQuery<LoteDisponible[], Error>({
-    queryKey: queries.keys.lotesDisponibles(productoId, almacenId, ciudadId),
+    queryKey: queries.keys.lotesDisponibles(productoId, almacenId),
     queryFn: async () => {
       if (!productoId || !almacenId) {
         return [];
       }
-      return movementsApi.obtenerLotesDisponibles(
-        productoId,
-        almacenId,
-        ciudadId
-      );
+      return movementsApi.obtenerLotesDisponibles(productoId, almacenId);
     },
     enabled: shouldFetch,
     staleTime: 2 * 60 * 1000, // 2 minutos - tiempo corto porque el inventario cambia frecuentemente

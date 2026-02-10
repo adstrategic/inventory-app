@@ -3,6 +3,7 @@ import * as controller from "./movkar.controller";
 import {
   buscarMovimientosSchema,
   crearMovimientoSchema,
+  crearMovimientosBulkSchema,
   actualizarCostoCeroSchema,
   obtenerUltimoLoteSchema,
 } from "./movkar.validator";
@@ -25,6 +26,13 @@ router.get(
   "/ultimo-lote",
   processRequest({ query: obtenerUltimoLoteSchema }),
   controller.obtenerUltimoLoteHandler
+);
+
+// POST /api/movkar/bulk - Crear múltiples movimientos en una transacción
+router.post(
+  "/bulk",
+  processRequest({ body: crearMovimientosBulkSchema }),
+  controller.crearMovimientosBulkHandler
 );
 
 // GET /api/movkar/:secuencial - Obtener movimiento por secuencial

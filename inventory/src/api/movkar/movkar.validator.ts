@@ -13,6 +13,9 @@ export const crearMovimientoSchema = z
       .min(0, { message: "Lot must be greater than or equal to 0." })
       .optional(), // Ahora es opcional para soportar salidas manuales (puede ser 0)
 
+    /** Lot document number when using single-lot manual exit (with MVLote + MVCantidad). */
+    MVLoteNroDocumento: z.string().trim().min(1).optional(),
+
     MVProveedorId: z.number().int().optional().nullable(),
 
     MVClienteId: z.number().int().optional().nullable(),
@@ -104,17 +107,19 @@ export const crearMovimientoSchema = z
   })
   .refine(
     (data) => {
-      // Validación: Si es salida manual, lotesManual es requerido
-      if (
-        data.modoSalida === "manual" &&
-        (!data.lotesManual || data.lotesManual.length === 0)
-      ) {
-        return false;
-      }
-      return true;
+      // Validación: Si es salida manual, requiere lotesManual O (MVLote + MVLoteNroDocumento)
+      if (data.modoSalida !== "manual") return true;
+      const hasLotesManual =
+        data.lotesManual && data.lotesManual.length > 0;
+      const hasSingleLot =
+        (data.MVLote ?? 0) > 0 &&
+        typeof data.MVLoteNroDocumento === "string" &&
+        data.MVLoteNroDocumento.trim().length > 0;
+      return hasLotesManual || hasSingleLot;
     },
     {
-      message: "You must specify at least one lot when exit mode is manual.",
+      message:
+        "You must specify at least one lot (lotesManual or MVLote + MVLoteNroDocumento) when exit mode is manual.",
     },
   )
   .refine(
@@ -190,6 +195,16 @@ export const validarExistenciasSchema = z.object({
 // });
 
 // export type MovimientoKardexDto = z.infer<typeof movimientoKardexSchema>;
+/** Bulk create: array of movement DTOs (one per line), processed in one transaction. */
+export const crearMovimientosBulkSchema = z.object({
+  lineas: z
+    .array(crearMovimientoSchema)
+    .min(1, { message: "At least one line is required." })
+    .max(500, { message: "Cannot exceed 500 lines per request." }),
+});
+
+export type CrearMovimientosBulkDto = z.infer<typeof crearMovimientosBulkSchema>;
+
 export type BuscarMovimientosOptions = z.infer<typeof buscarMovimientosSchema>;
 export type ValidarExistenciasDto = z.infer<typeof validarExistenciasSchema>;
 export type CrearMovimientoDto = z.infer<typeof crearMovimientoSchema>;

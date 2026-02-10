@@ -106,7 +106,7 @@ export const listarMovimientos = async (
       where,
       skip,
       take: limit,
-      orderBy: [{ MVFecha: "desc" }, { MVId: "desc" }],
+      orderBy: [{ MVFecha: "asc" }, { MVId: "asc" }],
       include: {
         tmovkar: {
           select: {
@@ -312,7 +312,6 @@ export const obtenerUltimoLoteDisponible = async (
 ): Promise<number> => {
   const whereClause: any = {
     MVOrganizacionId: organizacionId,
-    MVInvcaruniId: invcaruniId,
     MVAlmacenId: almacenId,
     tmovkar: {
       TTipo: 1, // Solo entradas
@@ -504,6 +503,32 @@ export const crearMovimiento = async (
   return prisma.$transaction(async (tx) => {
     return await crearMovimientoConTx(tx, data, usuario, devolucionDeCliente);
   });
+};
+
+/**
+ * Creates multiple movements (input or output) in a single transaction.
+ * Each line is one movement; on any failure the whole transaction rolls back.
+ */
+export const crearMovimientosBulk = async (
+  payload: { lineas: CrearMovimientoDto[] },
+  organizacionId: string,
+  usuario: string,
+  devolucionDeCliente: boolean = false,
+) => {
+  const created = await prisma.$transaction(async (tx) => {
+    const results: Awaited<ReturnType<typeof crearMovimientoConTx>>[] = [];
+    for (const linea of payload.lineas) {
+      const movimiento = await crearMovimientoConTx(
+        tx,
+        { ...linea, organizacionId },
+        usuario,
+        devolucionDeCliente,
+      );
+      results.push(movimiento);
+    }
+    return results;
+  });
+  return { data: created, count: created.length };
 };
 
 // ===============================================
@@ -1089,6 +1114,15 @@ async function procesarEntrada(
     throw new Error("Lot number is required for entries");
   }
 
+  const producto = await tx.invcaruni.findUnique({
+    where: { CKId: invcaruniId },
+    select: { CKDescripcion: true },
+  });
+
+  if (!producto) {
+    throw new Error("Product not found");
+  }
+
   // Validar que no exista otro producto con el mismo lote y número de documento en el mismo almacén
   const existingMovementWithDifferentProduct = await tx.movkar.findFirst({
     where: {
@@ -1121,7 +1155,7 @@ async function procesarEntrada(
 
     if (!puedenCompartir) {
       throw new Error(
-        `Lot "${data.MVLote}" with document number "${data.MVNroDocumento}" is already assigned to a different product (${existingMovementWithDifferentProduct.invcaruni.CKDescripcion}) in this warehouse. Please use a different lot number or document number.`,
+        `Lot "${data.MVLote}" with document number "${data.MVNroDocumento}" of product ${producto?.CKDescripcion} is already assigned to a different product (${existingMovementWithDifferentProduct.invcaruni.CKDescripcion}) in this warehouse. Please use a different lot number or document number.`,
       );
     }
   }
@@ -1155,8 +1189,7 @@ async function procesarEntrada(
 
   // 3. Costo: DTO.MVCostoPrecio = purchase price for entries
   const costoCompra = data.MVCostoPrecio ?? 0;
-  const esEntradaCostoCero =
-    data.MVEsCostoTemporalCero || costoCompra === 0;
+  const esEntradaCostoCero = data.MVEsCostoTemporalCero || costoCompra === 0;
 
   let nuevoCostoPromedioCalculado = 0;
   if (!esEntradaCostoCero) {
@@ -1258,15 +1291,29 @@ async function procesarSalida(
   if (tipoMovimiento.TAfecta) {
     let movimientosCreados: any[];
 
-    if (
-      data.modoSalida === "manual" &&
-      data.lotesManual &&
-      data.lotesManual.length > 0
-    ) {
+    const isManualExit = data.modoSalida === "manual";
+    const hasLotesManual = data.lotesManual && data.lotesManual.length > 0;
+    const hasSingleLot =
+      (data.MVLote ?? 0) > 0 &&
+      typeof data.MVLoteNroDocumento === "string" &&
+      data.MVLoteNroDocumento.trim().length > 0;
+
+    let lotesManualToUse = data.lotesManual;
+    if (isManualExit && !hasLotesManual && hasSingleLot) {
+      lotesManualToUse = [
+        {
+          lote: data.MVLote!,
+          nroDocumento: data.MVLoteNroDocumento!.trim(),
+          cantidad: data.MVCantidad,
+        },
+      ];
+    }
+
+    if (isManualExit && lotesManualToUse && lotesManualToUse.length > 0) {
       movimientosCreados = await procesarSalidaManual(
         tx,
         kardex.KId,
-        data.lotesManual,
+        lotesManualToUse,
         data.MVNroDocumento,
         data.MVTipoMovimientoId,
         data.MVFecha,
@@ -1844,13 +1891,7 @@ async function crearMovimientoPorLote(
     },
   });
 
-  await actualizarKardexDet(
-    tx,
-    kardexDet.KDId,
-    2,
-    cantidad,
-    costoSalida,
-  );
+  await actualizarKardexDet(tx, kardexDet.KDId, 2, cantidad, costoSalida);
 
   await actualizarKardexLote({
     tx,

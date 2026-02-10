@@ -34,7 +34,7 @@ export const listKardexHandler = async (req: Request, res: Response) => {
 
 export const getKardexBySecuenciaHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
@@ -42,7 +42,7 @@ export const getKardexBySecuenciaHandler = async (
 
     const kardex = await service.getKardexBySecuencia(
       organizacionId,
-      Number(secuencia)
+      Number(secuencia),
     );
 
     if (!kardex) return res.status(404).json({ message: "Kardex not found." });
@@ -54,14 +54,14 @@ export const getKardexBySecuenciaHandler = async (
 
 export const updateKardexSettingsHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const updated = await service.updateKardexSettings(
       Number(req.params.id),
       req.body,
-      organizacionId
+      organizacionId,
     );
     res.status(200).json(updated);
   } catch (error: any) {
@@ -73,14 +73,13 @@ export const listKardexLotesHandler = async (req: Request, res: Response) => {
   try {
     const { organizacionId, usuario } = getContext(req);
     const { id } = req.params;
-    const { page = 1, search, ciudadId } = req.query;
+    const { page = 1, search } = req.query;
     const limit = 10;
 
     const { kardexLotes, total } = await service.listKardexLotes(Number(id), {
       page: Number(page),
       limit: Number(limit),
       search: (search as string) || undefined,
-      ciudadId: ciudadId ? Number(ciudadId) : undefined,
       organizacionId,
     });
 
@@ -100,16 +99,15 @@ export const listKardexLotesHandler = async (req: Request, res: Response) => {
 
 export const getLotesDisponiblesHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
     const { organizacionId, usuario } = getContext(req);
-    const { productoId, almacenId, ciudadId } = req.query;
+    const { productoId, almacenId } = req.query;
 
     const { lotes } = await service.getLotesDisponiblesByProductoAlmacen({
       productoId: Number(productoId),
       almacenId: Number(almacenId),
-      ciudadId: ciudadId ? Number(ciudadId) : undefined,
       organizacionId,
     });
 

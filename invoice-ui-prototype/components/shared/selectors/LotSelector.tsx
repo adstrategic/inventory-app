@@ -73,6 +73,7 @@ export const LotSelector = ({
     }
     if (allLotsSelected) return "All lots selected";
     if (!productoId) return "Select product first";
+    if (!almacenId) return "Select warehouse first";
     if (lotesDisponiblesFiltrados.length === 0) return "No available lots";
     return "Select lot...";
   };
@@ -80,6 +81,7 @@ export const LotSelector = ({
   const isDisabled =
     disabled ||
     !productoId ||
+    !almacenId ||
     loadingLotes ||
     isLoadingAlmacen ||
     allLotsSelected ||

@@ -4,6 +4,7 @@ import {
   actualizarCostoCeroSchema,
   buscarMovimientosSchema,
   crearMovimientoSchema,
+  crearMovimientosBulkSchema,
   obtenerUltimoLoteSchema,
 } from "./movkar.validator";
 import { getContext } from "../../middleware/context.middleware";
@@ -110,6 +111,40 @@ export const crearMovimientoHandler = async (
     }
 
     // Errores de negocio específicos
+    return res.status(422).json({
+      message: error.message,
+      code: "VALIDATION_ERROR",
+    });
+  }
+};
+
+export const crearMovimientosBulkHandler = async (
+  req: TypedRequest<any, any, typeof crearMovimientosBulkSchema>,
+  res: Response,
+) => {
+  try {
+    const { organizacionId, usuario } = getContext(req);
+    const { lineas } = req.body;
+
+    const { data: created, count } = await service.crearMovimientosBulk(
+      { lineas },
+      organizacionId,
+      usuario,
+      false,
+    );
+
+    res.status(201).json({
+      message: `Created ${count} movement(s) successfully`,
+      data: created,
+      count,
+    });
+  } catch (error: any) {
+    if (error.name === "ZodError") {
+      return res.status(400).json({
+        message: "Invalid input data",
+        errors: error.errors,
+      });
+    }
     return res.status(422).json({
       message: error.message,
       code: "VALIDATION_ERROR",

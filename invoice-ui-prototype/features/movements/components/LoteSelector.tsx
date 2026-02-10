@@ -16,7 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Check, ChevronsUpDown, Plus, Trash2, Loader2 } from "lucide-react";
+import { ChevronsUpDown, Trash2, Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { LoteDisponible } from "../types/server-types";
 
@@ -42,9 +42,6 @@ export function LoteSelector({
 }: LoteSelectorProps) {
   const [open, setOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [loteSeleccionadoTemp, setLoteSeleccionadoTemp] =
-    useState<LoteDisponible | null>(null);
-  const [cantidadTemp, setCantidadTemp] = useState<number>(0);
 
   // Filtrar lotes disponibles que no han sido seleccionados
   const lotesNoSeleccionados = useMemo(() => {
@@ -68,23 +65,33 @@ export function LoteSelector({
     return lotesSeleccionados.reduce((sum, lote) => sum + lote.cantidad, 0);
   }, [lotesSeleccionados]);
 
-  const handleAgregarLote = () => {
-    if (!loteSeleccionadoTemp || cantidadTemp <= 0) {
-      return;
+  // Add lot on select: new entry with full available, or add to existing quantity (capped)
+  const handleSelectLote = (lote: LoteDisponible) => {
+    const disponible = Number(lote.KLExistenciaFin);
+    const existing = lotesSeleccionados.find(
+      (sel) => sel.lote === lote.KLLote && sel.nroDocumento === lote.KLNroDocumento
+    );
+    if (existing) {
+      const newCantidad = Math.min(
+        existing.cantidad + disponible,
+        existing.existenciaDisponible
+      );
+      onChange(
+        lotesSeleccionados.map((l) =>
+          l.lote === lote.KLLote && l.nroDocumento === lote.KLNroDocumento
+            ? { ...l, cantidad: newCantidad }
+            : l
+        )
+      );
+    } else {
+      const nuevoLote: LoteSeleccionado = {
+        lote: lote.KLLote,
+        nroDocumento: lote.KLNroDocumento,
+        cantidad: disponible,
+        existenciaDisponible: disponible,
+      };
+      onChange([...lotesSeleccionados, nuevoLote]);
     }
-
-    const nuevoLote: LoteSeleccionado = {
-      lote: loteSeleccionadoTemp.KLLote,
-      nroDocumento: loteSeleccionadoTemp.KLNroDocumento,
-      cantidad: cantidadTemp,
-      existenciaDisponible: Number(loteSeleccionadoTemp.KLExistenciaFin),
-    };
-
-    onChange([...lotesSeleccionados, nuevoLote]);
-
-    // Resetear selección temporal
-    setLoteSeleccionadoTemp(null);
-    setCantidadTemp(0);
     setOpen(false);
     setSearchQuery("");
   };
@@ -116,103 +123,53 @@ export function LoteSelector({
       {/* Selector de lote */}
       <div className="space-y-2">
         <Label>Select Lot</Label>
-        <div className="flex gap-2">
-          <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                role="combobox"
-                aria-expanded={open}
-                className="flex-1 justify-between"
-                disabled={isLoading || lotesNoSeleccionados.length === 0}
-                type="button"
-              >
-                {loteSeleccionadoTemp
-                  ? `Lot ${loteSeleccionadoTemp.KLLote} (Doc: ${loteSeleccionadoTemp.KLNroDocumento}) - ${Number(
-                      loteSeleccionadoTemp.KLExistenciaFin
-                    ).toFixed(2)} available`
-                  : "Select a lot..."}
-                <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-full p-0" align="start">
-              <Command>
-                <CommandInput
-                  placeholder="Search lot..."
-                  value={searchQuery}
-                  onValueChange={setSearchQuery}
-                />
-                <CommandEmpty>
-                  {isLoading ? "Loading..." : "No lots found"}
-                </CommandEmpty>
-                <CommandGroup className="max-h-64 overflow-auto">
-                  {lotesFiltrados.map((lote) => (
-                    <CommandItem
-                      key={lote.KLId}
-                      value={lote.KLLote.toString()}
-                      onSelect={() => {
-                        setLoteSeleccionadoTemp(lote);
-                        setCantidadTemp(0);
-                      }}
-                    >
-                      <Check
-                        className={cn(
-                          "mr-2 h-4 w-4",
-                          loteSeleccionadoTemp?.KLId === lote.KLId
-                            ? "opacity-100"
-                            : "opacity-0"
-                        )}
-                      />
-                      <div className="flex-1">
-                        <div className="font-medium">
-                          Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
-                        </div>
-                        <div className="text-xs text-gray-500">
-                          Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·
-                          Cost: ${Number(lote.KLCostoPromedio).toFixed(2)} ·{" "}
-                          {lote.ciudad.nombre}
-                        </div>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger asChild>
+            <Button
+              variant="outline"
+              role="combobox"
+              aria-expanded={open}
+              className="w-full justify-between"
+              disabled={isLoading || lotesNoSeleccionados.length === 0}
+              type="button"
+            >
+              Select a lot...
+              <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent className="w-full p-0" align="start">
+            <Command>
+              <CommandInput
+                placeholder="Search lot..."
+                value={searchQuery}
+                onValueChange={setSearchQuery}
+              />
+              <CommandEmpty>
+                {isLoading ? "Loading..." : "No lots found"}
+              </CommandEmpty>
+              <CommandGroup className="max-h-64 overflow-auto">
+                {lotesFiltrados.map((lote) => (
+                  <CommandItem
+                    key={lote.KLId}
+                    value={lote.KLLote.toString()}
+                    onSelect={() => handleSelectLote(lote)}
+                  >
+                    <div className="flex-1">
+                      <div className="font-medium">
+                        Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
                       </div>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              </Command>
-            </PopoverContent>
-          </Popover>
-
-          <Input
-            type="number"
-            step="0.01"
-            placeholder="Quantity"
-            value={cantidadTemp || ""}
-            onChange={(e) => setCantidadTemp(parseFloat(e.target.value) || 0)}
-            className="w-32"
-            disabled={!loteSeleccionadoTemp}
-          />
-
-          <Button
-            type="button"
-            size="icon"
-            onClick={handleAgregarLote}
-            disabled={
-              !loteSeleccionadoTemp ||
-              cantidadTemp <= 0 ||
-              cantidadTemp > Number(loteSeleccionadoTemp?.KLExistenciaFin || 0)
-            }
-          >
-            <Plus className="h-4 w-4" />
-          </Button>
-        </div>
-
-        {/* Validación de cantidad */}
-        {loteSeleccionadoTemp &&
-          cantidadTemp > Number(loteSeleccionadoTemp.KLExistenciaFin) && (
-            <p className="text-sm text-red-600">
-              Quantity cannot exceed{" "}
-              {Number(loteSeleccionadoTemp.KLExistenciaFin).toFixed(2)}{" "}
-              available units
-            </p>
-          )}
+                      <div className="text-xs text-gray-500">
+                        Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·
+                        Cost: ${Number(lote.KLCostoPromedio).toFixed(2)} ·{" "}
+                        {lote.ciudad.nombre}
+                      </div>
+                    </div>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+            </Command>
+          </PopoverContent>
+        </Popover>
       </div>
 
       {/* Lista de lotes seleccionados */}

@@ -9,7 +9,10 @@ import type {
   Almacen,
   LoteDisponible,
 } from "../types/server-types";
-import type { MovementFormData } from "../schemas/movement-form-schema";
+import type {
+  MovementFormData,
+  MovementFormDataSingle,
+} from "../schemas/movement-form-schema";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
@@ -31,7 +34,7 @@ async function getAuthHeaders(): Promise<HeadersInit> {
 export const movementsApi = {
   // Obtener movimientos con filtros
   async obtenerMovimientos(
-    params?: FiltrosMovimientos
+    params?: FiltrosMovimientos,
   ): Promise<MovimientosResponse> {
     const searchParams = new URLSearchParams();
 
@@ -57,7 +60,7 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<MovimientosResponse>(response);
@@ -70,7 +73,7 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<Movimiento>(response);
@@ -78,7 +81,7 @@ export const movementsApi = {
 
   // Crear nuevo movimiento
   async crearMovimiento(
-    data: MovementFormData
+    data: MovementFormData,
   ): Promise<{ message: string; data: Movimiento }> {
     const response = await fetch(`${API_BASE_URL}/api/inventario/movkar`, {
       method: "POST",
@@ -87,6 +90,23 @@ export const movementsApi = {
     });
 
     return handleApiResponse<{ message: string; data: Movimiento }>(response);
+  },
+
+  // Crear múltiples movimientos en una sola petición (una transacción en backend)
+  async crearMovimientosBulk(payload: {
+    lineas: MovementFormDataSingle[];
+  }): Promise<{ message: string; data: Movimiento[]; count: number }> {
+    const response = await fetch(`${API_BASE_URL}/api/inventario/movkar/bulk`, {
+      method: "POST",
+      headers: await getAuthHeaders(),
+      body: JSON.stringify(payload),
+    });
+
+    return handleApiResponse<{
+      message: string;
+      data: Movimiento[];
+      count: number;
+    }>(response);
   },
 
   // Obtener productos
@@ -99,7 +119,7 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<{ data: Producto[] }>(response);
@@ -125,12 +145,12 @@ export const movementsApi = {
 
     const response = await fetch(
       `${API_BASE_URL}/api/inventario/search/ciudades?q=${encodeURIComponent(
-        query
+        query,
       )}`,
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<Ciudad[]>(response);
@@ -140,7 +160,7 @@ export const movementsApi = {
   async obtenerLotesDisponibles(
     productoId: number,
     almacenId: number,
-    ciudadId?: number
+    ciudadId?: number,
   ): Promise<LoteDisponible[]> {
     const searchParams = new URLSearchParams();
     searchParams.set("productoId", productoId.toString());
@@ -152,11 +172,11 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<{ data: LoteDisponible[] }>(
-      response
+      response,
     );
     return result.data;
   },
@@ -164,7 +184,7 @@ export const movementsApi = {
   // Obtener costo promedio de un producto en un almacén
   async obtenerCostoPromedio(
     productoId: number,
-    almacenId: number
+    almacenId: number,
   ): Promise<number> {
     const searchParams = new URLSearchParams();
     searchParams.set("invcaruniId", productoId.toString());
@@ -175,7 +195,7 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     const result = await handleApiResponse<{ costoPromedio: number }>(response);
@@ -202,7 +222,7 @@ export const movementsApi = {
       {
         method: "GET",
         headers: await getAuthHeaders(),
-      }
+      },
     );
 
     return handleApiResponse<{ ultimoLote: number }>(response);
@@ -211,7 +231,7 @@ export const movementsApi = {
   // Actualizar costo de entrada temporal cero
   async actualizarCostoCero(
     movimientoId: number,
-    nuevoCosto: number
+    nuevoCosto: number,
   ): Promise<{
     message: string;
     data: {
@@ -227,7 +247,7 @@ export const movementsApi = {
         method: "PATCH",
         headers: await getAuthHeaders(),
         body: JSON.stringify({ nuevoCosto }),
-      }
+      },
     );
 
     return handleApiResponse<{
@@ -260,11 +280,8 @@ export const useMovementsQueries = () => {
       productos: (search?: string) => ["productos", search] as const,
       almacenes: () => ["almacenes"] as const,
       ciudades: (query: string) => ["ciudades", query] as const,
-      lotesDisponibles: (
-        productoId?: number,
-        almacenId?: number,
-        ciudadId?: number
-      ) => ["lotes-disponibles", productoId, almacenId, ciudadId] as const,
+      lotesDisponibles: (productoId?: number, almacenId?: number) =>
+        ["lotes-disponibles", productoId, almacenId] as const,
       costoPromedio: (productoId?: number, almacenId?: number) =>
         ["costo-promedio", productoId, almacenId] as const,
     },

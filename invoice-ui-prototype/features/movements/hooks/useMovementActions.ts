@@ -1,27 +1,46 @@
 "use client";
 
 import { toast } from "sonner";
-import { useCrearMovimiento } from "./useMovements";
-import type { MovementFormData } from "../schemas/movement-form-schema";
+import {
+  useCrearMovimiento,
+  useCrearMovimientosBulk,
+} from "./useMovements";
+import type {
+  MovementFormData,
+  MovementFormDataSingle,
+} from "../schemas/movement-form-schema";
 
 export function useMovementActions() {
-  // Mutations
   const crearMovimientoMutation = useCrearMovimiento();
+  const crearMovimientosBulkMutation = useCrearMovimientosBulk();
 
-  // Función para crear movimiento
   const handleCrearMovimiento = async (data: MovementFormData) => {
-    const result = await crearMovimientoMutation.mutateAsync(data);
-
+    const result = await crearMovimientoMutation.mutateAsync(
+      data as Parameters<typeof crearMovimientoMutation.mutateAsync>[0],
+    );
     toast.success("Movement created successfully", {
       description: `Sequence: ${result.data.MVOrgSecuencia}`,
     });
+    return result;
+  };
 
+  const handleCrearMovimientosBulk = async (payload: {
+    lineas: MovementFormDataSingle[];
+  }) => {
+    const result = await crearMovimientosBulkMutation.mutateAsync(payload);
+    const count = result.count ?? result.data?.length ?? 0;
+    toast.success(
+      count === 1 ? "Movement created successfully" : "Movements created successfully",
+      { description: `Created ${count} movement(s).` },
+    );
     return result;
   };
 
   return {
-    // Acciones
     handleCrearMovimiento,
-    isCreating: crearMovimientoMutation.isPending,
+    handleCrearMovimientosBulk,
+    isCreating:
+      crearMovimientoMutation.isPending ||
+      crearMovimientosBulkMutation.isPending,
   };
 }
