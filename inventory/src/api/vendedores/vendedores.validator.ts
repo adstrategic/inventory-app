@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { nullableOptional } from "../../utils/fns";
 
 // ===== ESQUEMAS DE VALIDACIÓN =====
 
@@ -38,7 +37,7 @@ export const crearVendedorSchema = z.object({
     .min(1, "Phone cannot be empty")
     .regex(
       /^\+[1-9]\d{1,14}$/,
-      "Phone must have a valid international format (e.g. +573011234567)"
+      "Phone must have a valid international format (e.g. +573011234567)",
     ),
 
   VNitCedula: z

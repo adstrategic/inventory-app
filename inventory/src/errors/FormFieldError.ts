@@ -1,8 +1,8 @@
-import CustomError from "./CustomError";
-import { ErrorCode } from "./types";
+import CustomError from "./CustomError.js";
+import type { ErrorCode } from "./types.js";
 
 export class FormFieldError<
-  T extends Record<string, any> = Record<string, any>
+  T extends Record<string, any> = Record<string, any>,
 > extends CustomError<ErrorCode> {
   public field: keyof T;
 

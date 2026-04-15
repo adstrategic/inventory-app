@@ -1,0 +1,153 @@
+# Development stack: Dockerfile.dev targets + bind mount (.:/app) for live reload.
+# Compose Watch keeps docker compose up --watch in sync with the host; node_modules
+# use named volumes so image-built installs are preserved over the bind mount.
+#
+# Usage:
+#   docker compose -f compose.dev.yml up --watch --build
+#   docker compose -f compose.dev.yml logs -f inventory
+#
+# Before first API run, apply migrations (from host or container):
+#   docker compose -f compose.dev.yml exec inventory yarn migrate:deploy
+# Then seed org + admin (set SINGLE_ORG_ID + SEED_* in inventory/.env first):
+#   docker compose -f compose.dev.yml exec inventory yarn seed
+#
+# Env files (create if missing):
+#   inventory/.env — at minimum:
+#     BETTER_AUTH_SECRET=<32+ random bytes>
+#     BETTER_AUTH_URL=http://localhost:4000
+#     FRONTEND_URL=http://localhost:3000
+#     SINGLE_ORG_ID=<stable id e.g. uuid; same value used by yarn seed for auth.organization.id>
+#     DATABASE_URL=... (optional; overridden below for Docker networking)
+#   invoice-ui-prototype/.env.local — NEXT_PUBLIC_* as needed; compose sets API URLs.
+#   Frontend uses pnpm; API (inventory) still uses yarn.
+#
+# https://docs.docker.com/compose/how-tos/file-watch/
+
+name: invoice-software-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-invoice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-invoice_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-invoice_software}
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-invoice} -d ${POSTGRES_DB:-invoice_software}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  inventory:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: inventory-dev
+    working_dir: /app/inventory
+    ports:
+      - "${INVENTORY_PORT:-4000}:4000"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+            - inventory/src/generated/
+        - action: rebuild
+          path: inventory/package.json
+        - action: rebuild
+          path: inventory/yarn.lock
+        - action: rebuild
+          path: inventory/prisma.config.ts
+        - action: rebuild
+          path: inventory/prisma
+    env_file:
+      - path: inventory/.env
+        required: false
+    environment:
+      PORT: "4000"
+      DATABASE_URL: postgresql://${POSTGRES_USER:-invoice}:${POSTGRES_PASSWORD:-invoice_dev}@postgres:5432/${POSTGRES_DB:-invoice_software}
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
+      PDF_SERVICE_URL: ${PDF_SERVICE_URL:-http://pdf-service:4001}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  invoice-ui-prototype:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: invoice-ui-prototype-dev
+    working_dir: /app/invoice-ui-prototype
+    ports:
+      - "3000:3000"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+        - action: rebuild
+          path: invoice-ui-prototype/package.json
+        - action: rebuild
+          path: invoice-ui-prototype/pnpm-lock.yaml
+    env_file:
+      - path: invoice-ui-prototype/.env
+        required: false
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      API_INTERNAL_URL: http://inventory:4000
+    depends_on:
+      - inventory
+
+  pdf-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: pdf-service-dev
+    ports:
+      - "4001:4001"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+            - .turbo/
+        - action: rebuild
+          path: pdf-service/package.json
+    env_file:
+      - pdf-service/.env
+    environment:
+      PORT: "4001"
+      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  postgres_data_dev:

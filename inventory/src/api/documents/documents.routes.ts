@@ -1,5 +1,5 @@
 import { Router } from "express";
-import * as controller from "./documents.controller";
+import * as controller from "./documents.controller.js";
 import {
   listDocumentsByTypeParamsSchema,
   listDocumentsByTypeQuerySchema,
@@ -7,9 +7,9 @@ import {
   getDocumentByIdSchema,
   getDocumentDownloadQuerySchema,
   uploadDocumentSchema,
-} from "./documents.validator";
+} from "./documents.validator.js";
 import { processRequest } from "zod-express-middleware";
-import { uploadMultiple } from "../../middleware/upload.middleware";
+import { uploadMultiple } from "../../middleware/upload.middleware.js";
 
 const router = Router();
 
@@ -20,7 +20,7 @@ router.get(
     params: listDocumentsByTypeParamsSchema,
     query: listDocumentsByTypeQuerySchema,
   }),
-  controller.listDocumentsByTypeHandler
+  controller.listDocumentsByTypeHandler,
 );
 
 // GET /api/inventario/documents/:documentId/download - Obtener URL firmada para descargar documento
@@ -30,14 +30,14 @@ router.get(
     params: getDocumentByIdSchema,
     query: getDocumentDownloadQuerySchema,
   }),
-  controller.getDocumentDownloadUrlHandler
+  controller.getDocumentDownloadUrlHandler,
 );
 
 // GET /api/inventario/documents/:type/:sequence - Listar documentos de un documento específico
 router.get(
   "/:type/:sequence",
   processRequest({ params: listDocumentsForDocumentSchema }),
-  controller.listDocumentsForDocumentHandler
+  controller.listDocumentsForDocumentHandler,
 );
 
 // POST /api/inventario/documents/:type/:sequence - Subir documentos
@@ -45,7 +45,7 @@ router.post(
   "/:type/:sequence",
   uploadMultiple as any,
   processRequest({ params: uploadDocumentSchema }),
-  controller.uploadDocumentHandler
+  controller.uploadDocumentHandler,
 );
 
 export default router;

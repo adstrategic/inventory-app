@@ -1,29 +1,15 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import { Member, MembersResponse } from "../types/server-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Helper function to get auth headers
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 export const membersApi = {
   // Get all members
   async getMembers(): Promise<MembersResponse> {
-    const response = await fetch(`${API_BASE_URL}/api/organizations/members`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/organizations/members`, {
       method: "GET",
-      headers: await getAuthHeaders(),
     });
 
     return handleApiResponse<MembersResponse>(response);
@@ -33,11 +19,10 @@ export const membersApi = {
   async resendInvitation(invitationId: string): Promise<{ message: string }> {
     // TODO: Implement when backend endpoint is available
     // For now, this is a placeholder
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/organizations/invitations/${invitationId}/resend`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -47,11 +32,10 @@ export const membersApi = {
   // Remove member from organization
   async removeMember(memberId: string): Promise<{ message: string }> {
     // For now, this is a placeholder
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/organizations/members/${memberId}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 

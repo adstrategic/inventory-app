@@ -1,9 +1,8 @@
-import { dispatchOrder } from "./../dispatch-order/dispatch-order.service";
-import { Request, Response } from "express";
-import * as service from "./factura.service";
-import * as documentService from "../documents/documents.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Request, Response } from "express";
+import * as service from "./factura.service.js";
+import * as documentService from "../documents/documents.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   crearFacturaSchema,
   listFacturasSchema,
@@ -15,11 +14,11 @@ import {
   registrarNotaCreditoSchema,
   registrarNotaCreditoConDevolucionSchema,
   getFacturaByIdSchema,
-} from "./factura.validator";
-import { getDocumentByIdSchema } from "../documents/documents.validator";
-import { generateFacturaPDF } from "./pdf/factura-pdf.service";
-import { generateStatementPDF } from "./pdf/statement-pdf.service";
-import { sendStatementEmail } from "../../utils/email.service";
+} from "./factura.validator.js";
+import { getDocumentByIdSchema } from "../documents/documents.validator.js";
+import { generateFacturaPDF } from "./pdf/factura-pdf.service.js";
+import { generateStatementPDF } from "./pdf/statement-pdf.service.js";
+import { sendStatementEmail } from "../../utils/email.service.js";
 
 /**
  * Handler para listar facturas con paginación y filtros
@@ -28,7 +27,7 @@ export const listFacturasHandler = async (
   req: TypedRequest<any, typeof listFacturasSchema, any>,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const {
     page = 1,
@@ -51,7 +50,7 @@ export const listFacturasHandler = async (
     vendedorId,
     dateFrom,
     dateTo,
-    organizacionId,
+    organizationId,
   });
 
   res.status(200).json({
@@ -72,12 +71,12 @@ export const getFacturaBySecuenciaHandler = async (
   req: TypedRequest<typeof getFacturaBySecuenciaSchema, any, any>,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { secuencia } = req.params;
 
   const factura = await service.getFacturaBySecuencia(
     secuencia,
-    organizacionId,
+    organizationId,
   );
 
   if (!factura) {
@@ -109,12 +108,12 @@ export const getDocumentDownloadUrlHandler = async (
   req: TypedRequest<typeof getDocumentByIdSchema, any, any>,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { documentId } = req.params;
 
   const result = await documentService.getDocumentSignedUrl(
     documentId,
-    organizacionId,
+    organizationId,
     false,
   );
 
@@ -128,10 +127,10 @@ export const deleteDocumentHandler = async (
   req: TypedRequest<typeof getDocumentByIdSchema, any, any>,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { documentId } = req.params;
 
-  await documentService.deleteDocument(documentId, organizacionId);
+  await documentService.deleteDocument(documentId, organizationId);
 
   res.status(200).json({ message: "Document deleted successfully" });
 };
@@ -147,11 +146,11 @@ export const registrarPagoHandler = async (
   >,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const data = req.body;
 
-  const result = await service.registrarPago(id, data, organizacionId, usuario);
+  const result = await service.registrarPago(id, data, organizationId, usuario);
 
   res.status(200).json(result);
 };
@@ -167,14 +166,14 @@ export const registrarNotaDebitoHandler = async (
   >,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const data = req.body;
 
   const result = await service.registrarNotaDebito(
     id,
     data,
-    organizacionId,
+    organizationId,
     usuario,
   );
 
@@ -192,14 +191,14 @@ export const registrarNotaCreditoHandler = async (
   >,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const data = req.body;
 
   const result = await service.registrarNotaCredito(
     id,
     data,
-    organizacionId,
+    organizationId,
     usuario,
   );
 
@@ -213,12 +212,12 @@ export const obtenerItemsFacturaParaDevolucionHandler = async (
   req: TypedRequest<typeof getFacturaByIdSchema, any, any>,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { id } = req.params;
 
   const result = await service.obtenerItemsFacturaParaDevolucion(
     id,
-    organizacionId,
+    organizationId,
   );
 
   res.status(200).json(result);
@@ -235,14 +234,14 @@ export const registrarNotaCreditoConDevolucionHandler = async (
   >,
   res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const data = req.body;
 
   const result = await service.registrarNotaCreditoConDevolucion(
     id,
     data,
-    organizacionId,
+    organizationId,
     usuario,
   );
 
@@ -256,10 +255,10 @@ export const getMovimientosCXCHandler = async (
   req: TypedRequest<typeof getFacturaByIdSchema, any, any>,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { id } = req.params;
 
-  const result = await service.getMovimientosCXC(id, organizacionId);
+  const result = await service.getMovimientosCXC(id, organizationId);
 
   res.status(200).json(result);
 };
@@ -272,16 +271,16 @@ export const generatePDFHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     // Generate PDF
-    const pdfBuffer = await generateFacturaPDF(secuencia, organizacionId);
+    const pdfBuffer = await generateFacturaPDF(secuencia, organizationId);
 
     // Get invoice for filename
     const factura = await service.getFacturaBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!factura) {
@@ -313,10 +312,9 @@ export const getClientsWithOutstandingBalanceHandler = async (
   req: Request,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
-  const clienteIds = await service.getClienteIdsWithOutstandingBalance(
-    organizacionId,
-  );
+  const { organizationId } = getContext(req);
+  const clienteIds =
+    await service.getClienteIdsWithOutstandingBalance(organizationId);
   res.status(200).json({ clienteIds });
 };
 
@@ -328,12 +326,12 @@ export const downloadStatementPDFHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { clienteId } = req.query as { clienteId: number };
 
     const { rows, clientName } = await service.getStatementData(
       clienteId,
-      organizacionId,
+      organizationId,
     );
 
     if (rows.length === 0) {
@@ -342,22 +340,21 @@ export const downloadStatementPDFHandler = async (
       });
     }
 
-    const pdfBuffer = await generateStatementPDF(clienteId, organizacionId);
+    const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
     const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
     const filename = `statement-${safeName}.pdf`;
 
     res.setHeader("Content-Type", "application/pdf");
-    res.setHeader(
-      "Content-Disposition",
-      `attachment; filename="${filename}"`,
-    );
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
     res.setHeader("Content-Length", pdfBuffer.length.toString());
     res.send(pdfBuffer);
   } catch (error: unknown) {
     console.error("Error generating statement PDF:", error);
     res.status(400).json({
       message:
-        error instanceof Error ? error.message : "Error generating statement PDF",
+        error instanceof Error
+          ? error.message
+          : "Error generating statement PDF",
     });
   }
 };
@@ -369,12 +366,12 @@ export const sendStatementHandler = async (
   req: TypedRequest<any, any, typeof sendStatementSchema>,
   res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { clienteId, email } = req.body;
 
   const { rows, clientName } = await service.getStatementData(
     clienteId,
-    organizacionId,
+    organizationId,
   );
 
   if (rows.length === 0) {
@@ -389,7 +386,7 @@ export const sendStatementHandler = async (
     year: "numeric",
   });
 
-  const pdfBuffer = await generateStatementPDF(clienteId, organizacionId);
+  const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
   await sendStatementEmail(email, clientName, statementDate, pdfBuffer);
 
   res.status(200).json({

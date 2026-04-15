@@ -1,5 +1,5 @@
-import CustomError from "./CustomError";
-import { ErrorCode } from "./types";
+import CustomError from "./CustomError.js";
+import type { ErrorCode } from "./types.js";
 
 /**
  * Entity not found error (404)

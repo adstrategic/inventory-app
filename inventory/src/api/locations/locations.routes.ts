@@ -1,7 +1,7 @@
 import { Router } from "express";
-import * as controller from "./locations.controller";
-import { validate } from "../../middleware/validate";
-import * as schemas from "./locations.validator";
+import * as controller from "./locations.controller.js";
+import { validate } from "../../middleware/validate.js";
+import * as schemas from "./locations.validator.js";
 
 const router = Router();
 
@@ -14,7 +14,7 @@ router.get("/paises", controller.searchPaisesHandler);
 router.post(
   "/paises",
   validate({ body: schemas.paisSchema }),
-  controller.createPaisHandler
+  controller.createPaisHandler,
 );
 
 // --- Rutas de Estados (anidadas bajo país) ---
@@ -22,7 +22,7 @@ router.post(
   "/estados",
   // "/paises/:paisId/estados",
   validate({ body: schemas.estadoSchema }),
-  controller.createEstadoHandler
+  controller.createEstadoHandler,
 );
 
 // --- Rutas de Ciudades (anidadas bajo estado) ---
@@ -31,14 +31,14 @@ router.post(
 router.get(
   "/ciudades",
   validate({ query: schemas.listCiudadesConRelacionesSchema }),
-  controller.listCiudadesConRelacionesHandler
+  controller.listCiudadesConRelacionesHandler,
 );
 
 router.post(
   "/ciudades",
   // "/estados/:estadoId/ciudades",
   validate({ body: schemas.ciudadSchema }),
-  controller.createCiudadHandler
+  controller.createCiudadHandler,
 );
 
 // NOTA: Los endpoints de PUT y DELETE usan IDs directos para simplicidad.

@@ -1,14 +1,16 @@
 import "dotenv/config";
-import { prisma } from "../core/db";
+import { prisma } from "../core/db.js";
 
 async function releaseExpiredReservations() {
   console.log("Starting expired reservations release job...");
   const now = new Date();
-  
+
   // Calculate the cutoff time: 24 hours ago
   const twentyFourHoursAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-  
-  console.log(`Checking for reservations older than: ${twentyFourHoursAgo.toISOString()}`);
+
+  console.log(
+    `Checking for reservations older than: ${twentyFourHoursAgo.toISOString()}`,
+  );
 
   try {
     const result = await prisma.$transaction(async (tx) => {
@@ -24,19 +26,21 @@ async function releaseExpiredReservations() {
         },
       });
 
-      console.log(`Found ${expired.length} active reservations older than 24 hours`);
-      
+      console.log(
+        `Found ${expired.length} active reservations older than 24 hours`,
+      );
+
       let count = 0;
       for (const r of expired) {
         const reservationAgeHours = Math.floor(
-          (now.getTime() - r.IRFechaReserva.getTime()) / (1000 * 60 * 60)
+          (now.getTime() - r.IRFechaReserva.getTime()) / (1000 * 60 * 60),
         );
-        
+
         console.log(
           `Releasing reservation ${r.IRId} (age: ${reservationAgeHours} hours, ` +
-          `created: ${r.IRFechaReserva.toISOString()})`
+            `created: ${r.IRFechaReserva.toISOString()})`,
         );
-        
+
         await tx.inventoryReservation.update({
           where: { IRId: r.IRId },
           data: {
@@ -60,7 +64,9 @@ async function releaseExpiredReservations() {
             where: { DOUId: r.IRDispatchOrderUId },
             data: { DOUReservado: false },
           });
-          console.log(`Updated DOUReservado=false for dispatch order item ${r.IRDispatchOrderUId}`);
+          console.log(
+            `Updated DOUReservado=false for dispatch order item ${r.IRDispatchOrderUId}`,
+          );
         }
 
         count++;
@@ -68,7 +74,9 @@ async function releaseExpiredReservations() {
       return count;
     });
 
-    console.log(`Released ${result} expired reservations (older than 24 hours)`);
+    console.log(
+      `Released ${result} expired reservations (older than 24 hours)`,
+    );
   } catch (error) {
     console.error("Error releasing expired reservations:", error);
     process.exit(1);

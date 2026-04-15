@@ -31,17 +31,17 @@
 // /**
 //  * Generates a PDF for a dispatch order
 //  * @param secuencia - The organization sequence number of the dispatch order
-//  * @param organizacionId - The organization ID
+//  * @param organizationId - The organization ID
 //  * @returns PDF buffer
 //  */
 // export async function generateDispatchOrderPDF(
 //   secuencia: number,
-//   organizacionId: string
+//   organizationId: string
 // ): Promise<Buffer> {
 //   // Fetch dispatch order with all required relations
 //   const dispatchOrder = await getDispatchOrderBySecuencia(
 //     secuencia,
-//     organizacionId
+//     organizationId
 //   );
 
 //   if (!dispatchOrder) {

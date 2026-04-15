@@ -46,7 +46,7 @@ export function MembersFilters({
             className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
           >
             <option value="all">All roles</option>
-            <option value="org_admin">Organization Admin</option>
+            <option value="admin">Admin</option>
             <option value="warehouse_manager">Warehouse Manager</option>
           </select>
         </div>

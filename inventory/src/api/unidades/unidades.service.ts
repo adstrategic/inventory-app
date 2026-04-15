@@ -1,26 +1,26 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   UnidadMedidaDto,
   ActualizarUnidadMedidaDto,
-} from "./unidades.validator";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
+} from "./unidades.validator.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
 
 interface ListUnidadesOptions {
   page: number;
   limit: number;
   search?: string;
-  organizacionId: string;
+  organizationId: string;
 }
 
 // Lista, pagina y busca unidades de medida
 export const listUnidades = async (options: ListUnidadesOptions) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.UnidadMedidaWhereInput = {
-    UMOrganizacionId: organizacionId,
+    UMOrganizationId: organizationId,
   };
 
   if (search) {
@@ -47,12 +47,12 @@ export const listUnidades = async (options: ListUnidadesOptions) => {
 // Obtiene un grupo por su ID
 export const getUnidadBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.unidadMedida.findUnique({
     where: {
-      UMOrganizacionId_UMOrgSecuencia: {
-        UMOrganizacionId: organizacionId,
+      UMOrganizationId_UMOrgSecuencia: {
+        UMOrganizationId: organizationId,
         UMOrgSecuencia: orgSecuencia,
       },
     },
@@ -62,15 +62,15 @@ export const getUnidadBySecuencia = async (
 // Crea una nueva unidad de medida
 export const createUnidad = async (
   data: UnidadMedidaDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   // El schema de Prisma ya impone unicidad en el campo 'nombre',
   // por lo que la base de datos rechazará duplicados automáticamente.
   return prisma.$transaction(async (tx) => {
     // 1. Calcular el siguiente orgSecuencia disponible
     const ultimoSecuencial = await tx.unidadMedida.findFirst({
-      where: { UMOrganizacionId: organizacionId },
+      where: { UMOrganizationId: organizationId },
       orderBy: { UMOrgSecuencia: "desc" },
     });
 
@@ -79,7 +79,7 @@ export const createUnidad = async (
     return tx.unidadMedida.create({
       data: {
         ...data,
-        UMOrganizacionId: organizacionId,
+        UMOrganizationId: organizationId,
         UMOrgSecuencia: siguienteSecuencial,
         usuario: usuario, // Campo de auditoría
       },
@@ -90,7 +90,7 @@ export const createUnidad = async (
 // Actualiza una unidad
 export const updateUnidad = async (
   id: number,
-  data: ActualizarUnidadMedidaDto
+  data: ActualizarUnidadMedidaDto,
 ) => {
   return prisma.unidadMedida.update({ where: { UMId: id }, data });
 };

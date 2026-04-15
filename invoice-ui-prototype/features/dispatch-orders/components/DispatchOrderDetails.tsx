@@ -68,7 +68,7 @@ export function DispatchOrderDetails({
   const dispatchOrderModal = useDispatchOrderModal();
   const router = useRouter();
   const { hasAnyRole } = useRole();
-  const canViewPrices = hasAnyRole(["admin", "org_admin"]);
+  const canViewPrices = hasAnyRole(["admin"]);
   const isDraft = dispatchOrder?.DOGEstado === "DRAFT";
   const isEmitted = dispatchOrder?.DOGEstado === "EMITTED";
   const isDispatched = dispatchOrder?.DOGEstado === "DISPATCHED";

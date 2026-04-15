@@ -6,20 +6,20 @@
   - The primary key for the `PCLTEG` table will be changed. If it partially fails, the table could be left without primary key constraint.
   - The primary key for the `PCLTEU` table will be changed. If it partially fails, the table could be left without primary key constraint.
   - You are about to drop the column `pedidoG` on the `PCLTEU` table. All the data in the column will be lost.
-  - A unique constraint covering the columns `[FGNro,organizacionId]` on the table `FACTURAG` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[PGNro,organizacionId]` on the table `PCLTEG` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[FGNro,organizationId]` on the table `FACTURAG` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[PGNro,organizationId]` on the table `PCLTEG` will be added. If there are existing duplicate values, this will fail.
   - Added the required column `facturaId` to the `FACTURAU` table without a default value. This is not possible if the table is not empty.
   - Added the required column `pedidoId` to the `PCLTEU` table without a default value. This is not possible if the table is not empty.
 
 */
 -- DropForeignKey
-ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_FGNro_organizacionId_fkey";
+ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_FGNro_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_FUNro_organizacionId_fkey";
+ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_FUNro_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_PUNroPedido_organizacionId_fkey";
+ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_PUNroPedido_organizationId_fkey";
 
 -- DropIndex
 DROP INDEX "PCLTEU_pedidoG_PUSecuencia_key";
@@ -52,10 +52,10 @@ ALTER COLUMN "PUSecuencia" SET DATA TYPE INTEGER,
 ADD CONSTRAINT "PCLTEU_pkey" PRIMARY KEY ("id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "FACTURAG_FGNro_organizacionId_key" ON "FACTURAG"("FGNro", "organizacionId");
+CREATE UNIQUE INDEX "FACTURAG_FGNro_organizationId_key" ON "FACTURAG"("FGNro", "organizationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PCLTEG_PGNro_organizacionId_key" ON "PCLTEG"("PGNro", "organizacionId");
+CREATE UNIQUE INDEX "PCLTEG_PGNro_organizationId_key" ON "PCLTEG"("PGNro", "organizationId");
 
 -- AddForeignKey
 ALTER TABLE "PCLTEU" ADD CONSTRAINT "PCLTEU_pedidoId_fkey" FOREIGN KEY ("pedidoId") REFERENCES "PCLTEG"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

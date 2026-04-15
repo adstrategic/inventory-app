@@ -1,23 +1,23 @@
-import { PaisDto, EstadoDto, CiudadDto } from "./locations.validator";
-import { prisma } from "../../core/db";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
+import type { PaisDto, EstadoDto, CiudadDto } from "./locations.validator.js";
+import { prisma } from "../../core/db.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
 
 // --- Lógica de Países ---
-export const createPais = (data: PaisDto, organizacionId: string) => {
-  return prisma.pais.create({ data: { ...data, organizacionId } });
+export const createPais = (data: PaisDto, organizationId: string) => {
+  return prisma.pais.create({ data: { ...data, organizationId } });
 };
 
 export const updatePais = (
   id: number,
   data: Partial<PaisDto>,
-  organizacionId: string,
+  organizationId: string,
 ) => {
-  return prisma.pais.update({ where: { id, organizacionId }, data });
+  return prisma.pais.update({ where: { id, organizationId }, data });
 };
 
-export const deletePais = async (id: number, organizacionId: string) => {
+export const deletePais = async (id: number, organizationId: string) => {
   try {
-    return await prisma.pais.delete({ where: { id, organizacionId } });
+    return await prisma.pais.delete({ where: { id, organizationId } });
   } catch (error) {
     const errorInfo = handlePrismaError(error);
     throw new Error(errorInfo.message);
@@ -28,22 +28,22 @@ export const deletePais = async (id: number, organizacionId: string) => {
 export const createEstado = (
   data: EstadoDto,
   // paisId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // TODO: Validar que el pais exista y sea de la organizacion
 
-  return prisma.estado.create({ data: { ...data, organizacionId } });
+  return prisma.estado.create({ data: { ...data, organizationId } });
 };
 export const updateEstado = (
   id: number,
   data: Partial<EstadoDto>,
-  organizacionId: string,
+  organizationId: string,
 ) => {
-  return prisma.estado.update({ where: { id, organizacionId }, data });
+  return prisma.estado.update({ where: { id, organizationId }, data });
 };
-export const deleteEstado = async (id: number, organizacionId: string) => {
+export const deleteEstado = async (id: number, organizationId: string) => {
   try {
-    return await prisma.estado.delete({ where: { id, organizacionId } });
+    return await prisma.estado.delete({ where: { id, organizationId } });
   } catch (error) {
     const errorInfo = handlePrismaError(error);
     throw new Error(errorInfo.message);
@@ -54,32 +54,32 @@ export const deleteEstado = async (id: number, organizacionId: string) => {
 export const createCiudad = (
   data: CiudadDto,
   // estadoId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // TODO: Validar que el estado exista y sea de la organizacion
 
-  return prisma.ciudad.create({ data: { ...data, organizacionId } });
+  return prisma.ciudad.create({ data: { ...data, organizationId } });
 };
 
 export const updateCiudad = async (
   id: number,
   data: Partial<CiudadDto>,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // Actualizar la ciudad solo si es de la organización
   const ciudad = await prisma.ciudad.findUnique({
-    where: { id, organizacionId },
+    where: { id, organizationId },
   });
   if (!ciudad) {
     throw new Error("La ciudad no existe o no pertenece a la organización.");
   }
 
-  return prisma.ciudad.update({ where: { id, organizacionId }, data });
+  return prisma.ciudad.update({ where: { id, organizationId }, data });
 };
 
-export const deleteCiudad = async (id: number, organizacionId: string) => {
+export const deleteCiudad = async (id: number, organizationId: string) => {
   try {
-    return await prisma.ciudad.delete({ where: { id, organizacionId } });
+    return await prisma.ciudad.delete({ where: { id, organizationId } });
   } catch (error) {
     const errorInfo = handlePrismaError(error);
     throw new Error(errorInfo.message);
@@ -87,12 +87,12 @@ export const deleteCiudad = async (id: number, organizacionId: string) => {
 };
 
 // --- Lógica de Búsqueda ---
-export const searchCiudades = (query: string, organizacionId: string) => {
+export const searchCiudades = (query: string, organizationId: string) => {
   return prisma.ciudad.findMany({
     where: {
       nombre: { contains: query, mode: "insensitive" },
       // Muestra ciudades de la organización O ciudades públicas (sin organización)
-      OR: [{ organizacionId }, { organizacionId: null }],
+      OR: [{ organizationId }, { organizationId: null }],
     },
     include: {
       estado: {
@@ -105,11 +105,11 @@ export const searchCiudades = (query: string, organizacionId: string) => {
 };
 
 // --- Lógica de Búsqueda ---
-export const searchEstados = (query: string, organizacionId: string) => {
+export const searchEstados = (query: string, organizationId: string) => {
   const where: any = {
     OR: [
-      { organizacionId },
-      { organizacionId: null }, // Incluir estados públicos
+      { organizationId },
+      { organizationId: null }, // Incluir estados públicos
     ],
   };
 
@@ -131,11 +131,11 @@ export const searchEstados = (query: string, organizacionId: string) => {
   });
 };
 
-export const searchPaises = (query: string, organizacionId: string) => {
+export const searchPaises = (query: string, organizationId: string) => {
   const where: any = {
     OR: [
-      { organizacionId },
-      { organizacionId: null }, // Incluir estados públicos
+      { organizationId },
+      { organizationId: null }, // Incluir estados públicos
     ],
   };
 
@@ -159,13 +159,13 @@ interface ListCiudadesConRelacionesOptions {
   page: number;
   limit: number;
   search?: string;
-  organizacionId: string;
+  organizationId: string;
 }
 
 export const listCiudadesConRelaciones = async (
   options: ListCiudadesConRelacionesOptions,
 ) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
   const skip = (page - 1) * limit;
 
   // Construir la cláusula WHERE para ciudades que tengan relaciones
@@ -173,15 +173,15 @@ export const listCiudadesConRelaciones = async (
   //   AND: [
   //     {
   //       OR: [
-  //         { organizacionId },
-  //         { organizacionId: null }, // Incluir ciudades públicas
+  //         { organizationId },
+  //         { organizationId: null }, // Incluir ciudades públicas
   //       ],
   //     },
   //     {
   //       // Ciudades que MI organización ha activado
   //       organizacionesActivas: {
   //         some: {
-  //           organizacionId,
+  //           organizationId,
   //         },
   //       },
   //     },
@@ -204,19 +204,19 @@ export const listCiudadesConRelaciones = async (
         {
           OR: [
             // Ciudades creadas por MI organización
-            { organizacionId },
+            { organizationId },
             // Ciudades que MI organización ha activado (tienen relaciones)
             {
               organizacionesActivas: {
                 some: {
-                  organizacionId,
+                  organizationId,
                 },
               },
             },
             // Ciudades públicas que coincidan con la búsqueda
             {
               AND: [
-                { organizacionId: null },
+                { organizationId: null },
                 { nombre: { contains: search, mode: "insensitive" } },
               ],
             },
@@ -232,12 +232,12 @@ export const listCiudadesConRelaciones = async (
     where = {
       OR: [
         // Ciudades creadas por MI organización
-        { organizacionId },
+        { organizationId },
         // Ciudades que MI organización ha activado (tienen relaciones)
         {
           organizacionesActivas: {
             some: {
-              organizacionId,
+              organizationId,
             },
           },
         },
@@ -270,27 +270,27 @@ export const listCiudadesConRelaciones = async (
  * Verifica si una ciudad tiene relaciones activas para una organización.
  * Si no tiene ninguna, elimina el enlace de la tabla OrganizacionCiudad.
  * @param ciudadId - El ID de la ciudad a verificar.
- * @param organizacionId - El ID de la organización.
+ * @param organizationId - El ID de la organización.
  */
 export const verificarYDesactivarCiudad = async (
   ciudadId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // Contamos las relaciones activas en todas las tablas relevantes
   const [proveedoresCount, clientesCount, pedidosCount, movkarCount] =
     await prisma.$transaction([
       prisma.mproved.count({
-        where: { MPCiudadId: ciudadId, MPOrganizacionId: organizacionId },
+        where: { MPCiudadId: ciudadId, MPOrganizationId: organizationId },
       }),
       prisma.cltemae.count({
-        where: { CCiudadId: ciudadId, COrganizacionId: organizacionId },
+        where: { CCiudadId: ciudadId, COrganizationId: organizationId },
       }),
       prisma.pclteg.count({
-        where: { PGCiudadId: ciudadId, PGOrganizacionId: organizacionId },
+        where: { PGCiudadId: ciudadId, PGOrganizationId: organizationId },
       }),
-      // prisma.mOVKAR.count({ where: { ciudadId, organizacionId } }),
+      // prisma.mOVKAR.count({ where: { ciudadId, organizationId } }),
       prisma.proved.count({
-        where: { PCiudadId: ciudadId, POrganizacionId: organizacionId },
+        where: { PCiudadId: ciudadId, POrganizationId: organizationId },
       }),
       // Añade aquí cualquier otra tabla que tenga relación con Ciudad
     ]);
@@ -300,11 +300,11 @@ export const verificarYDesactivarCiudad = async (
 
   // Si no quedan relaciones, eliminamos el enlace de "ciudad activa"
   if (totalRelaciones === 0) {
-    await prisma.organizacionCiudad
+    await prisma.organizationCiudad
       .delete({
         where: {
-          organizacionId_ciudadId: {
-            organizacionId,
+          organizationId_ciudadId: {
+            organizationId,
             ciudadId,
           },
         },

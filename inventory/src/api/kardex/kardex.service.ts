@@ -1,14 +1,14 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { type Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   ListKardexDto,
   UpdateKardexSettingsDto,
   ListKardexLotesDto,
   GetLotesDisponiblesDto,
-} from "./kardex.validator";
+} from "./kardex.validator.js";
 
 export const listKardex = async (
-  params: ListKardexDto & { organizacionId: string },
+  params: ListKardexDto & { organizationId: string },
 ) => {
   const {
     page = 1,
@@ -16,12 +16,12 @@ export const listKardex = async (
     search,
     almacenId,
     productoId,
-    organizacionId,
+    organizationId,
   } = params;
   const skip = (page - 1) * limit;
 
   const where: Prisma.KardexWhereInput = {
-    KOrganizacionId: organizacionId,
+    KOrganizationId: organizationId,
   };
   if (almacenId) where.KAlmacenId = almacenId;
   if (productoId) where.KInvcaruniId = productoId;
@@ -63,13 +63,13 @@ export const listKardex = async (
 };
 
 export const getKardexBySecuencia = async (
-  organizacionId: string,
+  organizationId: string,
   sequence: number,
 ) => {
   return prisma.kardex.findUnique({
     where: {
       kardex_sequence: {
-        KOrganizacionId: organizacionId,
+        KOrganizationId: organizationId,
         KOrgSecuencia: sequence,
       },
     },
@@ -87,10 +87,10 @@ export const getKardexBySecuencia = async (
 export const updateKardexSettings = async (
   id: number,
   data: UpdateKardexSettingsDto,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   const actual = await prisma.kardex.findUnique({ where: { KId: id } });
-  if (!actual || actual.KOrganizacionId !== organizacionId) {
+  if (!actual || actual.KOrganizationId !== organizationId) {
     throw new Error("Kardex not found or does not belong to the organization.");
   }
 
@@ -102,14 +102,14 @@ export const updateKardexSettings = async (
 
 export const listKardexLotes = async (
   kardexId: number,
-  params: ListKardexLotesDto & { organizacionId: string },
+  params: ListKardexLotesDto & { organizationId: string },
 ) => {
-  const { page = 1, limit = 10, search, organizacionId } = params;
+  const { page = 1, limit = 10, search, organizationId } = params;
   const skip = (page - 1) * limit;
 
   const where: Prisma.KardexLoteWhereInput = {
     KLKardexId: kardexId,
-    KLOrganizacionId: organizacionId,
+    KLOrganizationId: organizationId,
   };
 
   if (search) {
@@ -140,14 +140,14 @@ export const listKardexLotes = async (
 };
 
 export const getLotesDisponiblesByProductoAlmacen = async (
-  params: GetLotesDisponiblesDto & { organizacionId: string },
+  params: GetLotesDisponiblesDto & { organizationId: string },
 ) => {
-  const { productoId, almacenId, organizacionId } = params;
+  const { productoId, almacenId, organizationId } = params;
 
   // Primero buscar el kardex padre para este producto y almacén
   const kardex = await prisma.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: productoId,
       KAlmacenId: almacenId,
     },
@@ -163,7 +163,7 @@ export const getLotesDisponiblesByProductoAlmacen = async (
   // Buscar lotes con inventario disponible
   const where: Prisma.KardexLoteWhereInput = {
     KLKardexId: kardex.KId,
-    KLOrganizacionId: organizacionId,
+    KLOrganizationId: organizationId,
     KLExistenciaFin: {
       gt: 0, // Solo lotes con inventario disponible
     },

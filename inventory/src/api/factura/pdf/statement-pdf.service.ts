@@ -1,8 +1,16 @@
-import { TDocumentDefinitions } from "pdfmake/interfaces";
-import PdfPrinter from "pdfmake";
-import { getStatementData } from "../factura.service";
+import type { TDocumentDefinitions } from "pdfmake/interfaces.js";
+import pdfMake from "pdfmake/build/pdfmake.js";
+import { getStatementData } from "../factura.service.js";
+import type { StatementPdfPayload } from "../../../pdf/pdf-contracts.js";
+import { getPdfProvider } from "../../../pdf/pdf-provider.js";
+import { requestStatementPdf } from "../../../pdf/pdf-service.client.js";
+
+import { fileURLToPath } from "node:url";
 import fs from "fs";
-import path from "path";
+import path from "node:path";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 const fonts = {
   Roboto: {
@@ -13,7 +21,7 @@ const fonts = {
   },
 };
 
-const printer = new PdfPrinter(fonts);
+// const printer = new PdfPrinter(fonts);
 
 function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
@@ -36,33 +44,82 @@ function isMoreThanThirtyDaysPastDue(date: Date | string): boolean {
   return diffInDays > 30;
 }
 
+function getLogoDataUrl(): string {
+  const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
+  const logoBase64 = fs.readFileSync(logoPath).toString("base64");
+  return `data:image/png;base64,${logoBase64}`;
+}
+
+const STATEMENT_COMPANY = {
+  address: "15967 SW 2nd St, Pembroke Pines Fl, 33027",
+  dumsNo: "041467388",
+  email: "admin@cimaproduceinc.com",
+  name: "CIMA PRODUCE INC.",
+  pacaNo: "20240487",
+  phone: "+1 786 6413347",
+};
+
+export async function buildStatementPdfPayload(
+  clienteId: number,
+  organizationId: string,
+): Promise<StatementPdfPayload> {
+  const { rows, clientName, total } = await getStatementData(
+    clienteId,
+    organizationId,
+  );
+  if (rows.length === 0) {
+    throw new Error("No invoices with balance found for this client");
+  }
+
+  return {
+    clientName,
+    company: {
+      ...STATEMENT_COMPANY,
+      logoDataUrl: getLogoDataUrl(),
+    },
+    rows: rows.map((row) => ({
+      amount: row.amount,
+      dueDate: formatDate(row.dueDate),
+      invoiceNumber: row.invoiceNumber.toString(),
+      isOverdueThirtyDays: isMoreThanThirtyDaysPastDue(row.dueDate),
+      issueDate: formatDate(row.issueDate),
+    })),
+    statementDate: formatDate(new Date()),
+    total,
+  };
+}
+
 /**
  * Generates a statement PDF for a client: header + table DATE | INVOICE | AMOUNT + total.
  */
 export async function generateStatementPDF(
   clienteId: number,
-  organizacionId: string,
+  organizationId: string,
 ): Promise<Buffer> {
+  const provider = getPdfProvider("statement");
+  if (provider === "service") {
+    const payload = await buildStatementPdfPayload(clienteId, organizationId);
+    return requestStatementPdf(payload);
+  }
+
   const { rows, clientName, total } = await getStatementData(
     clienteId,
-    organizacionId,
+    organizationId,
   );
 
   if (rows.length === 0) {
     throw new Error("No invoices with balance found for this client");
   }
 
-  const companyName = "CIMA PRODUCE INC.";
-  const companyAddress = "15967 SW 2nd St, Pembroke Pines Fl, 33027";
-  const companyEmail = "admin@cimaproduceinc.com";
-  const companyPhone = "+1 786 6413347";
-  const dumsNo = "041467388";
-  const pacaNo = "20240487";
+  const companyName = STATEMENT_COMPANY.name;
+  const companyAddress = STATEMENT_COMPANY.address;
+  const companyEmail = STATEMENT_COMPANY.email;
+  const companyPhone = STATEMENT_COMPANY.phone;
+  const dumsNo = STATEMENT_COMPANY.dumsNo;
+  const pacaNo = STATEMENT_COMPANY.pacaNo;
 
   const statementDate = formatDate(new Date());
-  const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
-  const logoBase64 = fs.readFileSync(logoPath).toString("base64");
-  const logoDataUrl = `data:image/png;base64,${logoBase64}`;
+  const logoDataUrl = getLogoDataUrl();
 
   const tableBody = [
     [
@@ -111,7 +168,9 @@ export async function generateStatementPDF(
       },
     ],
     ...rows.map((r) => {
-      const isOverdueMoreThanThirtyDays = isMoreThanThirtyDaysPastDue(r.dueDate);
+      const isOverdueMoreThanThirtyDays = isMoreThanThirtyDaysPastDue(
+        r.dueDate,
+      );
       const color = isOverdueMoreThanThirtyDays ? "red" : undefined;
 
       return [
@@ -209,12 +268,19 @@ export async function generateStatementPDF(
     },
   };
 
-  return new Promise((resolve, reject) => {
-    const doc = printer.createPdfKitDocument(docDefinition);
-    const chunks: Buffer[] = [];
-    doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-    doc.end();
-  });
+  return pdfMake
+    .createPdf(docDefinition)
+    .getBuffer()
+    .then((buffer) => {
+      return buffer;
+    });
+
+  // return new Promise((resolve, reject) => {
+  //   const doc = printer.createPdfKitDocument(docDefinition);
+  //   const chunks: Buffer[] = [];
+  //   doc.on("data", (chunk: Buffer) => chunks.push(chunk));
+  //   doc.on("end", () => resolve(Buffer.concat(chunks)));
+  //   doc.on("error", reject);
+  //   doc.end();
+  // });
 }

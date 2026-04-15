@@ -35,7 +35,7 @@ export async function sendDispatchOrderNotification(
   emails: string[],
   dispatchOrderNumber: number,
   organizationName?: string,
-  pdfBuffer?: Buffer
+  pdfBuffer?: Buffer,
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY) {
     console.warn("RESEND_API_KEY is not configured. No emails will be sent.");
@@ -44,7 +44,7 @@ export async function sendDispatchOrderNotification(
 
   if (!process.env.RESEND_FROM_EMAIL) {
     console.warn(
-      "RESEND_FROM_EMAIL is not configured. No emails will be sent."
+      "RESEND_FROM_EMAIL is not configured. No emails will be sent.",
     );
     return;
   }
@@ -92,7 +92,7 @@ export async function sendDispatchOrderNotification(
       html: htmlContent,
       text: textContent,
       ...(attachments && { attachments }),
-    })
+    }),
   );
 
   const results = await Promise.allSettled(emailPromises);
@@ -106,7 +106,7 @@ export async function sendInvoiceEmail(
   invoiceNumber: number,
   clienteNombre: string,
   pdfBuffer: Buffer,
-  organizacionId?: string
+  organizationId?: string,
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Invoice email not sent.");
@@ -155,7 +155,7 @@ export async function sendStatementEmail(
   toEmail: string,
   clientName: string,
   statementDate: string,
-  pdfBuffer: Buffer
+  pdfBuffer: Buffer,
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Statement email not sent.");
@@ -204,7 +204,7 @@ export async function sendStatementEmail(
  */
 function buildInvoiceEmailHtml(
   invoiceNumber: number,
-  clienteNombre: string
+  clienteNombre: string,
 ): string {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
@@ -222,7 +222,7 @@ function buildInvoiceEmailHtml(
  */
 function buildInvoiceEmailText(
   invoiceNumber: number,
-  clienteNombre: string
+  clienteNombre: string,
 ): string {
   return `Dear ${clienteNombre},\n\nPlease find attached your invoice #${invoiceNumber}.\n\nRegards,\nCIMA PRODUCE INC.`;
 }
@@ -235,7 +235,7 @@ export async function sendInvoiceEmailBatch(
   emails: string[],
   invoiceNumber: number,
   clienteNombre: string,
-  pdfBuffer: Buffer
+  pdfBuffer: Buffer,
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Invoice emails not sent.");
@@ -290,7 +290,7 @@ export async function sendInvoiceEmailBatch(
           email: validEmails[index],
           success: false,
           error,
-        }))
+        })),
     );
 
     const results = await Promise.allSettled(emailPromises);
@@ -304,7 +304,7 @@ export async function sendInvoiceEmailBatch(
       if (result.status === "fulfilled") {
         const emailResult = result.value;
         if (emailResult.success) {
-          success.push(emailResult.email);
+          success.push(emailResult.email!);
         } else {
           // Type guard: if success is false, error must exist
           const errorResult = emailResult as {
@@ -374,7 +374,7 @@ export async function sendInvoiceEmailBatch(
  */
 function buildDispatchOrderEmailHtml(
   dispatchOrderNumber: number,
-  organizationName?: string
+  organizationName?: string,
 ): string {
   const organizationText = organizationName
     ? ` from organization ${organizationName}`
@@ -396,7 +396,7 @@ function buildDispatchOrderEmailHtml(
  */
 function buildDispatchOrderEmailText(
   dispatchOrderNumber: number,
-  organizationName?: string
+  organizationName?: string,
 ): string {
   const organizationText = organizationName
     ? ` from organization ${organizationName}`
@@ -412,11 +412,11 @@ export async function sendDispatchOrderEmailBatch(
   emails: string[],
   dispatchOrderNumber: number,
   organizationName: string | undefined,
-  pdfBuffer: Buffer
+  pdfBuffer: Buffer,
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
-      "Email service not configured. Dispatch order emails not sent."
+      "Email service not configured. Dispatch order emails not sent.",
     );
     return {
       success: [],
@@ -443,11 +443,11 @@ export async function sendDispatchOrderEmailBatch(
   const subject = `New Dispatch Order Issued - #${dispatchOrderNumber}`;
   const htmlContent = buildDispatchOrderEmailHtml(
     dispatchOrderNumber,
-    organizationName
+    organizationName,
   );
   const textContent = buildDispatchOrderEmailText(
     dispatchOrderNumber,
-    organizationName
+    organizationName,
   );
   const attachment = {
     content: pdfBuffer.toString("base64"),
@@ -475,7 +475,7 @@ export async function sendDispatchOrderEmailBatch(
           email: validEmails[index],
           success: false,
           error,
-        }))
+        })),
     );
 
     const results = await Promise.allSettled(emailPromises);
@@ -489,7 +489,7 @@ export async function sendDispatchOrderEmailBatch(
       if (result.status === "fulfilled") {
         const emailResult = result.value;
         if (emailResult.success) {
-          success.push(emailResult.email);
+          success.push(emailResult.email!);
         } else {
           // Type guard: if success is false, error must exist
           const errorResult = emailResult as {
@@ -561,7 +561,7 @@ export async function sendAdminInvoiceFailureNotification(
   invoiceNumber: number,
   clienteNombre: string,
   failedEmails: Array<{ email: string; error: string }>,
-  organizacionId?: string
+  organizationId?: string,
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Admin notification not sent.");
@@ -580,7 +580,7 @@ export async function sendAdminInvoiceFailureNotification(
       <td style="padding: 8px; border-bottom: 1px solid #ddd;">${f.email}</td>
       <td style="padding: 8px; border-bottom: 1px solid #ddd;">${f.error}</td>
     </tr>
-  `
+  `,
     )
     .join("");
 
@@ -646,7 +646,7 @@ Inventory System`;
     // Log error but don't throw - we don't want notification failures to break the worker
     console.error(
       `Failed to send admin notification for invoice #${invoiceNumber}:`,
-      error
+      error,
     );
   }
 }

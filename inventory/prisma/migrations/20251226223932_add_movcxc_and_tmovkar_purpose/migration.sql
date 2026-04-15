@@ -7,7 +7,7 @@ ALTER TABLE "tmovkar" ADD COLUMN     "TProposito" "TipoPropositoMovkar";
 -- CreateTable
 CREATE TABLE "facturam" (
     "MCId" SERIAL NOT NULL,
-    "MCOrganizacionId" TEXT NOT NULL,
+    "MCorganizationId" TEXT NOT NULL,
     "MCFacturaId" INTEGER NOT NULL,
     "MCInvcaruniId" INTEGER NOT NULL,
     "MCTipoMovimientoId" INTEGER NOT NULL,
@@ -23,7 +23,7 @@ CREATE TABLE "facturam" (
 );
 
 -- AddForeignKey
-ALTER TABLE "facturam" ADD CONSTRAINT "facturam_MCOrganizacionId_fkey" FOREIGN KEY ("MCOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "facturam" ADD CONSTRAINT "facturam_MCorganizationId_fkey" FOREIGN KEY ("MCorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "facturam" ADD CONSTRAINT "facturam_MCFacturaId_fkey" FOREIGN KEY ("MCFacturaId") REFERENCES "facturag"("FGId") ON DELETE RESTRICT ON UPDATE CASCADE;

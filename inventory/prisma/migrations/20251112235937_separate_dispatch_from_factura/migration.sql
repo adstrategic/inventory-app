@@ -41,7 +41,7 @@ ALTER TABLE "facturau" DROP COLUMN "FUReservado";
 -- CreateTable
 CREATE TABLE "dispatch_order_g" (
     "DOGId" SERIAL NOT NULL,
-    "DOGOrganizacionId" TEXT NOT NULL,
+    "DOGorganizationId" TEXT NOT NULL,
     "DOGPurchaseOrderId" INTEGER,
     "DOGVendedorId" INTEGER,
     "DOGClienteId" INTEGER NOT NULL,
@@ -77,7 +77,7 @@ CREATE TABLE "dispatch_order_g" (
 -- CreateTable
 CREATE TABLE "dispatch_order_u" (
     "DOUId" SERIAL NOT NULL,
-    "DOUOrganizacionId" TEXT NOT NULL,
+    "DOUorganizationId" TEXT NOT NULL,
     "DOUDispatchOrderGId" INTEGER NOT NULL,
     "DOUInvcaruniId" INTEGER NOT NULL,
     "DOUNro" INTEGER NOT NULL,
@@ -101,16 +101,16 @@ CREATE INDEX "dispatch_order_g_DOGPago_idx" ON "dispatch_order_g"("DOGPago");
 CREATE INDEX "dispatch_order_g_DOGEstado_idx" ON "dispatch_order_g"("DOGEstado");
 
 -- CreateIndex
-CREATE INDEX "dispatch_order_g_DOGOrganizacionId_DOGEstado_idx" ON "dispatch_order_g"("DOGOrganizacionId", "DOGEstado");
+CREATE INDEX "dispatch_order_g_DOGorganizationId_DOGEstado_idx" ON "dispatch_order_g"("DOGorganizationId", "DOGEstado");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "dispatch_order_g_DOGOrganizacionId_DOGOrgSecuencia_key" ON "dispatch_order_g"("DOGOrganizacionId", "DOGOrgSecuencia");
+CREATE UNIQUE INDEX "dispatch_order_g_DOGorganizationId_DOGOrgSecuencia_key" ON "dispatch_order_g"("DOGorganizationId", "DOGOrgSecuencia");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "facturag_FGDispatchOrderGId_key" ON "facturag"("FGDispatchOrderGId");
 
 -- AddForeignKey
-ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGOrganizacionId_fkey" FOREIGN KEY ("DOGOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGorganizationId_fkey" FOREIGN KEY ("DOGorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGClienteId_fkey" FOREIGN KEY ("DOGClienteId") REFERENCES "cltemae"("CId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -122,7 +122,7 @@ ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGVendedorId_fk
 ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGCiudadId_fkey" FOREIGN KEY ("DOGCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUOrganizacionId_fkey" FOREIGN KEY ("DOUOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUorganizationId_fkey" FOREIGN KEY ("DOUorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUDispatchOrderGId_fkey" FOREIGN KEY ("DOUDispatchOrderGId") REFERENCES "dispatch_order_g"("DOGId") ON DELETE RESTRICT ON UPDATE CASCADE;

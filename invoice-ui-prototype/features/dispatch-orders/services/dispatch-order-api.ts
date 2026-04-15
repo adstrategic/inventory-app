@@ -1,5 +1,5 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // features/dispatch-orders/services/dispatch-order-api.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
   CreateDispatchOrderData,
@@ -14,22 +14,6 @@ import type {
   ServerEmitDispatchOrderResponse,
 } from "../types/server-types";
 import type { TipoPago } from "@/features/facturas/types/server-types";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
-// Function helper to get headers with authentication
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No active session");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const dispatchOrderApi = {
@@ -57,11 +41,10 @@ export const dispatchOrderApi = {
     if (params?.fechaDesde) searchParams.set("fechaDesde", params.fechaDesde);
     if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -70,11 +53,10 @@ export const dispatchOrderApi = {
 
   // Get dispatch order by sequence
   async obtenerDispatchOrder(secuencia: number): Promise<ServerDispatchOrder> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -83,11 +65,10 @@ export const dispatchOrderApi = {
 
   // Get next dispatch order number
   async obtenerSiguienteNumero(): Promise<number> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/siguiente-numero`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -99,11 +80,10 @@ export const dispatchOrderApi = {
   async crearDispatchOrderHeader(
     data: Omit<CreateDispatchOrderData, "dispatchOrderU">,
   ): Promise<ServerDispatchOrder> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/headers`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       },
     );
@@ -120,11 +100,10 @@ export const dispatchOrderApi = {
     id: number,
     data: UpdateDispatchOrderData,
   ): Promise<ServerUpdateDispatchOrderResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       },
     );
@@ -137,11 +116,10 @@ export const dispatchOrderApi = {
     id: number,
     data: UpdateDispatchOrderData,
   ): Promise<ServerEmitDispatchOrderResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}/emit`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       },
     );
@@ -151,11 +129,10 @@ export const dispatchOrderApi = {
 
   // Delete dispatch order (DRAFT only)
   async eliminarDispatchOrder(id: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -177,11 +154,10 @@ export const dispatchOrderApi = {
       DOUReservar?: boolean;
     },
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(itemData),
       },
     );
@@ -210,11 +186,10 @@ export const dispatchOrderApi = {
     items: ServerDispatchOrder["dispatchOrderU"];
     warnings?: Array<{ field: string; message: string; type: string }>;
   }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(updateData),
       },
     );
@@ -234,11 +209,10 @@ export const dispatchOrderApi = {
     orderId: number,
     itemId: number,
   ): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${orderId}/items/${itemId}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -260,11 +234,10 @@ export const dispatchOrderApi = {
       };
     }>
   > {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/movimientos-salida`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -291,11 +264,10 @@ export const dispatchOrderApi = {
     itemId: number,
     DOUCantidadDevuelta: number,
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/items/${itemId}/cantidad-devuelta`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify({ DOUCantidadDevuelta }),
       },
     );
@@ -308,19 +280,10 @@ export const dispatchOrderApi = {
 
   // Download dispatch order PDF
   async downloadDispatchOrderPDF(secuencia: number): Promise<void> {
-    const session = await getSession();
-
-    if (!session?.accessToken) {
-      throw new Error("No active session");
-    }
-
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/pdf`,
       {
         method: "GET",
-        headers: {
-          Authorization: `Bearer ${session.accessToken}`,
-        },
       },
     );
 
@@ -362,11 +325,10 @@ export const dispatchOrderApi = {
       tieneImpuesto: boolean;
     }>
   > {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/devoluciones/items-disponibles`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -399,11 +361,10 @@ export const dispatchOrderApi = {
       DOUCantidad: number;
     }>,
   ): Promise<ServerDispatchOrder["dispatchOrderU"]> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/devoluciones`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify({ devoluciones }),
       },
     );
@@ -419,11 +380,10 @@ export const dispatchOrderApi = {
     secuencia: number,
     razonAnulacion?: string,
   ): Promise<ServerDispatchOrder> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/anular`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify({ razonAnulacion }),
       },
     );
@@ -440,9 +400,8 @@ export const dispatchOrderApi = {
     diasParaVencimiento: number,
     pago: TipoPago,
   ): Promise<{ FGOrgSecuencia: number }> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/facturas`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/facturas`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify({
         dispatchOrderId,
         diasParaVencimiento,

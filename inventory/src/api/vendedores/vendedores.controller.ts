@@ -1,14 +1,14 @@
-import { Request, Response } from "express";
-import * as service from "./vendedores.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Request, Response } from "express";
+import * as service from "./vendedores.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import type { TypedRequest } from "zod-express-middleware";
 import {
   listVendedoresSchema,
   getVendedorBySecuenciaSchema,
   getVendedorByIdSchema,
   crearVendedorSchema,
   actualizarVendedorSchema,
-} from "./vendedores.validator";
+} from "./vendedores.validator.js";
 
 /**
  * Handler para listar vendedores con paginación y búsqueda
@@ -18,7 +18,7 @@ export const listVendedoresHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -27,7 +27,7 @@ export const listVendedoresHandler = async (
       page,
       limit,
       search,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -53,12 +53,12 @@ export const getVendedorBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
     const vendedor = await service.getVendedorBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!vendedor) {
@@ -80,12 +80,12 @@ export const createVendedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
     const vendedor = await service.createVendedor(
       data,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -123,11 +123,11 @@ export const updateVendedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const vendedor = await service.updateVendedor(id, data, organizacionId);
+    const vendedor = await service.updateVendedor(id, data, organizationId);
 
     res.status(200).json(vendedor);
   } catch (error: any) {
@@ -155,10 +155,10 @@ export const deleteVendedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteVendedor(id, organizacionId);
+    await service.deleteVendedor(id, organizationId);
 
     res.status(204).send();
   } catch (error: any) {

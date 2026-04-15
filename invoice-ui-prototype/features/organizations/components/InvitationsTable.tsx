@@ -16,11 +16,8 @@ export function InvitationsTable({
 }: InvitationsTableProps) {
   const getRoleLabel = (role: string) => {
     const labels: Record<string, string> = {
-      org_admin: "Administrador",
-      warehouse_manager: "Gerente de Bodega",
       admin: "Administrador",
-      vendedor: "Vendedor",
-      bodeguero: "Bodeguero",
+      warehouse_manager: "Gerente de Bodega",
     };
     return labels[role] || role;
   };

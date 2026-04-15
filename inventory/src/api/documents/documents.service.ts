@@ -1,9 +1,9 @@
 import { PutObjectCommand, DeleteObjectCommand } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { GetObjectCommand } from "@aws-sdk/client-s3";
-import { DocumentType } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import { s3Client, S3_BUCKET_NAME } from "../../config/aws.config";
+import { DocumentType } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import { s3Client, S3_BUCKET_NAME } from "../../config/aws.config.js";
 
 /**
  * Sanitize a string for use in filenames
@@ -34,9 +34,9 @@ function getFileExtension(filename: string): string {
 async function generateDocumentFileName(
   documentType: DocumentType,
   documentId: number,
-  organizacionId: string,
+  organizationId: string,
   originalFilename: string,
-  index?: number
+  index?: number,
 ): Promise<string> {
   let documentNumber: number;
   let entityName: string;
@@ -88,8 +88,8 @@ async function generateDocumentFileName(
     documentType === "DISPATCH_ORDER"
       ? "dispatch-order"
       : documentType === "PURCHASE_ORDER"
-      ? "purchase-order"
-      : "invoice";
+        ? "purchase-order"
+        : "invoice";
 
   let filename = `${typePrefix}-${documentNumber}-${sanitizedEntityName}`;
   if (index !== undefined && index > 0) {
@@ -107,8 +107,8 @@ export const uploadDocument = async (
   files: Express.Multer.File[],
   documentType: DocumentType,
   documentId: number,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   if (!files || files.length === 0) {
     throw new Error("At least one document is required");
@@ -117,26 +117,26 @@ export const uploadDocument = async (
   const uploadedDocuments = [];
 
   for (let i = 0; i < files.length; i++) {
-    const file = files[i];
+    const file = files[i]!;
 
     // Generate system filename following convention
     const systemFileName = await generateDocumentFileName(
       documentType,
       documentId,
-      organizacionId,
+      organizationId,
       file.originalname,
-      files.length > 1 ? i + 1 : undefined
+      files.length > 1 ? i + 1 : undefined,
     );
 
-    // Generate S3 key: {organizacionId}/{document-type}/{documentId}/{timestamp}-{systemFileName}
+    // Generate S3 key: {organizationId}/{document-type}/{documentId}/{timestamp}-{systemFileName}
     const timestamp = Date.now();
     const typeFolder =
       documentType === "DISPATCH_ORDER"
         ? "dispatch-orders"
         : documentType === "PURCHASE_ORDER"
-        ? "purchase-orders"
-        : "invoices";
-    const s3Key = `${organizacionId}/${typeFolder}/${documentId}/${timestamp}-${systemFileName}`;
+          ? "purchase-orders"
+          : "invoices";
+    const s3Key = `${organizationId}/${typeFolder}/${documentId}/${timestamp}-${systemFileName}`;
 
     // Upload to S3
     const putCommand = new PutObjectCommand({
@@ -147,7 +147,7 @@ export const uploadDocument = async (
       Metadata: {
         originalName: file.originalname,
         uploadedBy: usuario,
-        organizacionId,
+        organizationId,
       },
     });
 
@@ -156,7 +156,7 @@ export const uploadDocument = async (
     // Save metadata to database
     const document = await prisma.document.create({
       data: {
-        DOCOrganizacionId: organizacionId,
+        DOCOrganizationId: organizationId,
         DOCDocumentType: documentType,
         DOCDocumentId: documentId,
         DOCFileName: systemFileName,
@@ -183,17 +183,17 @@ export const uploadDocumentBuffer = async (
   filename: string,
   documentType: DocumentType,
   documentId: number,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
-  mimeType: string = "application/pdf"
+  mimeType: string = "application/pdf",
 ) => {
   // Generate system filename following convention
   const systemFileName = await generateDocumentFileName(
     documentType,
     documentId,
-    organizacionId,
+    organizationId,
     filename,
-    undefined
+    undefined,
   );
 
   // Generate S3 key
@@ -202,9 +202,9 @@ export const uploadDocumentBuffer = async (
     documentType === "DISPATCH_ORDER"
       ? "dispatch-orders"
       : documentType === "PURCHASE_ORDER"
-      ? "purchase-orders"
-      : "invoices";
-  const s3Key = `${organizacionId}/${typeFolder}/${documentId}/${timestamp}-${systemFileName}`;
+        ? "purchase-orders"
+        : "invoices";
+  const s3Key = `${organizationId}/${typeFolder}/${documentId}/${timestamp}-${systemFileName}`;
 
   // Upload to S3
   const putCommand = new PutObjectCommand({
@@ -215,7 +215,7 @@ export const uploadDocumentBuffer = async (
     Metadata: {
       originalName: filename,
       uploadedBy: usuario,
-      organizacionId,
+      organizationId,
     },
   });
 
@@ -224,7 +224,7 @@ export const uploadDocumentBuffer = async (
   // Save metadata to database
   const document = await prisma.document.create({
     data: {
-      DOCOrganizacionId: organizacionId,
+      DOCOrganizationId: organizationId,
       DOCDocumentType: documentType,
       DOCDocumentId: documentId,
       DOCFileName: systemFileName,
@@ -244,9 +244,9 @@ export const uploadDocumentBuffer = async (
  */
 export const listDocumentsByType = async (
   documentType: DocumentType,
-  organizacionId: string,
+  organizationId: string,
   page: number = 1,
-  limit: number = 50
+  limit: number = 50,
 ) => {
   const skip = (page - 1) * limit;
 
@@ -254,7 +254,7 @@ export const listDocumentsByType = async (
     prisma.document.findMany({
       where: {
         DOCDocumentType: documentType,
-        DOCOrganizacionId: organizacionId,
+        DOCOrganizationId: organizationId,
       },
       skip,
       take: limit,
@@ -265,7 +265,7 @@ export const listDocumentsByType = async (
     prisma.document.count({
       where: {
         DOCDocumentType: documentType,
-        DOCOrganizacionId: organizacionId,
+        DOCOrganizationId: organizationId,
       },
     }),
   ]);
@@ -279,13 +279,13 @@ export const listDocumentsByType = async (
 export const listDocumentsForDocument = async (
   documentType: DocumentType,
   documentId: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.document.findMany({
     where: {
       DOCDocumentType: documentType,
       DOCDocumentId: documentId,
-      DOCOrganizacionId: organizacionId,
+      DOCOrganizationId: organizationId,
     },
     orderBy: {
       DOCUploadedAt: "desc",
@@ -299,9 +299,9 @@ export const listDocumentsForDocument = async (
  */
 export const listDocumentsGroupedByParent = async (
   documentType: DocumentType,
-  organizacionId: string,
+  organizationId: string,
   page: number = 1,
-  limit: number = 50
+  limit: number = 50,
 ) => {
   const skip = (page - 1) * limit;
 
@@ -309,7 +309,7 @@ export const listDocumentsGroupedByParent = async (
   const allDocuments = await prisma.document.findMany({
     where: {
       DOCDocumentType: documentType,
-      DOCOrganizacionId: organizacionId,
+      DOCOrganizationId: organizationId,
     },
     orderBy: {
       DOCUploadedAt: "desc",
@@ -341,7 +341,7 @@ export const listDocumentsGroupedByParent = async (
 
   // Convert to array and sort by latest upload
   const groupedArray = Array.from(grouped.values()).sort(
-    (a, b) => b.latestUpload.getTime() - a.latestUpload.getTime()
+    (a, b) => b.latestUpload.getTime() - a.latestUpload.getTime(),
   );
 
   // Paginate
@@ -397,7 +397,7 @@ export const listDocumentsGroupedByParent = async (
         default:
           return null;
       }
-    })
+    }),
   );
 
   return {
@@ -413,8 +413,8 @@ export const listDocumentsGroupedByParent = async (
  */
 export const getDocumentSignedUrl = async (
   documentId: number,
-  organizacionId: string,
-  download: boolean = false
+  organizationId: string,
+  download: boolean = false,
 ) => {
   const document = await prisma.document.findUnique({
     where: {
@@ -427,9 +427,9 @@ export const getDocumentSignedUrl = async (
   }
 
   // Verify organization access
-  if (document.DOCOrganizacionId !== organizacionId) {
+  if (document.DOCOrganizationId !== organizationId) {
     throw new Error(
-      "Access denied: Document belongs to different organization"
+      "Access denied: Document belongs to different organization",
     );
   }
 
@@ -458,7 +458,7 @@ export const getDocumentSignedUrl = async (
  */
 export const deleteDocument = async (
   documentId: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const document = await prisma.document.findUnique({
     where: {
@@ -471,9 +471,9 @@ export const deleteDocument = async (
   }
 
   // Verify organization access
-  if (document.DOCOrganizacionId !== organizacionId) {
+  if (document.DOCOrganizationId !== organizationId) {
     throw new Error(
-      "Access denied: Document belongs to different organization"
+      "Access denied: Document belongs to different organization",
     );
   }
 

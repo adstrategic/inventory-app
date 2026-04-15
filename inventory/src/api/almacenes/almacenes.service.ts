@@ -1,18 +1,21 @@
-import { prisma } from "../../core/db";
-import { Prisma } from "../../generated/prisma/client";
-import { ActualizarAlmacenDto, CrearAlmacenDto } from "./almacenes.validator";
+import { prisma } from "../../core/db.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import type {
+  ActualizarAlmacenDto,
+  CrearAlmacenDto,
+} from "./almacenes.validator.js";
 
 export const listAlmacenes = async (options: {
   page: number;
   limit: number;
   search?: string;
-  organizacionId: string;
+  organizationId: string;
 }) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
 
   const skip = (page - 1) * limit;
   const where: Prisma.AlmacenWhereInput = {
-    ALOrganizacionId: organizacionId,
+    ALOrganizationId: organizationId,
     ...(search && {
       OR: [
         { ALNombre: { contains: search, mode: "insensitive" } },
@@ -39,12 +42,12 @@ export const listAlmacenes = async (options: {
 
 export const getAlmacenBySecuencia = (
   sequence: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.almacen.findUnique({
     where: {
-      ALOrganizacionId_ALOrgSecuencia: {
-        ALOrganizacionId: organizacionId,
+      ALOrganizationId_ALOrgSecuencia: {
+        ALOrganizationId: organizationId,
         ALOrgSecuencia: sequence,
       },
     },
@@ -56,13 +59,13 @@ export const getAlmacenBySecuencia = (
 
 export const createAlmacen = async (
   data: CrearAlmacenDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Calcular el siguiente orgSecuencia disponible
     const ultimoSecuencial = await tx.almacen.findFirst({
-      where: { ALOrganizacionId: organizacionId },
+      where: { ALOrganizationId: organizationId },
       orderBy: { ALOrgSecuencia: "desc" },
     });
 
@@ -71,14 +74,14 @@ export const createAlmacen = async (
     return await tx.almacen.create({
       data: {
         ...data,
-        ALOrganizacionId: organizacionId,
+        ALOrganizationId: organizationId,
         ALOrgSecuencia: siguienteSecuencial,
         usuario,
       },
     });
   });
   //   const clase = await prisma.claseAlmacen.findFirst({
-  //     where: { id: data.claseAlmacenId, organizacionId },
+  //     where: { id: data.claseAlmacenId, organizationId },
   //   });
   //   if (!clase)
   //     throw new Error(
@@ -86,7 +89,7 @@ export const createAlmacen = async (
   //     );
 
   //   const almacenExistente = await prisma.almacen.findUnique({
-  //     where: { organizacionId_codigo: { organizacionId, codigo: data.codigo } },
+  //     where: { organizationId_codigo: { organizationId, codigo: data.codigo } },
   //   });
   //   if (almacenExistente)
   //     throw new Error(`El almacén con código '${data.codigo}' ya existe.`);
@@ -95,16 +98,16 @@ export const createAlmacen = async (
 export const updateAlmacen = async (
   id: number,
   data: ActualizarAlmacenDto,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const almacen = await prisma.almacen.findFirst({
-    where: { ALId: id, ALOrganizacionId: organizacionId },
+    where: { ALId: id, ALOrganizationId: organizationId },
   });
   if (!almacen) throw new Error("Warehouse not found.");
 
   //   if (data.codigo && data.codigo !== almacen.codigo) {
   //     const codigoEnUso = await prisma.almacen.findUnique({
-  //       where: { organizacionId_codigo: { organizacionId, codigo: data.codigo } },
+  //       where: { organizationId_codigo: { organizationId, codigo: data.codigo } },
   //     });
   //     if (codigoEnUso)
   //       throw new Error(`El código '${data.codigo}' ya está en uso.`);
@@ -112,7 +115,7 @@ export const updateAlmacen = async (
 
   //   if (data.claseAlmacenId && data.claseAlmacenId !== almacen.claseAlmacenId) {
   //     const clase = await prisma.claseAlmacen.findFirst({
-  //       where: { id: data.claseAlmacenId, organizacionId },
+  //       where: { id: data.claseAlmacenId, organizationId },
   //     });
   //     if (!clase) throw new Error("La nueva clase de almacén no es válida.");
   //   }
@@ -120,9 +123,9 @@ export const updateAlmacen = async (
   return prisma.almacen.update({ where: { ALId: id }, data });
 };
 
-export const deleteAlmacen = async (id: number, organizacionId: string) => {
+export const deleteAlmacen = async (id: number, organizationId: string) => {
   //   const almacen = await prisma.almacen.findFirst({
-  //     where: { id, organizacionId },
+  //     where: { id, organizationId },
   //   });
   //   if (!almacen) throw new Error("Almacén no encontrado.");
 

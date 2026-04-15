@@ -1,15 +1,22 @@
-import { prisma } from "../core/db";
-import { generateFacturaPDF } from "../api/factura/pdf/factura-pdf.service";
-import { generateDispatchOrderPDF } from "../api/dispatch-order/pdf/dispatch-order-pdf.service";
-import { uploadDocumentBuffer } from "../api/documents/documents.service";
+import { prisma } from "../core/db.js";
+import { generateFacturaPDF } from "../api/factura/pdf/factura-pdf.service.js";
+import { generateDispatchOrderPDF } from "../api/dispatch-order/pdf/dispatch-order-pdf.service.js";
+import { uploadDocumentBuffer } from "../api/documents/documents.service.js";
 import {
   sendInvoiceEmailBatch,
   sendDispatchOrderEmailBatch,
-  BatchEmailResult,
   sendAdminInvoiceFailureNotification,
-} from "../utils/email.service";
-import { keycloakAdmin } from "../utils/keycloak-admin";
-import { DocumentType, Prisma, OutboxStatus } from "../generated/prisma/client";
+  type BatchEmailResult,
+} from "../utils/email.service.js";
+import {
+  filterPendingEmails,
+  normalizeDispatchRecipientEmails,
+} from "./outbox-worker.helpers.js";
+import {
+  DocumentType,
+  Prisma,
+  OutboxStatus,
+} from "../generated/prisma/client.js";
 
 // Type for email results stored in outbox event
 interface EmailResults {
@@ -27,7 +34,7 @@ async function notifyAdminIfNeeded(
   permanentFailures: Array<{ email: string; error: string }>,
   invoiceNumber: number,
   clienteNombre: string,
-  organizacionId: string
+  organizationId: string,
 ): Promise<boolean> {
   // Skip if no permanent failures or already notified
   if (permanentFailures.length === 0 || existingResults.adminNotified) {
@@ -39,14 +46,14 @@ async function notifyAdminIfNeeded(
       invoiceNumber,
       clienteNombre,
       permanentFailures,
-      organizacionId
+      organizationId,
     );
     return true; // Notification sent successfully
   } catch (error: any) {
     // Log error but don't throw - notification failure shouldn't break the worker
     console.error(
       `Failed to send admin notification for invoice #${invoiceNumber}:`,
-      error
+      error,
     );
     return false; // Notification failed, but we continue
   }
@@ -115,15 +122,20 @@ export async function processOutboxEvents() {
 }
 
 async function handleEvent(event: Prisma.OutboxEventModel) {
-  switch (event.eventType) {
-    case "INVOICE_CREATED":
-      await processInvoiceCreated(event);
-      break;
-    case "DISPATCH_ORDER_EMITTED":
-      await processDispatchOrderEmitted(event);
-      break;
-    default:
-      throw new Error(`Unknown event type: ${event.eventType}`);
+  try {
+    switch (event.eventType) {
+      case "INVOICE_CREATED":
+        await processInvoiceCreated(event);
+        break;
+      case "DISPATCH_ORDER_EMITTED":
+        await processDispatchOrderEmitted(event);
+        break;
+      default:
+        throw new Error(`Unknown event type: ${event.eventType}`);
+    }
+  } catch (error: any) {
+    console.error("Error handling event:", error);
+    throw error;
   }
 }
 
@@ -147,7 +159,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
   // Step 1: Generate PDF
   let pdfBuffer: Buffer = await generateFacturaPDF(
     secuencia,
-    event.organizacionId
+    event.organizationId,
   );
 
   // Step 2: Upload to S3 (if not done)
@@ -157,8 +169,8 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
       `invoice-${nro}.pdf`,
       DocumentType.INVOICE,
       event.aggregateId,
-      event.organizacionId,
-      usuario
+      event.organizationId,
+      usuario,
     );
     await prisma.outboxEvent.update({
       where: { id: event.id },
@@ -170,7 +182,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
   if (!event.emailSent && !event.emailSkipped) {
     // Collect all valid emails
     let emails = [clienteEmail, clienteEmail2].filter(
-      (email) => email && email !== "N/A"
+      (email) => email && email !== "N/A",
     );
 
     // Filter out emails that already permanently failed or were successfully sent
@@ -179,7 +191,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
 
     if (existingResults.permanentFailed) {
       const permanentFailedEmails = new Set(
-        existingResults.permanentFailed.map((f) => f.email)
+        existingResults.permanentFailed.map((f) => f.email),
       );
       emails = emails.filter((email) => !permanentFailedEmails.has(email));
     }
@@ -194,7 +206,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
         emails,
         nro,
         clienteNombre || "Valued Customer",
-        pdfBuffer
+        pdfBuffer,
       );
 
       // Merge new results with existing results
@@ -221,7 +233,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
         throw new Error(
           `Transient email failures: ${result.transientFailures
             .map((f) => `${f.email} (${f.error})`)
-            .join(", ")}`
+            .join(", ")}`,
         );
       }
 
@@ -231,7 +243,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
         mergedPermanentFailed,
         nro,
         clienteNombre || "Valued Customer",
-        event.organizacionId
+        event.organizationId,
       );
 
       await prisma.outboxEvent.update({
@@ -254,7 +266,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
         existingResults.permanentFailed || [],
         nro,
         clienteNombre || "Valued Customer",
-        event.organizacionId
+        event.organizationId,
       );
 
       await prisma.outboxEvent.update({
@@ -273,18 +285,21 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
 }
 
 async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
-  const { secuencia, nro, usuario, organizacionId } = event.payload as {
+  console.log("processDispatchOrderEmitted", event);
+  const { secuencia, nro, usuario } = event.payload as {
     secuencia: number;
     nro: number;
     usuario: string;
-    organizacionId: string;
+    organizationId: string;
   };
 
   // Step 1: Generate PDF
-  let pdfBuffer: Buffer = await generateDispatchOrderPDF(
+  const pdfBuffer: Buffer = await generateDispatchOrderPDF(
     secuencia,
-    event.organizacionId
+    event.organizationId,
   );
+
+  console.log("pdfBuffer", pdfBuffer);
 
   // Step 2: Upload to S3 (if not done)
   if (!event.s3Uploaded) {
@@ -293,8 +308,8 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
       `dispatch-order-${nro}.pdf`,
       DocumentType.DISPATCH_ORDER,
       event.aggregateId,
-      event.organizacionId,
-      usuario
+      event.organizationId,
+      usuario,
     );
     await prisma.outboxEvent.update({
       where: { id: event.id },
@@ -304,41 +319,41 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
 
   // Step 3: Send emails in batch (if not done and not skipped)
   if (!event.emailSent && !event.emailSkipped) {
-    // Get warehouse manager emails from Keycloak
-    const bodegueroEmails = await keycloakAdmin.getBodeguerosByOrganization(
-      event.organizacionId
+    const warehouseManagers = await prisma.member.findMany({
+      where: {
+        organizationId: event.organizationId,
+        role: "warehouse_manager",
+      },
+      select: {
+        user: {
+          select: {
+            email: true,
+          },
+        },
+      },
+    });
+    console.log("warehouseManagers", warehouseManagers);
+
+    const warehouseManagerEmails = normalizeDispatchRecipientEmails(
+      warehouseManagers.map((member) => member.user?.email),
     );
 
-    // Get organization name if available
-    const organizacion = await prisma.organizacion.findUnique({
-      where: { id: event.organizacionId },
-      select: { nombre: true },
+    const organization = await prisma.organization.findUnique({
+      where: { id: event.organizationId },
+      select: { name: true },
     });
 
-    // Filter out emails that already permanently failed or were successfully sent
     const existingResults: EmailResults =
       (event.emailResults as EmailResults) || {};
-
-    let emails = bodegueroEmails.filter((email) => email && email !== "N/A");
-
-    if (existingResults.permanentFailed) {
-      const permanentFailedEmails = new Set(
-        existingResults.permanentFailed.map((f) => f.email)
-      );
-      emails = emails.filter((email) => !permanentFailedEmails.has(email));
-    }
-
-    if (existingResults.sent) {
-      const sentEmails = new Set(existingResults.sent);
-      emails = emails.filter((email) => !sentEmails.has(email));
-    }
-
+    console.log("existingResults", existingResults);
+    const emails = filterPendingEmails(warehouseManagerEmails, existingResults);
+    console.log("emails", emails);
     if (emails.length > 0) {
       const result: BatchEmailResult = await sendDispatchOrderEmailBatch(
         emails,
         nro,
-        organizacion?.nombre,
-        pdfBuffer
+        organization?.name,
+        pdfBuffer,
       );
 
       // Merge new results with existing results
@@ -361,11 +376,12 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
             },
           },
         });
+
         // Throw error to trigger retry for transient failures
         throw new Error(
           `Transient email failures: ${result.transientFailures
             .map((f) => `${f.email} (${f.error})`)
-            .join(", ")}`
+            .join(", ")}`,
         );
       }
 
@@ -383,9 +399,8 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
         },
       });
     } else {
-      // No emails to send (either no warehouse managers or all already processed)
-      // If there were no warehouse managers at all, mark as skipped
-      const hasNoWarehouseManagers = bodegueroEmails.length === 0;
+      // No emails to send (either no managers or all already processed)
+      const hasNoWarehouseManagers = warehouseManagerEmails.length === 0;
       const allPermanentlyFailed =
         (existingResults.permanentFailed?.length || 0) > 0 &&
         (existingResults.sent?.length || 0) === 0;

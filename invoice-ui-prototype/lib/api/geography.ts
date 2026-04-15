@@ -1,8 +1,7 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // lib/api/geography.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "./handleApiResponse";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Tipos
 export interface Pais {
@@ -108,18 +107,6 @@ export interface CiudadesResponse {
 }
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const geographyApi = {
@@ -135,11 +122,10 @@ export const geographyApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("q", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/paises?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -148,11 +134,10 @@ export const geographyApi = {
 
   // Obtener país por ID
   async obtenerPais(id: number): Promise<Pais> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/paises/${id}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -161,11 +146,10 @@ export const geographyApi = {
 
   // Crear nuevo país
   async crearPais(data: CrearPaisData): Promise<Pais> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/paises`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -175,11 +159,10 @@ export const geographyApi = {
 
   // Actualizar país
   async actualizarPais(id: number, data: ActualizarPaisData): Promise<Pais> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/paises/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -189,11 +172,10 @@ export const geographyApi = {
 
   // Eliminar país
   async eliminarPais(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/paises/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -214,11 +196,10 @@ export const geographyApi = {
     if (params?.search) searchParams.set("q", params.search);
     if (params?.paisId) searchParams.set("paisId", params.paisId.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/estados?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -229,11 +210,10 @@ export const geographyApi = {
 
   // Obtener estado por ID
   async obtenerEstado(id: number): Promise<Estado> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/estados/${id}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -242,11 +222,10 @@ export const geographyApi = {
 
   // Crear nuevo estado
   async crearEstado(data: CrearEstadoData): Promise<Estado> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/estados`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -259,11 +238,10 @@ export const geographyApi = {
     id: number,
     data: ActualizarEstadoData
   ): Promise<Estado> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/estados/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -273,11 +251,10 @@ export const geographyApi = {
 
   // Eliminar estado
   async eliminarEstado(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/estados/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -296,11 +273,10 @@ export const geographyApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/search/ciudades?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -309,11 +285,10 @@ export const geographyApi = {
 
   // Obtener ciudad por ID
   async obtenerCiudad(id: number): Promise<Ciudad> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/ciudades/${id}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -322,11 +297,10 @@ export const geographyApi = {
 
   // Crear nueva ciudad
   async crearCiudad(data: CrearCiudadData): Promise<Ciudad> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/ciudades`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -339,11 +313,10 @@ export const geographyApi = {
     id: number,
     data: ActualizarCiudadData
   ): Promise<Ciudad> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/ciudades/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -353,11 +326,10 @@ export const geographyApi = {
 
   // Eliminar ciudad
   async eliminarCiudad(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/ciudades/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -366,13 +338,12 @@ export const geographyApi = {
 
   // Buscar ciudades para autocompletado
   async buscarCiudades(query: string): Promise<Ciudad[]> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/geography/search/ciudades?q=${encodeURIComponent(
         query
       )}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 

@@ -1,12 +1,12 @@
 import { Router } from "express";
-import * as controller from "./proveedores.controller";
+import * as controller from "./proveedores.controller.js";
 import {
   crearProveedorSchema,
   actualizarProveedorSchema,
   listProveedoresSchema,
   getProveedorBySecuenciaSchema,
   eliminarProveedorSchema,
-} from "./proveedores.validator";
+} from "./proveedores.validator.js";
 import { processRequest } from "zod-express-middleware";
 
 const router = Router();
@@ -15,21 +15,21 @@ const router = Router();
 router.get(
   "/",
   processRequest({ query: listProveedoresSchema }),
-  controller.listProveedoresHandler
+  controller.listProveedoresHandler,
 );
 
 // GET /api/v1/proveedores/:id - Obtener un proveedor por su ID (NIT)
 router.get(
   "/:secuencia",
   processRequest({ params: getProveedorBySecuenciaSchema }),
-  controller.getProveedorBySecuenciaHandler
+  controller.getProveedorBySecuenciaHandler,
 );
 
 // POST /api/v1/proveedores - Crear un nuevo proveedor
 router.post(
   "/",
   processRequest({ body: crearProveedorSchema }),
-  controller.createProveedorHandler
+  controller.createProveedorHandler,
 );
 
 // PUT /api/v1/proveedores/:id - Actualizar un proveedor existente
@@ -39,14 +39,14 @@ router.put(
     params: actualizarProveedorSchema.params,
     body: actualizarProveedorSchema.body,
   }),
-  controller.updateProveedorHandler
+  controller.updateProveedorHandler,
 );
 
 // DELETE /api/v1/proveedores/:id - Eliminar un proveedor
 router.delete(
   "/:id",
   processRequest({ params: eliminarProveedorSchema }),
-  controller.deleteProveedorHandler
+  controller.deleteProveedorHandler,
 );
 
 export default router;

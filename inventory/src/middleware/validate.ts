@@ -1,5 +1,5 @@
-import { Request, Response, NextFunction } from "express";
-import z, { ZodTypeAny } from "zod";
+import type { Request, Response, NextFunction } from "express";
+import z, { type ZodTypeAny } from "zod";
 
 type Schema = {
   body?: ZodTypeAny;

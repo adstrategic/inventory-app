@@ -1,6 +1,5 @@
 "use client";
 
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { AlertCircle, Home, ArrowLeft } from "lucide-react";
@@ -13,17 +12,17 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { useRole } from "@/hooks/useRole";
 
 export default function UnauthorizedPage() {
-  const { data: session, status } = useSession();
+  const { roles: userRoles, isLoading, isAuthenticated } = useRole();
   const router = useRouter();
 
   useEffect(() => {
-    // If user is not authenticated, redirect to login
-    if (status === "unauthenticated") {
-      router.push("/auth/signin");
+    if (!isLoading && !isAuthenticated) {
+      router.push("/sign-in");
     }
-  }, [status, router]);
+  }, [isLoading, isAuthenticated, router]);
 
   const handleGoHome = () => {
     router.push("/");
@@ -33,7 +32,7 @@ export default function UnauthorizedPage() {
     router.back();
   };
 
-  if (status === "loading") {
+  if (isLoading) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-center">
@@ -44,7 +43,6 @@ export default function UnauthorizedPage() {
     );
   }
 
-  const userRoles = session?.user?.roles || [];
   const isWarehouseManager = userRoles.includes("warehouse_manager");
 
   return (

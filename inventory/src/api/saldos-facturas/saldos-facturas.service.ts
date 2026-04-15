@@ -2,20 +2,20 @@ import {
   Prisma,
   EstadoDispatchOrder,
   EstadoFactura,
-} from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+} from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   ActualizarSaldosFacturaDto,
   SaldosFacturaItemDto,
   ListSaldosFacturasQuery,
   CrearSaldosFacturaHeaderDto,
   AgregarSaldosFacturaItemDto,
-} from "./saldos-facturas.validator";
-import { FormFieldError } from "../../errors/FormFieldError";
+} from "./saldos-facturas.validator.js";
+import { FormFieldError } from "../../errors/FormFieldError.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
-} from "../../errors/EntityErrors";
+} from "../../errors/EntityErrors.js";
 
 // ===== INTERFACES =====
 
@@ -34,7 +34,7 @@ interface CalculatedTotals {
 }
 
 interface ListSaldosFacturasOptions extends ListSaldosFacturasQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -55,13 +55,13 @@ export const listSaldosFacturas = async (
     vendedorId,
     fechaDesde,
     fechaHasta,
-    organizacionId,
+    organizationId,
   } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.FacturagWhereInput = {
-    FGOrganizacionId: organizacionId,
+    FGOrganizationId: organizationId,
     FGFacturaDeSaldo: true,
   };
 
@@ -127,13 +127,13 @@ export const listSaldosFacturas = async (
  */
 export const getSaldosFacturaBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // 1. Obtener factura con todos los items
   const factura = await prisma.facturag.findUnique({
     where: {
-      FGOrganizacionId_FGOrgSecuencia: {
-        FGOrganizacionId: organizacionId,
+      FGOrganizationId_FGOrgSecuencia: {
+        FGOrganizationId: organizationId,
         FGOrgSecuencia: orgSecuencia,
       },
     },
@@ -174,9 +174,9 @@ export const getSaldosFacturaBySecuencia = async (
  * Obtiene el siguiente número de factura disponible
  * Basado en COBOL lines 174-180
  */
-export const getSiguienteNumeroFactura = async (organizacionId: string) => {
+export const getSiguienteNumeroFactura = async (organizationId: string) => {
   const ultimoFactura = await prisma.facturag.findFirst({
-    where: { FGOrganizacionId: organizacionId },
+    where: { FGOrganizationId: organizationId },
     orderBy: { FGNro: "desc" },
   });
 
@@ -192,7 +192,7 @@ export const getSiguienteNumeroFactura = async (organizacionId: string) => {
 export const calculateInvoiceTotals = async (
   tx: Prisma.TransactionClient,
   items: SaldosFacturaItemDto[],
-  organizacionId: string,
+  organizationId: string,
   isManual: boolean,
 ): Promise<CalculatedTotals> => {
   const calculatedItems = [];
@@ -206,7 +206,7 @@ export const calculateInvoiceTotals = async (
   const productos = await tx.invcaruni.findMany({
     where: {
       CKId: { in: productIds },
-      CKOrganizacionId: organizacionId,
+      CKOrganizationId: organizationId,
     },
   });
 
@@ -292,14 +292,14 @@ export const calculateInvoiceTotals = async (
 export const updateSaldosFactura = async (
   id: number,
   data: ActualizarSaldosFacturaDto,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar factura
     const factura = await tx.facturag.findUnique({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: id,
         },
       },
@@ -337,8 +337,8 @@ export const updateSaldosFactura = async (
     // 4. Actualizar header
     const facturaActualizada = await tx.facturag.update({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: id,
         },
       },
@@ -366,7 +366,7 @@ export const updateSaldosFactura = async (
  */
 export const createSaldosFacturaHeader = async (
   data: CrearSaldosFacturaHeaderDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -374,7 +374,7 @@ export const createSaldosFacturaHeader = async (
     const cliente = await tx.cltemae.findUnique({
       where: { CId: data.FGClienteId },
     });
-    if (!cliente || cliente.COrganizacionId !== organizacionId) {
+    if (!cliente || cliente.COrganizationId !== organizationId) {
       throw new EntityNotFoundError(
         "Customer not found or does not belong to organization",
       );
@@ -384,7 +384,7 @@ export const createSaldosFacturaHeader = async (
     const vendedor = await tx.vendedor.findUnique({
       where: { VId: data.FGVendedorId },
     });
-    if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
+    if (!vendedor || vendedor.VOrganizationId !== organizationId) {
       throw new EntityNotFoundError(
         "Vendor not found or does not belong to organization",
       );
@@ -392,7 +392,7 @@ export const createSaldosFacturaHeader = async (
 
     // 3. Obtener siguiente secuencia
     const ultimoSecuencia = await tx.facturag.findFirst({
-      where: { FGOrganizacionId: organizacionId },
+      where: { FGOrganizationId: organizationId },
       orderBy: { FGOrgSecuencia: "desc" },
     });
     const siguienteSecuencia = (ultimoSecuencia?.FGOrgSecuencia || 0) + 1;
@@ -400,7 +400,7 @@ export const createSaldosFacturaHeader = async (
     // 3. Crear factura header
     const factura = await tx.facturag.create({
       data: {
-        FGOrganizacionId: organizacionId,
+        FGOrganizationId: organizationId,
         FGNro: data.FGNro,
         FGOrgSecuencia: siguienteSecuencia,
         FGClienteId: data.FGClienteId,
@@ -449,7 +449,7 @@ export const createSaldosFacturaHeader = async (
         grupo: {
           GNro: 999,
         },
-        CKOrganizacionId: organizacionId,
+        CKOrganizationId: organizationId,
       },
     });
 
@@ -460,7 +460,7 @@ export const createSaldosFacturaHeader = async (
     await tx.facturau.create({
       data: {
         FUFacturaId: factura.FGId,
-        FUOrganizacionId: organizacionId,
+        FUOrganizationId: organizationId,
         FUInvcaruniId: producto.CKId,
         FUNro: factura.FGNro,
         FUCantidad: 1,
@@ -489,15 +489,15 @@ export const createSaldosFacturaHeader = async (
 export const addSaldosFacturaItem = async (
   facturaSequence: number,
   item: AgregarSaldosFacturaItemDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la factura existe y está en DRAFT
     const factura = await tx.facturag.findUnique({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: facturaSequence,
         },
       },
@@ -525,7 +525,7 @@ export const addSaldosFacturaItem = async (
     const producto = await tx.invcaruni.findFirst({
       where: {
         CKId: item.FUInvcaruniId,
-        CKOrganizacionId: organizacionId,
+        CKOrganizationId: organizationId,
       },
       include: {
         grupo: true,
@@ -550,7 +550,7 @@ export const addSaldosFacturaItem = async (
       data: {
         FUCostoPromedio: 0,
         FUFacturaId: factura.FGId,
-        FUOrganizacionId: organizacionId,
+        FUOrganizationId: organizationId,
         FUInvcaruniId: item.FUInvcaruniId,
         FUNro: factura.FGNro,
         FUCantidad: 1,
@@ -568,8 +568,8 @@ export const addSaldosFacturaItem = async (
 
     // await tx.facturag.update({
     //   where: {
-    //     FGOrganizacionId_FGOrgSecuencia: {
-    //       FGOrganizacionId: organizacionId,
+    //     FGOrganizationId_FGOrgSecuencia: {
+    //       FGOrganizationId: organizationId,
     //       FGOrgSecuencia: facturaSequence,
     //     },
     //   },
@@ -594,15 +594,15 @@ export const updateSaldosFacturaItem = async (
   updateData: {
     FUVrUnitario: number;
   },
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar factura
     const factura = await tx.facturag.findUnique({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: facturaSequence,
         },
       },
@@ -643,7 +643,7 @@ export const updateSaldosFacturaItem = async (
 
     if (
       itemActual.FUNro !== factura.FGNro ||
-      itemActual.FUOrganizacionId !== organizacionId
+      itemActual.FUOrganizationId !== organizationId
     ) {
       throw new EntityValidationError("Item does not belong to this invoice");
     }
@@ -666,8 +666,8 @@ export const updateSaldosFacturaItem = async (
     // Recalcular totales
     await tx.facturag.update({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: facturaSequence,
         },
       },
@@ -685,13 +685,13 @@ export const updateSaldosFacturaItem = async (
  */
 export const deleteSaldosFactura = async (
   id: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     const factura = await tx.facturag.findUnique({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: id,
         },
       },
@@ -718,15 +718,15 @@ export const deleteSaldosFactura = async (
     await tx.facturau.deleteMany({
       where: {
         FUNro: factura.FGNro,
-        FUOrganizacionId: organizacionId,
+        FUOrganizationId: organizationId,
       },
     });
 
     // Eliminar factura
     await tx.facturag.delete({
       where: {
-        FGOrganizacionId_FGOrgSecuencia: {
-          FGOrganizacionId: organizacionId,
+        FGOrganizationId_FGOrgSecuencia: {
+          FGOrganizationId: organizationId,
           FGOrgSecuencia: id,
         },
       },

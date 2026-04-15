@@ -1,30 +1,29 @@
-import { prisma } from "../../core/db";
+import { prisma } from "../../core/db.js";
 import {
   Prisma,
   EstadoDispatchOrder,
   DocumentType,
   EstadoReserva,
-} from "../../generated/prisma/client";
-import { TipoPropositoMovkar } from "../../generated/prisma/enums";
-import {
+} from "../../generated/prisma/client.js";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
+import type {
   CrearDispatchOrderHeaderDto,
   ActualizarDispatchOrderDto,
   DispatchOrderItemDto,
   ListDispatchOrdersQuery,
   EmitirDispatchOrderDto,
-} from "./dispatch-order.validator";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
+} from "./dispatch-order.validator.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
 import {
   crearMovimientoConTx,
   obtenerCostoPromedioProducto,
   obtenerLotesParaSalida,
-} from "../movkar/movkar.service";
-import { uploadDocument } from "../documents/documents.service";
-import { Express } from "express-serve-static-core";
+} from "../movkar/movkar.service.js";
+import { uploadDocument } from "../documents/documents.service.js";
 import {
   getReservedQuantityByLote,
   consumeReservationsForDispatchOrder,
-} from "../reservations/reservations.service";
+} from "../reservations/reservations.service.js";
 
 // ===== INTERFACES =====
 
@@ -43,7 +42,7 @@ interface CalculatedTotals {
 }
 
 interface ListDispatchOrdersOptions extends ListDispatchOrdersQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -64,13 +63,13 @@ export const listDispatchOrders = async (
     vendedorId,
     fechaDesde,
     fechaHasta,
-    organizacionId,
+    organizationId,
   } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.DispatchOrderGWhereInput = {
-    DOGOrganizacionId: organizacionId,
+    DOGOrganizationId: organizationId,
   };
 
   if (estado) {
@@ -141,13 +140,13 @@ export const listDispatchOrders = async (
  */
 export const getDispatchOrderBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // 1. Obtener dispatch order con todos los items
   const dispatchOrder = await prisma.dispatchOrderG.findUnique({
     where: {
-      DOGOrganizacionId_DOGOrgSecuencia: {
-        DOGOrganizacionId: organizacionId,
+      DOGOrganizationId_DOGOrgSecuencia: {
+        DOGOrganizationId: organizationId,
         DOGOrgSecuencia: orgSecuencia,
       },
     },
@@ -261,13 +260,13 @@ export const getDispatchOrderBySecuencia = async (
  * Obtiene el tipo de movimiento de salida configurado para facturas/dispatch orders
  */
 const obtenerTipoMovimientoFactura = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
     },
   });
@@ -285,13 +284,13 @@ const obtenerTipoMovimientoFactura = async (
  * Obtiene el tipo de movimiento de salida configurado para facturas/dispatch orders
  */
 const obtenerTipoMovimientoDispatchOrder = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
     },
     orderBy: {
@@ -312,12 +311,12 @@ const obtenerTipoMovimientoDispatchOrder = async (
  * Obtiene el primer almacén de la organización
  */
 const obtenerAlmacenParaFactura = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const almacen = await tx.almacen.findFirst({
     where: {
-      ALOrganizacionId: organizacionId,
+      ALOrganizationId: organizationId,
     },
     orderBy: {
       ALOrgSecuencia: "asc",
@@ -392,13 +391,13 @@ function calculateOrderTotalsFromItems(
  * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
  */
 const obtenerTipoMovimientoDevolucion = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
     },
   });
@@ -418,13 +417,13 @@ const obtenerTipoMovimientoDevolucion = async (
  * Busca por propósito ANULACION_DISPATCH_ORDER
  */
 const obtenerTipoMovimientoAnulacion = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER_ANULACION,
     },
   });
@@ -448,13 +447,13 @@ async function getKardexLoteIdByLoteNumber(
   lote: number,
   invcaruniId: number,
   almacenId: number,
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> {
   // 1. Buscar kardex
   const kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -469,7 +468,7 @@ async function getKardexLoteIdByLoteNumber(
     where: {
       KLKardexId: kardex.KId,
       KLLote: lote,
-      KLOrganizacionId: organizacionId,
+      KLOrganizationId: organizationId,
     },
   });
 
@@ -489,12 +488,12 @@ async function getKardexLoteIdByLoteAndDocument(
   nroDocumento: string,
   invcaruniId: number,
   almacenId: number,
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> {
   const kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -509,7 +508,7 @@ async function getKardexLoteIdByLoteAndDocument(
       KLKardexId: kardex.KId,
       KLLote: lote,
       KLNroDocumento: nroDocumento,
-      KLOrganizacionId: organizacionId,
+      KLOrganizationId: organizationId,
     },
   });
 
@@ -526,17 +525,17 @@ async function getKardexLoteIdByLoteAndDocument(
  * Obtiene o crea la configuración de reservas para una organización
  */
 async function getOrCreateReservationConfig(
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) {
   let config = await tx.reservationConfig.findUnique({
-    where: { RCOrganizacionId: organizacionId },
+    where: { RCOrganizationId: organizationId },
   });
 
   if (!config) {
     config = await tx.reservationConfig.create({
       data: {
-        RCOrganizacionId: organizacionId,
+        RCOrganizationId: organizationId,
         RCDiasExpiracion: 3,
         RCNotificarAntes: 1,
         RCAutoLiberarExpiradas: true,
@@ -559,7 +558,7 @@ async function createReservationForItem(
   nroDocumento: string,
   cantidad: number,
   almacenId: number,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
   tx: Prisma.TransactionClient,
 ) {
@@ -569,12 +568,12 @@ async function createReservationForItem(
     nroDocumento,
     invcaruniId,
     almacenId,
-    organizacionId,
+    organizationId,
     tx,
   );
 
   // 2. Obtener o crear config
-  const config = await getOrCreateReservationConfig(organizacionId, tx);
+  const config = await getOrCreateReservationConfig(organizationId, tx);
 
   // 3. Validar stock disponible (considerando otras reservas)
   const kardexLote = await tx.kardexLote.findUnique({
@@ -587,19 +586,18 @@ async function createReservationForItem(
 
   const reservedQty = await getReservedQuantityByLote(
     kardexLoteId,
-    organizacionId,
+    organizationId,
     tx,
     undefined, // excludeDispatchOrderGId - not excluding by order
     dispatchOrderUId, // exclude this item's reservation if it exists
   );
 
-  const existenciaDisponible = Number(kardexLote.KLExistenciaFin) - reservedQty;
-
-  console.log(existenciaDisponible);
+  const onHand = Number(kardexLote.KLExistenciaFin);
+  const existenciaDisponible = onHand - reservedQty;
 
   if (cantidad > existenciaDisponible) {
     throw new Error(
-      `Insufficient available stock for reservation. Available: ${existenciaDisponible}, Requested: ${cantidad}`,
+      `Insufficient stock for reservation: on-hand ${onHand}, reserved ${reservedQty}, available ${existenciaDisponible}.`,
     );
   }
 
@@ -610,7 +608,7 @@ async function createReservationForItem(
 
   // 5. Obtener siguiente secuencia
   const ultimoSecuencial = await tx.inventoryReservation.findFirst({
-    where: { IROrganizacionId: organizacionId },
+    where: { IROrganizationId: organizationId },
     orderBy: { IROrgSecuencia: "desc" },
   });
   const siguienteSecuencial = (ultimoSecuencial?.IROrgSecuencia || 0) + 1;
@@ -618,7 +616,7 @@ async function createReservationForItem(
   // 6. Crear reserva
   await tx.inventoryReservation.create({
     data: {
-      IROrganizacionId: organizacionId,
+      IROrganizationId: organizationId,
       IRDispatchOrderUId: dispatchOrderUId,
       IRInvcaruniId: invcaruniId,
       IRKardexLoteId: kardexLoteId,
@@ -646,7 +644,7 @@ async function createReservationForItem(
  */
 export const validateStockAvailability = async (
   items: DispatchOrderItemDto[],
-  organizacionId: string,
+  organizationId: string,
 ) => {
   const stockErrors: string[] = [];
 
@@ -655,7 +653,7 @@ export const validateStockAvailability = async (
     const producto = await prisma.invcaruni.findFirst({
       where: {
         CKId: item.DOUInvcaruniId,
-        CKOrganizacionId: organizacionId,
+        CKOrganizationId: organizationId,
       },
     });
 
@@ -670,7 +668,7 @@ export const validateStockAvailability = async (
     const kardexRecords = await prisma.kardex.findMany({
       where: {
         KInvcaruniId: item.DOUInvcaruniId,
-        KOrganizacionId: organizacionId,
+        KOrganizationId: organizationId,
       },
     });
 
@@ -704,7 +702,7 @@ export const validateStockAvailability = async (
 export const calculateInvoiceTotals = async (
   tx: Prisma.TransactionClient,
   items: DispatchOrderItemDto[],
-  organizacionId: string,
+  organizationId: string,
   isManual: boolean,
 ): Promise<CalculatedTotals> => {
   const calculatedItems = [];
@@ -718,7 +716,7 @@ export const calculateInvoiceTotals = async (
   const productos = await tx.invcaruni.findMany({
     where: {
       CKId: { in: productIds },
-      CKOrganizacionId: organizacionId,
+      CKOrganizationId: organizationId,
     },
   });
 
@@ -802,14 +800,14 @@ export const calculateInvoiceTotals = async (
 export const updateDispatchOrder = async (
   id: number,
   data: ActualizarDispatchOrderDto,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: id,
         },
       },
@@ -829,8 +827,8 @@ export const updateDispatchOrder = async (
     // 4. Actualizar header
     const dispatchOrderActualizada = await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: id,
         },
       },
@@ -861,15 +859,15 @@ export const updateDispatchOrder = async (
  */
 export const emitInvoice = async (
   sequence: number,
-  organizacionId: string,
+  organizationId: string,
   data: EmitirDispatchOrderDto,
 ) => {
   const result = await prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: sequence,
         },
       },
@@ -925,16 +923,16 @@ export const emitInvoice = async (
     // 4. Obtener datos necesarios para movimientos de inventario
     const fechaEmision = new Date();
     const tipoMovimientoFactura = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // 5. Cambiar estado a EMITTED y actualizar fecha de emisión
     const dispatchOrderEmitida = await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: sequence,
         },
       },
@@ -975,7 +973,7 @@ export const emitInvoice = async (
       // Validar stock del lote específico
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: item.DOUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -993,7 +991,7 @@ export const emitInvoice = async (
           KLKardexId: kardex.KId,
           KLLote: item.DOULote,
           KLNroDocumento: item.DOUNroDocumento,
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -1007,21 +1005,21 @@ export const emitInvoice = async (
       // Exclude reservations from this dispatch order since they will be consumed upon emission
       const reservedQty = await getReservedQuantityByLote(
         kardexLote.KLId,
-        organizacionId,
+        organizationId,
         tx,
         dispatchOrder.DOGId, // excludeDispatchOrderGId - exclude all reservations from this dispatch order
       );
-      const existenciaDisponible =
-        Number(kardexLote.KLExistenciaFin) - reservedQty;
+      const onHand = Number(kardexLote.KLExistenciaFin);
+      const existenciaDisponible = onHand - reservedQty;
       if (Number(item.DOUCantidad) > existenciaDisponible) {
         throw new Error(
-          `Insufficient stock in lot ${item.DOULote} for product ${item.invcaruni.CKDescripcion}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`,
+          `Insufficient stock in lot ${item.DOULote} for product ${item.invcaruni.CKDescripcion}: on-hand ${onHand}, reserved ${reservedQty}, available ${existenciaDisponible}`,
         );
       }
 
       const costoPromedio = await obtenerCostoPromedioProducto(
         tx,
-        organizacionId,
+        organizationId,
         item.DOUInvcaruniId,
         almacen.ALId,
       );
@@ -1059,7 +1057,7 @@ export const emitInvoice = async (
             // kardexLoteId: 1, // Valor dummy requerido por el validador
             invcaruniId: item.DOUInvcaruniId,
             almacenId: almacen.ALId,
-            organizacionId: organizacionId,
+            organizationId: organizationId,
             ciudadId: dispatchOrderEmitida.DOGCiudadId,
           },
           dispatchOrderEmitida.usuario,
@@ -1076,14 +1074,14 @@ export const emitInvoice = async (
     // Consume all reservations for this dispatch order
     await consumeReservationsForDispatchOrder(
       dispatchOrder.DOGId,
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // Create outbox event for async processing (PDF, S3, Email)
     await tx.outboxEvent.create({
       data: {
-        organizacionId: organizacionId,
+        organizationId: organizationId,
         eventType: "DISPATCH_ORDER_EMITTED",
         aggregateType: "DISPATCH_ORDER",
         aggregateId: dispatchOrderEmitida.DOGId,
@@ -1091,7 +1089,7 @@ export const emitInvoice = async (
           secuencia: dispatchOrderEmitida.DOGOrgSecuencia,
           nro: dispatchOrderEmitida.DOGNro,
           usuario: dispatchOrderEmitida.usuario,
-          organizacionId: organizacionId,
+          organizationId: organizationId,
         },
         status: "PENDING",
         maxAttempts: 3,
@@ -1111,15 +1109,15 @@ export const emitInvoice = async (
 export const dispatchOrder = async (
   sequence: number,
   files: Express.Multer.File[],
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: sequence,
         },
       },
@@ -1148,7 +1146,7 @@ export const dispatchOrder = async (
       files,
       DocumentType.DISPATCH_ORDER,
       dispatchOrder.DOGId,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -1156,8 +1154,8 @@ export const dispatchOrder = async (
     const fechaDespacho = new Date();
     const dispatchOrderDespachada = await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: sequence,
         },
       },
@@ -1195,7 +1193,7 @@ export const dispatchOrder = async (
  */
 export const createDispatchOrderHeader = async (
   data: CrearDispatchOrderHeaderDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -1203,7 +1201,7 @@ export const createDispatchOrderHeader = async (
     const cliente = await tx.cltemae.findUnique({
       where: { CId: data.DOGClienteId },
     });
-    if (!cliente || cliente.COrganizacionId !== organizacionId) {
+    if (!cliente || cliente.COrganizationId !== organizationId) {
       throw new Error("Customer not found or does not belong to organization");
     }
 
@@ -1212,14 +1210,14 @@ export const createDispatchOrderHeader = async (
       const vendedor = await tx.vendedor.findUnique({
         where: { VId: data.DOGVendedorId },
       });
-      if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
+      if (!vendedor || vendedor.VOrganizationId !== organizationId) {
         throw new Error("Vendor not found or does not belong to organization");
       }
     }
 
     // 4. Calcular siguiente secuencia
     const ultimoSecuencial = await tx.dispatchOrderG.findFirst({
-      where: { DOGOrganizacionId: organizacionId },
+      where: { DOGOrganizationId: organizationId },
       orderBy: { DOGOrgSecuencia: "desc" },
     });
     const siguienteSecuencial = (ultimoSecuencial?.DOGOrgSecuencia || 0) + 1;
@@ -1227,7 +1225,7 @@ export const createDispatchOrderHeader = async (
     // 5. Crear dispatch order header
     const dispatchOrder = await tx.dispatchOrderG.create({
       data: {
-        DOGOrganizacionId: organizacionId,
+        DOGOrganizationId: organizationId,
         DOGNro: siguienteSecuencial,
         DOGOrgSecuencia: siguienteSecuencial,
         DOGClienteId: data.DOGClienteId,
@@ -1292,15 +1290,15 @@ export const addDispatchOrderItem = async (
     DOUReservar?: boolean; // Checkbox para reservar
   },
   modoSalida: "MANUAL" | "AUTOMATICO",
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la dispatch order existe y está en DRAFT
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -1321,7 +1319,7 @@ export const addDispatchOrderItem = async (
     const producto = await tx.invcaruni.findFirst({
       where: {
         CKId: item.DOUInvcaruniId,
-        CKOrganizacionId: organizacionId,
+        CKOrganizationId: organizationId,
       },
     });
 
@@ -1330,18 +1328,18 @@ export const addDispatchOrderItem = async (
     }
 
     // 3. Obtener almacén (necesario para validar lotes)
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // Obtener tipo de movimiento de dispatch order
     const tipoMovimiento = await obtenerTipoMovimientoDispatchOrder(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 4. Obtener costo promedio del producto para almacenar en el item
     const { costoPromedio } = await obtenerCostoPromedioProducto(
       tx,
-      organizacionId,
+      organizationId,
       item.DOUInvcaruniId,
       almacen.ALId,
     );
@@ -1349,7 +1347,7 @@ export const addDispatchOrderItem = async (
     // 5. Procesar según modo
     let itemsACrear: Array<{
       DOUNro: number;
-      DOUOrganizacionId: string;
+      DOUOrganizationId: string;
       DOUInvcaruniId: number;
       DOUDispatchOrderGId: number;
       DOUTipoMovimientoId: number;
@@ -1372,7 +1370,7 @@ export const addDispatchOrderItem = async (
       // Modo automático: usar FIFO para determinar lotes
       const distribucionLotes = await obtenerLotesParaSalida(
         tx,
-        organizacionId,
+        organizationId,
         item.DOUInvcaruniId,
         almacen.ALId,
         item.DOUCantidad,
@@ -1414,7 +1412,7 @@ export const addDispatchOrderItem = async (
 
         itemsACrear.push({
           DOUNro: dispatchOrder.DOGNro,
-          DOUOrganizacionId: organizacionId,
+          DOUOrganizationId: organizationId,
           DOUInvcaruniId: item.DOUInvcaruniId,
           DOUDispatchOrderGId: dispatchOrder.DOGId,
           DOUTipoMovimientoId: tipoMovimiento.TId,
@@ -1443,7 +1441,7 @@ export const addDispatchOrderItem = async (
       const existingDuplicateItem = await tx.dispatchOrderU.findFirst({
         where: {
           DOUNro: dispatchOrder.DOGNro,
-          DOUOrganizacionId: organizacionId,
+          DOUOrganizationId: organizationId,
           DOUInvcaruniId: item.DOUInvcaruniId,
           DOULote: item.DOULote,
           DOUNroDocumento: item.DOUNroDocumento,
@@ -1459,7 +1457,7 @@ export const addDispatchOrderItem = async (
       // Validar que el lote tiene suficiente stock
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: item.DOUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -1474,7 +1472,7 @@ export const addDispatchOrderItem = async (
           KLKardexId: kardex.KId,
           KLLote: item.DOULote,
           KLNroDocumento: item.DOUNroDocumento,
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -1487,15 +1485,14 @@ export const addDispatchOrderItem = async (
       // Calculate available stock considering reservations
       const reservedQty = await getReservedQuantityByLote(
         kardexLote.KLId,
-        organizacionId,
+        organizationId,
         tx,
       );
-      const existenciaDisponible =
-        Number(kardexLote.KLExistenciaFin) - reservedQty;
+      const onHand = Number(kardexLote.KLExistenciaFin);
+      const existenciaDisponible = onHand - reservedQty;
       if (item.DOUCantidad > existenciaDisponible) {
-        console.log(existenciaDisponible);
         throw new Error(
-          `Insufficient stock in lot ${item.DOULote}. Available: ${existenciaDisponible}, Requested: ${item.DOUCantidad}`,
+          `Insufficient stock in lot ${item.DOULote}: on-hand ${onHand}, reserved ${reservedQty}, available ${existenciaDisponible}`,
         );
       }
 
@@ -1526,7 +1523,7 @@ export const addDispatchOrderItem = async (
 
       itemsACrear.push({
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUInvcaruniId: item.DOUInvcaruniId,
         DOUDispatchOrderGId: dispatchOrder.DOGId,
         DOUTipoMovimientoId: tipoMovimiento.TId,
@@ -1557,7 +1554,7 @@ export const addDispatchOrderItem = async (
     //   const itemsCreados = await tx.dispatchOrderU.findMany({
     //     where: {
     //       DOUNro: dispatchOrder.DOGNro,
-    //       DOUOrganizacionId: organizacionId,
+    //       DOUOrganizationId: organizationId,
     //       DOUInvcaruniId: item.DOUInvcaruniId,
     //     },
     //     orderBy: { DOUId: "asc" }, // El primero es el original
@@ -1573,7 +1570,7 @@ export const addDispatchOrderItem = async (
     //         itemCreado.DOULote,
     //         itemCreado.DOUCantidad,
     //         almacen.ALId,
-    //         organizacionId,
+    //         organizationId,
     //         usuario,
     //         tx
     //       );
@@ -1588,7 +1585,7 @@ export const addDispatchOrderItem = async (
     //         itemOriginal.DOULote,
     //         itemOriginal.DOUCantidad,
     //         almacen.ALId,
-    //         organizacionId,
+    //         organizationId,
     //         usuario,
     //         tx
     //       );
@@ -1600,7 +1597,7 @@ export const addDispatchOrderItem = async (
     const todosLosItems = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
       include: {
         invcaruni: true,
@@ -1616,8 +1613,8 @@ export const addDispatchOrderItem = async (
 
     await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -1649,15 +1646,15 @@ export const updateDispatchOrderItem = async (
     DOUDetalle?: string;
     DOUReservar?: boolean;
   },
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -1687,7 +1684,7 @@ export const updateDispatchOrderItem = async (
 
     if (
       itemActual.DOUNro !== dispatchOrder.DOGNro ||
-      itemActual.DOUOrganizacionId !== organizacionId
+      itemActual.DOUOrganizationId !== organizationId
     ) {
       throw new Error("Item does not belong to this dispatch order");
     }
@@ -1735,7 +1732,7 @@ export const updateDispatchOrderItem = async (
     }
 
     // 5. Obtener almacén
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // 5.5. Check for price warning if unit price is being updated
     const warnings: Array<{ field: string; message: string; type: string }> =
@@ -1743,7 +1740,7 @@ export const updateDispatchOrderItem = async (
     if (updateData.DOUVrUnitario !== undefined) {
       const costoPromedioData = await obtenerCostoPromedioProducto(
         tx,
-        organizacionId,
+        organizationId,
         itemActual.DOUInvcaruniId,
         almacen.ALId,
       );
@@ -1761,7 +1758,7 @@ export const updateDispatchOrderItem = async (
 
     // Obtener tipo de movimiento de dispatch order
     const tipoMovimiento = await obtenerTipoMovimientoDispatchOrder(
-      organizacionId,
+      organizationId,
       tx,
     );
 
@@ -1772,7 +1769,7 @@ export const updateDispatchOrderItem = async (
         // 1. Obtener distribución FIFO para la nueva cantidad total
         const distribucionLotes = await obtenerLotesParaSalida(
           tx,
-          organizacionId,
+          organizationId,
           itemActual.DOUInvcaruniId,
           almacen.ALId,
           nuevaCantidad,
@@ -1848,7 +1845,7 @@ export const updateDispatchOrderItem = async (
           const { costoPromedio: costoPromedioItem } =
             await obtenerCostoPromedioProducto(
               tx,
-              organizacionId,
+              organizationId,
               itemActual.DOUInvcaruniId,
               almacen.ALId,
             );
@@ -1875,7 +1872,7 @@ export const updateDispatchOrderItem = async (
 
               return {
                 DOUNro: dispatchOrder.DOGNro,
-                DOUOrganizacionId: organizacionId,
+                DOUOrganizationId: organizationId,
                 DOUInvcaruniId: itemActual.DOUInvcaruniId,
                 DOUDispatchOrderGId: itemActual.DOUDispatchOrderGId,
                 DOUCantidad: cantidad,
@@ -1905,7 +1902,7 @@ export const updateDispatchOrderItem = async (
         if (quiereReservar) {
           if (tieneReserva) {
             // Actualizar cantidad de la reserva existente
-            const reserva = reservasActivas[0];
+            const reserva = reservasActivas[0]!;
             await tx.inventoryReservation.update({
               where: { IRId: reserva.IRId },
               data: {
@@ -1922,7 +1919,7 @@ export const updateDispatchOrderItem = async (
               nroDocumentoOriginal,
               cantidadItemOriginal,
               almacen.ALId,
-              organizacionId,
+              organizationId,
               usuario,
               tx,
             );
@@ -1949,7 +1946,7 @@ export const updateDispatchOrderItem = async (
         const todosLosItems = await tx.dispatchOrderU.findMany({
           where: {
             DOUNro: dispatchOrder.DOGNro,
-            DOUOrganizacionId: organizacionId,
+            DOUOrganizationId: organizationId,
           },
           include: { invcaruni: true },
           orderBy: [
@@ -1963,8 +1960,8 @@ export const updateDispatchOrderItem = async (
 
         await tx.dispatchOrderG.update({
           where: {
-            DOGOrganizacionId_DOGOrgSecuencia: {
-              DOGOrganizacionId: organizacionId,
+            DOGOrganizationId_DOGOrgSecuencia: {
+              DOGOrganizationId: organizationId,
               DOGOrgSecuencia: dispatchOrderId,
             },
           },
@@ -2064,7 +2061,7 @@ export const updateDispatchOrderItem = async (
               itemActual.DOUNroDocumento,
               cantidadActual,
               almacen.ALId,
-              organizacionId,
+              organizationId,
               usuario,
               tx,
             );
@@ -2075,7 +2072,7 @@ export const updateDispatchOrderItem = async (
         const todosLosItems = await tx.dispatchOrderU.findMany({
           where: {
             DOUNro: dispatchOrder.DOGNro,
-            DOUOrganizacionId: organizacionId,
+            DOUOrganizationId: organizationId,
           },
           include: { invcaruni: true },
           orderBy: [
@@ -2089,8 +2086,8 @@ export const updateDispatchOrderItem = async (
 
         await tx.dispatchOrderG.update({
           where: {
-            DOGOrganizacionId_DOGOrgSecuencia: {
-              DOGOrganizacionId: organizacionId,
+            DOGOrganizationId_DOGOrgSecuencia: {
+              DOGOrganizationId: organizationId,
               DOGOrgSecuencia: dispatchOrderId,
             },
           },
@@ -2115,7 +2112,7 @@ export const updateDispatchOrderItem = async (
       // Validar stock del lote
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: itemActual.DOUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -2134,7 +2131,7 @@ export const updateDispatchOrderItem = async (
           KLKardexId: kardex.KId,
           KLLote: nuevoLote,
           KLNroDocumento: nuevoNroDocumento,
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -2147,18 +2144,17 @@ export const updateDispatchOrderItem = async (
       // Calculate available stock considering reservations (exclude current item's reservation)
       const reservedQty = await getReservedQuantityByLote(
         kardexLote.KLId,
-        organizacionId,
+        organizationId,
         tx,
         undefined, // excludeDispatchOrderGId
         itemActual.DOUId, // exclude this item's reservation
       );
 
-      const existenciaDisponible =
-        Number(kardexLote.KLExistenciaFin) - reservedQty;
+      const onHand = Number(kardexLote.KLExistenciaFin);
+      const existenciaDisponible = onHand - reservedQty;
       if (nuevaCantidad > existenciaDisponible) {
-        console.log(existenciaDisponible);
         throw new Error(
-          `Insufficient stock in lot ${nuevoLote}. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
+          `Insufficient stock in lot ${nuevoLote}: on-hand ${onHand}, reserved ${reservedQty}, available ${existenciaDisponible}.`,
         );
       }
 
@@ -2241,7 +2237,7 @@ export const updateDispatchOrderItem = async (
 
         if (tieneReserva) {
           // Actualizar cantidad de reserva existente si cambió
-          const reserva = reservasActivas[0];
+          const reserva = reservasActivas[0]!;
           if (updateData.DOUCantidad !== undefined) {
             const kardexLoteId = reserva.IRKardexLoteId;
             const kardexLote = await tx.kardexLote.findUnique({
@@ -2254,17 +2250,17 @@ export const updateDispatchOrderItem = async (
 
             const reservedQty = await getReservedQuantityByLote(
               kardexLoteId,
-              organizacionId,
+              organizationId,
               tx,
               undefined, // excludeDispatchOrderGId
               itemId, // exclude this item's reservation
             );
-            const existenciaDisponible =
-              Number(kardexLote.KLExistenciaFin) - reservedQty;
+            const onHand = Number(kardexLote.KLExistenciaFin);
+            const existenciaDisponible = onHand - reservedQty;
 
             if (nuevaCantidad > existenciaDisponible) {
               throw new Error(
-                `Insufficient available stock for reservation update. Available: ${existenciaDisponible}, Requested: ${nuevaCantidad}`,
+                `Insufficient stock for reservation update: on-hand ${onHand}, reserved ${reservedQty}, available ${existenciaDisponible}`,
               );
             }
 
@@ -2284,7 +2280,7 @@ export const updateDispatchOrderItem = async (
             nroDocumentoFinal,
             nuevaCantidad,
             almacen.ALId,
-            organizacionId,
+            organizationId,
             usuario,
             tx,
           );
@@ -2295,7 +2291,7 @@ export const updateDispatchOrderItem = async (
       const todosLosItems = await tx.dispatchOrderU.findMany({
         where: {
           DOUNro: dispatchOrder.DOGNro,
-          DOUOrganizacionId: organizacionId,
+          DOUOrganizationId: organizationId,
         },
         include: { invcaruni: true },
         orderBy: [
@@ -2309,8 +2305,8 @@ export const updateDispatchOrderItem = async (
 
       await tx.dispatchOrderG.update({
         where: {
-          DOGOrganizacionId_DOGOrgSecuencia: {
-            DOGOrganizacionId: organizacionId,
+          DOGOrganizationId_DOGOrgSecuencia: {
+            DOGOrganizationId: organizationId,
             DOGOrgSecuencia: dispatchOrderId,
           },
         },
@@ -2336,14 +2332,14 @@ export const updateDispatchOrderItem = async (
 export const deleteDispatchOrderItem = async (
   dispatchOrderId: number,
   itemId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2370,7 +2366,7 @@ export const deleteDispatchOrderItem = async (
 
     if (
       item.DOUNro !== dispatchOrder.DOGNro ||
-      item.DOUOrganizacionId !== organizacionId
+      item.DOUOrganizationId !== organizationId
     ) {
       throw new Error("Item does not belong to this dispatch order");
     }
@@ -2394,7 +2390,7 @@ export const deleteDispatchOrderItem = async (
     const todosLosItems = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
       include: { invcaruni: true },
       orderBy: [
@@ -2408,8 +2404,8 @@ export const deleteDispatchOrderItem = async (
 
     await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2428,13 +2424,13 @@ export const deleteDispatchOrderItem = async (
  */
 export const deleteDispatchOrder = async (
   id: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: id,
         },
       },
@@ -2452,15 +2448,15 @@ export const deleteDispatchOrder = async (
     await tx.dispatchOrderU.deleteMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
     });
 
     // Eliminar dispatch order
     await tx.dispatchOrderG.delete({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: id,
         },
       },
@@ -2476,15 +2472,15 @@ export const updateCantidadDevuelta = async (
   dispatchOrderId: number,
   itemId: number,
   cantidadDevuelta: number,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2514,7 +2510,7 @@ export const updateCantidadDevuelta = async (
 
     if (
       itemActual.DOUNro !== dispatchOrder.DOGNro ||
-      itemActual.DOUOrganizacionId !== organizacionId
+      itemActual.DOUOrganizationId !== organizationId
     ) {
       throw new Error("Item does not belong to this dispatch order");
     }
@@ -2542,7 +2538,7 @@ export const updateCantidadDevuelta = async (
     const items = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
       include: {
         invcaruni: {
@@ -2569,14 +2565,14 @@ export const updateCantidadDevuelta = async (
  */
 export const obtenerMovimientosSalida = async (
   dispatchOrderId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Obtener dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2588,14 +2584,14 @@ export const obtenerMovimientosSalida = async (
 
     // 2. Obtener tipo de movimiento de salida para facturas
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 3. Buscar movimientos de salida por número de documento
     const movimientos = await tx.movkar.findMany({
       where: {
-        MVOrganizacionId: organizacionId,
+        MVOrganizationId: organizationId,
         MVNroDocumento: dispatchOrder.DOGNro.toString(),
         MVTipoMovimientoId: tipoMovimientoSalida.TId,
         MVClienteId: dispatchOrder.DOGClienteId,
@@ -2622,14 +2618,14 @@ export const obtenerMovimientosSalida = async (
  */
 export const obtenerItemsDisponiblesParaDevolucion = async (
   dispatchOrderId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2651,7 +2647,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
 
     // 3. Obtener tipo de movimiento de salida (para identificar items originales)
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
 
@@ -2659,7 +2655,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     const itemsOriginales = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoSalida.TId, // Solo items de salida
       },
       include: {
@@ -2679,7 +2675,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
 
     // 5. Obtener tipo de movimiento de entrada para devoluciones
     const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
-      organizacionId,
+      organizationId,
       tx,
     );
 
@@ -2687,7 +2683,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     const itemsDevolucion = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
       },
     });
@@ -2756,15 +2752,15 @@ export const crearDevoluciones = async (
     DOUId: number; // ID del item original
     DOUCantidad: number; // Cantidad a devolver
   }>,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -2786,23 +2782,23 @@ export const crearDevoluciones = async (
 
     // 3. Obtener tipos de movimiento
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
     const tipoMovimientoEntrada = await obtenerTipoMovimientoDevolucion(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 4. Obtener almacén
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // 5. Obtener items originales y validar
     const itemsOriginales = await tx.dispatchOrderU.findMany({
       where: {
         DOUId: { in: devoluciones.map((d) => d.DOUId) },
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoSalida.TId,
       },
       include: {
@@ -2818,7 +2814,7 @@ export const crearDevoluciones = async (
     const itemsDevolucionExistentes = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
       },
     });
@@ -2838,7 +2834,7 @@ export const crearDevoluciones = async (
     // 7. Validar y preparar items de devolución
     const itemsACrear: Array<{
       DOUNro: number;
-      DOUOrganizacionId: string;
+      DOUOrganizationId: string;
       DOUInvcaruniId: number;
       DOUDispatchOrderGId: number;
       DOUTipoMovimientoId: number;
@@ -2918,7 +2914,7 @@ export const crearDevoluciones = async (
 
       itemsACrear.push({
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUInvcaruniId: itemOriginal.DOUInvcaruniId,
         DOUDispatchOrderGId: dispatchOrder.DOGId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId, // Tipo de entrada
@@ -2958,7 +2954,7 @@ export const crearDevoluciones = async (
       // Validar kardex y lote
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: itemOriginal.DOUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -2976,7 +2972,7 @@ export const crearDevoluciones = async (
           KLKardexId: kardex.KId,
           KLLote: itemOriginal.DOULote,
           KLNroDocumento: itemOriginal.DOUNroDocumento, // From original dispatch order item
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -2993,7 +2989,7 @@ export const crearDevoluciones = async (
 
       const costoPromedio = await obtenerCostoPromedioProducto(
         tx,
-        organizacionId,
+        organizationId,
         itemOriginal.DOUInvcaruniId,
         almacen.ALId,
       );
@@ -3018,7 +3014,7 @@ export const crearDevoluciones = async (
           MVLoteNroDocumento: itemOriginal.DOUNroDocumento,
           invcaruniId: itemOriginal.DOUInvcaruniId,
           almacenId: almacen.ALId,
-          organizacionId: organizacionId,
+          organizationId: organizationId,
           ciudadId: kardexLote.KLCiudadId,
         },
         usuario,
@@ -3030,7 +3026,7 @@ export const crearDevoluciones = async (
     const todosLosItems = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
       include: { invcaruni: true },
     });
@@ -3103,7 +3099,7 @@ export const crearDevoluciones = async (
     const itemsCreados = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
       },
       include: {
@@ -3124,7 +3120,7 @@ export const crearDevoluciones = async (
  */
 export const anularDispatchOrder = async (
   dispatchOrderId: number,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
   razonAnulacion?: string,
 ) => {
@@ -3132,8 +3128,8 @@ export const anularDispatchOrder = async (
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -3169,16 +3165,16 @@ export const anularDispatchOrder = async (
 
     // 4. Obtener tipos de movimiento
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
     const tipoMovimientoEntrada = await obtenerTipoMovimientoAnulacion(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 5. Obtener almacén
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // 6. Obtener items originales (solo items de salida, no devoluciones)
     const itemsOriginales = dispatchOrder.dispatchOrderU.filter(
@@ -3246,7 +3242,7 @@ export const anularDispatchOrder = async (
     // 10. Obtener movimientos de salida originales para obtener el costo
     const movimientosSalida = await tx.movkar.findMany({
       where: {
-        MVOrganizacionId: organizacionId,
+        MVOrganizationId: organizationId,
         MVNroDocumento: dispatchOrder.DOGNro.toString(),
         MVTipoMovimientoId: tipoMovimientoSalida.TId,
         MVClienteId: dispatchOrder.DOGClienteId,
@@ -3287,7 +3283,7 @@ export const anularDispatchOrder = async (
 
       itemsACrear.push({
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUInvcaruniId: itemOriginal.DOUInvcaruniId,
         DOUDispatchOrderGId: dispatchOrder.DOGId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId, // Tipo de entrada
@@ -3336,7 +3332,7 @@ export const anularDispatchOrder = async (
       // Validar kardex y lote
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: itemOriginal.DOUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -3353,7 +3349,7 @@ export const anularDispatchOrder = async (
           KLKardexId: kardex.KId,
           KLLote: itemOriginal.DOULote,
           KLNroDocumento: itemOriginal.DOUNroDocumento,
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -3392,7 +3388,7 @@ export const anularDispatchOrder = async (
           MVLoteNroDocumento: itemOriginal.DOUNroDocumento,
           invcaruniId: itemOriginal.DOUInvcaruniId,
           almacenId: almacen.ALId,
-          organizacionId: organizacionId,
+          organizationId: organizationId,
           ciudadId: kardexLote.KLCiudadId,
         },
         usuario,

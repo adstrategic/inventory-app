@@ -1,8 +1,8 @@
-import { Request, Response } from "express";
-import * as service from "./grupos.service";
-import { listProductos } from "../productos/productos.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Request, Response } from "express";
+import * as service from "./grupos.service.js";
+import { listProductos } from "../productos/productos.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   getGrupoBySecuenciaSchema,
   listGruposSchema,
@@ -10,14 +10,14 @@ import {
   crearGrupoSchema,
   listProductosByGrupoSchema,
   getGrupoByIdSchema,
-} from "./grupos.validator";
+} from "./grupos.validator.js";
 
 export const listGruposHandler = async (
   req: TypedRequest<any, typeof listGruposSchema, any>,
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -26,7 +26,7 @@ export const listGruposHandler = async (
       page,
       limit,
       search,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -48,10 +48,10 @@ export const getGrupoBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
-    const grupo = await service.getGrupoBySecuencia(secuencia, organizacionId);
+    const grupo = await service.getGrupoBySecuencia(secuencia, organizationId);
     if (!grupo) return res.status(404).json({ message: "Group not found." });
     res.status(200).json(grupo);
   } catch (error: any) {
@@ -64,9 +64,9 @@ export const getSiguienteNumeroGrupoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const siguienteNumero =
-      await service.getSiguienteNumeroGrupo(organizacionId);
+      await service.getSiguienteNumeroGrupo(organizationId);
     res.status(200).json({ siguienteNumero });
   } catch (error: any) {
     res.status(500).json({ message: "Internal server error." });
@@ -78,7 +78,7 @@ export const getProductosByGrupoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search, grupoId } = req.query;
     const limit = 10;
@@ -89,7 +89,7 @@ export const getProductosByGrupoHandler = async (
       limit,
       search,
       grupoId,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -111,10 +111,10 @@ export const createGrupoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
-    const grupo = await service.createGrupo(data, organizacionId, usuario);
+    const grupo = await service.createGrupo(data, organizationId, usuario);
     res.status(201).json(grupo);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -130,11 +130,11 @@ export const updateGrupoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const grupo = await service.updateGrupo(id, data, organizacionId);
+    const grupo = await service.updateGrupo(id, data, organizationId);
     res.status(200).json(grupo);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -146,10 +146,10 @@ export const deleteGrupoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteGrupo(id, organizacionId);
+    await service.deleteGrupo(id, organizationId);
     res.status(204).send();
   } catch (error: any) {
     res.status(400).json({ message: error.message });

@@ -1,16 +1,15 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
+import { getSession } from "@/lib/auth-client";
 // lib/api/debug-api.ts - Script para debuguear el error
 
 export async function debugApiCall() {
-  const API_BASE_URL =
-    process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
   console.log("🔍 DEBUG: Iniciando diagnóstico de API...");
   console.log("🌐 API_BASE_URL:", API_BASE_URL);
 
   // 1. Verificar si la API está corriendo
   try {
     console.log("📡 1. Verificando health endpoint...");
-    const healthResponse = await fetch(`${API_BASE_URL}/health`);
+    const healthResponse = await apiFetch(`${API_BASE_URL}/health`);
     console.log("✅ Health status:", healthResponse.status);
 
     if (healthResponse.ok) {
@@ -29,48 +28,26 @@ export async function debugApiCall() {
     return;
   }
 
-  // 2. Verificar autenticación
+  // 2. Verificar autenticación (Better Auth cookie session)
   console.log("🔐 2. Verificando autenticación...");
-  const { getSession } = await import("next-auth/react");
   const session = await getSession();
 
-  if (!session) {
+  if (session == null || (typeof session === "object" && "error" in session)) {
     console.log("❌ No hay sesión activa");
     console.log("💡 Necesitas estar logueado para acceder a la API");
     return;
   }
 
-  console.log("✅ Sesión encontrada:", {
-    user: session.user?.email,
-    hasAccessToken: !!session.accessToken,
-    organizationId: session.user?.organizationId,
-    modules: session.user?.modules,
-  });
-
-  if (!session.accessToken) {
-    console.log("❌ No hay access token en la sesión");
-    return;
-  }
+  console.log("✅ Sesión encontrada:", session);
 
   // 3. Probar endpoint de proveedores
   console.log("📦 3. Probando endpoint de proveedores...");
 
   try {
-    const headers = {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${session.accessToken}`,
-    };
-
-    console.log("📋 Headers que se enviarán:", {
-      ...headers,
-      Authorization: "Bearer ***", // Ocultar token en logs
-    });
-
-    const proveedoresResponse = await fetch(
+    const proveedoresResponse = await apiFetch(
       `${API_BASE_URL}/api/inventario/proveedores?limit=1`,
       {
         method: "GET",
-        headers,
       }
     );
 

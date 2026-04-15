@@ -1,14 +1,14 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import {
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
+import type {
   CrearVendedorDto,
   ActualizarVendedorDto,
   ListVendedoresQuery,
-} from "./vendedores.validator";
+} from "./vendedores.validator.js";
 
 interface ListVendedoresOptions extends ListVendedoresQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -18,11 +18,11 @@ interface ListVendedoresOptions extends ListVendedoresQuery {
  * Lista todos los clientes con paginación y búsqueda
  */
 export const listVendedores = async (options: ListVendedoresOptions) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
 
   const skip = (page - 1) * limit;
 
-  const where: Prisma.VendedorWhereInput = { VOrganizacionId: organizacionId };
+  const where: Prisma.VendedorWhereInput = { VOrganizationId: organizationId };
   if (search) {
     const searchNumber = parseInt(search);
     where.OR = [
@@ -51,12 +51,12 @@ export const listVendedores = async (options: ListVendedoresOptions) => {
  */
 export const getVendedorBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.vendedor.findUnique({
     where: {
-      VOrganizacionId_VOrgSecuencia: {
-        VOrganizacionId: organizacionId,
+      VOrganizationId_VOrgSecuencia: {
+        VOrganizationId: organizationId,
         VOrgSecuencia: orgSecuencia,
       },
     },
@@ -68,10 +68,10 @@ export const getVendedorBySecuencia = async (
  */
 export const getSiguienteNumeroVendedor = async (
   tx: Prisma.TransactionClient,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const ultimoVendedor = await tx.vendedor.findFirst({
-    where: { VOrganizacionId: organizacionId },
+    where: { VOrganizationId: organizationId },
     orderBy: { VOrgSecuencia: "desc" },
   });
 
@@ -85,37 +85,37 @@ export const getSiguienteNumeroVendedor = async (
  */
 export const createVendedor = async (
   data: CrearVendedorDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que el NIT/Cedula no exista ya
     const vendedorExistente = await tx.vendedor.findUnique({
       where: {
-        VNitCedula_VOrganizacionId: {
+        VNitCedula_VOrganizationId: {
           VNitCedula: data.VNitCedula,
-          VOrganizacionId: organizacionId,
+          VOrganizationId: organizationId,
         },
       },
     });
 
     if (vendedorExistente) {
       throw new Error(
-        `Vendor with NIT/Cedula ${data.VNitCedula} already exists`
+        `Vendor with NIT/Cedula ${data.VNitCedula} already exists`,
       );
     }
 
     // 2. Calcular siguiente secuencia
     const siguienteSecuencia = await getSiguienteNumeroVendedor(
       tx,
-      organizacionId
+      organizationId,
     );
 
     // 3. Crear vendedor
     return tx.vendedor.create({
       data: {
         ...data,
-        VOrganizacionId: organizacionId,
+        VOrganizationId: organizationId,
         VOrgSecuencia: siguienteSecuencia,
         usuario,
       },
@@ -129,7 +129,7 @@ export const createVendedor = async (
 export const updateVendedor = async (
   id: number,
   data: ActualizarVendedorDto,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar cliente
@@ -147,16 +147,16 @@ export const updateVendedor = async (
     if (data.VNitCedula && data.VNitCedula !== vendedorExistente.VNitCedula) {
       const vendedorExistente = await tx.vendedor.findUnique({
         where: {
-          VNitCedula_VOrganizacionId: {
+          VNitCedula_VOrganizationId: {
             VNitCedula: data.VNitCedula,
-            VOrganizacionId: organizacionId,
+            VOrganizationId: organizationId,
           },
         },
       });
 
       if (vendedorExistente) {
         throw new Error(
-          `Vendor with NIT/Cedula ${data.VNitCedula} already exists`
+          `Vendor with NIT/Cedula ${data.VNitCedula} already exists`,
         );
       }
     }
@@ -173,7 +173,7 @@ export const updateVendedor = async (
 /**
  * Elimina un vendedor
  */
-export const deleteVendedor = async (id: number, organizacionId: string) => {
+export const deleteVendedor = async (id: number, organizationId: string) => {
   try {
     // Verificar que el vendedor existe y pertenece a la organización
     const vendedor = await prisma.vendedor.findUnique({

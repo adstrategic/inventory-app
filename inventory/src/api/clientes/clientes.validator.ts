@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nullableOptional } from "../../utils/fns";
+import { nullableOptional } from "../../utils/fns.js";
 
 // ===== ESQUEMAS DE VALIDACIÓN =====
 
@@ -30,7 +30,7 @@ export const crearClienteSchema = z.object({
     .positive("City ID must be a positive number"),
 
   CVendedorVId: nullableOptional(
-    z.coerce.number().int().positive("Vendor ID must be a positive number")
+    z.coerce.number().int().positive("Vendor ID must be a positive number"),
   ),
 
   CNitCedula: z.string({ required_error: "NIT/Cedula is required" }),
@@ -54,7 +54,7 @@ export const crearClienteSchema = z.object({
     .min(1, "The phone is required")
     .regex(
       /^\+[1-9]\d{1,14}$/,
-      "The phone must have a valid international format (e.g. +573011234567)"
+      "The phone must have a valid international format (e.g. +573011234567)",
     ),
 
   CTelefono2: nullableOptional(
@@ -62,8 +62,8 @@ export const crearClienteSchema = z.object({
       .string()
       .regex(
         /^\+[1-9]\d{1,14}$/,
-        "The phone must have a valid international format (e.g. +573011234567)"
-      )
+        "The phone must have a valid international format (e.g. +573011234567)",
+      ),
   ),
 
   CCorreo1: z

@@ -1,11 +1,11 @@
 import { Router } from "express";
-import * as controller from "./mov-cxc.controller";
+import * as controller from "./mov-cxc.controller.js";
 import {
   listMovCXCSchema,
   getMovCXCBySecuenciaSchema,
-} from "./mov-cxc.validator";
+} from "./mov-cxc.validator.js";
 import { processRequest } from "zod-express-middleware";
-import asyncHandler from "../../middleware/async-handler";
+import asyncHandler from "../../middleware/async-handler.js";
 
 const router = Router();
 

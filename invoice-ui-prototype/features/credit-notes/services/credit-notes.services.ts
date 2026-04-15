@@ -1,22 +1,9 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import { CreditNote, CreditNotesResponse } from "../types/server-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const creditNotesApi = {
@@ -36,11 +23,10 @@ export const creditNotesApi = {
     if (params?.fechaDesde) searchParams.set("fechaDesde", params.fechaDesde);
     if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/mov-cxc/credit-notes?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -49,11 +35,10 @@ export const creditNotesApi = {
 
   // Obtener credit note por secuencia
   async obtenerCreditNote(secuencia: number): Promise<CreditNote> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/mov-cxc/credit-notes/${secuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 

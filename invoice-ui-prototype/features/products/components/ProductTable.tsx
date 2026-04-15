@@ -95,24 +95,35 @@ export const ProductTable = ({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {productos.map((producto) => (
-              <TableRow key={producto.CKId}>
-                <TableCell>
+            {productos.map((producto) => {
+              const isVariant = Boolean(producto.productoPadre);
+              return (
+              <TableRow
+                key={producto.CKId}
+                className={
+                  isVariant ? "bg-muted/25 border-l-2 border-l-primary/40" : undefined
+                }
+              >
+                <TableCell className={isVariant ? "pl-6" : undefined}>
                   {producto.grupo.GNro} - {producto.grupo.GDescripcion}
                 </TableCell>
-                <TableCell className="font-medium">
+                <TableCell
+                  className={isVariant ? "font-medium pl-6" : "font-medium"}
+                >
                   {producto.CKCodigo}
                 </TableCell>
-                <TableCell>
+                <TableCell className={isVariant ? "pl-6" : undefined}>
                   <div className="flex items-center gap-2">
                     <span>{producto.CKDescripcion}</span>
-                    {producto.productoPadre && (
+                    {isVariant && (
                       <Badge variant="secondary" className="text-xs">
                         <GitBranch className="h-3 w-3 mr-1" />
                         Variant
                       </Badge>
                     )}
-                    {producto.variantes && producto.variantes.length > 0 && (
+                    {!isVariant &&
+                      producto.variantes &&
+                      producto.variantes.length > 0 && (
                       <Badge variant="outline" className="text-xs">
                         {producto.variantes.length} variant
                         {producto.variantes.length !== 1 ? "s" : ""}
@@ -160,7 +171,8 @@ export const ProductTable = ({
                   </DropdownMenu>
                 </TableCell>
               </TableRow>
-            ))}
+              );
+            })}
           </TableBody>
         </Table>
       </div>

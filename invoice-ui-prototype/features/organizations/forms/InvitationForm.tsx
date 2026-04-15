@@ -90,7 +90,7 @@ export function InvitationForm({
           className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-blue-500 focus:border-blue-500"
         >
           <option value="warehouse_manager">Warehouse Manager</option>
-          <option value="org_admin">Organization Admin</option>
+          <option value="admin">Admin</option>
         </select>
         {errors.role && (
           <p className="mt-1 text-sm text-red-600">{errors.role.message}</p>

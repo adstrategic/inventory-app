@@ -6,7 +6,7 @@
 
 */
 -- DropForeignKey
-ALTER TABLE "facturau" DROP CONSTRAINT "facturau_FUNro_FUOrganizacionId_fkey";
+ALTER TABLE "facturau" DROP CONSTRAINT "facturau_FUNro_FUorganizationId_fkey";
 
 -- AlterTable
 ALTER TABLE "facturag" DROP CONSTRAINT "facturag_pkey",

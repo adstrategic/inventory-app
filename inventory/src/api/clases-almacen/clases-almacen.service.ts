@@ -9,17 +9,17 @@
 //   page: number;
 //   limit: number;
 //   search?: string;
-//   organizacionId: string;
+//   organizationId: string;
 // }
 
 // export const listClases = async (options: ListClasesOptions) => {
-//   const { page, limit, search, organizacionId } = options;
+//   const { page, limit, search, organizationId } = options;
 
 //   const skip = (page - 1) * limit;
 
 //   // Construcción dinámica de la cláusula WHERE
 //   const where: Prisma.ClaseAlmacenWhereInput = {
-//     organizacionId,
+//     organizationId,
 //   };
 
 //   if (search) {
@@ -42,34 +42,34 @@
 //   return { clasesAlmacen, total };
 // };
 
-// export const getClaseById = (id: number, organizacionId: string) => {
+// export const getClaseById = (id: number, organizationId: string) => {
 //   return prisma.claseAlmacen.findFirst({
-//     where: { id, organizacionId },
+//     where: { id, organizationId },
 //   });
 // };
 
 // export const createClase = async (
 //   data: ClaseAlmacenDto,
-//   organizacionId: string
+//   organizationId: string
 // ) => {
 //   const claseExistente = await prisma.claseAlmacen.findUnique({
-//     where: { organizacionId_codigo: { organizacionId, codigo: data.codigo } },
+//     where: { organizationId_codigo: { organizationId, codigo: data.codigo } },
 //   });
 //   if (claseExistente) {
 //     throw new Error(
 //       `La clase de almacén con código '${data.codigo}' ya existe.`
 //     );
 //   }
-//   return prisma.claseAlmacen.create({ data: { ...data, organizacionId } });
+//   return prisma.claseAlmacen.create({ data: { ...data, organizationId } });
 // };
 
 // export const updateClase = async (
 //   id: number,
 //   data: ActualizarClaseAlmacenDto,
-//   organizacionId: string
+//   organizationId: string
 // ) => {
 //   const claseActual = await prisma.claseAlmacen.findFirst({
-//     where: { id, organizacionId },
+//     where: { id, organizationId },
 //   });
 //   if (!claseActual) {
 //     throw new Error("Clase de almacén no encontrada.");
@@ -77,7 +77,7 @@
 
 //   if (data.codigo && data.codigo !== claseActual.codigo) {
 //     const codigoEnUso = await prisma.claseAlmacen.findUnique({
-//       where: { organizacionId_codigo: { organizacionId, codigo: data.codigo } },
+//       where: { organizationId_codigo: { organizationId, codigo: data.codigo } },
 //     });
 //     if (codigoEnUso) {
 //       throw new Error(`El código '${data.codigo}' ya está en uso.`);
@@ -86,9 +86,9 @@
 //   return prisma.claseAlmacen.update({ where: { id }, data });
 // };
 
-// export const deleteClase = async (id: number, organizacionId: string) => {
+// export const deleteClase = async (id: number, organizationId: string) => {
 //   const clase = await prisma.claseAlmacen.findFirst({
-//     where: { id, organizacionId },
+//     where: { id, organizationId },
 //   });
 //   if (!clase) {
 //     throw new Error("Clase de almacén no encontrada.");

@@ -21,7 +21,7 @@ ALTER COLUMN "MCNroDocumento" SET DATA TYPE TEXT;
 -- CreateTable
 CREATE TABLE "outbox_events" (
     "id" SERIAL NOT NULL,
-    "organizacionId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
     "eventType" "OutboxEventType" NOT NULL,
     "aggregateType" "AggregateType" NOT NULL,
     "aggregateId" INTEGER NOT NULL,
@@ -45,7 +45,7 @@ CREATE TABLE "outbox_events" (
 CREATE INDEX "outbox_events_status_processAfter_idx" ON "outbox_events"("status", "processAfter");
 
 -- CreateIndex
-CREATE INDEX "outbox_events_organizacionId_eventType_idx" ON "outbox_events"("organizacionId", "eventType");
+CREATE INDEX "outbox_events_organizationId_eventType_idx" ON "outbox_events"("organizationId", "eventType");
 
 -- AddForeignKey
-ALTER TABLE "outbox_events" ADD CONSTRAINT "outbox_events_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "outbox_events" ADD CONSTRAINT "outbox_events_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

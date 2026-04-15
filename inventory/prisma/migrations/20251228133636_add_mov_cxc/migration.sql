@@ -12,7 +12,7 @@ ALTER TABLE "facturam" DROP CONSTRAINT "facturam_MCFacturaId_fkey";
 ALTER TABLE "facturam" DROP CONSTRAINT "facturam_MCInvcaruniId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "facturam" DROP CONSTRAINT "facturam_MCOrganizacionId_fkey";
+ALTER TABLE "facturam" DROP CONSTRAINT "facturam_MCorganizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "facturam" DROP CONSTRAINT "facturam_MCTipoMovimientoId_fkey";
@@ -26,7 +26,7 @@ DROP TABLE "facturam";
 -- CreateTable
 CREATE TABLE "mov_cxc" (
     "MCId" SERIAL NOT NULL,
-    "MCOrganizacionId" TEXT NOT NULL,
+    "MCorganizationId" TEXT NOT NULL,
     "MCFacturaId" INTEGER NOT NULL,
     "MCTipoMovimientoId" INTEGER NOT NULL,
     "MCNro" INTEGER NOT NULL,
@@ -43,10 +43,10 @@ CREATE TABLE "mov_cxc" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "mov_cxc_MCOrganizacionId_MCFacturaId_MCSecuencia_key" ON "mov_cxc"("MCOrganizacionId", "MCFacturaId", "MCSecuencia");
+CREATE UNIQUE INDEX "mov_cxc_MCorganizationId_MCFacturaId_MCSecuencia_key" ON "mov_cxc"("MCorganizationId", "MCFacturaId", "MCSecuencia");
 
 -- AddForeignKey
-ALTER TABLE "mov_cxc" ADD CONSTRAINT "mov_cxc_MCOrganizacionId_fkey" FOREIGN KEY ("MCOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "mov_cxc" ADD CONSTRAINT "mov_cxc_MCorganizationId_fkey" FOREIGN KEY ("MCorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "mov_cxc" ADD CONSTRAINT "mov_cxc_MCFacturaId_fkey" FOREIGN KEY ("MCFacturaId") REFERENCES "facturag"("FGId") ON DELETE RESTRICT ON UPDATE CASCADE;

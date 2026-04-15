@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { UseFormReturn, useFieldArray } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -42,6 +42,33 @@ import {
   type LineaFormData,
 } from "../schemas/movement-form-schema";
 import { NumericFormat } from "react-number-format";
+import type { Ciudad } from "@/lib/api/geography";
+import type { Almacen } from "../types/server-types";
+
+function ciudadFromAlmacenApi(c: NonNullable<Almacen["ciudad"]>): Ciudad {
+  return {
+    id: c.id,
+    nombre: c.nombre,
+    estadoId: c.estadoId,
+    organizacionId: "",
+    createdAt: "",
+    updatedAt: "",
+    fromOrganization: false,
+    estado: {
+      id: c.estado.id,
+      nombre: c.estado.nombre,
+      label: c.estado.nombre,
+      pais: {
+        id: c.estado.pais.id,
+        nombre: c.estado.pais.nombre,
+        codigo: c.estado.pais.codigo,
+        organizacionId: "",
+        createdAt: "",
+        updatedAt: "",
+      },
+    },
+  };
+}
 import { MovementLineRow } from "./MovementLineRow";
 
 interface MovementFormProps {
@@ -73,6 +100,36 @@ export function MovementForm({
   const tipoMovimientoSeleccionado = tiposMovimiento?.find(
     (tipo) => tipo.TId === tipoMovimientoId,
   );
+
+  const ciudadDefaultDesdeAlmacen = useMemo((): Ciudad | null => {
+    if (!almacenId || almacenId <= 0 || !almacenes?.length) return null;
+    const almacen = almacenes.find((a) => a.ALId === almacenId);
+    if (!almacen?.ciudad) return null;
+    return ciudadFromAlmacenApi(almacen.ciudad);
+  }, [almacenes, almacenId]);
+
+  const prevAlmacenIdRef = useRef<number | undefined>(undefined);
+
+  // Default city when warehouse changes, or when almacenes arrive after a preset warehouse.
+  // Do not run on almacenes refetch alone (would overwrite a user-picked city).
+  useEffect(() => {
+    if (!almacenes?.length) return;
+
+    const prev = prevAlmacenIdRef.current;
+    const almacenChanged = prev !== almacenId;
+    prevAlmacenIdRef.current = almacenId;
+
+    if (!almacenId || almacenId <= 0) return;
+    if (!almacenChanged) return;
+
+    const almacen = almacenes.find((a) => a.ALId === almacenId);
+    if (!almacen?.ciudad) return;
+
+    form.setValue("ciudadId", almacen.ciudad.id, {
+      shouldValidate: true,
+      shouldDirty: false,
+    });
+  }, [almacenId, almacenes, form]);
 
   const canShowLines =
     !!tipoMovimientoId &&
@@ -211,7 +268,16 @@ export function MovementForm({
                   <FormItem>
                     <FormLabel>Warehouse *</FormLabel>
                     <Select
-                      onValueChange={(value) => field.onChange(parseInt(value))}
+                      onValueChange={(value) => {
+                        const id = parseInt(value, 10);
+                        field.onChange(id);
+                        const almacen = almacenes?.find((a) => a.ALId === id);
+                        if (almacen?.ciudad) {
+                          form.setValue("ciudadId", almacen.ciudad.id, {
+                            shouldValidate: true,
+                          });
+                        }
+                      }}
                       value={
                         field.value && field.value > 0
                           ? field.value.toString()
@@ -242,7 +308,11 @@ export function MovementForm({
                 control={form.control}
                 name="ciudadId"
                 render={({ field }) => (
-                  <CiudadSelector field={field} initialCiudad={null} />
+                  <CiudadSelector
+                    key={almacenId ?? 0}
+                    field={field}
+                    initialCiudad={ciudadDefaultDesdeAlmacen}
+                  />
                 )}
               />
               <FormField
@@ -381,7 +451,6 @@ export function MovementForm({
               {canShowLines && (
                 <Button
                   type="button"
-                  variant="outline"
                   size="sm"
                   onClick={() => appendLinea(newLineaDefault)}
                 >

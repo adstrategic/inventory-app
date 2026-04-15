@@ -30,7 +30,7 @@ ADD COLUMN     "WPBancoId" INTEGER NOT NULL;
 -- CreateTable
 CREATE TABLE "banks" (
     "BId" SERIAL NOT NULL,
-    "BOrganizacionId" TEXT NOT NULL,
+    "BorganizationId" TEXT NOT NULL,
     "BNombre" TEXT NOT NULL,
     "BOrgSecuencia" INTEGER NOT NULL,
     "creadoOModificado" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -40,13 +40,13 @@ CREATE TABLE "banks" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "banks_BOrganizacionId_BNombre_key" ON "banks"("BOrganizacionId", "BNombre");
+CREATE UNIQUE INDEX "banks_BorganizationId_BNombre_key" ON "banks"("BorganizationId", "BNombre");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "banks_BOrganizacionId_BOrgSecuencia_key" ON "banks"("BOrganizacionId", "BOrgSecuencia");
+CREATE UNIQUE INDEX "banks_BorganizationId_BOrgSecuencia_key" ON "banks"("BorganizationId", "BOrgSecuencia");
 
 -- AddForeignKey
-ALTER TABLE "banks" ADD CONSTRAINT "banks_BOrganizacionId_fkey" FOREIGN KEY ("BOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "banks" ADD CONSTRAINT "banks_BorganizationId_fkey" FOREIGN KEY ("BorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "wallet_payments" ADD CONSTRAINT "wallet_payments_WPBancoId_fkey" FOREIGN KEY ("WPBancoId") REFERENCES "banks"("BId") ON DELETE RESTRICT ON UPDATE CASCADE;

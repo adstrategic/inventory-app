@@ -1,12 +1,12 @@
 import { Router } from "express";
-import * as controller from "./almacenes.controller";
+import * as controller from "./almacenes.controller.js";
 import {
   crearAlmacenSchema,
   actualizarAlmacenSchema,
   listAlmacenesSchema,
   getAlmacenBySecuenciaSchema,
   getAlmacenByIdSchema,
-} from "./almacenes.validator";
+} from "./almacenes.validator.js";
 import { processRequest } from "zod-express-middleware";
 
 const router = Router();
@@ -16,21 +16,21 @@ router.get(
   "/",
 
   processRequest({ query: listAlmacenesSchema }),
-  controller.listAlmacenesHandler
+  controller.listAlmacenesHandler,
 );
 
 // Ruta para obtener un almacén por su secuencia
 router.get(
   "/:secuencia",
   processRequest({ params: getAlmacenBySecuenciaSchema }),
-  controller.getAlmacenBySecuenciaHandler
+  controller.getAlmacenBySecuenciaHandler,
 );
 
 // Ruta para crear
 router.post(
   "/",
   processRequest({ body: crearAlmacenSchema }),
-  controller.createAlmacenHandler
+  controller.createAlmacenHandler,
 );
 
 // Ruta para actualizar un almacén
@@ -40,14 +40,14 @@ router.put(
     params: getAlmacenByIdSchema,
     body: actualizarAlmacenSchema,
   }),
-  controller.updateAlmacenHandler
+  controller.updateAlmacenHandler,
 );
 
 // Ruta para eliminar un almacén
 router.delete(
   "/:id",
   processRequest({ params: getAlmacenByIdSchema }),
-  controller.deleteAlmacenHandler
+  controller.deleteAlmacenHandler,
 );
 
 export default router;

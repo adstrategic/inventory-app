@@ -13,7 +13,7 @@ ALTER TABLE "MOVKAR" ADD COLUMN     "almacenId" INTEGER NOT NULL;
 -- CreateTable
 CREATE TABLE "almacenes" (
     "id" SERIAL NOT NULL,
-    "organizacionId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
     "ciudadId" INTEGER NOT NULL,
     "nombre" TEXT NOT NULL,
     "responsable" TEXT NOT NULL,
@@ -25,7 +25,7 @@ CREATE TABLE "almacenes" (
 );
 
 -- AddForeignKey
-ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -26,7 +26,7 @@ COMMIT;
 ALTER TABLE "dispatch_order_documents" DROP CONSTRAINT "dispatch_order_documents_DODDispatchOrderGId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "dispatch_order_documents" DROP CONSTRAINT "dispatch_order_documents_DODOrganizacionId_fkey";
+ALTER TABLE "dispatch_order_documents" DROP CONSTRAINT "dispatch_order_documents_DODorganizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "facturag" DROP CONSTRAINT "facturag_FGVendedorId_fkey";

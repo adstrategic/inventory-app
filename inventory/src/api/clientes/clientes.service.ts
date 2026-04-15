@@ -1,14 +1,14 @@
-import { prisma } from "../../core/db";
-import { Prisma } from "../../generated/prisma/client";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import {
+import { prisma } from "../../core/db.js";
+import { Prisma } from "../../generated/prisma/client.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
+import type {
   CrearClienteDto,
   ActualizarClienteDto,
   ListClientesQuery,
-} from "./clientes.validator";
+} from "./clientes.validator.js";
 
 interface ListClientesOptions extends ListClientesQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -18,11 +18,11 @@ interface ListClientesOptions extends ListClientesQuery {
  * Lista todos los clientes con paginación y búsqueda
  */
 export const listClientes = async (options: ListClientesOptions) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
 
   const skip = (page - 1) * limit;
 
-  const where: Prisma.CltemaeWhereInput = { COrganizacionId: organizacionId };
+  const where: Prisma.CltemaeWhereInput = { COrganizationId: organizationId };
   if (search) {
     const searchNumber = parseInt(search);
     const isNumber = !isNaN(searchNumber);
@@ -72,12 +72,12 @@ export const listClientes = async (options: ListClientesOptions) => {
  */
 export const getClienteBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.cltemae.findUnique({
     where: {
-      COrganizacionId_COrgSecuencia: {
-        COrganizacionId: organizacionId,
+      COrganizationId_COrgSecuencia: {
+        COrganizationId: organizationId,
         COrgSecuencia: orgSecuencia,
       },
     },
@@ -101,10 +101,10 @@ export const getClienteBySecuencia = async (
  */
 export const getSiguienteNumeroCliente = async (
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   const ultimoCliente = await tx.cltemae.findFirst({
-    where: { COrganizacionId: organizacionId },
+    where: { COrganizationId: organizationId },
     orderBy: { COrgSecuencia: "desc" },
   });
 
@@ -118,7 +118,7 @@ export const getSiguienteNumeroCliente = async (
  */
 export const createCliente = async (
   data: CrearClienteDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -135,7 +135,7 @@ export const createCliente = async (
       const vendedor = await tx.vendedor.findUnique({
         where: { VId: data.CVendedorVId },
       });
-      if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
+      if (!vendedor || vendedor.VOrganizationId !== organizationId) {
         throw new Error("Vendor not found or does not belong to organization");
       }
     }
@@ -143,9 +143,9 @@ export const createCliente = async (
     // 3. Validar que el NIT/Cedula no exista ya
     const clienteExistente = await tx.cltemae.findUnique({
       where: {
-        CNitCedula_COrganizacionId: {
+        CNitCedula_COrganizationId: {
           CNitCedula: data.CNitCedula,
-          COrganizacionId: organizacionId,
+          COrganizationId: organizationId,
         },
       },
     });
@@ -159,14 +159,14 @@ export const createCliente = async (
     // 4. Calcular siguiente secuencia
     const siguienteSecuencia = await getSiguienteNumeroCliente(
       tx,
-      organizacionId,
+      organizationId,
     );
 
     // 5. Crear cliente
     return tx.cltemae.create({
       data: {
         ...data,
-        COrganizacionId: organizacionId,
+        COrganizationId: organizationId,
         COrgSecuencia: siguienteSecuencia,
         CNitCedula: data.CNitCedula,
         CVendedorVId: data.CVendedorVId || null,
@@ -188,7 +188,7 @@ export const createCliente = async (
 export const updateCliente = async (
   id: number,
   data: ActualizarClienteDto,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Buscar cliente
@@ -217,7 +217,7 @@ export const updateCliente = async (
       const vendedor = await tx.vendedor.findUnique({
         where: { VId: data.CVendedorVId },
       });
-      if (!vendedor || vendedor.VOrganizacionId !== organizacionId) {
+      if (!vendedor || vendedor.VOrganizationId !== organizationId) {
         throw new Error("Vendor not found or does not belong to organization");
       }
     }
@@ -226,9 +226,9 @@ export const updateCliente = async (
     if (data.CNitCedula && data.CNitCedula !== clienteExistente.CNitCedula) {
       const nitExistente = await tx.cltemae.findUnique({
         where: {
-          CNitCedula_COrganizacionId: {
+          CNitCedula_COrganizationId: {
             CNitCedula: data.CNitCedula,
-            COrganizacionId: organizacionId,
+            COrganizationId: organizationId,
           },
         },
       });
@@ -256,7 +256,7 @@ export const updateCliente = async (
 /**
  * Elimina un cliente
  */
-export const deleteCliente = async (id: number, organizacionId: string) => {
+export const deleteCliente = async (id: number, organizationId: string) => {
   try {
     // Verificar que el cliente existe y pertenece a la organización
     const cliente = await prisma.cltemae.findUnique({

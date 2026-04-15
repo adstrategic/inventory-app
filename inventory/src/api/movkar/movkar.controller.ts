@@ -1,29 +1,29 @@
-import { Request, Response } from "express";
-import * as service from "./movkar.service";
+import type { Request, Response } from "express";
+import * as service from "./movkar.service.js";
 import {
   actualizarCostoCeroSchema,
   buscarMovimientosSchema,
   crearMovimientoSchema,
   crearMovimientosBulkSchema,
   obtenerUltimoLoteSchema,
-} from "./movkar.validator";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
-import { prisma } from "../../core/db";
+} from "./movkar.validator.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import type { TypedRequest } from "zod-express-middleware";
+import { prisma } from "../../core/db.js";
 
 export const listarMovimientosHandler = async (
   req: TypedRequest<any, typeof buscarMovimientosSchema, any>,
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     // Validar parámetros de consulta
     const validatedQuery = buscarMovimientosSchema.parse(req.query);
 
     const { movimientos, total } = await service.listarMovimientos({
       ...validatedQuery,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -52,7 +52,7 @@ export const obtenerMovimientoPorSecuencialHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const secuencial = Number(req.params.secuencial);
 
@@ -64,7 +64,7 @@ export const obtenerMovimientoPorSecuencialHandler = async (
 
     const movimiento = await service.obtenerMovimientoPorSecuencial(
       secuencial,
-      organizacionId,
+      organizationId,
     );
 
     if (!movimiento) {
@@ -85,14 +85,14 @@ export const crearMovimientoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
     // Los datos ya están validados y transformados por el middleware validate
     const nuevoMovimiento = await service.crearMovimiento(
       {
         ...data,
-        organizacionId,
+        organizationId,
       },
       usuario,
       false,
@@ -123,12 +123,12 @@ export const crearMovimientosBulkHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { lineas } = req.body;
 
     const { data: created, count } = await service.crearMovimientosBulk(
       { lineas },
-      organizacionId,
+      organizationId,
       usuario,
       false,
     );
@@ -157,7 +157,7 @@ export const obtenerCostoPromedioHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { invcaruniId, almacenId } = req.query;
 
@@ -169,7 +169,7 @@ export const obtenerCostoPromedioHandler = async (
 
     const resultado = await service.obtenerCostoPromedioProducto(
       prisma,
-      organizacionId,
+      organizationId,
       Number(invcaruniId),
       Number(almacenId),
     );
@@ -189,7 +189,7 @@ export const obtenerUltimoLoteHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { invcaruniId, almacenId, nroDocumento } = req.query;
 
     if (!invcaruniId || !almacenId) {
@@ -199,7 +199,7 @@ export const obtenerUltimoLoteHandler = async (
     }
 
     const ultimoLote = await service.obtenerUltimoLoteDisponible(
-      organizacionId,
+      organizationId,
       Number(invcaruniId),
       Number(almacenId),
       nroDocumento as string | undefined,
@@ -220,7 +220,7 @@ export const actualizarCostoCeroHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const movimientoId = Number(req.params.id);
 
     if (isNaN(movimientoId) || movimientoId <= 0) {
@@ -233,7 +233,7 @@ export const actualizarCostoCeroHandler = async (
     const { nuevoCosto } = req.body;
 
     const resultado = await service.actualizarCostoEntradaCero(
-      organizacionId,
+      organizationId,
       movimientoId,
       nuevoCosto,
       // usuario

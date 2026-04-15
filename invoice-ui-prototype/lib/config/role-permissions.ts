@@ -3,7 +3,7 @@
  * Defines which modules/groups each role can access
  */
 
-export type Role = "warehouse_manager" | "org_admin" | "admin";
+export type Role = "warehouse_manager" | "admin";
 
 export interface ModuleAccess {
   groups: string[];
@@ -19,19 +19,6 @@ export const rolePermissions: Record<Role, ModuleAccess> = {
     paths: [
       "/dispatch-orders", // Base path and all nested routes
     ],
-  },
-  org_admin: {
-    groups: [
-      "general",
-      "wallet",
-      "orders",
-      "store",
-      "documents",
-      "billing",
-      "liquidations",
-      "organization",
-    ],
-    paths: ["*"], // All paths accessible
   },
   admin: {
     groups: [

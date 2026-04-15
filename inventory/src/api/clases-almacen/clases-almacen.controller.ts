@@ -3,7 +3,7 @@
 
 // export const listClasesHandler = async (req: Request, res: Response) => {
 //   try {
-//     const organizacionId = (
+//     const organizationId = (
 //       Object.values(req.organizationId)[0] as { id: string }
 //     ).id;
 //     const { page = 1, search } = req.query;
@@ -13,7 +13,7 @@
 //       page: Number(page),
 //       limit: Number(limit),
 //       search: search as string | undefined,
-//       organizacionId,
+//       organizationId,
 //     });
 
 //     res.status(200).json({
@@ -32,13 +32,13 @@
 
 // export const getClaseByIdHandler = async (req: Request, res: Response) => {
 //   try {
-//     const organizacionId = (
+//     const organizationId = (
 //       Object.values(req.organizationId)[0] as { id: string }
 //     ).id;
 
 //     const clase = await service.getClaseById(
 //       parseInt(req.params.id),
-//       organizacionId
+//       organizationId
 //     );
 //     if (!clase)
 //       return res
@@ -52,11 +52,11 @@
 
 // export const createClaseHandler = async (req: Request, res: Response) => {
 //   try {
-//     const organizacionId = (
+//     const organizationId = (
 //       Object.values(req.organizationId)[0] as { id: string }
 //     ).id;
 
-//     const clase = await service.createClase(req.body, organizacionId);
+//     const clase = await service.createClase(req.body, organizationId);
 //     res.status(201).json(clase);
 //   } catch (error: any) {
 //     res.status(400).json({ message: error.message });
@@ -65,14 +65,14 @@
 
 // export const updateClaseHandler = async (req: Request, res: Response) => {
 //   try {
-//     const organizacionId = (
+//     const organizationId = (
 //       Object.values(req.organizationId)[0] as { id: string }
 //     ).id;
 
 //     const clase = await service.updateClase(
 //       parseInt(req.params.id),
 //       req.body,
-//       organizacionId
+//       organizationId
 //     );
 //     res.status(200).json(clase);
 //   } catch (error: any) {
@@ -82,11 +82,11 @@
 
 // export const deleteClaseHandler = async (req: Request, res: Response) => {
 //   try {
-//     const organizacionId = (
+//     const organizationId = (
 //       Object.values(req.organizationId)[0] as { id: string }
 //     ).id;
 
-//     await service.deleteClase(parseInt(req.params.id), organizacionId);
+//     await service.deleteClase(parseInt(req.params.id), organizationId);
 //     res.status(204).send();
 //   } catch (error: any) {
 //     res.status(400).json({ message: error.message });

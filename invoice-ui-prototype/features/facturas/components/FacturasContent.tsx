@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -12,6 +11,7 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { FacturasEmitModal } from "./FacturasEmitModal";
 import { RemindStatementDialog } from "./RemindStatementDialog";
+import { DownloadStatementTestDialog } from "./DownloadStatementTestDialog";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useFacturas } from "../hooks/useFacturas";
@@ -21,16 +21,14 @@ import { EstadoFactura } from "../types/server-types";
 
 export function FacturasContent() {
   const [remindStatementOpen, setRemindStatementOpen] = useState(false);
+  const [downloadStatementTestOpen, setDownloadStatementTestOpen] =
+    useState(false);
   // URL parameter management hooks
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
 
-  const {
-    dateRange,
-    dateFrom,
-    dateTo,
-    setDateRange,
-  } = useFacturasDateRangeParams();
+  const { dateRange, dateFrom, dateTo, setDateRange } =
+    useFacturasDateRangeParams();
 
   const { selectedTab, setTab } = useTabState({
     defaultValue: "all",
@@ -157,18 +155,33 @@ export function FacturasContent() {
           <p className="text-sm text-muted-foreground">Manage invoices</p>
         </div>
 
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setRemindStatementOpen(true)}
-        >
-          Remind statement
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setRemindStatementOpen(true)}
+          >
+            Remind statement
+          </Button>
+          {/* TODO(test): remove Download statement (test) before shipping */}
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setDownloadStatementTestOpen(true)}
+          >
+            Download statement (test)
+          </Button>
+        </div>
       </div>
 
       <RemindStatementDialog
         open={remindStatementOpen}
         onOpenChange={setRemindStatementOpen}
+      />
+
+      <DownloadStatementTestDialog
+        open={downloadStatementTestOpen}
+        onOpenChange={setDownloadStatementTestOpen}
       />
 
       {/* Main Content */}
@@ -221,10 +234,12 @@ export function FacturasContent() {
 
             {["all", "active", "paid", "overdue", "anulated"].map((status) => (
               <TabsContent value={status} className="p-0" key={status}>
+                {/* TODO(test): remove showTestInvoicePdfDownload before shipping */}
                 <FacturasTable
                   facturas={activeData?.data || []}
                   isLoading={activeIsFetching}
                   onDelete={facturaModal.openDeleteModal}
+                  showTestInvoicePdfDownload
                   currentPage={currentPage}
                   totalPages={activeData?.pagination.totalPages || 1}
                   totalItems={activeData?.pagination.totalItems || 0}

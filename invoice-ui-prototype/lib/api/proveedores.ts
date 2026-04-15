@@ -1,13 +1,11 @@
 // lib/api/proveedores.ts
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "./handleApiResponse";
 import { Ciudad } from "./geography";
 import {
   UpdateSupplierData,
   CreateSupplierData,
 } from "@/components/suppliers/forms/supplier-form-schema";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Tipos
 export interface Proveedor {
@@ -34,19 +32,7 @@ export interface ProveedoresResponse {
   };
 }
 
-// Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
+const jsonHeaders: HeadersInit = { "Content-Type": "application/json" };
 
 // API Functions
 export const proveedoresApi = {
@@ -60,11 +46,12 @@ export const proveedoresApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/proveedores?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
 
@@ -73,11 +60,12 @@ export const proveedoresApi = {
 
   // Obtener proveedor por ID
   async obtenerProveedor(sequence: number): Promise<Proveedor> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/proveedores/${sequence}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
 
@@ -86,9 +74,10 @@ export const proveedoresApi = {
 
   // Crear nuevo proveedor
   async crearProveedor(data: CreateSupplierData): Promise<Proveedor> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/proveedores`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/proveedores`, {
       method: "POST",
-      headers: await getAuthHeaders(),
+      headers: jsonHeaders,
+      credentials: "include",
       body: JSON.stringify(data),
     });
 
@@ -100,11 +89,12 @@ export const proveedoresApi = {
     id: number,
     data: UpdateSupplierData
   ): Promise<Proveedor> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/proveedores/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
         body: JSON.stringify(data),
       }
     );
@@ -114,11 +104,12 @@ export const proveedoresApi = {
 
   // Eliminar proveedor
   async eliminarProveedor(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/proveedores/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
 
@@ -131,13 +122,14 @@ export const proveedoresApi = {
       return [];
     }
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/search/ciudades?q=${encodeURIComponent(
         query
       )}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
 

@@ -5,11 +5,11 @@
 
 */
 -- DropIndex
-DROP INDEX "invcaruni_CKOrganizacionId_CKReferencia_idx";
+DROP INDEX "invcaruni_CKorganizationId_CKReferencia_idx";
 
 -- AlterTable
 ALTER TABLE "invcaruni" DROP COLUMN "CKReferencia",
 ADD COLUMN     "CKOrigen" VARCHAR(20) NOT NULL DEFAULT 'N/A';
 
 -- CreateIndex
-CREATE INDEX "invcaruni_CKOrganizacionId_CKOrigen_idx" ON "invcaruni"("CKOrganizacionId", "CKOrigen");
+CREATE INDEX "invcaruni_CKorganizationId_CKOrigen_idx" ON "invcaruni"("CKorganizationId", "CKOrigen");

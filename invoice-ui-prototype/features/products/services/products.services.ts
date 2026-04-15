@@ -1,4 +1,4 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
   Producto,
@@ -13,19 +13,8 @@ import {
   ProductFormData,
 } from "../schemas/product-form-schema";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // --- Productos API ---
 
@@ -53,11 +42,10 @@ export const productosApi = {
     if (params?.parentOnly !== undefined)
       searchParams.set("parentOnly", params.parentOnly.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
     return handleApiResponse<ProductosResponse>(response);
@@ -65,11 +53,10 @@ export const productosApi = {
 
   // Obtener un producto por su ID
   async obtenerProducto(secuencia: number): Promise<Producto> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos/${secuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
     return handleApiResponse<Producto>(response);
@@ -77,9 +64,8 @@ export const productosApi = {
 
   // Crear un nuevo producto
   async crearProducto(data: ProductFormData): Promise<Producto> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/productos`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/productos`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(data),
     });
     return handleApiResponse<Producto>(response);
@@ -90,11 +76,10 @@ export const productosApi = {
     id: number,
     data: ActualizarProductoData
   ): Promise<Producto> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -103,11 +88,10 @@ export const productosApi = {
 
   // Eliminar un producto
   async eliminarProducto(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
     // DELETE exitoso no devuelve cuerpo, handleApiResponse podría fallar.

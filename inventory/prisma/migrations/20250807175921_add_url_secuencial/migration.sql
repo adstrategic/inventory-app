@@ -1,27 +1,27 @@
 /*
   Warnings:
 
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `CLTEMAE` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `FACTURAG` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `INVCARUNI` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `KARDEX` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `KARREV` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `MOVKAR` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `MPROVED` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `MPROVEDACUM` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `PAPROVEE` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `PCLTEG` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `PCLTEU` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `PROVED` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `RCLTEG` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `RCLTEU` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `ROTADO` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `TMOVKAR` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `UnidadMedida` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `almacenes` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[organizacionId,orgSecuencia]` on the table `kardex_facturacion` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[VOrganizacionId,orgSecuencia]` on the table `vendedores` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `CLTEMAE` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `FACTURAG` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `INVCARUNI` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `KARDEX` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `KARREV` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `MOVKAR` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `MPROVED` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `MPROVEDACUM` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `PAPROVEE` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `PCLTEG` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `PCLTEU` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `PROVED` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `RCLTEG` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `RCLTEU` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `ROTADO` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `TMOVKAR` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `UnidadMedida` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `almacenes` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[organizationId,orgSecuencia]` on the table `kardex_facturacion` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[VorganizationId,orgSecuencia]` on the table `vendedores` will be added. If there are existing duplicate values, this will fail.
   - Added the required column `orgSecuencia` to the `CLTEMAE` table without a default value. This is not possible if the table is not empty.
   - Added the required column `orgSecuencia` to the `FACTURAG` table without a default value. This is not possible if the table is not empty.
   - Added the required column `orgSecuencia` to the `INVCARUNI` table without a default value. This is not possible if the table is not empty.
@@ -113,7 +113,7 @@ ALTER TABLE "vendedores" ADD COLUMN     "orgSecuencia" INTEGER NOT NULL;
 -- CreateTable
 CREATE TABLE "pedidos_sucursal" (
     "id" SERIAL NOT NULL,
-    "organizacionId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
     "almacenId" INTEGER NOT NULL,
     "productoId" INTEGER NOT NULL,
     "cantidadPedida" DECIMAL(65,30) NOT NULL,
@@ -129,70 +129,70 @@ CREATE TABLE "pedidos_sucursal" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "pedidos_sucursal_organizacionId_orgSecuencia_key" ON "pedidos_sucursal"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "pedidos_sucursal_organizationId_orgSecuencia_key" ON "pedidos_sucursal"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "CLTEMAE_organizacionId_orgSecuencia_key" ON "CLTEMAE"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "CLTEMAE_organizationId_orgSecuencia_key" ON "CLTEMAE"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "FACTURAG_organizacionId_orgSecuencia_key" ON "FACTURAG"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "FACTURAG_organizationId_orgSecuencia_key" ON "FACTURAG"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "INVCARUNI_organizacionId_orgSecuencia_key" ON "INVCARUNI"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "INVCARUNI_organizationId_orgSecuencia_key" ON "INVCARUNI"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "KARDEX_organizacionId_orgSecuencia_key" ON "KARDEX"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "KARDEX_organizationId_orgSecuencia_key" ON "KARDEX"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "KARREV_organizacionId_orgSecuencia_key" ON "KARREV"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "KARREV_organizationId_orgSecuencia_key" ON "KARREV"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MOVKAR_organizacionId_orgSecuencia_key" ON "MOVKAR"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "MOVKAR_organizationId_orgSecuencia_key" ON "MOVKAR"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MPROVED_organizacionId_orgSecuencia_key" ON "MPROVED"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "MPROVED_organizationId_orgSecuencia_key" ON "MPROVED"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MPROVEDACUM_organizacionId_orgSecuencia_key" ON "MPROVEDACUM"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "MPROVEDACUM_organizationId_orgSecuencia_key" ON "MPROVEDACUM"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PAPROVEE_organizacionId_orgSecuencia_key" ON "PAPROVEE"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "PAPROVEE_organizationId_orgSecuencia_key" ON "PAPROVEE"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PCLTEG_organizacionId_orgSecuencia_key" ON "PCLTEG"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "PCLTEG_organizationId_orgSecuencia_key" ON "PCLTEG"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PCLTEU_organizacionId_orgSecuencia_key" ON "PCLTEU"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "PCLTEU_organizationId_orgSecuencia_key" ON "PCLTEU"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "PROVED_organizacionId_orgSecuencia_key" ON "PROVED"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "PROVED_organizationId_orgSecuencia_key" ON "PROVED"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "RCLTEG_organizacionId_orgSecuencia_key" ON "RCLTEG"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "RCLTEG_organizationId_orgSecuencia_key" ON "RCLTEG"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "RCLTEU_organizacionId_orgSecuencia_key" ON "RCLTEU"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "RCLTEU_organizationId_orgSecuencia_key" ON "RCLTEU"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "ROTADO_organizacionId_orgSecuencia_key" ON "ROTADO"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "ROTADO_organizationId_orgSecuencia_key" ON "ROTADO"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "TMOVKAR_organizacionId_orgSecuencia_key" ON "TMOVKAR"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "TMOVKAR_organizationId_orgSecuencia_key" ON "TMOVKAR"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "UnidadMedida_organizacionId_orgSecuencia_key" ON "UnidadMedida"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "UnidadMedida_organizationId_orgSecuencia_key" ON "UnidadMedida"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "almacenes_organizacionId_orgSecuencia_key" ON "almacenes"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "almacenes_organizationId_orgSecuencia_key" ON "almacenes"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "grupos_organizacionId_orgSecuencia_key" ON "grupos"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "grupos_organizationId_orgSecuencia_key" ON "grupos"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "kardex_facturacion_organizacionId_orgSecuencia_key" ON "kardex_facturacion"("organizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "kardex_facturacion_organizationId_orgSecuencia_key" ON "kardex_facturacion"("organizationId", "orgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "vendedores_VOrganizacionId_orgSecuencia_key" ON "vendedores"("VOrganizacionId", "orgSecuencia");
+CREATE UNIQUE INDEX "vendedores_VorganizationId_orgSecuencia_key" ON "vendedores"("VorganizationId", "orgSecuencia");
 
 -- AddForeignKey
 ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_almacenId_fkey" FOREIGN KEY ("almacenId") REFERENCES "almacenes"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -201,4 +201,4 @@ ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_almacenId_fkey" 
 ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_productoId_fkey" FOREIGN KEY ("productoId") REFERENCES "INVCARUNI"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -2,26 +2,26 @@ import {
   Prisma,
   EstadoDispatchOrder,
   EstadoFactura,
-} from "../../generated/prisma/client";
-import { TipoPropositoMovkar } from "../../generated/prisma/enums";
-import { prisma } from "../../core/db";
-import {
+} from "../../generated/prisma/client.js";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
+import { prisma } from "../../core/db.js";
+import type {
   ListFacturasQuery,
   CrearFacturaDto,
   RegistrarPagoDto,
   RegistrarNotaDebitoDto,
   RegistrarNotaCreditoDto,
   RegistrarNotaCreditoConDevolucionDto,
-} from "./factura.validator";
+} from "./factura.validator.js";
 import {
   crearMovimientoConTx,
   obtenerCostoPromedioProducto,
-} from "../movkar/movkar.service";
-import { FormFieldError } from "../../errors/FormFieldError";
+} from "../movkar/movkar.service.js";
+import { FormFieldError } from "../../errors/FormFieldError.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
-} from "../../errors/EntityErrors";
+} from "../../errors/EntityErrors.js";
 
 // ===== INTERFACES =====
 
@@ -40,7 +40,7 @@ interface CalculatedTotals {
 }
 
 interface ListFacturasOptions extends ListFacturasQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -80,13 +80,13 @@ export const listFacturas = async (options: ListFacturasOptions) => {
     vendedorId,
     dateFrom,
     dateTo,
-    organizacionId,
+    organizationId,
   } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.FacturagWhereInput = {
-    FGOrganizacionId: organizacionId,
+    FGOrganizationId: organizationId,
   };
 
   if (estado) {
@@ -211,12 +211,12 @@ export const listFacturas = async (options: ListFacturasOptions) => {
  */
 export const getFacturaBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // 1. Obtener factura con todos los items
   const factura = await prisma.facturag.findFirst({
     where: {
-      FGOrganizacionId: organizacionId,
+      FGOrganizationId: organizationId,
       FGOrgSecuencia: orgSecuencia,
     },
     include: {
@@ -282,11 +282,11 @@ export const getFacturaBySecuencia = async (
  */
 export const getStatementData = async (
   clienteId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   const facturas = await prisma.facturag.findMany({
     where: {
-      FGOrganizacionId: organizacionId,
+      FGOrganizationId: organizationId,
       FGClienteId: clienteId,
       FGSaldo: { gt: 0 },
       FGEstado: { not: EstadoFactura.ANULATED },
@@ -317,11 +317,11 @@ export const getStatementData = async (
  * (estado ACTIVE u OVERDUE). Usado para filtrar el selector de clientes en el envío de statements.
  */
 export const getClienteIdsWithOutstandingBalance = async (
-  organizacionId: string,
+  organizationId: string,
 ): Promise<number[]> => {
   const rows = await prisma.facturag.findMany({
     where: {
-      FGOrganizacionId: organizacionId,
+      FGOrganizationId: organizationId,
       FGSaldo: { gt: 0 },
       FGEstado: { in: [EstadoFactura.ACTIVE, EstadoFactura.OVERDUE] },
     },
@@ -335,9 +335,9 @@ export const getClienteIdsWithOutstandingBalance = async (
  * Obtiene el siguiente número de factura disponible
  * Basado en COBOL lines 174-180
  */
-export const getSiguienteFacturaSecuencia = async (organizacionId: string) => {
+export const getSiguienteFacturaSecuencia = async (organizationId: string) => {
   const ultimoFactura = await prisma.facturag.findFirst({
-    where: { FGOrganizacionId: organizacionId },
+    where: { FGOrganizationId: organizationId },
     orderBy: { FGOrgSecuencia: "desc" },
   });
 
@@ -350,13 +350,13 @@ export const getSiguienteFacturaSecuencia = async (organizacionId: string) => {
  * Obtiene el tipo de movimiento de salida configurado para facturas/dispatch orders
  */
 const obtenerTipoMovimientoFactura = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER,
     },
   });
@@ -375,13 +375,13 @@ const obtenerTipoMovimientoFactura = async (
  * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
  */
 const obtenerTipoMovimientoDispatchDevolucion = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.DISPATCH_ORDER_DEVOLUCION,
     },
   });
@@ -401,13 +401,13 @@ const obtenerTipoMovimientoDispatchDevolucion = async (
  * Busca por propósito DISPATCH_ORDER_DEVOLUCION primero, luego fallback a boolean flags
  */
 const obtenerTipoMovimientoFacturaDevolucion = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   // Try to find by purpose first
   let tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.FACTURA_DEVOLUCION,
     },
   });
@@ -426,12 +426,12 @@ const obtenerTipoMovimientoFacturaDevolucion = async (
  * Obtiene el primer almacén de la organización
  */
 const obtenerAlmacenParaFactura = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const almacen = await tx.almacen.findFirst({
     where: {
-      ALOrganizacionId: organizacionId,
+      ALOrganizationId: organizationId,
     },
     orderBy: {
       ALOrgSecuencia: "asc",
@@ -469,11 +469,11 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
 
     // 2. Obtener tipos de movimiento para distinguir items originales de devoluciones
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      dispatchOrder.DOGOrganizacionId,
+      dispatchOrder.DOGOrganizationId,
       tx,
     );
     const tipoMovimientoEntrada = await obtenerTipoMovimientoDispatchDevolucion(
-      dispatchOrder.DOGOrganizacionId,
+      dispatchOrder.DOGOrganizationId,
       tx,
     );
 
@@ -481,7 +481,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     const dispatchOrderItems = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: dispatchOrder.DOGOrganizacionId,
+        DOUOrganizationId: dispatchOrder.DOGOrganizationId,
       },
       include: {
         tipoMovimiento: true,
@@ -628,12 +628,12 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
 
     // 10. Crear factura header
     const siguienteSecuencial = await getSiguienteFacturaSecuencia(
-      dispatchOrder.DOGOrganizacionId,
+      dispatchOrder.DOGOrganizationId,
     );
 
     const factura = await tx.facturag.create({
       data: {
-        FGOrganizacionId: dispatchOrder.DOGOrganizacionId,
+        FGOrganizationId: dispatchOrder.DOGOrganizationId,
         FGNro: dispatchOrder.DOGNro,
         FGOrgSecuencia: siguienteSecuencial,
         FGClienteId: dispatchOrder.DOGClienteId,
@@ -664,7 +664,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     // 11. Crear items de factura solo para items con cantidad neta > 0
     const facturaItems = itemsAjustados.map(
       ({ item, cantidadNeta, vrBrutoAjustado, vrNetoAjustado }) => ({
-        FUOrganizacionId: dispatchOrder.DOGOrganizacionId,
+        FUOrganizationId: dispatchOrder.DOGOrganizationId,
         FUFacturaId: factura.FGId,
         FUInvcaruniId: item.DOUInvcaruniId,
         FUNro: item.DOUNro,
@@ -692,8 +692,8 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     // 13. Actualizar dispatch order a estado INVOICED
     await tx.dispatchOrderG.update({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: dispatchOrder.DOGOrganizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: dispatchOrder.DOGOrganizationId,
           DOGOrgSecuencia: dispatchOrder.DOGOrgSecuencia,
         },
       },
@@ -706,7 +706,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     // 14. Create outbox event for async processing (PDF, S3, Email)
     await tx.outboxEvent.create({
       data: {
-        organizacionId: dispatchOrder.DOGOrganizacionId,
+        organizationId: dispatchOrder.DOGOrganizationId,
         eventType: "INVOICE_CREATED",
         aggregateType: "FACTURA",
         aggregateId: factura.FGId,
@@ -735,14 +735,14 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
  */
 export const obtenerMovimientosSalida = async (
   dispatchOrderId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Obtener dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -754,14 +754,14 @@ export const obtenerMovimientosSalida = async (
 
     // 2. Obtener tipo de movimiento de salida para facturas
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 3. Buscar movimientos de salida por número de documento
     const movimientos = await tx.movkar.findMany({
       where: {
-        MVOrganizacionId: organizacionId,
+        MVOrganizationId: organizationId,
         MVNroDocumento: dispatchOrder.DOGNro.toString(),
         MVTipoMovimientoId: tipoMovimientoSalida.TId,
         MVClienteId: dispatchOrder.DOGClienteId,
@@ -789,14 +789,14 @@ export const obtenerMovimientosSalida = async (
  */
 export const obtenerItemsDisponiblesParaDevolucion = async (
   dispatchOrderId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
-        DOGOrganizacionId_DOGOrgSecuencia: {
-          DOGOrganizacionId: organizacionId,
+        DOGOrganizationId_DOGOrgSecuencia: {
+          DOGOrganizationId: organizationId,
           DOGOrgSecuencia: dispatchOrderId,
         },
       },
@@ -815,7 +815,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
 
     // 3. Obtener tipo de movimiento de salida (para identificar items originales)
     const tipoMovimientoSalida = await obtenerTipoMovimientoFactura(
-      organizacionId,
+      organizationId,
       tx,
     );
 
@@ -823,7 +823,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     const itemsOriginales = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoSalida.TId, // Solo items de salida
       },
       include: {
@@ -839,7 +839,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
 
     // 5. Obtener tipo de movimiento de entrada para devoluciones
     const tipoMovimientoEntrada = await obtenerTipoMovimientoFacturaDevolucion(
-      organizacionId,
+      organizationId,
       tx,
     );
 
@@ -847,7 +847,7 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
     const itemsDevolucion = await tx.dispatchOrderU.findMany({
       where: {
         DOUNro: dispatchOrder.DOGNro,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
         DOUTipoMovimientoId: tipoMovimientoEntrada.TId,
       },
     });
@@ -910,12 +910,12 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
  * Obtiene el tipo de movimiento configurado para pagos (ABONO)
  */
 const obtenerTipoMovimientoAbono = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.ABONO,
     },
   });
@@ -933,12 +933,12 @@ const obtenerTipoMovimientoAbono = async (
  * Obtiene el tipo de movimiento configurado para notas débito (NOTA_DEBITO)
  */
 const obtenerTipoMovimientoNotaDebito = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.NOTA_DEBITO,
     },
   });
@@ -956,12 +956,12 @@ const obtenerTipoMovimientoNotaDebito = async (
  * Obtiene el tipo de movimiento configurado para notas crédito simples (NOTA_CREDITO)
  */
 const obtenerTipoMovimientoNotaCredito = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.NOTA_CREDITO,
     },
   });
@@ -979,12 +979,12 @@ const obtenerTipoMovimientoNotaCredito = async (
  * Obtiene el tipo de movimiento configurado para notas crédito con devolución (NOTA_CREDITO_CON_DEVOLUCION)
  */
 const obtenerTipoMovimientoNotaCreditoConDevolucion = async (
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ) => {
   const tipoMovimiento = await tx.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
     },
   });
@@ -1002,12 +1002,12 @@ const obtenerTipoMovimientoNotaCreditoConDevolucion = async (
  * Obtiene el siguiente número de movimiento CXC para la organización
  */
 const obtenerSiguienteNumeroMovCXC = async (
-  organizacionId: string,
+  organizationId: string,
   facturaId: number,
   tx: Prisma.TransactionClient,
 ): Promise<number> => {
   const ultimoMovimiento = await tx.movCXC.findFirst({
-    where: { MCOrganizacionId: organizacionId, MCFacturaId: facturaId },
+    where: { MCOrganizationId: organizationId, MCFacturaId: facturaId },
     orderBy: { MCSecuencia: "desc" },
   });
 
@@ -1020,7 +1020,7 @@ const obtenerSiguienteNumeroMovCXC = async (
  */
 const calcularBalanceFactura = async (
   facturaId: number,
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
 ): Promise<number> => {
   const factura = await tx.facturag.findUnique({
@@ -1033,9 +1033,9 @@ const calcularBalanceFactura = async (
   }
 
   // Obtener tipo de movimiento para pagos
-  const tipoAbono = await obtenerTipoMovimientoAbono(organizacionId, tx);
+  const tipoAbono = await obtenerTipoMovimientoAbono(organizationId, tx);
   const tipoNotaDebito = await obtenerTipoMovimientoNotaDebito(
-    organizacionId,
+    organizationId,
     tx,
   );
 
@@ -1077,7 +1077,7 @@ const calcularBalanceFactura = async (
 export const registrarPago = async (
   FGId: number,
   data: RegistrarPagoDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -1088,7 +1088,7 @@ export const registrarPago = async (
       },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1119,14 +1119,14 @@ export const registrarPago = async (
     }
 
     // 4. Obtener tipo de movimiento para pagos
-    const tipoMovimiento = await obtenerTipoMovimientoAbono(organizacionId, tx);
+    const tipoMovimiento = await obtenerTipoMovimientoAbono(organizationId, tx);
 
     // 5. Calcular balance actual antes del pago
     const balanceActual = Number(factura.FGSaldo);
 
     // 6. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
-      organizacionId,
+      organizationId,
       factura.FGId,
       tx,
     );
@@ -1134,7 +1134,7 @@ export const registrarPago = async (
     // 6. Crear registro de pago
     const movimientoPago = await tx.movCXC.create({
       data: {
-        MCOrganizacionId: organizacionId,
+        MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
         MCTipoMovimientoId: tipoMovimiento.TId,
         MCNro: factura.FGNro,
@@ -1153,7 +1153,7 @@ export const registrarPago = async (
       await tx.walletPayment.create({
         data: {
           WPMovCXCId: movimientoPago.MCId,
-          WPOrganizacionId: organizacionId,
+          WPOrganizationId: organizationId,
           WPBancoId: data.walletDetails.WPBancoId,
           WPNombreWallet: data.walletDetails.WPNombreWallet,
           WPTelefonoOClave: data.walletDetails.WPTelefonoOClave,
@@ -1164,7 +1164,7 @@ export const registrarPago = async (
       await tx.creditCardPayment.create({
         data: {
           CCPMovCXCId: movimientoPago.MCId,
-          CCPOrganizacionId: organizacionId,
+          CCPOrganizationId: organizationId,
           CCPBancoId: data.creditCardDetails.CCPBancoId,
           CCPMarca: data.creditCardDetails.CCPMarca,
           CCPUltimos4Digitos: data.creditCardDetails.CCPUltimos4Digitos,
@@ -1175,7 +1175,7 @@ export const registrarPago = async (
       await tx.transferPayment.create({
         data: {
           TPMovCXCId: movimientoPago.MCId,
-          TPOrganizacionId: organizacionId,
+          TPOrganizationId: organizationId,
           TPBancoId: data.transferDetails.TPBancoId,
           TPTipoCuenta: data.transferDetails.TPTipoCuenta,
           TPNumeroCuenta: data.transferDetails.TPNumeroCuenta,
@@ -1186,7 +1186,7 @@ export const registrarPago = async (
       await tx.checkPayment.create({
         data: {
           CHPMovCXCId: movimientoPago.MCId,
-          CHPOrganizacionId: organizacionId,
+          CHPOrganizationId: organizationId,
           CHPBancoId: data.checkDetails.CHPBancoId,
           CHPNumeroCheque: data.checkDetails.CHPNumeroCheque,
           CHPFechaCheque: data.checkDetails.CHPFechaCheque,
@@ -1204,7 +1204,7 @@ export const registrarPago = async (
       const facturaItem = await tx.facturau.findFirst({
         where: {
           FUFacturaId: factura.FGId,
-          FUOrganizacionId: organizacionId,
+          FUOrganizationId: organizationId,
         },
       });
 
@@ -1247,7 +1247,7 @@ export const registrarPago = async (
 export const registrarNotaDebito = async (
   FGId: number,
   data: RegistrarNotaDebitoDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -1256,7 +1256,7 @@ export const registrarNotaDebito = async (
       where: { FGId: FGId },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1289,13 +1289,13 @@ export const registrarNotaDebito = async (
 
     // 4. Obtener tipo de movimiento para notas débito
     const tipoMovimiento = await obtenerTipoMovimientoNotaDebito(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
-      organizacionId,
+      organizationId,
       factura.FGId,
       tx,
     );
@@ -1303,7 +1303,7 @@ export const registrarNotaDebito = async (
     // 6. Crear registro de nota débito
     const movimientoNotaDebito = await tx.movCXC.create({
       data: {
-        MCOrganizacionId: organizacionId,
+        MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
         MCTipoMovimientoId: tipoMovimiento.TId,
         MCNro: factura.FGNro,
@@ -1326,7 +1326,7 @@ export const registrarNotaDebito = async (
       const facturaItem = await tx.facturau.findFirst({
         where: {
           FUFacturaId: factura.FGId,
-          FUOrganizacionId: organizacionId,
+          FUOrganizationId: organizationId,
         },
       });
 
@@ -1365,7 +1365,7 @@ export const registrarNotaDebito = async (
 export const registrarNotaCredito = async (
   FGId: number,
   data: RegistrarNotaCreditoDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -1374,7 +1374,7 @@ export const registrarNotaCredito = async (
       where: { FGId: FGId },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1407,13 +1407,13 @@ export const registrarNotaCredito = async (
 
     // 4. Obtener tipo de movimiento para notas crédito
     const tipoMovimiento = await obtenerTipoMovimientoNotaCredito(
-      organizacionId,
+      organizationId,
       tx,
     );
 
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
-      organizacionId,
+      organizationId,
       factura.FGId,
       tx,
     );
@@ -1421,7 +1421,7 @@ export const registrarNotaCredito = async (
     // 5. Crear registro de nota crédito
     const movimientoNotaCredito = await tx.movCXC.create({
       data: {
-        MCOrganizacionId: organizacionId,
+        MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
         MCTipoMovimientoId: tipoMovimiento.TId,
         MCNro: factura.FGNro,
@@ -1444,7 +1444,7 @@ export const registrarNotaCredito = async (
       const facturaItem = await tx.facturau.findFirst({
         where: {
           FUFacturaId: factura.FGId,
-          FUOrganizacionId: organizacionId,
+          FUOrganizationId: organizationId,
         },
       });
 
@@ -1480,7 +1480,7 @@ export const registrarNotaCredito = async (
  */
 export const obtenerItemsFacturaParaDevolucion = async (
   FGId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     const factura = await tx.facturag.findUnique({
@@ -1500,7 +1500,7 @@ export const obtenerItemsFacturaParaDevolucion = async (
       },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1570,7 +1570,7 @@ export const obtenerItemsFacturaParaDevolucion = async (
 export const registrarNotaCreditoConDevolucion = async (
   FGId: number,
   data: RegistrarNotaCreditoConDevolucionDto,
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
@@ -1586,7 +1586,7 @@ export const registrarNotaCreditoConDevolucion = async (
       },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1619,10 +1619,10 @@ export const registrarNotaCreditoConDevolucion = async (
 
     // 4. Obtener tipos de movimiento y almacén
     const tipoMovimientoCredito =
-      await obtenerTipoMovimientoNotaCreditoConDevolucion(organizacionId, tx);
+      await obtenerTipoMovimientoNotaCreditoConDevolucion(organizationId, tx);
     const tipoMovimientoDevolucion =
-      await obtenerTipoMovimientoFacturaDevolucion(organizacionId, tx);
-    const almacen = await obtenerAlmacenParaFactura(organizacionId, tx);
+      await obtenerTipoMovimientoFacturaDevolucion(organizationId, tx);
+    const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
 
     // 4. Validar items a devolver
     const itemsADevolver = data.items;
@@ -1654,7 +1654,7 @@ export const registrarNotaCreditoConDevolucion = async (
 
     let totalCreditoCalculado = 0;
     const facturaItemsACrear: Array<{
-      FUOrganizacionId: string;
+      FUOrganizationId: string;
       FUFacturaId: number;
       FUInvcaruniId: number;
       FUNro: number;
@@ -1724,7 +1724,7 @@ export const registrarNotaCreditoConDevolucion = async (
 
       // Preparar entrada Facturau negativa
       facturaItemsACrear.push({
-        FUOrganizacionId: organizacionId,
+        FUOrganizationId: organizationId,
         FUFacturaId: factura.FGId,
         FUInvcaruniId: itemOriginal.FUInvcaruniId,
         FUNro: factura.FGNro,
@@ -1752,14 +1752,14 @@ export const registrarNotaCreditoConDevolucion = async (
 
     // 5. Crear MovCXC
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
-      organizacionId,
+      organizationId,
       factura.FGId,
       tx,
     );
 
     const movimientoNotaCredito = await tx.movCXC.create({
       data: {
-        MCOrganizacionId: organizacionId,
+        MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
         MCTipoMovimientoId: tipoMovimientoCredito.TId,
         MCNro: factura.FGNro,
@@ -1788,7 +1788,7 @@ export const registrarNotaCreditoConDevolucion = async (
       // Validar kardex y lote
       const kardex = await tx.kardex.findFirst({
         where: {
-          KOrganizacionId: organizacionId,
+          KOrganizationId: organizationId,
           KInvcaruniId: itemOriginal.FUInvcaruniId,
           KAlmacenId: almacen.ALId,
         },
@@ -1805,7 +1805,7 @@ export const registrarNotaCreditoConDevolucion = async (
           KLKardexId: kardex.KId,
           KLLote: lote,
           KLNroDocumento: loteNroDocumento,
-          KLOrganizacionId: organizacionId,
+          KLOrganizationId: organizationId,
         },
       });
 
@@ -1823,7 +1823,7 @@ export const registrarNotaCreditoConDevolucion = async (
       // Obtener costo promedio
       const costoPromedio = await obtenerCostoPromedioProducto(
         tx,
-        organizacionId,
+        organizationId,
         itemOriginal.FUInvcaruniId,
         almacen.ALId,
       );
@@ -1848,7 +1848,7 @@ export const registrarNotaCreditoConDevolucion = async (
           MVLoteNroDocumento: loteNroDocumento,
           invcaruniId: itemOriginal.FUInvcaruniId,
           almacenId: almacen.ALId,
-          organizacionId: organizacionId,
+          organizationId: organizationId,
           ciudadId: factura.FGCiudadId,
         },
         usuario,
@@ -1864,7 +1864,7 @@ export const registrarNotaCreditoConDevolucion = async (
       const facturaItem = await tx.facturau.findFirst({
         where: {
           FUFacturaId: factura.FGId,
-          FUOrganizacionId: organizacionId,
+          FUOrganizationId: organizationId,
           FUCantidad: { gt: 0 }, // Solo el item original
         },
       });
@@ -1899,7 +1899,7 @@ export const registrarNotaCreditoConDevolucion = async (
  */
 export const getMovimientosCXC = async (
   FGId: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que la factura existe
@@ -1913,7 +1913,7 @@ export const getMovimientosCXC = async (
       },
     });
 
-    if (!factura || factura.FGOrganizacionId !== organizacionId) {
+    if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
 
@@ -1933,7 +1933,7 @@ export const getMovimientosCXC = async (
     // 3. Calcular balance actual
     const balance = await calcularBalanceFactura(
       factura.FGId,
-      organizacionId,
+      organizationId,
       tx,
     );
 

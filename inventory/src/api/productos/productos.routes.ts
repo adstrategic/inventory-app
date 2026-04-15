@@ -1,12 +1,12 @@
 import { Router } from "express";
-import * as controller from "./productos.controller";
+import * as controller from "./productos.controller.js";
 import {
   crearProductoSchema,
   actualizarProductoSchema,
   listProductosSchema,
   getProductoBySecuenciaSchema,
   eliminarProductoSchema,
-} from "./productos.validator";
+} from "./productos.validator.js";
 import { processRequest } from "zod-express-middleware";
 
 const router = Router();
@@ -15,21 +15,21 @@ const router = Router();
 router.get(
   "/",
   processRequest({ query: listProductosSchema }),
-  controller.listProductosHandler
+  controller.listProductosHandler,
 );
 
 // Endpoint para obtener un producto por su ID de base de datos
 router.get(
   "/:secuencia",
   processRequest({ params: getProductoBySecuenciaSchema }),
-  controller.getProductoHandler
+  controller.getProductoHandler,
 );
 
 // Endpoint para crear un nuevo producto
 router.post(
   "/",
   processRequest({ body: crearProductoSchema }),
-  controller.createProductoHandler
+  controller.createProductoHandler,
 );
 
 // Endpoint para actualizar un producto existente
@@ -39,14 +39,14 @@ router.put(
     params: actualizarProductoSchema.params,
     body: actualizarProductoSchema.body,
   }),
-  controller.updateProductoHandler
+  controller.updateProductoHandler,
 );
 
 // Endpoint para eliminar un producto
 router.delete(
   "/:id",
   processRequest({ params: eliminarProductoSchema }),
-  controller.deleteProductoHandler
+  controller.deleteProductoHandler,
 );
 
 export default router;

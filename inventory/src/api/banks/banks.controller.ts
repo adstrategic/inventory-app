@@ -1,23 +1,23 @@
-import { Response } from "express";
-import * as service from "./banks.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Response } from "express";
+import * as service from "./banks.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   listBanksSchema,
   getBankBySequenceSchema,
   createBankSchema,
   updateBankSchema,
   deleteBankSchema,
-} from "./banks.validator";
+} from "./banks.validator.js";
 
 /**
  * Handler to list banks with pagination and search
  */
 export const listBanksHandler = async (
   req: TypedRequest<any, typeof listBanksSchema, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const { page = 1, search } = req.query;
   const limit = 50;
@@ -26,7 +26,7 @@ export const listBanksHandler = async (
     page,
     limit,
     search,
-    organizacionId,
+    organizationId,
   });
 
   res.status(200).json({
@@ -45,12 +45,12 @@ export const listBanksHandler = async (
  */
 export const getBankBySequenceHandler = async (
   req: TypedRequest<typeof getBankBySequenceSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { secuencia } = req.params;
 
-  const bank = await service.getBankBySequence(secuencia, organizacionId);
+  const bank = await service.getBankBySequence(secuencia, organizationId);
 
   res.status(200).json(bank);
 };
@@ -60,12 +60,12 @@ export const getBankBySequenceHandler = async (
  */
 export const createBankHandler = async (
   req: TypedRequest<any, any, typeof createBankSchema>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const data = req.body;
 
-  const bank = await service.createBank(data, organizacionId, usuario);
+  const bank = await service.createBank(data, organizationId, usuario);
 
   res.status(201).json({
     message: "Bank created successfully",
@@ -82,17 +82,17 @@ export const updateBankHandler = async (
     any,
     typeof updateBankSchema
   >,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { secuencia } = req.params;
   const data = req.body;
 
   const bank = await service.updateBank(
     secuencia,
     data,
-    organizacionId,
-    usuario
+    organizationId,
+    usuario,
   );
 
   res.status(200).json({
@@ -106,12 +106,12 @@ export const updateBankHandler = async (
  */
 export const deleteBankHandler = async (
   req: TypedRequest<typeof deleteBankSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { secuencia } = req.params;
 
-  await service.deleteBank(secuencia, organizacionId);
+  await service.deleteBank(secuencia, organizationId);
 
   res.status(204).send();
 };

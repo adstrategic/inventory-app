@@ -1,4 +1,4 @@
-import { prisma } from "../core/db";
+import { prisma } from "../core/db.js";
 import * as XLSX from "xlsx";
 import * as path from "path";
 
@@ -13,7 +13,7 @@ function excelDateToJSDate(excelDate: number): Date {
   // So we need to adjust for this
   const excelEpoch = new Date(1900, 0, 1);
   const jsDate = new Date(
-    excelEpoch.getTime() + (excelDate - 2) * 24 * 60 * 60 * 1000
+    excelEpoch.getTime() + (excelDate - 2) * 24 * 60 * 60 * 1000,
   );
   return jsDate;
 }
@@ -26,11 +26,11 @@ async function loadAccountsReceivable() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Accounts_Receivable.xlsx"
+      "Accounts_Receivable.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
     const sheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[sheetName];
+    const worksheet = workbook.Sheets[sheetName!]!;
 
     // Convert to JSON
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
@@ -94,7 +94,7 @@ async function loadDSO() {
     const excelPath = path.join(process.cwd(), "..", "DSO.xlsx");
     const workbook = XLSX.readFile(excelPath);
     const sheetName = workbook.SheetNames[0];
-    const worksheet = workbook.Sheets[sheetName];
+    const worksheet = workbook.Sheets[sheetName!]!;
 
     // Convert to JSON
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
@@ -112,7 +112,7 @@ async function loadDSO() {
           data: {
             fecha_periodo: excelDateToJSDate(record["Fecha Periodo"] as number),
             cuentas_por_cobrar: parseFloat(
-              record["Cuentas por Cobrar"] as string
+              record["Cuentas por Cobrar"] as string,
             ),
             ventas_a_credito: parseFloat(record["Ventas a Credito"] as string),
             periodo: parseInt(record["Periodo"] as string),
@@ -137,7 +137,7 @@ async function loadInventoryFisCaruni() {
 
     const excelPath = path.join(process.cwd(), "..", "InventoryFis.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Caruni"];
+    const worksheet = workbook.Sheets["Caruni"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Caruni sheet`);
@@ -176,7 +176,7 @@ async function loadInventoryFisKardex() {
 
     const excelPath = path.join(process.cwd(), "..", "InventoryFis.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Kardex"];
+    const worksheet = workbook.Sheets["Kardex"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Kardex sheet`);
@@ -192,14 +192,14 @@ async function loadInventoryFisKardex() {
             ckcodigo: parseInt(record["CKCODIGO"] as string),
             cdescripcion: record["CDESCRIPCION"] as string,
             kexistencia_fis_i: parseFloat(
-              record["KEXISTENCIA-FIS-I"] as string
+              record["KEXISTENCIA-FIS-I"] as string,
             ),
             kentradas: parseFloat(record["KENTRADAS"] as string),
             kvalor_entradas: parseFloat(record["KVALOR-ENTRADAS"] as string),
             ksalidas: parseFloat(record["KSALIDAS"] as string),
             kvalor_salidas: parseFloat(record["KVALOR-SALIDAS"] as string),
             kexistencia_fis_f: parseFloat(
-              record["KEXISTENCIA-FIS-F"] as string
+              record["KEXISTENCIA-FIS-F"] as string,
             ),
             kcosto_ult: parseFloat(record["KCOSTO-ULT"] as string),
           },
@@ -222,7 +222,7 @@ async function loadInventoryFisKardexLote() {
 
     const excelPath = path.join(process.cwd(), "..", "InventoryFis.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["KardexLote"];
+    const worksheet = workbook.Sheets["KardexLote"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in KardexLote sheet`);
@@ -241,16 +241,16 @@ async function loadInventoryFisKardexLote() {
             cklpaisorigenn: record["CKLPAISORIGENN"] as string,
             ckllote: parseInt(record["CKLLOTE"] as string),
             cklexistencia_fis_i: parseFloat(
-              record["CKLEXISTENCIA-FIS-I"] as string
+              record["CKLEXISTENCIA-FIS-I"] as string,
             ),
             cklentradas: parseFloat(record["CKLENTRADAS"] as string),
             cklvalor_entradas: parseFloat(
-              record["CKLVALOR-ENTRADAS"] as string
+              record["CKLVALOR-ENTRADAS"] as string,
             ),
             cklsalidas: parseFloat(record["CKLSALIDAS"] as string),
             cklvalor_salidas: parseFloat(record["CKLVALOR-SALIDAS"] as string),
             cklexistencia_fis_f: parseFloat(
-              record["CKLEXISTENCIA-FIS-F"] as string
+              record["CKLEXISTENCIA-FIS-F"] as string,
             ),
             cklcosto_ult: parseFloat(record["CKLCOSTO-ULT"] as string),
           },
@@ -273,7 +273,7 @@ async function loadInventoryFisMovkar() {
 
     const excelPath = path.join(process.cwd(), "..", "InventoryFis.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Movkar"];
+    const worksheet = workbook.Sheets["Movkar"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Movkar sheet`);
@@ -322,7 +322,7 @@ async function loadInventoryRotacion() {
 
     const excelPath = path.join(process.cwd(), "..", "InventoryRotacion.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Inventory"];
+    const worksheet = workbook.Sheets["Inventory"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in InventoryRotacion sheet`);
@@ -352,7 +352,7 @@ async function loadInventoryRotacion() {
         console.error(
           `Error inserting InventoryRotacion record:`,
           record,
-          error
+          error,
         );
       }
     }
@@ -371,14 +371,14 @@ async function loadLiquidacionesEncabezado() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Liquidacion_varias_pestanas.xlsx"
+      "Liquidacion_varias_pestanas.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Liquidaciones encabezado"];
+    const worksheet = workbook.Sheets["Liquidaciones encabezado"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(
-      `Found ${data.length} records in Liquidaciones encabezado sheet`
+      `Found ${data.length} records in Liquidaciones encabezado sheet`,
     );
 
     await prisma.liquidacionesEncabezado.deleteMany({});
@@ -399,7 +399,7 @@ async function loadLiquidacionesEncabezado() {
         console.error(
           `Error inserting Liquidaciones encabezado record:`,
           record,
-          error
+          error,
         );
       }
     }
@@ -418,10 +418,10 @@ async function loadLiquidacionesGastos() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Liquidacion_varias_pestanas.xlsx"
+      "Liquidacion_varias_pestanas.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Gastos"];
+    const worksheet = workbook.Sheets["Gastos"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Gastos sheet`);
@@ -460,10 +460,10 @@ async function loadLiquidacionesCostos() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Liquidacion_varias_pestanas.xlsx"
+      "Liquidacion_varias_pestanas.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Costos"];
+    const worksheet = workbook.Sheets["Costos"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Costos sheet`);
@@ -502,10 +502,10 @@ async function loadLiquidacionesVentas() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Liquidacion_varias_pestanas.xlsx"
+      "Liquidacion_varias_pestanas.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Ventas"];
+    const worksheet = workbook.Sheets["Ventas"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Ventas sheet`);
@@ -544,10 +544,10 @@ async function loadLiquidacionesResumen() {
     const excelPath = path.join(
       process.cwd(),
       "..",
-      "Liquidacion_varias_pestanas.xlsx"
+      "Liquidacion_varias_pestanas.xlsx",
     );
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["Resumen"];
+    const worksheet = workbook.Sheets["Resumen"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in Resumen sheet`);
@@ -590,7 +590,7 @@ async function loadSalesAc() {
 
     const excelPath = path.join(process.cwd(), "..", "SalesAc.xlsx");
     const workbook = XLSX.readFile(excelPath);
-    const worksheet = workbook.Sheets["SalesAc"];
+    const worksheet = workbook.Sheets["SalesAc"]!;
     const data = XLSX.utils.sheet_to_json(worksheet) as ExcelRecord[];
 
     console.log(`Found ${data.length} records in SalesAc sheet`);

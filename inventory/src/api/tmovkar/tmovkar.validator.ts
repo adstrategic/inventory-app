@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { TipoPropositoMovkar } from "../../generated/prisma/enums";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
 
 export const tipoMovimientoSchema = z.object({
   TTipo: z

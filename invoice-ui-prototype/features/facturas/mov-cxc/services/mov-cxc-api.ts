@@ -1,4 +1,4 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
   PaymentFormData,
@@ -8,21 +8,8 @@ import type {
 } from "../schemas/mov-cxc-schema";
 import type { ServerFactura } from "../../types/server-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Function helper to get headers with authentication
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No active session");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions for MovCXC
 export const movCxcApi = {
@@ -31,11 +18,10 @@ export const movCxcApi = {
     facturaId: number,
     data: PaymentFormData
   ): Promise<ServerFactura> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${facturaId}/pagos`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -49,11 +35,10 @@ export const movCxcApi = {
     facturaId: number,
     data: DebitNoteFormData
   ): Promise<ServerFactura> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${facturaId}/notas-debito`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -67,11 +52,10 @@ export const movCxcApi = {
     facturaId: number,
     data: CreditNoteFormData
   ): Promise<ServerFactura> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${facturaId}/notas-credito`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -98,11 +82,10 @@ export const movCxcApi = {
       tieneImpuesto: boolean;
     }>
   > {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${facturaId}/items-disponibles-devolucion`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
     return await handleApiResponse<
@@ -129,11 +112,10 @@ export const movCxcApi = {
     facturaId: number,
     data: CreditNoteWithReturnFormData
   ): Promise<ServerFactura> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${facturaId}/notas-credito-con-devolucion`,
       {
         method: "POST",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );

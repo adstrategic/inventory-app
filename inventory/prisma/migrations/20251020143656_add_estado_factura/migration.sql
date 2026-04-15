@@ -44,4 +44,4 @@ ALTER COLUMN "FGTelefono2" SET DATA TYPE TEXT;
 CREATE INDEX "facturag_FGEstado_idx" ON "facturag"("FGEstado");
 
 -- CreateIndex
-CREATE INDEX "facturag_FGOrganizacionId_FGEstado_idx" ON "facturag"("FGOrganizacionId", "FGEstado");
+CREATE INDEX "facturag_FGorganizationId_FGEstado_idx" ON "facturag"("FGorganizationId", "FGEstado");

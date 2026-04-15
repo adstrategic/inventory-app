@@ -1,22 +1,22 @@
-import { Request, Response } from "express";
-import * as service from "./almacenes.service";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import { type Response } from "express";
+import * as service from "./almacenes.service.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   listAlmacenesSchema,
   getAlmacenBySecuenciaSchema,
   crearAlmacenSchema,
   actualizarAlmacenSchema,
   getAlmacenByIdSchema,
-} from "./almacenes.validator";
+} from "./almacenes.validator.js";
 
 export const listAlmacenesHandler = async (
   req: TypedRequest<any, typeof listAlmacenesSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -25,7 +25,7 @@ export const listAlmacenesHandler = async (
       page,
       limit,
       search,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -44,15 +44,15 @@ export const listAlmacenesHandler = async (
 
 export const getAlmacenBySecuenciaHandler = async (
   req: TypedRequest<typeof getAlmacenBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { secuencia } = req.params;
 
   try {
     const almacen = await service.getAlmacenBySecuencia(
       secuencia,
-      organizacionId
+      organizationId,
     );
     if (!almacen)
       return res.status(404).json({ message: "Warehouse not found." });
@@ -64,13 +64,13 @@ export const getAlmacenBySecuenciaHandler = async (
 
 export const createAlmacenHandler = async (
   req: TypedRequest<typeof crearAlmacenSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
-    const almacen = await service.createAlmacen(data, organizacionId, usuario);
+    const almacen = await service.createAlmacen(data, organizationId, usuario);
     res.status(201).json(almacen);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -83,14 +83,14 @@ export const updateAlmacenHandler = async (
     any,
     typeof actualizarAlmacenSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const almacen = await service.updateAlmacen(id, data, organizacionId);
+    const almacen = await service.updateAlmacen(id, data, organizationId);
     res.status(200).json(almacen);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -99,13 +99,13 @@ export const updateAlmacenHandler = async (
 
 export const deleteAlmacenHandler = async (
   req: TypedRequest<typeof getAlmacenByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteAlmacen(id, organizacionId);
+    await service.deleteAlmacen(id, organizationId);
     res.status(204).send();
   } catch (error: any) {
     const errorInfo = handlePrismaError(error);

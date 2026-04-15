@@ -1,12 +1,12 @@
-import {
+import type {
   CrearProveedorDto,
   ActualizarProveedorDto,
-} from "./proveedores.validator";
-import activarCiudad from "../../utils/activarCiudad";
-import { verificarYDesactivarCiudad } from "../locations/locations.service";
-import { handlePrismaError } from "../../utils/prismaErrorHandler";
-import { prisma } from "../../core/db";
-import { Prisma } from "../../generated/prisma/client";
+} from "./proveedores.validator.js";
+import activarCiudad from "../../utils/activarCiudad.js";
+import { verificarYDesactivarCiudad } from "../locations/locations.service.js";
+import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
+import { prisma } from "../../core/db.js";
+import { Prisma } from "../../generated/prisma/client.js";
 
 /**
  * Obtiene una lista paginada y filtrada de proveedores.
@@ -16,20 +16,20 @@ export const listProveedores = async (options: {
   page: number;
   limit: number;
   search?: string;
-  organizacionId: string;
+  organizationId: string;
 }) => {
-  const { page, limit, organizacionId, search } = options;
+  const { page, limit, organizationId, search } = options;
 
   const skip = (page - 1) * limit;
   const where: Prisma.MprovedWhereInput = search
     ? {
-        MPOrganizacionId: organizacionId,
+        MPOrganizationId: organizationId,
         OR: [
           { MPDescripcion: { contains: search, mode: "insensitive" as const } },
           { MPResponsable: { contains: search, mode: "insensitive" as const } },
         ],
       }
-    : { MPOrganizacionId: organizacionId };
+    : { MPOrganizationId: organizationId };
 
   const [proveedores, total] = await prisma.$transaction([
     prisma.mproved.findMany({
@@ -62,12 +62,12 @@ export const listProveedores = async (options: {
  */
 export const getProveedorBySecuencia = async (
   orgSecuencia: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   return prisma.mproved.findUnique({
     where: {
-      MPOrganizacionId_MPOrgSecuencia: {
-        MPOrganizacionId: organizacionId,
+      MPOrganizationId_MPOrgSecuencia: {
+        MPOrganizationId: organizationId,
         MPOrgSecuencia: orgSecuencia,
       },
     },
@@ -83,8 +83,8 @@ export const getProveedorBySecuencia = async (
  */
 export const createProveedor = async (
   data: CrearProveedorDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // Verificar que la ciudad existe
@@ -98,9 +98,9 @@ export const createProveedor = async (
     // Verificar si el proveedor ya existe para esta organización
     const proveedorExistente = await tx.mproved.findUnique({
       where: {
-        MPNro_MPOrganizacionId: {
+        MPNro_MPOrganizationId: {
           MPNro: data.MPNro,
-          MPOrganizacionId: organizacionId,
+          MPOrganizationId: organizationId,
         },
       },
     });
@@ -111,7 +111,7 @@ export const createProveedor = async (
 
     // 1. Calcular el siguiente orgSecuencia disponible
     const ultimoSecuencial = await tx.mproved.findFirst({
-      where: { MPOrganizacionId: organizacionId },
+      where: { MPOrganizationId: organizationId },
       orderBy: { MPOrgSecuencia: "desc" },
     });
 
@@ -120,14 +120,14 @@ export const createProveedor = async (
     const nuevoProveedor = await tx.mproved.create({
       data: {
         ...data,
-        MPOrganizacionId: organizacionId,
+        MPOrganizationId: organizationId,
         usuario: usuario,
         MPOrgSecuencia: siguienteSecuencial,
       },
     });
 
     // Activar la ciudad dentro de la misma transacción
-    await activarCiudad(nuevoProveedor.MPCiudadId, organizacionId, tx);
+    await activarCiudad(nuevoProveedor.MPCiudadId, organizationId, tx);
 
     return nuevoProveedor;
   });
@@ -140,7 +140,7 @@ export const createProveedor = async (
 export const updateProveedor = async (
   id: number,
   data: ActualizarProveedorDto,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const proveedor = await prisma.mproved.findUnique({
     where: { MPId: id },
@@ -159,8 +159,8 @@ export const updateProveedor = async (
     }
 
     if (proveedor.MPCiudadId !== data.MPCiudadId) {
-      await verificarYDesactivarCiudad(proveedor.MPCiudadId, organizacionId);
-      await activarCiudad(data.MPCiudadId, organizacionId);
+      await verificarYDesactivarCiudad(proveedor.MPCiudadId, organizationId);
+      await activarCiudad(data.MPCiudadId, organizationId);
     }
   }
 
@@ -175,7 +175,7 @@ export const updateProveedor = async (
  * Elimina un proveedor.
  * Lógica extraída de tu endpoint DELETE.
  */
-export const deleteProveedor = async (id: number, organizacionId: string) => {
+export const deleteProveedor = async (id: number, organizationId: string) => {
   try {
     const deletedProveedor = await prisma.mproved.delete({
       where: { MPId: id },
@@ -183,7 +183,7 @@ export const deleteProveedor = async (id: number, organizacionId: string) => {
 
     // await verificarYDesactivarCiudad(
     //   deletedProveedor.MPCiudadId,
-    //   organizacionId
+    //   organizationId
     // );
 
     return deletedProveedor;

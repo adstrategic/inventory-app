@@ -1,15 +1,14 @@
-import { Request, Response } from "express";
-import * as service from "./clientes.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Response } from "express";
+import * as service from "./clientes.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   listClientesSchema,
   getClienteBySecuenciaSchema,
   getClienteByIdSchema,
   crearClienteSchema,
   actualizarClienteSchema,
-} from "./clientes.validator";
-import { keycloakAdmin } from "../../utils/keycloak-admin";
+} from "./clientes.validator.js";
 
 /**
  * Handler para listar clientes con paginación y búsqueda
@@ -19,7 +18,7 @@ export const listClientesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -28,7 +27,7 @@ export const listClientesHandler = async (
       page,
       limit,
       search,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -54,12 +53,12 @@ export const getClienteBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
     const cliente = await service.getClienteBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!cliente) {
@@ -81,10 +80,10 @@ export const createClienteHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
-    const cliente = await service.createCliente(data, organizacionId, usuario);
+    const cliente = await service.createCliente(data, organizationId, usuario);
 
     res.status(201).json({
       message: "Customer created successfully",
@@ -120,11 +119,11 @@ export const updateClienteHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const cliente = await service.updateCliente(id, data, organizacionId);
+    const cliente = await service.updateCliente(id, data, organizationId);
 
     res.status(200).json(cliente);
   } catch (error: any) {
@@ -150,10 +149,10 @@ export const deleteClienteHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteCliente(id, organizacionId);
+    await service.deleteCliente(id, organizationId);
 
     res.status(204).send();
   } catch (error: any) {

@@ -1,9 +1,9 @@
-import { Request, Response } from "express";
-import * as service from "./saldos-facturas.service";
-import * as documentService from "../documents/documents.service";
-import { DocumentType } from "../../generated/prisma/client";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Request, Response } from "express";
+import * as service from "./saldos-facturas.service.js";
+import * as documentService from "../documents/documents.service.js";
+import { DocumentType } from "../../generated/prisma/client.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   actualizarSaldosFacturaSchema,
   listSaldosFacturasSchema,
@@ -13,8 +13,8 @@ import {
   agregarSaldosFacturaItemSchema,
   actualizarSaldosFacturaItemSchema,
   getFacturaItemByIdSchema,
-} from "./saldos-facturas.validator";
-import { getDocumentByIdSchema } from "../documents/documents.validator";
+} from "./saldos-facturas.validator.js";
+import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 // import { generateDispatchOrderPDF } from "./pdf/factura-pdf.service";
 
 /**
@@ -22,9 +22,9 @@ import { getDocumentByIdSchema } from "../documents/documents.validator";
  */
 export const listSaldosFacturasHandler = async (
   req: TypedRequest<any, typeof listSaldosFacturasSchema, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const {
     page = 1,
@@ -46,7 +46,7 @@ export const listSaldosFacturasHandler = async (
     vendedorId,
     fechaDesde,
     fechaHasta,
-    organizacionId,
+    organizationId,
   });
 
   res.status(200).json({
@@ -65,14 +65,14 @@ export const listSaldosFacturasHandler = async (
  */
 export const getSaldosFacturaBySecuenciaHandler = async (
   req: TypedRequest<typeof getFacturaBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { secuencia } = req.params;
 
   const factura = await service.getSaldosFacturaBySecuencia(
     secuencia,
-    organizacionId
+    organizationId,
   );
 
   if (!factura) {
@@ -87,14 +87,13 @@ export const getSaldosFacturaBySecuenciaHandler = async (
  */
 export const getSiguienteNumeroFacturaHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
-    const siguienteNumero = await service.getSiguienteNumeroFactura(
-      organizacionId
-    );
+    const siguienteNumero =
+      await service.getSiguienteNumeroFactura(organizationId);
 
     res.status(200).json({ siguienteNumero });
   } catch (error: any) {
@@ -113,13 +112,13 @@ export const updateSaldosFacturaHandler = async (
     any,
     typeof actualizarSaldosFacturaSchema
   >,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const data = req.body;
 
-  const factura = await service.updateSaldosFactura(id, data, organizacionId);
+  const factura = await service.updateSaldosFactura(id, data, organizationId);
 
   res.status(200).json({
     message: "Invoice updated successfully",
@@ -132,15 +131,15 @@ export const updateSaldosFacturaHandler = async (
  */
 export const listFacturaDocumentsHandler = async (
   req: TypedRequest<typeof getFacturaBySecuenciaSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { secuencia } = req.params;
 
   // First get the factura to get its internal ID
   const factura = await service.getSaldosFacturaBySecuencia(
     secuencia,
-    organizacionId
+    organizationId,
   );
 
   if (!factura) {
@@ -150,7 +149,7 @@ export const listFacturaDocumentsHandler = async (
   const documents = await documentService.listDocumentsForDocument(
     DocumentType.DISPATCH_ORDER,
     factura.FGId,
-    organizacionId
+    organizationId,
   );
 
   res.status(200).json({ documents });
@@ -161,15 +160,15 @@ export const listFacturaDocumentsHandler = async (
  */
 export const getDocumentDownloadUrlHandler = async (
   req: TypedRequest<typeof getDocumentByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { documentId } = req.params;
 
   const result = await documentService.getDocumentSignedUrl(
     documentId,
-    organizacionId,
-    false
+    organizationId,
+    false,
   );
 
   res.status(200).json(result);
@@ -180,12 +179,12 @@ export const getDocumentDownloadUrlHandler = async (
  */
 export const deleteDocumentHandler = async (
   req: TypedRequest<typeof getDocumentByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { documentId } = req.params;
 
-  await documentService.deleteDocument(documentId, organizacionId);
+  await documentService.deleteDocument(documentId, organizationId);
 
   res.status(200).json({ message: "Document deleted successfully" });
 };
@@ -197,15 +196,15 @@ export const deleteDocumentHandler = async (
  */
 export const createSaldosFacturaHeaderHandler = async (
   req: TypedRequest<any, any, typeof crearSaldosFacturaHeaderSchema>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const data = req.body;
 
   const factura = await service.createSaldosFacturaHeader(
     data,
-    organizacionId,
-    usuario
+    organizationId,
+    usuario,
   );
 
   res.status(201).json({
@@ -223,15 +222,15 @@ export const addSaldosFacturaItemHandler = async (
     any,
     typeof agregarSaldosFacturaItemSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   // try {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
   const itemData = req.body;
 
   // Obtener la factura
-  const factura = await service.getSaldosFacturaBySecuencia(id, organizacionId);
+  const factura = await service.getSaldosFacturaBySecuencia(id, organizationId);
 
   if (!factura) {
     return res.status(404).json({ message: "Invoice not found" });
@@ -240,8 +239,8 @@ export const addSaldosFacturaItemHandler = async (
   const items = await service.addSaldosFacturaItem(
     id,
     itemData,
-    organizacionId,
-    usuario
+    organizationId,
+    usuario,
   );
 
   res.status(201).json({
@@ -276,10 +275,10 @@ export const updateSaldosFacturaItemHandler = async (
     any,
     typeof actualizarSaldosFacturaItemSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   // try {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id, itemId } = req.params;
   const updateData = req.body;
 
@@ -288,7 +287,7 @@ export const updateSaldosFacturaItemHandler = async (
   }
 
   // Obtener la factura para validar que existe
-  const factura = await service.getSaldosFacturaBySecuencia(id, organizacionId);
+  const factura = await service.getSaldosFacturaBySecuencia(id, organizationId);
 
   if (!factura) {
     return res.status(404).json({ message: "Factura not found" });
@@ -298,8 +297,8 @@ export const updateSaldosFacturaItemHandler = async (
     id,
     itemId,
     updateData,
-    organizacionId,
-    usuario
+    organizationId,
+    usuario,
   );
 
   res.status(200).json({
@@ -330,12 +329,12 @@ export const updateSaldosFacturaItemHandler = async (
  */
 export const deleteSaldosFacturaHandler = async (
   req: TypedRequest<typeof getFacturaByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { id } = req.params;
 
-  await service.deleteSaldosFactura(id, organizacionId);
+  await service.deleteSaldosFactura(id, organizationId);
 
   res.status(204).send();
 };

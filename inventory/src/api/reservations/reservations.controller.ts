@@ -1,31 +1,31 @@
-import { Request, Response } from "express";
-import * as service from "./reservations.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
-import { prisma } from "../../core/db";
+import type { Request, Response } from "express";
+import * as service from "./reservations.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import type { TypedRequest } from "zod-express-middleware";
+import { prisma } from "../../core/db.js";
 import {
   createReservationSchema,
   listReservationsSchema,
   getReservationByIdSchema,
   releaseReservationSchema,
   getReservedQuantityByLoteSchema,
-} from "./reservations.validator";
+} from "./reservations.validator.js";
 
 /**
  * Handler para crear una nueva reserva
  */
 export const createReservationHandler = async (
   req: TypedRequest<any, any, typeof createReservationSchema>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
     const reservation = await service.createReservation(
       data,
-      organizacionId,
-      usuario
+      organizationId,
+      usuario,
     );
 
     res.status(201).json({
@@ -45,15 +45,15 @@ export const createReservationHandler = async (
  */
 export const listReservationsHandler = async (
   req: TypedRequest<any, typeof listReservationsSchema, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const query = req.query;
 
     const { reservations, total } = await service.listReservations({
       ...query,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -76,13 +76,13 @@ export const listReservationsHandler = async (
  */
 export const getReservationByIdHandler = async (
   req: TypedRequest<typeof getReservationByIdSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { id } = req.params;
 
-    const reservation = await service.getReservationById(id, organizacionId);
+    const reservation = await service.getReservationById(id, organizationId);
 
     if (!reservation) {
       return res.status(404).json({ message: "Reservation not found" });
@@ -104,17 +104,17 @@ export const releaseReservationHandler = async (
     any,
     typeof releaseReservationSchema
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
     const reservation = await service.releaseReservation(
       id,
       data,
-      organizacionId
+      organizationId,
     );
 
     res.status(200).json({
@@ -134,17 +134,17 @@ export const releaseReservationHandler = async (
  */
 export const getReservedQuantityByLoteHandler = async (
   req: TypedRequest<typeof getReservedQuantityByLoteSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { kardexLoteId } = req.params;
 
     const reservedQty = await prisma.$transaction(async (tx) => {
       return service.getReservedQuantityByLote(
         kardexLoteId,
-        organizacionId,
-        tx
+        organizationId,
+        tx,
       );
     });
 

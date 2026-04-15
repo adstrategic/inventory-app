@@ -82,9 +82,20 @@ export interface FiltrosMovimientos {
   nroDocumento?: number;
 }
 
+/** Matches list payload from GET /almacenes (includes nested ciudad). */
 export interface Almacen {
   ALId: number;
   ALNombre: string;
+  ciudad?: {
+    id: number;
+    estadoId: number;
+    nombre: string;
+    estado: {
+      id: number;
+      nombre: string;
+      pais: { id: number; nombre: string; codigo: string };
+    };
+  };
 }
 
 // Nuevo tipo para lotes disponibles

@@ -1,21 +1,21 @@
-import { Prisma } from "../generated/prisma/client";
-import { prisma } from "../core/db";
+import { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../core/db.js";
 
 export default async function activarCiudad(
   ciudadId: number,
-  organizacionId: string,
-  tx?: Prisma.TransactionClient
+  organizationId: string,
+  tx?: Prisma.TransactionClient,
 ) {
-  await (tx || prisma).organizacionCiudad.upsert({
+  await (tx || prisma).organizationCiudad.upsert({
     where: {
-      organizacionId_ciudadId: {
-        organizacionId,
+      organizationId_ciudadId: {
+        organizationId,
         ciudadId: ciudadId,
       },
     },
     // Si no existe, crea el enlace
     create: {
-      organizacionId,
+      organizationId,
       ciudadId: ciudadId,
     },
     // Si ya existe, no hagas nada

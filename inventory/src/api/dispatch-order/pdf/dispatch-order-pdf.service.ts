@@ -1,21 +1,18 @@
-import { TDocumentDefinitions } from "pdfmake/interfaces";
-import PdfPrinter from "pdfmake";
-import { getDispatchOrderBySecuencia } from "../dispatch-order.service";
+import { getDispatchOrderBySecuencia } from "../dispatch-order.service.js";
+import type {
+  TDocumentDefinitions,
+  TFontDictionary,
+} from "pdfmake/interfaces.js";
+import pdfMake from "pdfmake/build/pdfmake.js";
+import { fileURLToPath } from "node:url";
 import fs from "fs";
-import path from "path";
+import path from "node:path";
+import type { DispatchOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
+import { getPdfProvider } from "../../../pdf/pdf-provider.js";
+import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
 
-// Initialize pdfmake with default fonts (Roboto)
-// For production, you may want to add custom fonts
-const fonts = {
-  Roboto: {
-    normal: "Helvetica",
-    bold: "Helvetica-Bold",
-    italics: "Helvetica-Oblique",
-    bolditalics: "Helvetica-BoldOblique",
-  },
-};
-
-const printer = new PdfPrinter(fonts);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
 
 /**
  * Formats a date to M/D/YYYY format
@@ -28,20 +25,84 @@ function formatDate(date: Date | string): string {
   return `${month}/${day}/${year}`;
 }
 
+function getLogoDataUrl(): string {
+  const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
+  const logoBase64 = fs.readFileSync(logoPath).toString("base64");
+  return `data:image/png;base64,${logoBase64}`;
+}
+
+const PACA_TERMS =
+  "PACA TERMS APPLY. CIMA PRODUCE INC. Interest at 1.5% per month added to unpaid balance. Interest and attorney’s fees necessary to collect any balance due hereunder shall be considered sums owing in connection with this transaction under the PACA trust. The perishable agricultural commodities listed on this invoice are sold subject to the statutory trust authorized by Section 5 (c) of the Perishable Agricultural Commodities Act, 1930 (7 U.S.C 499e(c)). The seller of these commodities retains a trust claim over these commodities, all inventories of food or other products derived from these commodities, and any receivables or proceeds from the sale of these commodities until full payment is received. All transactions are condition only, no grade contracts and PACA good delivery standards apply, unless a grade is specifically stated. No claims will be honored unless the Buyer notifies Cima Produce Inc. of the claim no later than 24 hours after arrival. All prices are subject to change and availability. All produce is sold FOB Good Delivery.";
+
+export async function buildDispatchOrderPdfPayload(
+  secuencia: number,
+  organizationId: string,
+): Promise<DispatchOrderPdfPayload> {
+  const dispatchOrder = await getDispatchOrderBySecuencia(
+    secuencia,
+    organizationId,
+  );
+
+  if (!dispatchOrder) {
+    throw new Error("Dispatch order not found");
+  }
+
+  if (
+    !dispatchOrder.dispatchOrderU ||
+    dispatchOrder.dispatchOrderU.length === 0
+  ) {
+    throw new Error("Dispatch order has no items");
+  }
+
+  const issueDate = formatDate(dispatchOrder.DOGFechaCreado);
+  const cityInfo = `${dispatchOrder.ciudad.nombre}, ${dispatchOrder.ciudad.estado.nombre}, ${dispatchOrder.ciudad.estado.pais.nombre}`;
+  const totalQuantity = dispatchOrder.dispatchOrderU.reduce(
+    (sum, item) => sum + Number(item.DOUCantidad),
+    0,
+  );
+
+  return {
+    cityInfo,
+    company: {
+      logoDataUrl: getLogoDataUrl(),
+    },
+    dispatchOrderNumber: String(dispatchOrder.DOGNro),
+    issueDate,
+    items: dispatchOrder.dispatchOrderU.map((item) => ({
+      lot: item.DOULote?.toString() || "N/A",
+      product: item.invcaruni?.CKDescripcion || "N/A",
+      quantity: Number(item.DOUCantidad),
+    })),
+    pacaTerms: PACA_TERMS,
+    pickUpAddress: dispatchOrder.DOGDireccionEntrega || "",
+    ...(dispatchOrder.DOGPurchaseOrderId
+      ? { purchaseOrderRef: String(dispatchOrder.DOGPurchaseOrderId) }
+      : {}),
+    totalQuantity,
+    vendorName: dispatchOrder.vendedor?.VNombre || "N/A",
+  };
+}
+
 /**
  * Generates a PDF for a dispatch order
  * @param secuencia - The organization sequence number of the dispatch order
- * @param organizacionId - The organization ID
+ * @param organizationId - The organization ID
  * @returns PDF buffer
  */
 export async function generateDispatchOrderPDF(
   secuencia: number,
-  organizacionId: string
+  organizationId: string,
 ): Promise<Buffer> {
+  const provider = getPdfProvider("dispatch");
+  if (provider === "service") {
+    const payload = await buildDispatchOrderPdfPayload(secuencia, organizationId);
+    return requestDispatchOrderPdf(payload);
+  }
+
   // Fetch dispatch order with all required relations
   const dispatchOrder = await getDispatchOrderBySecuencia(
     secuencia,
-    organizacionId
+    organizationId,
   );
 
   if (!dispatchOrder) {
@@ -79,7 +140,7 @@ export async function generateDispatchOrderPDF(
   // Calculate total quantity
   const totalQuantity = dispatchOrder.dispatchOrderU.reduce(
     (sum, item) => sum + Number(item.DOUCantidad),
-    0
+    0,
   );
 
   // Total row
@@ -103,11 +164,7 @@ export async function generateDispatchOrderPDF(
   ];
 
   // 🚀 Ruta absoluta del logo
-  const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
-
-  // 🚀 Convertir logo a base64
-  const logoBase64 = fs.readFileSync(logoPath).toString("base64");
-  const logoDataUrl = `data:image/png;base64,${logoBase64}`;
+  const logoDataUrl = getLogoDataUrl();
 
   // PDF document definition
   const docDefinition: TDocumentDefinitions = {
@@ -285,7 +342,7 @@ export async function generateDispatchOrderPDF(
       },
       // Footer - PACA terms (placeholder text, should be provided by user)
       {
-        text: "PACA TERMS APPLY. CIMA PRODUCE INC. Interest at 1.5% per month added to unpaid balance. Interest and attorney’s fees necessary to collect any balance due hereunder shall be considered sums owing in connection with this transaction under the PACA trust. The perishable agricultural commodities listed on this invoice are sold subject to the statutory trust authorized by Section 5 (c) of the Perishable Agricultural Commodities Act, 1930 (7 U.S.C 499e(c)). The seller of these commodities retains a trust claim over these commodities, all inventories of food or other products derived from these commodities, and any receivables or proceeds from the sale of these commodities until full payment is received. All transactions are condition only, no grade contracts and PACA good delivery standards apply, unless a grade is specifically stated. No claims will be honored unless the Buyer notifies Cima Produce Inc. of the claim no later than 24 hours after arrival. All prices are subject to change and availability. All produce is sold FOB Good Delivery.",
+        text: PACA_TERMS,
         fontSize: 8,
         alignment: "left",
         margin: [0, 50, 0, 0],
@@ -305,19 +362,10 @@ export async function generateDispatchOrderPDF(
   };
 
   // Generate PDF
-  const pdfDoc = printer.createPdfKitDocument(docDefinition);
-
-  // Convert to buffer
-  return new Promise<Buffer>((resolve, reject) => {
-    const chunks: Uint8Array[] = [];
-    pdfDoc.on("data", (chunk: Uint8Array) => chunks.push(chunk));
-    pdfDoc.on("end", () => {
-      const buffer = Buffer.concat(chunks);
-      resolve(buffer);
+  return pdfMake
+    .createPdf(docDefinition)
+    .getBuffer()
+    .then((buffer) => {
+      return buffer;
     });
-    pdfDoc.on("error", (error: Error) => {
-      reject(error);
-    });
-    pdfDoc.end();
-  });
 }

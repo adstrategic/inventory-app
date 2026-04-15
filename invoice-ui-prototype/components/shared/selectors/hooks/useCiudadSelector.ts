@@ -45,14 +45,17 @@ export const useCiudadSelector = (initialCiudad: Ciudad | null) => {
     initialData, // Solo en modo edit, antes de primera interacción
   });
 
+  // Sync when parent targets a different city id (e.g. warehouse default), not when
+  // the same city is passed as a new object reference (e.g. query refetch).
+  const initialCiudadId = initialCiudad?.id;
   useEffect(() => {
-    if (initialCiudad) {
-      console.log("initialCiudad", initialCiudad);
-      setSelectedCiudad(initialCiudad);
-      setCiudadQuery(initialCiudad.nombre);
-      setHasUserInteracted(true);
-    }
-  }, [initialCiudad]);
+    if (!initialCiudad) return;
+    setSelectedCiudad(initialCiudad);
+    setCiudadQuery(initialCiudad.nombre);
+    setHasUserInteracted(true);
+    // initialCiudad intentionally omitted: only id should trigger re-sync
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sync on id change only
+  }, [initialCiudadId]);
 
   // Combinar resultados de búsqueda con ciudad inicial (si existe y no está en resultados)
   const ciudades = ciudadesData?.data || [];

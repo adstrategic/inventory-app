@@ -28,8 +28,11 @@ import {
   RotateCcw,
   FileText,
   XCircle,
+  Download,
 } from "lucide-react";
-import { dispatchOrderUtils } from "../services/dispatch-order-api";
+import dispatchOrderApi, {
+  dispatchOrderUtils,
+} from "../services/dispatch-order-api";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { DispatchOrder } from "../types/server-types";
 import { DispatchOrderDialog } from "./DispatchOrderDialog";
@@ -53,6 +56,8 @@ interface DispatchOrdersTableProps {
     number: number;
   }) => void;
   onDispatch?: () => void;
+  /** TODO(test): remove — dev-only PDF download without emit/dispatch */
+  showTestPdfDownload?: boolean;
   currentPage: number;
   totalPages: number;
   totalItems: number;
@@ -64,12 +69,15 @@ export const DispatchOrdersTable = ({
   isLoading,
   onDelete,
   onDispatch,
+  showTestPdfDownload = false,
   currentPage,
   totalPages,
   totalItems,
   onPageChange,
 }: DispatchOrdersTableProps) => {
   const [dispatchDialogOpen, setDispatchDialogOpen] = useState(false);
+  const [pdfTestDownloadingSecuencia, setPdfTestDownloadingSecuencia] =
+    useState<number | null>(null);
   const [selectedDispatchOrderSequence, setSelectedDispatchOrderSequence] =
     useState<number | null>(null);
   const [returnDialogOpen, setReturnDialogOpen] = useState(false);
@@ -79,7 +87,7 @@ export const DispatchOrdersTable = ({
   const invoiceConversion = useDispatchOrderToInvoice();
   const annulment = useDispatchOrderAnnulment();
   const { hasAnyRole } = useRole();
-  const canViewPrices = hasAnyRole(["admin", "org_admin"]);
+  const canViewPrices = hasAnyRole(["admin"]);
 
   if (isLoading) {
     return (
@@ -199,6 +207,29 @@ export const DispatchOrdersTable = ({
                             View details
                           </Link>
                         </DropdownMenuItem>
+                        {showTestPdfDownload && (
+                          <DropdownMenuItem
+                            className="text-muted-foreground"
+                            disabled={pdfTestDownloadingSecuencia !== null}
+                            onClick={async () => {
+                              try {
+                                setPdfTestDownloadingSecuencia(
+                                  dispatchOrder.DOGOrgSecuencia,
+                                );
+                                await dispatchOrderApi.downloadDispatchOrderPDF(
+                                  dispatchOrder.DOGOrgSecuencia,
+                                );
+                              } catch (err) {
+                                console.error("Test PDF download failed:", err);
+                              } finally {
+                                setPdfTestDownloadingSecuencia(null);
+                              }
+                            }}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download PDF (test)
+                          </DropdownMenuItem>
+                        )}
                         {!isAnulated && (
                           <>
                             {isDraft && (

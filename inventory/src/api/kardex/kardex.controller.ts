@@ -1,10 +1,10 @@
-import { Request, Response } from "express";
-import * as service from "./kardex.service";
-import { getContext } from "../../middleware/context.middleware";
+import type { Request, Response } from "express";
+import * as service from "./kardex.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
 
 export const listKardexHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search, almacenId, productoId } = req.query;
     const limit = 10;
@@ -15,7 +15,7 @@ export const listKardexHandler = async (req: Request, res: Response) => {
       search: (search as string) || undefined,
       almacenId: almacenId ? Number(almacenId) : undefined,
       productoId: productoId ? Number(productoId) : undefined,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -37,11 +37,11 @@ export const getKardexBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
     const kardex = await service.getKardexBySecuencia(
-      organizacionId,
+      organizationId,
       Number(secuencia),
     );
 
@@ -57,11 +57,11 @@ export const updateKardexSettingsHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const updated = await service.updateKardexSettings(
       Number(req.params.id),
       req.body,
-      organizacionId,
+      organizationId,
     );
     res.status(200).json(updated);
   } catch (error: any) {
@@ -71,7 +71,7 @@ export const updateKardexSettingsHandler = async (
 
 export const listKardexLotesHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -80,7 +80,7 @@ export const listKardexLotesHandler = async (req: Request, res: Response) => {
       page: Number(page),
       limit: Number(limit),
       search: (search as string) || undefined,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -102,13 +102,13 @@ export const getLotesDisponiblesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { productoId, almacenId } = req.query;
 
     const { lotes } = await service.getLotesDisponiblesByProductoAlmacen({
       productoId: Number(productoId),
       almacenId: Number(almacenId),
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({

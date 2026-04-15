@@ -28,8 +28,9 @@ import {
   RotateCcw,
   DollarSign,
   FileText,
+  Download,
 } from "lucide-react";
-import { facturaUtils } from "../services/factura-api";
+import facturaApi, { facturaUtils } from "../services/factura-api";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
 import { useState } from "react";
@@ -54,6 +55,8 @@ interface DispatchOrdersTableProps {
   facturas: Factura[];
   isLoading: boolean;
   onDelete?: (factura: { sequence: number; number: number }) => void;
+  /** TODO(test): remove — dev-only invoice PDF download per row */
+  showTestInvoicePdfDownload?: boolean;
   currentPage: number;
   totalPages: number;
   totalItems: number;
@@ -64,11 +67,15 @@ export const FacturasTable = ({
   facturas,
   isLoading,
   onDelete,
+  showTestInvoicePdfDownload = false,
   currentPage,
   totalPages,
   totalItems,
   onPageChange,
 }: DispatchOrdersTableProps) => {
+  const [invoicePdfDownloadingSecuencia, setInvoicePdfDownloadingSecuencia] =
+    useState<number | null>(null);
+
   // Payment and Debit Note managers
   const paymentManager = usePaymentManager();
   const debitNoteManager = useDebitNoteManager();
@@ -241,6 +248,32 @@ export const FacturasTable = ({
                             View details
                           </Link>
                         </DropdownMenuItem>
+                        {showTestInvoicePdfDownload && (
+                          <DropdownMenuItem
+                            className="text-muted-foreground"
+                            disabled={invoicePdfDownloadingSecuencia !== null}
+                            onClick={async () => {
+                              try {
+                                setInvoicePdfDownloadingSecuencia(
+                                  factura.FGOrgSecuencia,
+                                );
+                                await facturaApi.downloadFacturaPDF(
+                                  factura.FGOrgSecuencia,
+                                );
+                              } catch (err) {
+                                console.error(
+                                  "Test invoice PDF download failed:",
+                                  err,
+                                );
+                              } finally {
+                                setInvoicePdfDownloadingSecuencia(null);
+                              }
+                            }}
+                          >
+                            <Download className="h-4 w-4 mr-2" />
+                            Download invoice PDF (test)
+                          </DropdownMenuItem>
+                        )}
                         {/* Only show transaction menu items if invoice is not PAID */}
                         {!isPaid && (
                           <>

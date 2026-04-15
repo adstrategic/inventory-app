@@ -1,7 +1,6 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "./handleApiResponse";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // --- Types for Kardex ---
 
@@ -171,16 +170,6 @@ export interface KardexLoteResponse {
 }
 
 // Helper function to get authentication headers
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-  if (!session?.accessToken) {
-    throw new Error("No active session");
-  }
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 export const kardexApi = {
   // Get kardex list (with optional search and filters)
@@ -200,11 +189,10 @@ export const kardexApi = {
     if (params?.productoId)
       searchParams.set("productoId", params.productoId.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/kardex?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -216,11 +204,10 @@ export const kardexApi = {
 
   // Get kardex by sequence
   async getKardexBySequence(sequence: number): Promise<Kardex> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/kardex/${sequence}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
     return handleApiResponse<Kardex>(response);
@@ -231,11 +218,10 @@ export const kardexApi = {
     sequence: number,
     data: UpdateKardexSettingsData
   ): Promise<Kardex> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/kardex/${sequence}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -259,11 +245,10 @@ export const kardexApi = {
     if (params?.ciudadId)
       searchParams.set("ciudadId", params.ciudadId.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/kardex/${kardexId}/lotes?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 

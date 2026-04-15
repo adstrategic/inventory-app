@@ -15,7 +15,7 @@ ALTER TYPE "TipoPago" ADD VALUE 'CHECK';
 CREATE TABLE "wallet_payments" (
     "WPId" SERIAL NOT NULL,
     "WPMovCXCId" INTEGER NOT NULL,
-    "WPOrganizacionId" TEXT NOT NULL,
+    "WPorganizationId" TEXT NOT NULL,
     "WPBanco" VARCHAR(100) NOT NULL,
     "WPNombreWallet" VARCHAR(100) NOT NULL,
     "WPTelefonoOClave" VARCHAR(50) NOT NULL,
@@ -29,7 +29,7 @@ CREATE TABLE "wallet_payments" (
 CREATE TABLE "credit_card_payments" (
     "CCPId" SERIAL NOT NULL,
     "CCPMovCXCId" INTEGER NOT NULL,
-    "CCPOrganizacionId" TEXT NOT NULL,
+    "CCPorganizationId" TEXT NOT NULL,
     "CCPBanco" VARCHAR(100) NOT NULL,
     "CCPMarca" VARCHAR(50) NOT NULL,
     "CCPUltimos4Digitos" VARCHAR(4) NOT NULL,
@@ -43,7 +43,7 @@ CREATE TABLE "credit_card_payments" (
 CREATE TABLE "transfer_payments" (
     "TPId" SERIAL NOT NULL,
     "TPMovCXCId" INTEGER NOT NULL,
-    "TPOrganizacionId" TEXT NOT NULL,
+    "TPorganizationId" TEXT NOT NULL,
     "TPBanco" VARCHAR(100) NOT NULL,
     "TPDeposito" VARCHAR(50) NOT NULL,
     "TPTipoCuenta" VARCHAR(50) NOT NULL,
@@ -58,7 +58,7 @@ CREATE TABLE "transfer_payments" (
 CREATE TABLE "check_payments" (
     "CHPId" SERIAL NOT NULL,
     "CHPMovCXCId" INTEGER NOT NULL,
-    "CHPOrganizacionId" TEXT NOT NULL,
+    "CHPorganizationId" TEXT NOT NULL,
     "CHPBanco" VARCHAR(100) NOT NULL,
     "CHPNumeroCheque" VARCHAR(50) NOT NULL,
     "CHPFechaCheque" DATE NOT NULL,
@@ -84,22 +84,22 @@ CREATE UNIQUE INDEX "check_payments_CHPMovCXCId_key" ON "check_payments"("CHPMov
 ALTER TABLE "wallet_payments" ADD CONSTRAINT "wallet_payments_WPMovCXCId_fkey" FOREIGN KEY ("WPMovCXCId") REFERENCES "mov_cxc"("MCId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "wallet_payments" ADD CONSTRAINT "wallet_payments_WPOrganizacionId_fkey" FOREIGN KEY ("WPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "wallet_payments" ADD CONSTRAINT "wallet_payments_WPorganizationId_fkey" FOREIGN KEY ("WPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "credit_card_payments" ADD CONSTRAINT "credit_card_payments_CCPMovCXCId_fkey" FOREIGN KEY ("CCPMovCXCId") REFERENCES "mov_cxc"("MCId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "credit_card_payments" ADD CONSTRAINT "credit_card_payments_CCPOrganizacionId_fkey" FOREIGN KEY ("CCPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "credit_card_payments" ADD CONSTRAINT "credit_card_payments_CCPorganizationId_fkey" FOREIGN KEY ("CCPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "transfer_payments" ADD CONSTRAINT "transfer_payments_TPMovCXCId_fkey" FOREIGN KEY ("TPMovCXCId") REFERENCES "mov_cxc"("MCId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "transfer_payments" ADD CONSTRAINT "transfer_payments_TPOrganizacionId_fkey" FOREIGN KEY ("TPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "transfer_payments" ADD CONSTRAINT "transfer_payments_TPorganizationId_fkey" FOREIGN KEY ("TPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "check_payments" ADD CONSTRAINT "check_payments_CHPMovCXCId_fkey" FOREIGN KEY ("CHPMovCXCId") REFERENCES "mov_cxc"("MCId") ON DELETE CASCADE ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "check_payments" ADD CONSTRAINT "check_payments_CHPOrganizacionId_fkey" FOREIGN KEY ("CHPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "check_payments" ADD CONSTRAINT "check_payments_CHPorganizationId_fkey" FOREIGN KEY ("CHPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

@@ -1,12 +1,12 @@
-import { Request, Response } from "express";
-import * as service from "./tmovkar.service";
-import { getContext } from "../../middleware/context.middleware";
+import type { Request, Response } from "express";
+import * as service from "./tmovkar.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
 
 export const listTiposMovimientoHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const { page = 1, search } = req.query;
   const limit = 10;
@@ -15,7 +15,7 @@ export const listTiposMovimientoHandler = async (
     page: Number(page),
     limit: Number(limit),
     search: (search as string) || "",
-    organizacionId,
+    organizationId,
   });
 
   res.status(200).json({
@@ -31,14 +31,14 @@ export const listTiposMovimientoHandler = async (
 
 export const getTipoMovimientoBySecuenciaHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
   const { secuencia } = req.params;
 
   const tipo = await service.getTipoMovimientoBySecuencia(
-    organizacionId,
-    Number(secuencia)
+    organizationId,
+    Number(secuencia),
   );
   if (!tipo) return res.status(404).json({ message: "Tipo no encontrado." });
   res.status(200).json(tipo);
@@ -46,47 +46,47 @@ export const getTipoMovimientoBySecuenciaHandler = async (
 
 export const createTipoMovimientoHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const created = await service.createTipoMovimiento(
     req.body,
-    organizacionId,
-    usuario
+    organizationId,
+    usuario,
   );
   res.status(201).json(created);
 };
 
 export const updateTipoMovimientoHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
   const updated = await service.updateTipoMovimiento(
     Number(req.params.id),
     req.body,
-    organizacionId
+    organizationId,
   );
   res.status(200).json(updated);
 };
 
 export const deleteTipoMovimientoHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId, usuario } = getContext(req);
+  const { organizationId, usuario } = getContext(req);
 
-  await service.deleteTipoMovimiento(Number(req.params.id), organizacionId);
+  await service.deleteTipoMovimiento(Number(req.params.id), organizationId);
   res.status(204).send();
 };
 
 export const getNextAvailableClassHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const { tipo } = req.query;
 
   if (!tipo || (tipo !== "1" && tipo !== "2")) {
@@ -96,24 +96,24 @@ export const getNextAvailableClassHandler = async (
   }
 
   const nextClass = await service.getNextAvailableClass(
-    organizacionId,
-    Number(tipo)
+    organizationId,
+    Number(tipo),
   );
   res.status(200).json({ nextClass });
 };
 
 export const getAvailablePurposesHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
-  const { organizacionId } = getContext(req);
+  const { organizationId } = getContext(req);
   const excludeTmovkarId = req.query.excludeTmovkarId
     ? Number(req.query.excludeTmovkarId)
     : undefined;
 
   const availablePurposes = await service.getAvailablePurposes(
-    organizacionId,
-    excludeTmovkarId
+    organizationId,
+    excludeTmovkarId,
   );
   res.status(200).json({ data: availablePurposes });
 };

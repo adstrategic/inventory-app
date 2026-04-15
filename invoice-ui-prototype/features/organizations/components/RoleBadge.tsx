@@ -1,12 +1,12 @@
 interface RoleBadgeProps {
-  role: "org_admin" | "warehouse_manager";
+  role: "admin" | "warehouse_manager";
   className?: string;
 }
 
 export default function RoleBadge({ role, className = "" }: RoleBadgeProps) {
   const roleConfig = {
-    org_admin: {
-      label: "Organization Admin",
+    admin: {
+      label: "Admin",
       bgColor: "bg-purple-100",
       textColor: "text-purple-800",
     },

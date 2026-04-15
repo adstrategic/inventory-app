@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { nullableOptional } from "../../utils/fns";
-import { TipoPago } from "../../generated/prisma/client";
+import { nullableOptional } from "../../utils/fns.js";
+import { TipoPago } from "../../generated/prisma/client.js";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 

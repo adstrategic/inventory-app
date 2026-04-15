@@ -1,10 +1,13 @@
-import { prisma } from "../../core/db";
-import { Prisma, TipoPropositoMovkar } from "../../generated/prisma/client";
-import { ListMovCXCQuery } from "./mov-cxc.validator";
-import { EntityNotFoundError } from "../../errors/EntityErrors";
+import { prisma } from "../../core/db.js";
+import type {
+  Prisma,
+  TipoPropositoMovkar,
+} from "../../generated/prisma/client.js";
+import type { ListMovCXCQuery } from "./mov-cxc.validator.js";
+import { EntityNotFoundError } from "../../errors/EntityErrors.js";
 
 interface ListMovCXCOptions extends ListMovCXCQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
   tipoProposito: TipoPropositoMovkar[];
 }
@@ -19,7 +22,7 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
     search,
     fechaDesde,
     fechaHasta,
-    organizacionId,
+    organizationId,
     tipoProposito,
   } = options;
 
@@ -28,7 +31,7 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
   // Primero, obtener los tipos de movimiento que corresponden al propósito
   const tiposMovimiento = await prisma.tmovkar.findMany({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: {
         in: tipoProposito,
       },
@@ -45,7 +48,7 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
   }
 
   const where: Prisma.MovCXCWhereInput = {
-    MCOrganizacionId: organizacionId,
+    MCOrganizationId: organizationId,
     MCTipoMovimientoId: {
       in: tipoMovimientoIds,
     },
@@ -137,13 +140,13 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
  */
 export const getMovCXCBySecuencia = async (
   secuencia: number,
-  organizacionId: string,
+  organizationId: string,
   tipoProposito: TipoPropositoMovkar[],
 ) => {
   // Primero, obtener los tipos de movimiento que corresponden al propósito
   const tiposMovimiento = await prisma.tmovkar.findMany({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TProposito: {
         in: tipoProposito,
       },
@@ -164,7 +167,7 @@ export const getMovCXCBySecuencia = async (
   // y luego filtrar por secuencia
   const movimientos = await prisma.movCXC.findMany({
     where: {
-      MCOrganizacionId: organizacionId,
+      MCOrganizationId: organizationId,
       MCTipoMovimientoId: {
         in: tipoMovimientoIds,
       },

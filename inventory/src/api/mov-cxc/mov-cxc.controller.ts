@@ -1,12 +1,12 @@
-import { Response } from "express";
-import * as service from "./mov-cxc.service";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Response } from "express";
+import * as service from "./mov-cxc.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import type { TypedRequest } from "zod-express-middleware";
 import {
   listMovCXCSchema,
   getMovCXCBySecuenciaSchema,
-} from "./mov-cxc.validator";
-import { TipoPropositoMovkar } from "../../generated/prisma/client";
+} from "./mov-cxc.validator.js";
+import { TipoPropositoMovkar } from "../../generated/prisma/client.js";
 
 /**
  * Handler para listar credit notes con paginación y filtros
@@ -16,7 +16,7 @@ export const listCreditNotesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
 
     const { page = 1, search, fechaDesde, fechaHasta } = req.query;
     const limit = 10;
@@ -27,7 +27,7 @@ export const listCreditNotesHandler = async (
       search,
       fechaDesde,
       fechaHasta,
-      organizacionId,
+      organizationId,
       tipoProposito: [
         TipoPropositoMovkar.NOTA_CREDITO,
         TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
@@ -57,7 +57,7 @@ export const listDebitNotesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
 
     const { page = 1, search, fechaDesde, fechaHasta } = req.query;
     const limit = 10;
@@ -68,7 +68,7 @@ export const listDebitNotesHandler = async (
       search,
       fechaDesde,
       fechaHasta,
-      organizacionId,
+      organizationId,
       tipoProposito: [TipoPropositoMovkar.NOTA_DEBITO],
     });
 
@@ -95,12 +95,12 @@ export const getCreditNoteBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     const creditNote = await service.getMovCXCBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
       [
         TipoPropositoMovkar.NOTA_CREDITO,
         TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
@@ -129,12 +129,12 @@ export const getDebitNoteBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     const debitNote = await service.getMovCXCBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
       [TipoPropositoMovkar.NOTA_DEBITO],
     );
 

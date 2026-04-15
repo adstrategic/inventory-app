@@ -1,9 +1,9 @@
-import { Request, Response } from "express";
-import * as service from "./dispatch-order.service";
-import * as documentService from "../documents/documents.service";
-import { DocumentType } from "../../generated/prisma/client";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+import type { Response } from "express";
+import * as service from "./dispatch-order.service.js";
+import * as documentService from "../documents/documents.service.js";
+import { DocumentType } from "../../generated/prisma/client.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 import {
   actualizarDispatchOrderSchema,
   emitirDispatchOrderSchema,
@@ -18,9 +18,9 @@ import {
   getItemsDisponiblesDevolucionSchema,
   crearDevolucionesSchema,
   anularDispatchOrderSchema,
-} from "./dispatch-order.validator";
-import { getDocumentByIdSchema } from "../documents/documents.validator";
-import { generateDispatchOrderPDF } from "./pdf/dispatch-order-pdf.service";
+} from "./dispatch-order.validator.js";
+import { getDocumentByIdSchema } from "../documents/documents.validator.js";
+import { generateDispatchOrderPDF } from "./pdf/dispatch-order-pdf.service.js";
 
 /**
  * Maps known error messages to field-specific errors for frontend display
@@ -66,7 +66,7 @@ export const listDispatchOrdersHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const {
       page = 1,
@@ -88,7 +88,7 @@ export const listDispatchOrdersHandler = async (
       vendedorId,
       fechaDesde,
       fechaHasta,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -114,12 +114,12 @@ export const getDispatchOrderBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
     const factura = await service.getDispatchOrderBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!factura) {
@@ -132,7 +132,6 @@ export const getDispatchOrderBySecuenciaHandler = async (
     res.status(500).json({ message: "Internal server error." });
   }
 };
-
 
 /**
  * Handler para actualizar una factura en estado DRAFT
@@ -147,11 +146,11 @@ export const updateDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const factura = await service.updateDispatchOrder(id, data, organizacionId);
+    const factura = await service.updateDispatchOrder(id, data, organizationId);
 
     res.status(200).json({
       message: "Invoice updated successfully",
@@ -176,11 +175,11 @@ export const emitDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const factura = await service.emitInvoice(id, organizacionId, data);
+    const factura = await service.emitInvoice(id, organizationId, data);
 
     res.status(200).json({
       message: "Invoice emitted successfully",
@@ -203,7 +202,7 @@ export const dispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
     const files = req.files as Express.Multer.File[];
 
@@ -216,7 +215,7 @@ export const dispatchOrderHandler = async (
     const result = await service.dispatchOrder(
       secuencia,
       files,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -241,13 +240,13 @@ export const listDispatchOrderDocumentsHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     // First get the dispatch order to get its internal ID
     const dispatchOrder = await service.getDispatchOrderBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!dispatchOrder) {
@@ -257,7 +256,7 @@ export const listDispatchOrderDocumentsHandler = async (
     const documents = await documentService.listDocumentsForDocument(
       DocumentType.DISPATCH_ORDER,
       dispatchOrder.DOGId,
-      organizacionId,
+      organizationId,
     );
 
     res.status(200).json({ documents });
@@ -275,12 +274,12 @@ export const getDocumentDownloadUrlHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { documentId } = req.params;
 
     const result = await documentService.getDocumentSignedUrl(
       documentId,
-      organizacionId,
+      organizationId,
       false,
     );
 
@@ -301,10 +300,10 @@ export const deleteDocumentHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { documentId } = req.params;
 
-    await documentService.deleteDocument(documentId, organizacionId);
+    await documentService.deleteDocument(documentId, organizationId);
 
     res.status(200).json({ message: "Document deleted successfully" });
   } catch (error: any) {
@@ -324,12 +323,12 @@ export const createDispatchOrderHeaderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
     const dispatchOrder = await service.createDispatchOrderHeader(
       data,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -357,14 +356,14 @@ export const addDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const itemData = req.body;
 
     // Obtener el modo de salida de la dispatch order
     const dispatchOrder = await service.getDispatchOrderBySecuencia(
       id,
-      organizacionId,
+      organizationId,
     );
 
     if (!dispatchOrder) {
@@ -381,7 +380,7 @@ export const addDispatchOrderItemHandler = async (
         DOUNroDocumento: itemData.DOUNroDocumento ?? undefined,
       },
       modoSalida,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -420,7 +419,7 @@ export const updateDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id, itemId } = req.params;
     const updateData = req.body;
 
@@ -431,7 +430,7 @@ export const updateDispatchOrderItemHandler = async (
     // Obtener la dispatch order para validar que existe
     const dispatchOrder = await service.getDispatchOrderBySecuencia(
       id,
-      organizacionId,
+      organizationId,
     );
 
     if (!dispatchOrder) {
@@ -442,7 +441,7 @@ export const updateDispatchOrderItemHandler = async (
       id,
       itemId,
       updateData,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -481,10 +480,10 @@ export const deleteDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { id, itemId } = req.params;
 
-    await service.deleteDispatchOrderItem(id, itemId, organizacionId);
+    await service.deleteDispatchOrderItem(id, itemId, organizationId);
 
     res.status(204).send();
   } catch (error: any) {
@@ -503,10 +502,10 @@ export const deleteDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteDispatchOrder(id, organizacionId);
+    await service.deleteDispatchOrder(id, organizationId);
 
     res.status(204).send();
   } catch (error: any) {
@@ -530,7 +529,7 @@ export const updateCantidadDevueltaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia, itemId } = req.params;
     const { DOUCantidadDevuelta } = req.body;
 
@@ -538,7 +537,7 @@ export const updateCantidadDevueltaHandler = async (
       secuencia,
       itemId,
       DOUCantidadDevuelta,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -562,12 +561,12 @@ export const obtenerMovimientosSalidaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     const movimientos = await service.obtenerMovimientosSalida(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     res.status(200).json({
@@ -589,16 +588,16 @@ export const generatePDFHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     // Generate PDF
-    const pdfBuffer = await generateDispatchOrderPDF(secuencia, organizacionId);
+    const pdfBuffer = await generateDispatchOrderPDF(secuencia, organizationId);
 
     // Get dispatch order for filename
     const dispatchOrder = await service.getDispatchOrderBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     if (!dispatchOrder) {
@@ -631,12 +630,12 @@ export const obtenerItemsDisponiblesDevolucionHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { secuencia } = req.params;
 
     const items = await service.obtenerItemsDisponiblesParaDevolucion(
       secuencia,
-      organizacionId,
+      organizationId,
     );
 
     res.status(200).json({ items });
@@ -660,14 +659,14 @@ export const crearDevolucionesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
     const { devoluciones } = req.body;
 
     const items = await service.crearDevoluciones(
       secuencia,
       devoluciones,
-      organizacionId,
+      organizationId,
       usuario,
     );
 
@@ -695,13 +694,13 @@ export const anularDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
     const { razonAnulacion } = req.body;
 
     const dispatchOrder = await service.anularDispatchOrder(
       secuencia,
-      organizacionId,
+      organizationId,
       usuario,
       razonAnulacion,
     );

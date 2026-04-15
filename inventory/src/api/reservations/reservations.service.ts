@@ -1,24 +1,24 @@
-import { Prisma, EstadoReserva } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { Prisma, EstadoReserva } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   CreateReservationDto,
   ListReservationsQuery,
   ReleaseReservationDto,
-} from "./reservations.validator";
+} from "./reservations.validator.js";
 
 // Helper function to get or create reservation config
 async function getOrCreateReservationConfig(
-  organizacionId: string,
-  tx: Prisma.TransactionClient
+  organizationId: string,
+  tx: Prisma.TransactionClient,
 ) {
   let config = await tx.reservationConfig.findUnique({
-    where: { RCOrganizacionId: organizacionId },
+    where: { RCOrganizationId: organizationId },
   });
 
   if (!config) {
     config = await tx.reservationConfig.create({
       data: {
-        RCOrganizacionId: organizacionId,
+        RCOrganizationId: organizationId,
         RCDiasExpiracion: 3,
         RCNotificarAntes: 1,
         RCAutoLiberarExpiradas: true,
@@ -33,14 +33,14 @@ async function getOrCreateReservationConfig(
 // Get reserved quantity for a specific KardexLote
 export async function getReservedQuantityByLote(
   kardexLoteId: number,
-  organizacionId: string,
+  organizationId: string,
   tx: Prisma.TransactionClient,
   excludeDispatchOrderGId?: number,
-  excludeDispatchOrderUId?: number
+  excludeDispatchOrderUId?: number,
 ) {
   const where: Prisma.InventoryReservationWhereInput = {
     IRKardexLoteId: kardexLoteId,
-    IROrganizacionId: organizacionId,
+    IROrganizationId: organizationId,
     IREstado: "ACTIVE",
   };
 
@@ -54,7 +54,7 @@ export async function getReservedQuantityByLote(
     const dispatchOrderItems = await tx.dispatchOrderU.findMany({
       where: {
         DOUDispatchOrderGId: excludeDispatchOrderGId,
-        DOUOrganizacionId: organizacionId,
+        DOUOrganizationId: organizationId,
       },
       select: { DOUId: true },
     });
@@ -65,7 +65,10 @@ export async function getReservedQuantityByLote(
 
   // If excludeDispatchOrderUId is provided, exclude that single item's reservation
   // Used when updating an item so "available" does not count this item's own reservation
-  if (excludeDispatchOrderUId != null && !excludeDispatchOrderUIds.includes(excludeDispatchOrderUId)) {
+  if (
+    excludeDispatchOrderUId != null &&
+    !excludeDispatchOrderUIds.includes(excludeDispatchOrderUId)
+  ) {
     excludeDispatchOrderUIds.push(excludeDispatchOrderUId);
   }
 
@@ -85,19 +88,19 @@ export async function getReservedQuantityByLote(
 
   return reservations.reduce(
     (sum, r) => sum + Number(r.IRCantidadReservada),
-    0
+    0,
   );
 }
 
 // Create a new reservation
 export async function createReservation(
   data: CreateReservationDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) {
   return prisma.$transaction(async (innerTx) => {
     // 1. Get or create reservation config
-    const config = await getOrCreateReservationConfig(organizacionId, innerTx);
+    const config = await getOrCreateReservationConfig(organizationId, innerTx);
 
     // 2. Validate that dispatch order item exists and is in DRAFT state
     const dispatchOrderU = await innerTx.dispatchOrderU.findUnique({
@@ -113,13 +116,13 @@ export async function createReservation(
 
     if (dispatchOrderU.dispatchOrderG.DOGEstado !== "DRAFT") {
       throw new Error(
-        "Can only create reservations for items in DRAFT dispatch orders"
+        "Can only create reservations for items in DRAFT dispatch orders",
       );
     }
 
-    if (dispatchOrderU.DOUOrganizacionId !== organizacionId) {
+    if (dispatchOrderU.DOUOrganizationId !== organizationId) {
       throw new Error(
-        "Dispatch order item does not belong to this organization"
+        "Dispatch order item does not belong to this organization",
       );
     }
 
@@ -133,7 +136,7 @@ export async function createReservation(
     }
 
     if (
-      kardexLote.KLOrganizacionId !== organizacionId ||
+      kardexLote.KLOrganizationId !== organizationId ||
       kardexLote.KLInvcaruniId !== data.invcaruniId
     ) {
       throw new Error("Kardex lote does not match product or organization");
@@ -142,9 +145,9 @@ export async function createReservation(
     // 4. Check available stock (existence - reserved)
     const reservedQty = await getReservedQuantityByLote(
       data.kardexLoteId,
-      organizacionId,
+      organizationId,
       innerTx,
-      data.dispatchOrderUId
+      data.dispatchOrderUId,
     );
 
     const existenciaDisponible =
@@ -152,13 +155,13 @@ export async function createReservation(
 
     if (data.cantidad > existenciaDisponible) {
       throw new Error(
-        `Insufficient available stock. Available: ${existenciaDisponible}, Requested: ${data.cantidad}`
+        `Insufficient available stock. Available: ${existenciaDisponible}, Requested: ${data.cantidad}`,
       );
     }
 
     // 5. Get next sequence number
     const ultimoSecuencial = await innerTx.inventoryReservation.findFirst({
-      where: { IROrganizacionId: organizacionId },
+      where: { IROrganizationId: organizationId },
       orderBy: { IROrgSecuencia: "desc" },
     });
     const siguienteSecuencial = (ultimoSecuencial?.IROrgSecuencia || 0) + 1;
@@ -167,13 +170,13 @@ export async function createReservation(
     const fechaReserva = new Date();
     const fechaExpiracion = new Date(fechaReserva);
     fechaExpiracion.setDate(
-      fechaExpiracion.getDate() + config.RCDiasExpiracion
+      fechaExpiracion.getDate() + config.RCDiasExpiracion,
     );
 
     // 7. Create reservation
     const reservation = await innerTx.inventoryReservation.create({
       data: {
-        IROrganizacionId: organizacionId,
+        IROrganizationId: organizationId,
         IRDispatchOrderUId: data.dispatchOrderUId,
         IRInvcaruniId: data.invcaruniId,
         IRKardexLoteId: data.kardexLoteId,
@@ -219,7 +222,7 @@ export async function createReservation(
 
 // List reservations with filters
 export async function listReservations(
-  options: ListReservationsQuery & { organizacionId: string }
+  options: ListReservationsQuery & { organizationId: string },
 ) {
   const {
     page = 1,
@@ -230,13 +233,13 @@ export async function listReservations(
     dispatchOrderId,
     fechaDesde,
     fechaHasta,
-    organizacionId,
+    organizationId,
   } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.InventoryReservationWhereInput = {
-    IROrganizacionId: organizacionId,
+    IROrganizationId: organizationId,
   };
 
   if (estado) {
@@ -307,11 +310,11 @@ export async function listReservations(
 }
 
 // Get reservation by ID
-export async function getReservationById(id: number, organizacionId: string) {
+export async function getReservationById(id: number, organizationId: string) {
   return prisma.inventoryReservation.findFirst({
     where: {
       IRId: id,
-      IROrganizacionId: organizacionId,
+      IROrganizationId: organizationId,
     },
     include: {
       dispatchOrderU: {
@@ -346,13 +349,13 @@ export async function getReservationById(id: number, organizacionId: string) {
 export async function releaseReservation(
   id: number,
   data: ReleaseReservationDto,
-  organizacionId: string
+  organizationId: string,
 ) {
   return prisma.$transaction(async (innerTx) => {
     const reservation = await innerTx.inventoryReservation.findFirst({
       where: {
         IRId: id,
-        IROrganizacionId: organizacionId,
+        IROrganizationId: organizationId,
         IREstado: EstadoReserva.ACTIVE,
       },
     });
@@ -397,13 +400,13 @@ export async function releaseReservation(
 // Consume reservations for a dispatch order (called when emitting)
 export async function consumeReservationsForDispatchOrder(
   dispatchOrderId: number,
-  organizacionId: string,
-  tx: Prisma.TransactionClient
+  organizationId: string,
+  tx: Prisma.TransactionClient,
 ) {
   // Find all active reservations for items in this dispatch order
   const reservations = await tx.inventoryReservation.findMany({
     where: {
-      IROrganizacionId: organizacionId,
+      IROrganizationId: organizationId,
       IREstado: EstadoReserva.ACTIVE,
       dispatchOrderU: {
         DOUDispatchOrderGId: dispatchOrderId,
@@ -434,7 +437,7 @@ export async function consumeReservationsForDispatchOrder(
 
 // Release expired reservations (for cron job)
 export async function releaseExpiredReservations(
-  tx?: Prisma.TransactionClient
+  tx?: Prisma.TransactionClient,
 ) {
   const client = tx || prisma;
 

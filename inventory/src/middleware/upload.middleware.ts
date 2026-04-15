@@ -1,5 +1,5 @@
 import multer from "multer";
-import { Request } from "express";
+import type { Request } from "express";
 
 // Allowed MIME types
 const ALLOWED_MIME_TYPES = [
@@ -20,15 +20,15 @@ const storage = multer.memoryStorage();
 const fileFilter = (
   req: Request,
   file: Express.Multer.File,
-  cb: multer.FileFilterCallback
+  cb: multer.FileFilterCallback,
 ) => {
   if (ALLOWED_MIME_TYPES.includes(file.mimetype)) {
     cb(null, true);
   } else {
     cb(
       new Error(
-        `Invalid file type. Only PDF, JPG, and PNG files are allowed. Received: ${file.mimetype}`
-      )
+        `Invalid file type. Only PDF, JPG, and PNG files are allowed. Received: ${file.mimetype}`,
+      ),
     );
   }
 };
@@ -52,4 +52,3 @@ export const UPLOAD_CONSTRAINTS = {
   MAX_FILES,
   ALLOWED_MIME_TYPES,
 };
-

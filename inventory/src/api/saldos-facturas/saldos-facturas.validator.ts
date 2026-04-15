@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { nullableOptional } from "../../utils/fns";
-import { EstadoFactura, TipoPago } from "../../generated/prisma/enums";
+import { nullableOptional } from "../../utils/fns.js";
+import { EstadoFactura, TipoPago } from "../../generated/prisma/enums.js";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 

@@ -1,7 +1,5 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "./handleApiResponse";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // --- Tipos para Almacenes ---
 
@@ -51,17 +49,7 @@ export interface AlmacenesResponse {
   };
 }
 
-// Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
+const jsonHeaders: HeadersInit = { "Content-Type": "application/json" };
 
 export const almacenesApi = {
   // Obtener la lista de almacenes (con búsqueda opcional)
@@ -73,22 +61,24 @@ export const almacenesApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/almacenes?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<AlmacenesResponse>(response);
   },
 
   async obtenerAlmacen(orgSecuencia: number): Promise<Almacen> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/almacenes/${orgSecuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<Almacen>(response);
@@ -96,9 +86,10 @@ export const almacenesApi = {
 
   // Crear un nuevo almacén
   async crearAlmacen(data: CrearAlmacenData): Promise<Almacen> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/almacenes`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/almacenes`, {
       method: "POST",
-      headers: await getAuthHeaders(),
+      headers: jsonHeaders,
+      credentials: "include",
       body: JSON.stringify(data),
     });
     return handleApiResponse<Almacen>(response);
@@ -109,11 +100,12 @@ export const almacenesApi = {
     id: number,
     data: ActualizarAlmacenData
   ): Promise<Almacen> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/almacenes/${id}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
         body: JSON.stringify(data),
       }
     );
@@ -122,11 +114,12 @@ export const almacenesApi = {
 
   // Eliminar un almacén
   async eliminarAlmacen(id: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/almacenes/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     // Un DELETE exitoso devuelve 204 No Content, no hay cuerpo que parsear.

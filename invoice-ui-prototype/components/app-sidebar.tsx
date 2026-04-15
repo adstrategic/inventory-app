@@ -189,14 +189,9 @@ const sidebarConfig: SidebarGroupConfig[] = [
     color: "text-cyan-400",
     items: [
       {
-        path: "/organizations/members",
-        label: "Team Members",
+        path: "/organizations",
+        label: "Organizations",
         icon: UserCog,
-      },
-      {
-        path: "/organizations/invitations/create",
-        label: "Invite User",
-        icon: UserPlus,
       },
     ],
   },
@@ -229,7 +224,7 @@ function useSidebarState() {
 
   const isGroupOpen = useCallback(
     (groupKey: string) => openGroups.has(groupKey),
-    [openGroups]
+    [openGroups],
   );
 
   return {
@@ -255,6 +250,8 @@ function SidebarItem({
     <SidebarMenuItem>
       <Link href={item.path} className="w-full">
         <SidebarMenuButton
+          aria-current={isActive ? "page" : undefined}
+          aria-label={`Go to ${item.label}`}
           className={`flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors ${
             isActive ? "bg-white/20" : ""
           }`}
@@ -284,7 +281,7 @@ function SidebarGroupSection({
 }) {
   // Filter items based on path access
   const accessibleItems = group.items.filter((item) =>
-    canAccessPath(item.path)
+    canAccessPath(item.path),
   );
 
   // Don't render group if no items are accessible
@@ -296,9 +293,16 @@ function SidebarGroupSection({
     <Collapsible open={isOpen} onOpenChange={onToggle}>
       <div>
         <CollapsibleTrigger asChild>
-          <SidebarMenuButton className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors">
+          <SidebarMenuButton
+            className="flex items-center gap-2 px-4 w-full hover:bg-white/10 transition-colors"
+            aria-label={`${group.label} section`}
+            aria-expanded={isOpen}
+          >
             <group.icon className={`h-4 w-4 ${group.color}`} />
             <span className="font-medium">{group.label}</span>
+            <span className="ml-1 text-xs text-gray-300">
+              ({accessibleItems.length})
+            </span>
             <ChevronDown
               className={`ml-auto h-4 w-4 transition-transform ${
                 isOpen ? "rotate-180" : ""
@@ -350,7 +354,7 @@ export function AppSidebar() {
 
         // Filter items within the group based on path access
         const accessibleItems = group.items.filter((item) =>
-          canAccessPath(item.path)
+          canAccessPath(item.path),
         );
 
         // Only return group if it has accessible items
@@ -370,11 +374,11 @@ export function AppSidebar() {
   const getGroupForRoute = useCallback(
     (route: string): string | null => {
       const group = filteredSidebarConfig.find((config) =>
-        config.items.some((item) => item.path === route)
+        config.items.some((item) => item.path === route),
       );
       return group?.key || null;
     },
-    [filteredSidebarConfig]
+    [filteredSidebarConfig],
   );
 
   useEffect(() => {
@@ -403,7 +407,15 @@ export function AppSidebar() {
   }, [pathname]); // Only depend on pathname - filteredSidebarConfig changes are handled by getGroupForRoute
 
   // Don't render while loading roles or sidebar state
-  if (!isLoaded || isRoleLoading) return null;
+  if (!isLoaded || isRoleLoading) {
+    return (
+      <aside className="w-72 border-r rounded-tr-3xl rounded-br-3xl bg-gradient-to-b from-gray-900 to-black p-4 text-white">
+        <p className="text-sm text-gray-300" role="status" aria-live="polite">
+          Loading your accessible navigation...
+        </p>
+      </aside>
+    );
+  }
 
   return (
     <div className="relative">
@@ -414,7 +426,7 @@ export function AppSidebar() {
         <SidebarHeader className="flex flex-col gap-0 p-0">
           <div className="flex items-center gap-2 p-4">
             <div className="flex h-8 w-8 items-center justify-center text-white">
-              <img src="/logocimablanco.png" alt="" />
+              <img src="/logocimablanco.png" alt="CIMA logo" />
             </div>
             <div className="text-white font-semibold">CIMA PRODUCE INC.</div>
           </div>
@@ -432,7 +444,7 @@ export function AppSidebar() {
               </SidebarGroupLabel>
               <CollapsibleContent>
                 <SidebarGroupContent>
-                  <SidebarMenu>
+                  <SidebarMenu aria-label="Main navigation">
                     {filteredSidebarConfig.map((group) => (
                       <SidebarGroupSection
                         key={group.key}
@@ -448,6 +460,11 @@ export function AppSidebar() {
               </CollapsibleContent>
             </SidebarGroup>
           </Collapsible>
+          {filteredSidebarConfig.length === 0 && (
+            <div className="px-4 py-6 text-sm text-gray-300" role="note">
+              No navigation modules are enabled for your current role.
+            </div>
+          )}
         </SidebarContent>
 
         <SidebarFooter className="mt-auto p-4">

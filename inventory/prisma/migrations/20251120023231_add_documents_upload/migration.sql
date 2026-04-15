@@ -7,7 +7,7 @@ ALTER TABLE "dispatch_order_u" ADD COLUMN     "DOUCantidadDevuelta" INTEGER NOT 
 -- CreateTable
 CREATE TABLE "dispatch_order_documents" (
     "DODId" SERIAL NOT NULL,
-    "DODOrganizacionId" TEXT NOT NULL,
+    "DODorganizationId" TEXT NOT NULL,
     "DODDispatchOrderGId" INTEGER NOT NULL,
     "DODFileName" TEXT NOT NULL,
     "DODFileKey" TEXT NOT NULL,
@@ -20,10 +20,10 @@ CREATE TABLE "dispatch_order_documents" (
 );
 
 -- CreateIndex
-CREATE INDEX "dispatch_order_documents_DODOrganizacionId_DODDispatchOrder_idx" ON "dispatch_order_documents"("DODOrganizacionId", "DODDispatchOrderGId");
+CREATE INDEX "dispatch_order_documents_DODorganizationId_DODDispatchOrder_idx" ON "dispatch_order_documents"("DODorganizationId", "DODDispatchOrderGId");
 
 -- AddForeignKey
-ALTER TABLE "dispatch_order_documents" ADD CONSTRAINT "dispatch_order_documents_DODOrganizacionId_fkey" FOREIGN KEY ("DODOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "dispatch_order_documents" ADD CONSTRAINT "dispatch_order_documents_DODorganizationId_fkey" FOREIGN KEY ("DODorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "dispatch_order_documents" ADD CONSTRAINT "dispatch_order_documents_DODDispatchOrderGId_fkey" FOREIGN KEY ("DODDispatchOrderGId") REFERENCES "dispatch_order_g"("DOGId") ON DELETE RESTRICT ON UPDATE CASCADE;

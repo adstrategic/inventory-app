@@ -1,25 +1,12 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // lib/api/clientes.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import { ClientFormData } from "../schemas/client-form-schema";
 import { ActualizarClienteData } from "@/features/clients/schemas/client-form-schema";
 import { Cliente, ClientesResponse } from "../types/server-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const clientesApi = {
@@ -35,11 +22,10 @@ export const clientesApi = {
     if (params?.limit) searchParams.set("limit", params.limit.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/clientes?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -48,11 +34,10 @@ export const clientesApi = {
 
   // Obtener cliente por secuencia
   async obtenerCliente(secuencia: number): Promise<Cliente> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/clientes/${secuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -61,9 +46,8 @@ export const clientesApi = {
 
   // Crear nuevo cliente
   async crearCliente(data: ClientFormData): Promise<Cliente> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/clientes`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/clientes`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(data),
     });
 
@@ -76,11 +60,10 @@ export const clientesApi = {
     id: number,
     data: ActualizarClienteData
   ): Promise<Cliente> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/clientes/${id}`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -90,11 +73,10 @@ export const clientesApi = {
 
   // Eliminar cliente
   async eliminarCliente(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/clientes/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 

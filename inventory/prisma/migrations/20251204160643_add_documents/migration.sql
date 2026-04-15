@@ -25,7 +25,7 @@ ALTER COLUMN "DOUTipoMovimientoId" SET NOT NULL;
 -- CreateTable
 CREATE TABLE "documents" (
     "DOCId" SERIAL NOT NULL,
-    "DOCOrganizacionId" TEXT NOT NULL,
+    "DOCorganizationId" TEXT NOT NULL,
     "DOCDocumentType" "DocumentType" NOT NULL,
     "DOCDocumentId" INTEGER NOT NULL,
     "DOCFileName" TEXT NOT NULL,
@@ -40,13 +40,13 @@ CREATE TABLE "documents" (
 );
 
 -- CreateIndex
-CREATE INDEX "documents_DOCOrganizacionId_DOCDocumentType_DOCDocumentId_idx" ON "documents"("DOCOrganizacionId", "DOCDocumentType", "DOCDocumentId");
+CREATE INDEX "documents_DOCorganizationId_DOCDocumentType_DOCDocumentId_idx" ON "documents"("DOCorganizationId", "DOCDocumentType", "DOCDocumentId");
 
 -- CreateIndex
-CREATE INDEX "documents_DOCOrganizacionId_DOCDocumentType_idx" ON "documents"("DOCOrganizacionId", "DOCDocumentType");
+CREATE INDEX "documents_DOCorganizationId_DOCDocumentType_idx" ON "documents"("DOCorganizationId", "DOCDocumentType");
 
 -- AddForeignKey
-ALTER TABLE "documents" ADD CONSTRAINT "documents_DOCOrganizacionId_fkey" FOREIGN KEY ("DOCOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "documents" ADD CONSTRAINT "documents_DOCorganizationId_fkey" FOREIGN KEY ("DOCorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "dispatch_order_g" ADD CONSTRAINT "dispatch_order_g_DOGVendedorId_fkey" FOREIGN KEY ("DOGVendedorId") REFERENCES "vendedores"("VId") ON DELETE RESTRICT ON UPDATE CASCADE;

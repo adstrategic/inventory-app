@@ -1,24 +1,24 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   ActualizarTipoMovimientoDto,
   ListTiposMovimientoOptions,
   TipoMovimientoDto,
-} from "./tmovkar.validator";
-import { TipoPropositoMovkar } from "../../generated/prisma/enums";
+} from "./tmovkar.validator.js";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
-} from "../../errors/EntityErrors";
-import { FormFieldError } from "../../errors/FormFieldError";
+} from "../../errors/EntityErrors.js";
+import { FormFieldError } from "../../errors/FormFieldError.js";
 
 export const listTiposMovimiento = async (
-  options: ListTiposMovimientoOptions & { organizacionId: string }
+  options: ListTiposMovimientoOptions & { organizationId: string },
 ) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
   const skip = (page - 1) * limit;
 
-  const where: Prisma.TmovkarWhereInput = { TOrganizacionId: organizacionId };
+  const where: Prisma.TmovkarWhereInput = { TOrganizationId: organizationId };
   if (search && search.trim()) {
     where.OR = [
       { TDescripcion: { contains: search, mode: "insensitive" } },
@@ -40,13 +40,13 @@ export const listTiposMovimiento = async (
 };
 
 export const getTipoMovimientoBySecuencia = async (
-  organizacionId: string,
-  orgSecuencia: number
+  organizationId: string,
+  orgSecuencia: number,
 ) => {
   return prisma.tmovkar.findUnique({
     where: {
-      TOrganizacionId_TOrgSecuencia: {
-        TOrganizacionId: organizacionId,
+      TOrganizationId_TOrgSecuencia: {
+        TOrganizationId: organizationId,
         TOrgSecuencia: orgSecuencia,
       },
     },
@@ -55,15 +55,15 @@ export const getTipoMovimientoBySecuencia = async (
 
 export const createTipoMovimiento = async (
   data: TipoMovimientoDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   return prisma.$transaction(async (tx) => {
     // Validar duplicado por tipo y clase
     const typeDuplicate = await tx.tmovkar.findUnique({
       where: {
-        TOrganizacionId_TTipo_TClase: {
-          TOrganizacionId: organizacionId,
+        TOrganizationId_TTipo_TClase: {
+          TOrganizationId: organizationId,
           TTipo: data.TTipo,
           TClase: data.TClase,
         },
@@ -71,7 +71,8 @@ export const createTipoMovimiento = async (
     });
     if (typeDuplicate) {
       throw new FormFieldError<TipoMovimientoDto>({
-        message: "There is already a movement type with the same type and class.",
+        message:
+          "There is already a movement type with the same type and class.",
         field: "TClase",
         code: "ERR_VALID",
       });
@@ -80,7 +81,7 @@ export const createTipoMovimiento = async (
     // Regla de negocio básica (CTMOV-0): evitar duplicados por abreviatura dentro de la organización
     const dup = await tx.tmovkar.findFirst({
       where: {
-        TOrganizacionId: organizacionId,
+        TOrganizationId: organizationId,
         TAbreviatura: data.TAbreviatura,
       },
     });
@@ -94,7 +95,7 @@ export const createTipoMovimiento = async (
 
     // Siguiente secuencia organizacional
     const ultimo = await tx.tmovkar.findFirst({
-      where: { TOrganizacionId: organizacionId },
+      where: { TOrganizationId: organizationId },
       orderBy: { TOrgSecuencia: "desc" },
     });
     const siguienteSecuencial = (ultimo?.TOrgSecuencia || 0) + 1;
@@ -104,7 +105,7 @@ export const createTipoMovimiento = async (
       data: {
         ...data,
         TValor: 1,
-        TOrganizacionId: organizacionId,
+        TOrganizationId: organizationId,
         TOrgSecuencia: siguienteSecuencial,
         usuario,
       },
@@ -117,12 +118,12 @@ export const createTipoMovimiento = async (
 export const updateTipoMovimiento = async (
   id: number,
   data: ActualizarTipoMovimientoDto,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const actual = await prisma.tmovkar.findUnique({ where: { TId: id } });
-  if (!actual || actual.TOrganizacionId !== organizacionId) {
+  if (!actual || actual.TOrganizationId !== organizationId) {
     throw new EntityNotFoundError(
-      "Movement type not found or does not belong to the organization."
+      "Movement type not found or does not belong to the organization.",
     );
   }
 
@@ -132,7 +133,7 @@ export const updateTipoMovimiento = async (
     // Si el movimiento actual ya tiene un propósito asignado, no se puede cambiar
     if (actual.TProposito !== null) {
       throw new EntityValidationError(
-        "The purpose of a movement type cannot be changed after it has been assigned."
+        "The purpose of a movement type cannot be changed after it has been assigned.",
       );
     }
   }
@@ -141,13 +142,14 @@ export const updateTipoMovimiento = async (
   if (data.TAbreviatura && data.TAbreviatura !== actual.TAbreviatura) {
     const dup = await prisma.tmovkar.findFirst({
       where: {
-        TOrganizacionId: organizacionId,
+        TOrganizationId: organizationId,
         TAbreviatura: data.TAbreviatura,
       },
     });
     if (dup) {
       throw new FormFieldError<ActualizarTipoMovimientoDto>({
-        message: "There is already a type with that abbreviation in the organization.",
+        message:
+          "There is already a type with that abbreviation in the organization.",
         field: "TAbreviatura",
         code: "ERR_VALID",
       });
@@ -159,7 +161,7 @@ export const updateTipoMovimiento = async (
     (data.TClase && data.TClase !== actual.TClase)
   ) {
     throw new EntityValidationError(
-      "You cannot change the type of movement or class. You must delete this and create a new one."
+      "You cannot change the type of movement or class. You must delete this and create a new one.",
     );
   }
 
@@ -168,13 +170,13 @@ export const updateTipoMovimiento = async (
 
 export const deleteTipoMovimiento = async (
   id: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const actual = await prisma.tmovkar.findUnique({ where: { TId: id } });
 
-  if (!actual || actual.TOrganizacionId !== organizacionId) {
+  if (!actual || actual.TOrganizationId !== organizationId) {
     throw new EntityNotFoundError(
-      "Movement type not found or does not belong to the organization."
+      "Movement type not found or does not belong to the organization.",
     );
   }
 
@@ -184,18 +186,18 @@ export const deleteTipoMovimiento = async (
 
 /**
  * Gets the next available class number for a given movement type
- * @param organizacionId - Organization ID
+ * @param organizationId - Organization ID
  * @param tipo - Movement type (1 = Entry, 2 = Exit)
  * @returns Next available class number (1-99)
  */
 export const getNextAvailableClass = async (
-  organizacionId: string,
-  tipo: number
+  organizationId: string,
+  tipo: number,
 ): Promise<number> => {
   // Find the highest TClase for the given TTipo
   const ultimo = await prisma.tmovkar.findFirst({
     where: {
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
       TTipo: tipo,
     },
     orderBy: { TClase: "desc" },
@@ -208,16 +210,16 @@ export const getNextAvailableClass = async (
 
 /**
  * Obtiene los propósitos disponibles (no asignados) para una organización
- * @param organizacionId - ID de la organización
+ * @param organizationId - ID de la organización
  * @param excludeTmovkarId - Opcional: ID del movimiento a excluir (útil cuando se edita)
  */
 export const getAvailablePurposes = async (
-  organizacionId: string,
-  excludeTmovkarId?: number
+  organizationId: string,
+  excludeTmovkarId?: number,
 ) => {
   // Obtener todos los propósitos asignados en la organización
   const whereClause: Prisma.TmovkarWhereInput = {
-    TOrganizacionId: organizacionId,
+    TOrganizationId: organizationId,
     TProposito: { not: null },
   };
 
@@ -236,7 +238,7 @@ export const getAvailablePurposes = async (
   const assignedSet = new Set(
     assignedPurposes
       .map((t) => t.TProposito)
-      .filter((p): p is TipoPropositoMovkar => p !== null)
+      .filter((p): p is TipoPropositoMovkar => p !== null),
   );
 
   // Retornar todos los propósitos del enum que no están asignados

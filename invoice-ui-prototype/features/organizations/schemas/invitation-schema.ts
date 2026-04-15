@@ -5,7 +5,7 @@ export const invitationFormSchema = z.object({
     .string()
     .min(1, "El email es requerido")
     .email("Por favor ingresa un email válido"),
-  role: z.enum(["org_admin", "warehouse_manager"], {
+  role: z.enum(["admin", "warehouse_manager"], {
     required_error: "El rol es requerido",
   }),
 });

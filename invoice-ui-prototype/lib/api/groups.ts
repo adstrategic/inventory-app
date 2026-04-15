@@ -1,8 +1,6 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "./handleApiResponse";
 import { ProductosResponse } from "./productos";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // --- Tipos para Grupos ---
 
@@ -30,17 +28,7 @@ export interface GruposResponse {
   };
 }
 
-// Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
+const jsonHeaders: HeadersInit = { "Content-Type": "application/json" };
 
 export const gruposApi = {
   // Obtener la lista de grupos (con búsqueda opcional)
@@ -52,11 +40,12 @@ export const gruposApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<GruposResponse>(response);
@@ -64,22 +53,24 @@ export const gruposApi = {
 
   // Obtener el siguiente número de grupo disponible
   async obtenerSiguienteNumero(): Promise<{ siguienteNumero: number }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos/siguiente-numero`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<{ siguienteNumero: number }>(response);
   },
 
   async obtenerGrupo(orgSecuencia: number): Promise<Grupo> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos/${orgSecuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<Grupo>(response);
@@ -97,11 +88,12 @@ export const gruposApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos/${grupoId}/productos?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     return handleApiResponse<ProductosResponse>(response);
@@ -109,9 +101,10 @@ export const gruposApi = {
 
   // Crear un nuevo grupo
   async crearGrupo(data: CrearGrupoData): Promise<Grupo> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/grupos`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/grupos`, {
       method: "POST",
-      headers: await getAuthHeaders(),
+      headers: jsonHeaders,
+      credentials: "include",
       body: JSON.stringify(data),
     });
     return handleApiResponse<Grupo>(response);
@@ -122,11 +115,12 @@ export const gruposApi = {
     sequence: number,
     data: ActualizarGrupoData
   ): Promise<Grupo> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos/${sequence}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
         body: JSON.stringify(data),
       }
     );
@@ -135,11 +129,12 @@ export const gruposApi = {
 
   // Eliminar un grupo
   async eliminarGrupo(id: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/grupos/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
+        headers: jsonHeaders,
+        credentials: "include",
       }
     );
     // Un DELETE exitoso devuelve 204 No Content, no hay cuerpo que parsear.

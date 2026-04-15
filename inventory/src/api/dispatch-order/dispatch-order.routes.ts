@@ -1,5 +1,5 @@
-import { RequestHandler, Router } from "express";
-import * as controller from "./dispatch-order.controller";
+import { Router } from "express";
+import * as controller from "./dispatch-order.controller.js";
 import {
   actualizarDispatchOrderSchema,
   listDispatchOrdersSchema,
@@ -13,19 +13,19 @@ import {
   getItemsDisponiblesDevolucionSchema,
   crearDevolucionesSchema,
   anularDispatchOrderSchema,
-} from "./dispatch-order.validator";
+} from "./dispatch-order.validator.js";
 import { processRequest } from "zod-express-middleware";
-import { uploadMultiple } from "../../middleware/upload.middleware";
-import { keycloak } from "../../middleware/auth.middleware";
+import { uploadMultiple } from "../../middleware/upload.middleware.js";
+import { requirePermission } from "../../middleware/authMiddleware.js";
 import z from "zod";
-import { getDocumentByIdSchema } from "../documents/documents.validator";
+import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 
 const router = Router();
 
 // GET /api/inventario/dispatch-orders - Listar todas las dispatch-orders
 router.get(
   "/",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ query: listDispatchOrdersSchema }),
   controller.listDispatchOrdersHandler,
 );
@@ -33,7 +33,7 @@ router.get(
 // GET /api/inventario/dispatch-orders/:secuencia - Obtener una factura por su secuencia
 router.get(
   "/:secuencia",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getDispatchOrderBySecuenciaSchema }),
   controller.getDispatchOrderBySecuenciaHandler,
 );
@@ -42,7 +42,7 @@ router.get(
 // NOTA: Esta ruta está deshabilitada. Usar los endpoints de items individuales en su lugar.
 router.put(
   "/:id",
-  keycloak.enforcer(["dispatch-order:update"]) as any,
+  requirePermission({ dispatchOrder: ["update"] }) as any,
   processRequest({
     params: getDispatchOrderByIdSchema,
     body: actualizarDispatchOrderSchema,
@@ -53,7 +53,7 @@ router.put(
 // PATCH /api/inventario/dispatch-orders/:id/emit - Emitir una factura (cambiar estado a EMITTED)
 router.patch(
   "/:id/emit",
-  keycloak.enforcer(["dispatch-order:emit"]) as any,
+  requirePermission({ dispatchOrder: ["emit"] }) as any,
   processRequest({ params: getDispatchOrderByIdSchema }),
   controller.emitDispatchOrderHandler,
 );
@@ -61,7 +61,7 @@ router.patch(
 // POST /api/inventario/dispatch-orders/:secuencia/dispatch - Despachar una factura (EMITTED -> DISPATCHED) con documentos
 router.post(
   "/:secuencia/dispatch",
-  keycloak.enforcer(["dispatch-order:dispatch"]) as any,
+  requirePermission({ dispatchOrder: ["dispatch"] }) as any,
   uploadMultiple as any,
   processRequest({ params: getDispatchOrderBySecuenciaSchema }),
   controller.dispatchOrderHandler,
@@ -70,7 +70,7 @@ router.post(
 // GET /api/inventario/dispatch-orders/:id/documents - Listar documentos de una dispatch order
 router.get(
   "/:secuencia/documents",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getDispatchOrderBySecuenciaSchema }),
   controller.listDispatchOrderDocumentsHandler,
 );
@@ -78,7 +78,7 @@ router.get(
 // GET /api/inventario/dispatch-orders/documents/:documentId/download - Obtener URL firmada para descargar documento
 router.get(
   "/documents/:documentId/download",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getDocumentByIdSchema }),
   controller.getDocumentDownloadUrlHandler,
 );
@@ -86,7 +86,7 @@ router.get(
 // DELETE /api/inventario/dispatch-orders/documents/:documentId - Eliminar un documento
 router.delete(
   "/documents/:documentId",
-  keycloak.enforcer(["dispatch-order:delete"]) as any,
+  requirePermission({ dispatchOrder: ["delete"] }) as any,
   processRequest({ params: getDocumentByIdSchema }),
   controller.deleteDocumentHandler,
 );
@@ -94,7 +94,7 @@ router.delete(
 // DELETE /api/inventario/dispatch-orders/:id - Eliminar una factura en estado DRAFT
 router.delete(
   "/:id",
-  keycloak.enforcer(["dispatch-order:delete"]) as any,
+  requirePermission({ dispatchOrder: ["delete"] }) as any,
   processRequest({ params: getDispatchOrderByIdSchema }),
   controller.deleteDispatchOrderHandler,
 );
@@ -104,7 +104,7 @@ router.delete(
 // POST /api/inventario/dispatch-orders/headers - Crear solo el encabezado de una dispatch order
 router.post(
   "/headers",
-  keycloak.enforcer(["dispatch-order:create"]),
+  requirePermission({ dispatchOrder: ["create"] }) as any,
   processRequest({ body: crearDispatchOrderHeaderSchema }),
   controller.createDispatchOrderHeaderHandler,
 );
@@ -112,7 +112,7 @@ router.post(
 // POST /api/inventario/dispatch-orders/:id/items - Agregar un item a una dispatch order
 router.post(
   "/:id/items",
-  keycloak.enforcer(["dispatch-order:create"]) as any,
+  requirePermission({ dispatchOrder: ["create"] }) as any,
   processRequest({
     params: getDispatchOrderByIdSchema,
     body: agregarDispatchOrderItemSchema,
@@ -123,7 +123,7 @@ router.post(
 // PUT /api/inventario/dispatch-orders/:id/items/:itemId - Actualizar un item completo
 router.put(
   "/:id/items/:itemId",
-  keycloak.enforcer(["dispatch-order:update"]) as any,
+  requirePermission({ dispatchOrder: ["update"] }) as any,
   processRequest({
     params: z.intersection(
       getDispatchOrderByIdSchema,
@@ -137,7 +137,7 @@ router.put(
 // DELETE /api/inventario/dispatch-orders/:id/items/:itemId - Eliminar un item de una dispatch order
 router.delete(
   "/:id/items/:itemId",
-  keycloak.enforcer(["dispatch-order:delete"]) as any,
+  requirePermission({ dispatchOrder: ["delete"] }) as any,
   processRequest({
     params: z.intersection(
       getDispatchOrderByIdSchema,
@@ -150,7 +150,7 @@ router.delete(
 // PATCH /api/inventario/dispatch-orders/:secuencia/items/:itemId/cantidad-devuelta - Actualizar cantidad devuelta (temporal para tiempo real)
 router.patch(
   "/:secuencia/items/:itemId/cantidad-devuelta",
-  keycloak.enforcer(["dispatch-order:update"]) as any,
+  requirePermission({ dispatchOrder: ["update"] }) as any,
   processRequest({
     params: z.intersection(
       getDispatchOrderBySecuenciaSchema,
@@ -164,7 +164,7 @@ router.patch(
 // GET /api/inventario/dispatch-orders/:secuencia/movimientos-salida - Obtener movimientos de salida
 router.get(
   "/:secuencia/movimientos-salida",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getDispatchOrderBySecuenciaSchema }),
   controller.obtenerMovimientosSalidaHandler,
 );
@@ -172,7 +172,7 @@ router.get(
 // GET /api/inventario/dispatch-orders/:secuencia/pdf - Generar y descargar PDF de dispatch order
 router.get(
   "/:secuencia/pdf",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getDispatchOrderBySecuenciaSchema }),
   controller.generatePDFHandler,
 );
@@ -180,7 +180,7 @@ router.get(
 // GET /api/inventario/dispatch-orders/:secuencia/devoluciones/items-disponibles - Obtener items disponibles para devolución
 router.get(
   "/:secuencia/devoluciones/items-disponibles",
-  keycloak.enforcer(["dispatch-order:read"]) as any,
+  requirePermission({ dispatchOrder: ["read"] }) as any,
   processRequest({ params: getItemsDisponiblesDevolucionSchema }),
   controller.obtenerItemsDisponiblesDevolucionHandler,
 );
@@ -188,7 +188,7 @@ router.get(
 // POST /api/inventario/dispatch-orders/:secuencia/devoluciones - Crear devoluciones
 router.post(
   "/:secuencia/devoluciones",
-  keycloak.enforcer(["dispatch-order:create"]) as any,
+  requirePermission({ dispatchOrder: ["create"] }) as any,
   processRequest({
     params: getDispatchOrderBySecuenciaSchema,
     body: crearDevolucionesSchema,
@@ -199,7 +199,7 @@ router.post(
 // PATCH /api/inventario/dispatch-orders/:secuencia/anular - Anular dispatch order
 router.patch(
   "/:secuencia/anular",
-  keycloak.enforcer(["dispatch-order:update"]) as any,
+  requirePermission({ dispatchOrder: ["update"] }) as any,
   processRequest({
     params: getDispatchOrderBySecuenciaSchema,
     body: anularDispatchOrderSchema,

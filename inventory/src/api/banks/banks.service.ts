@@ -1,14 +1,17 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   CreateBankDto,
   UpdateBankDto,
   ListBanksQuery,
-} from "./banks.validator";
-import { EntityNotFoundError, EntityValidationError } from "../../errors/EntityErrors";
+} from "./banks.validator.js";
+import {
+  EntityNotFoundError,
+  EntityValidationError,
+} from "../../errors/EntityErrors.js";
 
 interface ListBanksOptions extends ListBanksQuery {
-  organizacionId: string;
+  organizationId: string;
   limit: number;
 }
 
@@ -16,12 +19,12 @@ interface ListBanksOptions extends ListBanksQuery {
  * List banks with pagination and optional search
  */
 export const listBanks = async (options: ListBanksOptions) => {
-  const { page, limit, search, organizacionId } = options;
+  const { page, limit, search, organizationId } = options;
 
   const skip = (page - 1) * limit;
 
   const where: Prisma.BankWhereInput = {
-    BOrganizacionId: organizacionId,
+    BOrganizationId: organizationId,
   };
 
   if (search) {
@@ -46,12 +49,12 @@ export const listBanks = async (options: ListBanksOptions) => {
  */
 export const getBankBySequence = async (
   secuencia: number,
-  organizacionId: string
+  organizationId: string,
 ) => {
   const bank = await prisma.bank.findUnique({
     where: {
-      BOrganizacionId_BOrgSecuencia: {
-        BOrganizacionId: organizacionId,
+      BOrganizationId_BOrgSecuencia: {
+        BOrganizationId: organizationId,
         BOrgSecuencia: secuencia,
       },
     },
@@ -89,13 +92,13 @@ const isBankInUse = async (bankId: number): Promise<boolean> => {
  */
 export const createBank = async (
   data: CreateBankDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
   const existing = await prisma.bank.findUnique({
     where: {
-      BOrganizacionId_BNombre: {
-        BOrganizacionId: organizacionId,
+      BOrganizationId_BNombre: {
+        BOrganizationId: organizationId,
         BNombre: data.BNombre,
       },
     },
@@ -103,12 +106,12 @@ export const createBank = async (
 
   if (existing) {
     throw new EntityValidationError(
-      "A bank with this name already exists in the organization"
+      "A bank with this name already exists in the organization",
     );
   }
 
   const lastBank = await prisma.bank.findFirst({
-    where: { BOrganizacionId: organizacionId },
+    where: { BOrganizationId: organizationId },
     orderBy: { BOrgSecuencia: "desc" },
   });
 
@@ -116,7 +119,7 @@ export const createBank = async (
 
   return prisma.bank.create({
     data: {
-      BOrganizacionId: organizacionId,
+      BOrganizationId: organizationId,
       BNombre: data.BNombre,
       BOrgSecuencia: nextSequence,
       usuario,
@@ -130,22 +133,22 @@ export const createBank = async (
 export const updateBank = async (
   secuencia: number,
   data: UpdateBankDto,
-  organizacionId: string,
-  usuario: string
+  organizationId: string,
+  usuario: string,
 ) => {
-  const bank = await getBankBySequence(secuencia, organizacionId);
+  const bank = await getBankBySequence(secuencia, organizationId);
 
   const inUse = await isBankInUse(bank.BId);
   if (inUse) {
     throw new EntityValidationError(
-      "Cannot update bank name because it is being used in payment records"
+      "Cannot update bank name because it is being used in payment records",
     );
   }
 
   const existingWithName = await prisma.bank.findUnique({
     where: {
-      BOrganizacionId_BNombre: {
-        BOrganizacionId: organizacionId,
+      BOrganizationId_BNombre: {
+        BOrganizationId: organizationId,
         BNombre: data.BNombre,
       },
     },
@@ -153,7 +156,7 @@ export const updateBank = async (
 
   if (existingWithName && existingWithName.BId !== bank.BId) {
     throw new EntityValidationError(
-      "A bank with this name already exists in the organization"
+      "A bank with this name already exists in the organization",
     );
   }
 
@@ -166,16 +169,13 @@ export const updateBank = async (
 /**
  * Delete a bank (only if not in use)
  */
-export const deleteBank = async (
-  secuencia: number,
-  organizacionId: string
-) => {
-  const bank = await getBankBySequence(secuencia, organizacionId);
+export const deleteBank = async (secuencia: number, organizationId: string) => {
+  const bank = await getBankBySequence(secuencia, organizationId);
 
   const inUse = await isBankInUse(bank.BId);
   if (inUse) {
     throw new EntityValidationError(
-      "Cannot delete bank because it is being used in payment records"
+      "Cannot delete bank because it is being used in payment records",
     );
   }
 

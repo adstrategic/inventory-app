@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useMemo } from "react";
-import { useSession } from "next-auth/react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { authClient, useSession } from "@/lib/auth-client";
 import type { Role } from "@/lib/config/role-permissions";
 import {
   hasGroupAccess,
@@ -11,24 +11,54 @@ import {
 } from "@/lib/config/role-permissions";
 
 /**
- * Custom hook to check user roles and permissions
- * Uses NextAuth session to get user roles
+ * Role / path checks for the sidebar and shortcuts (cookie session via Better Auth).
+ * Uses organization plugin role endpoint as source of truth.
  */
 export function useRole() {
-  const { data: session, status } = useSession();
-  
-  // Memoize userRoles to prevent new array reference on every render
-  const userRoles = useMemo(
-    () => (session?.user?.roles || []) as string[],
-    [session?.user?.roles]
-  );
+  const { data: session, isPending } = useSession();
+  const [memberRole, setMemberRole] = useState<Role | null>(null);
+  const [rolePending, setRolePending] = useState(false);
+
+  const isAuthenticated = Boolean(session);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    async function loadActiveRole() {
+      if (!isAuthenticated) {
+        setMemberRole(null);
+        return;
+      }
+
+      setRolePending(true);
+      const { data } = await authClient.organization.getActiveMemberRole();
+      if (cancelled) return;
+
+      const role = data?.role;
+      if (role === "admin" || role === "warehouse_manager") {
+        const normalizedRole: Role = role;
+        setMemberRole(normalizedRole);
+      } else {
+        setMemberRole(null);
+      }
+      setRolePending(false);
+    }
+
+    void loadActiveRole();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthenticated]);
+
+  const userRoles = useMemo(() => (memberRole ? [memberRole] : []), [memberRole]);
 
   /**
    * Check if user has a specific role
    */
   const hasRole = useCallback(
     (role: string): boolean => {
-      return userRoles.includes(role);
+      return userRoles.some((userRole) => userRole === role);
     },
     [userRoles]
   );
@@ -58,8 +88,7 @@ export function useRole() {
    */
   const canAccessGroup = useCallback(
     (groupKey: string): boolean => {
-      // If user has org_admin or admin, they have access to all groups
-      if (checkHasAnyRole(userRoles, ["org_admin", "admin"])) return true;
+      if (checkHasAnyRole(userRoles, ["admin"])) return true;
 
       // Check each role the user has
       for (const role of userRoles) {
@@ -78,8 +107,7 @@ export function useRole() {
    */
   const canAccessPath = useCallback(
     (path: string): boolean => {
-      // If user has org_admin or admin, they have access to all paths
-      if (checkHasAnyRole(userRoles, ["org_admin", "admin"])) return true;
+      if (checkHasAnyRole(userRoles, ["admin"])) return true;
 
       // Check each role the user has
       for (const role of userRoles) {
@@ -97,7 +125,7 @@ export function useRole() {
    * Get the primary role (first role found, or null)
    */
   const getPrimaryRole = useCallback((): Role | null => {
-    const primaryRoles: Role[] = ["org_admin", "admin", "warehouse_manager"];
+    const primaryRoles: Role[] = ["admin", "warehouse_manager"];
     for (const role of primaryRoles) {
       if (userRoles.includes(role)) {
         return role;
@@ -114,8 +142,8 @@ export function useRole() {
     canAccessGroup,
     canAccessPath,
     getPrimaryRole,
-    isLoading: status === "loading",
-    isAuthenticated: status === "authenticated",
+    isLoading: isPending || rolePending,
+    isAuthenticated,
   };
 }
 

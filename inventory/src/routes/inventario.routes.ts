@@ -1,58 +1,49 @@
 // src/routes/inventario.routes.ts
 import { Router } from "express";
-import proveedoresRoutes from "../api/proveedores/proveedores.routes";
-import productosRoutes from "../api/productos/productos.routes";
-import gruposRoutes from "../api/grupos/grupos.routes";
-import clientesRoutes from "../api/clientes/clientes.routes";
-import unidadesRoutes from "../api/unidades/unidades.routes";
-import geographyRoutes from "../api/locations/locations.routes";
-import almacenesRoutes from "../api/almacenes/almacenes.routes";
-import tmovkarRoutes from "../api/tmovkar/tmovkar.routes";
-import movkarRoutes from "../api/movkar/movkar.routes";
-import kardexRoutes from "../api/kardex/kardex.routes";
-import dispatchOrdersRoutes from "../api/dispatch-order/dispatch-order.routes";
-import vendedoresRoutes from "../api/vendedores/vendedores.routes";
-import reservationsRoutes from "../api/reservations/reservations.routes";
-import documentsRoutes from "../api/documents/documents.routes";
-import saldosFacturasRoutes from "../api/saldos-facturas/saldos-facturas.routes";
-import banksRoutes from "../api/banks/banks.routes";
-import facturaRoutes from "../api/factura/factura.routes";
-import movCXCRoutes from "../api/mov-cxc/mov-cxc.routes";
-import { Prisma } from "../generated/prisma/client";
-import { prisma } from "../core/db";
-import { keycloak } from "../config/keycloak";
+import proveedoresRoutes from "../api/proveedores/proveedores.routes.js";
+import productosRoutes from "../api/productos/productos.routes.js";
+import gruposRoutes from "../api/grupos/grupos.routes.js";
+import clientesRoutes from "../api/clientes/clientes.routes.js";
+import unidadesRoutes from "../api/unidades/unidades.routes.js";
+import geographyRoutes from "../api/locations/locations.routes.js";
+import almacenesRoutes from "../api/almacenes/almacenes.routes.js";
+import tmovkarRoutes from "../api/tmovkar/tmovkar.routes.js";
+import movkarRoutes from "../api/movkar/movkar.routes.js";
+import kardexRoutes from "../api/kardex/kardex.routes.js";
+import dispatchOrdersRoutes from "../api/dispatch-order/dispatch-order.routes.js";
+import vendedoresRoutes from "../api/vendedores/vendedores.routes.js";
+import reservationsRoutes from "../api/reservations/reservations.routes.js";
+import documentsRoutes from "../api/documents/documents.routes.js";
+import saldosFacturasRoutes from "../api/saldos-facturas/saldos-facturas.routes.js";
+import banksRoutes from "../api/banks/banks.routes.js";
+import facturaRoutes from "../api/factura/factura.routes.js";
+import movCXCRoutes from "../api/mov-cxc/mov-cxc.routes.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { prisma } from "../core/db.js";
 
 const router = Router();
 
 // Subrutas de inventario
 
-router.use("/grupos", keycloak.protect("realm:org_admin"), gruposRoutes);
-router.use("/unidades", keycloak.protect("realm:org_admin"), unidadesRoutes);
-router.use("/almacenes", keycloak.protect("realm:org_admin"), almacenesRoutes);
-router.use(
-  "/saldos-facturas",
-  keycloak.protect("realm:org_admin"),
-  saldosFacturasRoutes,
-);
-router.use("/banks", keycloak.protect("realm:org_admin"), banksRoutes);
-router.use("/facturas", keycloak.protect("realm:org_admin"), facturaRoutes);
-router.use("/mov-cxc", keycloak.protect("realm:org_admin"), movCXCRoutes);
-router.use("/documents", keycloak.protect("realm:org_admin"), documentsRoutes);
+router.use("/grupos", gruposRoutes);
+router.use("/unidades", unidadesRoutes);
+router.use("/almacenes", almacenesRoutes);
+router.use("/saldos-facturas", saldosFacturasRoutes);
+router.use("/banks", banksRoutes);
+router.use("/facturas", facturaRoutes);
+router.use("/mov-cxc", movCXCRoutes);
+router.use("/documents", documentsRoutes);
 
 // TODO: Cambiar todos los protect de abajo con su respectivo resource, scope, policy y permission y usar keycloak.enfocer
-router.use("/kardex", keycloak.protect("realm:org_admin"), kardexRoutes);
-router.use(
-  "/proveedores",
-  keycloak.protect("realm:org_admin"),
-  proveedoresRoutes,
-);
-router.use("/productos", keycloak.protect("realm:org_admin"), productosRoutes);
+router.use("/kardex", kardexRoutes);
+router.use("/proveedores", proveedoresRoutes);
+router.use("/productos", productosRoutes);
 router.use("/clientes", clientesRoutes);
 router.use("/vendedores", vendedoresRoutes);
-router.use("/geography", keycloak.protect("realm:org_admin"), geographyRoutes);
+router.use("/geography", geographyRoutes);
 router.use("/dispatch-orders", dispatchOrdersRoutes);
-router.use("/tmovkar", keycloak.protect("realm:org_admin"), tmovkarRoutes);
-router.use("/movkar", keycloak.protect("realm:org_admin"), movkarRoutes);
+router.use("/tmovkar", tmovkarRoutes);
+router.use("/movkar", movkarRoutes);
 router.use("/reservations", reservationsRoutes);
 
 // GET /api/inventario/proveedores/search/ciudades - Buscar ciudades para autocompletado

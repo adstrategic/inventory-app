@@ -1,4 +1,4 @@
-import { Response } from "express";
+import type { Response } from "express";
 import {
   listDocumentsByTypeParamsSchema,
   listDocumentsByTypeQuerySchema,
@@ -7,11 +7,11 @@ import {
   getDocumentDownloadQuerySchema,
   uploadDocumentSchema,
   mapApiDocumentTypeToPrisma,
-} from "./documents.validator";
-import * as service from "./documents.service";
-import { prisma } from "../../core/db";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+} from "./documents.validator.js";
+import * as service from "./documents.service.js";
+import { prisma } from "../../core/db.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
 
 /**
  * Helper function to get document ID from sequence based on document type
@@ -19,14 +19,14 @@ import { TypedRequest } from "zod-express-middleware";
 async function getDocumentIdFromSequence(
   documentType: "DISPATCH_ORDER" | "PURCHASE_ORDER" | "INVOICE",
   sequence: number,
-  organizacionId: string
+  organizationId: string,
 ): Promise<number> {
   switch (documentType) {
     case "DISPATCH_ORDER": {
       const dispatchOrder = await prisma.dispatchOrderG.findUnique({
         where: {
-          DOGOrganizacionId_DOGOrgSecuencia: {
-            DOGOrganizacionId: organizacionId,
+          DOGOrganizationId_DOGOrgSecuencia: {
+            DOGOrganizationId: organizationId,
             DOGOrgSecuencia: sequence,
           },
         },
@@ -39,8 +39,8 @@ async function getDocumentIdFromSequence(
     case "PURCHASE_ORDER": {
       const purchaseOrder = await prisma.paprovee.findUnique({
         where: {
-          PPOrganizacionId_PPOrgSecuencia: {
-            PPOrganizacionId: organizacionId,
+          PPOrganizationId_PPOrgSecuencia: {
+            PPOrganizationId: organizationId,
             PPOrgSecuencia: sequence,
           },
         },
@@ -53,8 +53,8 @@ async function getDocumentIdFromSequence(
     case "INVOICE": {
       const invoice = await prisma.facturag.findUnique({
         where: {
-          FGOrganizacionId_FGOrgSecuencia: {
-            FGOrganizacionId: organizacionId,
+          FGOrganizationId_FGOrgSecuencia: {
+            FGOrganizationId: organizationId,
             FGOrgSecuencia: sequence,
           },
         },
@@ -79,19 +79,19 @@ export const listDocumentsByTypeHandler = async (
     typeof listDocumentsByTypeQuerySchema,
     any
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { type } = req.params;
     const { page, limit } = req.query;
 
     const documentType = mapApiDocumentTypeToPrisma(type);
     const result = await service.listDocumentsGroupedByParent(
       documentType,
-      organizacionId,
+      organizationId,
       page,
-      limit
+      limit,
     );
 
     res.status(200).json(result);
@@ -109,23 +109,23 @@ export const listDocumentsByTypeHandler = async (
  */
 export const listDocumentsForDocumentHandler = async (
   req: TypedRequest<typeof listDocumentsForDocumentSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { type, sequence } = req.params;
 
     const documentType = mapApiDocumentTypeToPrisma(type);
     const documentId = await getDocumentIdFromSequence(
       documentType,
       sequence,
-      organizacionId
+      organizationId,
     );
 
     const documents = await service.listDocumentsForDocument(
       documentType,
       documentId,
-      organizacionId
+      organizationId,
     );
 
     res.status(200).json({ documents });
@@ -143,10 +143,10 @@ export const listDocumentsForDocumentHandler = async (
  */
 export const uploadDocumentHandler = async (
   req: TypedRequest<typeof uploadDocumentSchema, any, any>,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { type, sequence } = req.params;
     const files = req.files as Express.Multer.File[];
 
@@ -160,15 +160,15 @@ export const uploadDocumentHandler = async (
     const documentId = await getDocumentIdFromSequence(
       documentType,
       sequence,
-      organizacionId
+      organizationId,
     );
 
     const uploadedDocuments = await service.uploadDocument(
       files,
       documentType,
       documentId,
-      organizacionId,
-      usuario
+      organizationId,
+      usuario,
     );
 
     res.status(200).json({
@@ -193,17 +193,17 @@ export const getDocumentDownloadUrlHandler = async (
     typeof getDocumentDownloadQuerySchema,
     any
   >,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId } = getContext(req);
+    const { organizationId } = getContext(req);
     const { documentId } = req.params;
     const { download } = req.query;
 
     const result = await service.getDocumentSignedUrl(
       documentId,
-      organizacionId,
-      download === "true"
+      organizationId,
+      download === "true",
     );
 
     res.status(200).json(result);

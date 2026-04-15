@@ -4,7 +4,7 @@ CREATE TYPE "EstadoReserva" AS ENUM ('ACTIVE', 'EXPIRED', 'RELEASED', 'CONSUMED'
 -- CreateTable
 CREATE TABLE "reservation_config" (
     "RCId" SERIAL NOT NULL,
-    "RCOrganizacionId" TEXT NOT NULL,
+    "RCorganizationId" TEXT NOT NULL,
     "RCDiasExpiracion" INTEGER NOT NULL DEFAULT 3,
     "RCNotificarAntes" INTEGER NOT NULL DEFAULT 1,
     "RCAutoLiberarExpiradas" BOOLEAN NOT NULL DEFAULT true,
@@ -17,7 +17,7 @@ CREATE TABLE "reservation_config" (
 -- CreateTable
 CREATE TABLE "inventory_reservations" (
     "IRId" SERIAL NOT NULL,
-    "IROrganizacionId" TEXT NOT NULL,
+    "IRorganizationId" TEXT NOT NULL,
     "IRDispatchOrderUId" INTEGER NOT NULL,
     "IRInvcaruniId" INTEGER NOT NULL,
     "IRKardexLoteId" INTEGER NOT NULL,
@@ -35,25 +35,25 @@ CREATE TABLE "inventory_reservations" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "reservation_config_RCOrganizacionId_key" ON "reservation_config"("RCOrganizacionId");
+CREATE UNIQUE INDEX "reservation_config_RCorganizationId_key" ON "reservation_config"("RCorganizationId");
 
 -- CreateIndex
 CREATE INDEX "inventory_reservations_IREstado_IRFechaExpiracion_idx" ON "inventory_reservations"("IREstado", "IRFechaExpiracion");
 
 -- CreateIndex
-CREATE INDEX "inventory_reservations_IROrganizacionId_IRInvcaruniId_IREst_idx" ON "inventory_reservations"("IROrganizacionId", "IRInvcaruniId", "IREstado");
+CREATE INDEX "inventory_reservations_IRorganizationId_IRInvcaruniId_IREst_idx" ON "inventory_reservations"("IRorganizationId", "IRInvcaruniId", "IREstado");
 
 -- CreateIndex
 CREATE INDEX "inventory_reservations_IRKardexLoteId_IREstado_idx" ON "inventory_reservations"("IRKardexLoteId", "IREstado");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "inventory_reservations_IROrganizacionId_IROrgSecuencia_key" ON "inventory_reservations"("IROrganizacionId", "IROrgSecuencia");
+CREATE UNIQUE INDEX "inventory_reservations_IRorganizationId_IROrgSecuencia_key" ON "inventory_reservations"("IRorganizationId", "IROrgSecuencia");
 
 -- AddForeignKey
-ALTER TABLE "reservation_config" ADD CONSTRAINT "reservation_config_RCOrganizacionId_fkey" FOREIGN KEY ("RCOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "reservation_config" ADD CONSTRAINT "reservation_config_RCorganizationId_fkey" FOREIGN KEY ("RCorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "inventory_reservations" ADD CONSTRAINT "inventory_reservations_IROrganizacionId_fkey" FOREIGN KEY ("IROrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "inventory_reservations" ADD CONSTRAINT "inventory_reservations_IRorganizationId_fkey" FOREIGN KEY ("IRorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "inventory_reservations" ADD CONSTRAINT "inventory_reservations_IRDispatchOrderUId_fkey" FOREIGN KEY ("IRDispatchOrderUId") REFERENCES "dispatch_order_u"("DOUId") ON DELETE RESTRICT ON UPDATE CASCADE;

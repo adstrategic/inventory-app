@@ -1,24 +1,9 @@
 "use client";
 
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type { BankFormData } from "../schemas/bank-form-schema";
 import type { Bank, BanksResponse } from "../types/server-types";
-
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 export const banksApi = {
   async listarBanks(params?: {
@@ -29,11 +14,10 @@ export const banksApi = {
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.search) searchParams.set("search", params.search ?? "");
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/banks?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -41,11 +25,10 @@ export const banksApi = {
   },
 
   async obtenerBank(secuencia: number): Promise<Bank> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/banks/${secuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -53,9 +36,8 @@ export const banksApi = {
   },
 
   async crearBank(data: BankFormData): Promise<Bank> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/banks`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/banks`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(data),
     });
 
@@ -67,11 +49,10 @@ export const banksApi = {
     secuencia: number,
     data: Partial<BankFormData>
   ): Promise<Bank> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/banks/${secuencia}`,
       {
         method: "PUT",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -81,11 +62,10 @@ export const banksApi = {
   },
 
   async eliminarBank(secuencia: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/banks/${secuencia}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 

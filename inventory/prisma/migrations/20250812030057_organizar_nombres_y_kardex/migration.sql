@@ -8,7 +8,7 @@
   - You are about to drop the column `id` on the `almacenes` table. All the data in the column will be lost.
   - You are about to drop the column `nombre` on the `almacenes` table. All the data in the column will be lost.
   - You are about to drop the column `orgSecuencia` on the `almacenes` table. All the data in the column will be lost.
-  - You are about to drop the column `organizacionId` on the `almacenes` table. All the data in the column will be lost.
+  - You are about to drop the column `organizationId` on the `almacenes` table. All the data in the column will be lost.
   - You are about to drop the column `responsable` on the `almacenes` table. All the data in the column will be lost.
   - You are about to drop the column `telefono` on the `almacenes` table. All the data in the column will be lost.
   - The primary key for the `grupos` table will be changed. If it partially fails, the table could be left without primary key constraint.
@@ -16,7 +16,7 @@
   - You are about to drop the column `id` on the `grupos` table. All the data in the column will be lost.
   - You are about to drop the column `nro` on the `grupos` table. All the data in the column will be lost.
   - You are about to drop the column `orgSecuencia` on the `grupos` table. All the data in the column will be lost.
-  - You are about to drop the column `organizacionId` on the `grupos` table. All the data in the column will be lost.
+  - You are about to drop the column `organizationId` on the `grupos` table. All the data in the column will be lost.
   - You are about to drop the column `productoId` on the `kardex_facturacion` table. All the data in the column will be lost.
   - The primary key for the `pedidos_sucursal` table will be changed. If it partially fails, the table could be left without primary key constraint.
   - You are about to drop the column `almacenId` on the `pedidos_sucursal` table. All the data in the column will be lost.
@@ -27,7 +27,7 @@
   - You are about to drop the column `fechaUltimaEntrega` on the `pedidos_sucursal` table. All the data in the column will be lost.
   - You are about to drop the column `id` on the `pedidos_sucursal` table. All the data in the column will be lost.
   - You are about to drop the column `orgSecuencia` on the `pedidos_sucursal` table. All the data in the column will be lost.
-  - You are about to drop the column `organizacionId` on the `pedidos_sucursal` table. All the data in the column will be lost.
+  - You are about to drop the column `organizationId` on the `pedidos_sucursal` table. All the data in the column will be lost.
   - You are about to drop the column `pedido` on the `pedidos_sucursal` table. All the data in the column will be lost.
   - You are about to drop the column `productoId` on the `pedidos_sucursal` table. All the data in the column will be lost.
   - You are about to drop the column `valorUnitario` on the `pedidos_sucursal` table. All the data in the column will be lost.
@@ -50,25 +50,25 @@
   - You are about to drop the `ROTADO` table. If the table is not empty, all the data it contains will be lost.
   - You are about to drop the `TMOVKAR` table. If the table is not empty, all the data it contains will be lost.
   - You are about to drop the `UnidadMedida` table. If the table is not empty, all the data it contains will be lost.
-  - A unique constraint covering the columns `[ALOrganizacionId,ALOrgSecuencia]` on the table `almacenes` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[GNro,GOrganizacionId]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[GOrganizacionId,GOrgSecuencia]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[PSOrganizacionId,PSOrgSecuencia]` on the table `pedidos_sucursal` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[VOrganizacionId,VOrgSecuencia]` on the table `vendedores` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[ALorganizationId,ALOrgSecuencia]` on the table `almacenes` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[GNro,GorganizationId]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[GorganizationId,GOrgSecuencia]` on the table `grupos` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[PSorganizationId,PSOrgSecuencia]` on the table `pedidos_sucursal` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[VorganizationId,VOrgSecuencia]` on the table `vendedores` will be added. If there are existing duplicate values, this will fail.
   - Added the required column `ALCiudadId` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALClaseId` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALCuentaContable` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALDireccion` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALNombre` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALOrgSecuencia` to the `almacenes` table without a default value. This is not possible if the table is not empty.
-  - Added the required column `ALOrganizacionId` to the `almacenes` table without a default value. This is not possible if the table is not empty.
+  - Added the required column `ALorganizationId` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALResponsable` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `ALTelefono` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `usuario` to the `almacenes` table without a default value. This is not possible if the table is not empty.
   - Added the required column `GDescripcion` to the `grupos` table without a default value. This is not possible if the table is not empty.
   - Added the required column `GNro` to the `grupos` table without a default value. This is not possible if the table is not empty.
   - Added the required column `GOrgSecuencia` to the `grupos` table without a default value. This is not possible if the table is not empty.
-  - Added the required column `GOrganizacionId` to the `grupos` table without a default value. This is not possible if the table is not empty.
+  - Added the required column `GorganizationId` to the `grupos` table without a default value. This is not possible if the table is not empty.
   - Added the required column `invcaruniId` to the `kardex_facturacion` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSAProbado` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSAlmacenId` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
@@ -78,7 +78,7 @@
   - Added the required column `PSFechaUltimaEntrega` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSInvcaruniId` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSOrgSecuencia` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
-  - Added the required column `PSOrganizacionId` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
+  - Added the required column `PSorganizationId` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSPedido` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `PSValorUnitario` to the `pedidos_sucursal` table without a default value. This is not possible if the table is not empty.
   - Added the required column `VOrgSecuencia` to the `vendedores` table without a default value. This is not possible if the table is not empty.
@@ -91,7 +91,7 @@ ALTER TABLE "CLTEMAE" DROP CONSTRAINT "CLTEMAE_CVendedorVId_fkey";
 ALTER TABLE "CLTEMAE" DROP CONSTRAINT "CLTEMAE_ciudadId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "CLTEMAE" DROP CONSTRAINT "CLTEMAE_organizacionId_fkey";
+ALTER TABLE "CLTEMAE" DROP CONSTRAINT "CLTEMAE_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_FGClienteId_fkey";
@@ -100,13 +100,13 @@ ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_FGClienteId_fkey";
 ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_FGVendedorId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_organizacionId_fkey";
+ALTER TABLE "FACTURAG" DROP CONSTRAINT "FACTURAG_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_FUNro_organizacionId_fkey";
+ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_FUNro_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_organizacionId_fkey";
+ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_productoId_fkey";
@@ -115,7 +115,7 @@ ALTER TABLE "FACTURAU" DROP CONSTRAINT "FACTURAU_productoId_fkey";
 ALTER TABLE "INVCARUNI" DROP CONSTRAINT "INVCARUNI_grupoId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "INVCARUNI" DROP CONSTRAINT "INVCARUNI_organizacionId_fkey";
+ALTER TABLE "INVCARUNI" DROP CONSTRAINT "INVCARUNI_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "INVCARUNI" DROP CONSTRAINT "INVCARUNI_unidadMedidaId_fkey";
@@ -124,7 +124,7 @@ ALTER TABLE "INVCARUNI" DROP CONSTRAINT "INVCARUNI_unidadMedidaId_fkey";
 ALTER TABLE "KARDEX" DROP CONSTRAINT "KARDEX_almacenId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "KARDEX" DROP CONSTRAINT "KARDEX_organizacionId_fkey";
+ALTER TABLE "KARDEX" DROP CONSTRAINT "KARDEX_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "KARDEX" DROP CONSTRAINT "KARDEX_productoId_fkey";
@@ -133,7 +133,7 @@ ALTER TABLE "KARDEX" DROP CONSTRAINT "KARDEX_productoId_fkey";
 ALTER TABLE "KARREV" DROP CONSTRAINT "KARREV_kardexId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "KARREV" DROP CONSTRAINT "KARREV_organizacionId_fkey";
+ALTER TABLE "KARREV" DROP CONSTRAINT "KARREV_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_almacenId_fkey";
@@ -145,7 +145,7 @@ ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_ciudadId_fkey";
 ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_kardexId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_organizacionId_fkey";
+ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_proveedorId_fkey";
@@ -157,10 +157,10 @@ ALTER TABLE "MOVKAR" DROP CONSTRAINT "MOVKAR_tipoMovimientoId_fkey";
 ALTER TABLE "MPROVED" DROP CONSTRAINT "MPROVED_ciudadId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "MPROVED" DROP CONSTRAINT "MPROVED_organizacionId_fkey";
+ALTER TABLE "MPROVED" DROP CONSTRAINT "MPROVED_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "MPROVEDACUM" DROP CONSTRAINT "MPROVEDACUM_organizacionId_fkey";
+ALTER TABLE "MPROVEDACUM" DROP CONSTRAINT "MPROVEDACUM_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "MPROVEDACUM" DROP CONSTRAINT "MPROVEDACUM_proveedorId_fkey";
@@ -169,7 +169,7 @@ ALTER TABLE "MPROVEDACUM" DROP CONSTRAINT "MPROVEDACUM_proveedorId_fkey";
 ALTER TABLE "PAPROVEE" DROP CONSTRAINT "PAPROVEE_kardexId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PAPROVEE" DROP CONSTRAINT "PAPROVEE_organizacionId_fkey";
+ALTER TABLE "PAPROVEE" DROP CONSTRAINT "PAPROVEE_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "PAPROVEE" DROP CONSTRAINT "PAPROVEE_proveedorId_fkey";
@@ -184,13 +184,13 @@ ALTER TABLE "PCLTEG" DROP CONSTRAINT "PCLTEG_ciudadId_fkey";
 ALTER TABLE "PCLTEG" DROP CONSTRAINT "PCLTEG_clienteId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PCLTEG" DROP CONSTRAINT "PCLTEG_organizacionId_fkey";
+ALTER TABLE "PCLTEG" DROP CONSTRAINT "PCLTEG_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_PUNroPedido_organizacionId_fkey";
+ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_PUNroPedido_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_organizacionId_fkey";
+ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_productoId_fkey";
@@ -199,7 +199,7 @@ ALTER TABLE "PCLTEU" DROP CONSTRAINT "PCLTEU_productoId_fkey";
 ALTER TABLE "PROVED" DROP CONSTRAINT "PROVED_ciudadId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "PROVED" DROP CONSTRAINT "PROVED_organizacionId_fkey";
+ALTER TABLE "PROVED" DROP CONSTRAINT "PROVED_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "PROVED" DROP CONSTRAINT "PROVED_productoId_fkey";
@@ -214,10 +214,10 @@ ALTER TABLE "RCLTEG" DROP CONSTRAINT "RCLTEG_RGClienteId_fkey";
 ALTER TABLE "RCLTEG" DROP CONSTRAINT "RCLTEG_RGVendedorId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "RCLTEG" DROP CONSTRAINT "RCLTEG_organizacionId_fkey";
+ALTER TABLE "RCLTEG" DROP CONSTRAINT "RCLTEG_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "RCLTEU" DROP CONSTRAINT "RCLTEU_organizacionId_fkey";
+ALTER TABLE "RCLTEU" DROP CONSTRAINT "RCLTEU_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "RCLTEU" DROP CONSTRAINT "RCLTEU_remisionId_fkey";
@@ -226,46 +226,46 @@ ALTER TABLE "RCLTEU" DROP CONSTRAINT "RCLTEU_remisionId_fkey";
 ALTER TABLE "ROTADO" DROP CONSTRAINT "ROTADO_kardexId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "ROTADO" DROP CONSTRAINT "ROTADO_organizacionId_fkey";
+ALTER TABLE "ROTADO" DROP CONSTRAINT "ROTADO_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "TMOVKAR" DROP CONSTRAINT "TMOVKAR_organizacionId_fkey";
+ALTER TABLE "TMOVKAR" DROP CONSTRAINT "TMOVKAR_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "UnidadMedida" DROP CONSTRAINT "UnidadMedida_organizacionId_fkey";
+ALTER TABLE "UnidadMedida" DROP CONSTRAINT "UnidadMedida_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "almacenes" DROP CONSTRAINT "almacenes_ciudadId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "almacenes" DROP CONSTRAINT "almacenes_organizacionId_fkey";
+ALTER TABLE "almacenes" DROP CONSTRAINT "almacenes_organizationId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "grupos" DROP CONSTRAINT "grupos_organizacionId_fkey";
+ALTER TABLE "grupos" DROP CONSTRAINT "grupos_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "pedidos_sucursal" DROP CONSTRAINT "pedidos_sucursal_almacenId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "pedidos_sucursal" DROP CONSTRAINT "pedidos_sucursal_organizacionId_fkey";
+ALTER TABLE "pedidos_sucursal" DROP CONSTRAINT "pedidos_sucursal_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "pedidos_sucursal" DROP CONSTRAINT "pedidos_sucursal_productoId_fkey";
 
 -- DropIndex
-DROP INDEX "almacenes_organizacionId_orgSecuencia_key";
+DROP INDEX "almacenes_organizationId_orgSecuencia_key";
 
 -- DropIndex
-DROP INDEX "grupos_nro_organizacionId_key";
+DROP INDEX "grupos_nro_organizationId_key";
 
 -- DropIndex
-DROP INDEX "grupos_organizacionId_orgSecuencia_key";
+DROP INDEX "grupos_organizationId_orgSecuencia_key";
 
 -- DropIndex
-DROP INDEX "pedidos_sucursal_organizacionId_orgSecuencia_key";
+DROP INDEX "pedidos_sucursal_organizationId_orgSecuencia_key";
 
 -- DropIndex
-DROP INDEX "vendedores_VOrganizacionId_orgSecuencia_key";
+DROP INDEX "vendedores_VorganizationId_orgSecuencia_key";
 
 -- AlterTable
 ALTER TABLE "almacenes" DROP CONSTRAINT "almacenes_pkey",
@@ -275,7 +275,7 @@ DROP COLUMN "direccion",
 DROP COLUMN "id",
 DROP COLUMN "nombre",
 DROP COLUMN "orgSecuencia",
-DROP COLUMN "organizacionId",
+DROP COLUMN "organizationId",
 DROP COLUMN "responsable",
 DROP COLUMN "telefono",
 ADD COLUMN     "ALCiudadId" INTEGER NOT NULL,
@@ -285,7 +285,7 @@ ADD COLUMN     "ALDireccion" TEXT NOT NULL,
 ADD COLUMN     "ALId" SERIAL NOT NULL,
 ADD COLUMN     "ALNombre" TEXT NOT NULL,
 ADD COLUMN     "ALOrgSecuencia" INTEGER NOT NULL,
-ADD COLUMN     "ALOrganizacionId" TEXT NOT NULL,
+ADD COLUMN     "ALorganizationId" TEXT NOT NULL,
 ADD COLUMN     "ALResponsable" TEXT NOT NULL,
 ADD COLUMN     "ALTelefono" TEXT NOT NULL,
 ADD COLUMN     "creadoOModificado" DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -298,12 +298,12 @@ DROP COLUMN "descripcion",
 DROP COLUMN "id",
 DROP COLUMN "nro",
 DROP COLUMN "orgSecuencia",
-DROP COLUMN "organizacionId",
+DROP COLUMN "organizationId",
 ADD COLUMN     "GDescripcion" VARCHAR(30) NOT NULL,
 ADD COLUMN     "GId" SERIAL NOT NULL,
 ADD COLUMN     "GNro" INTEGER NOT NULL,
 ADD COLUMN     "GOrgSecuencia" INTEGER NOT NULL,
-ADD COLUMN     "GOrganizacionId" TEXT NOT NULL,
+ADD COLUMN     "GorganizationId" TEXT NOT NULL,
 ADD CONSTRAINT "grupos_pkey" PRIMARY KEY ("GId");
 
 -- AlterTable
@@ -320,7 +320,7 @@ DROP COLUMN "fechaPedido",
 DROP COLUMN "fechaUltimaEntrega",
 DROP COLUMN "id",
 DROP COLUMN "orgSecuencia",
-DROP COLUMN "organizacionId",
+DROP COLUMN "organizationId",
 DROP COLUMN "pedido",
 DROP COLUMN "productoId",
 DROP COLUMN "valorUnitario",
@@ -333,7 +333,7 @@ ADD COLUMN     "PSFechaUltimaEntrega" DATE NOT NULL,
 ADD COLUMN     "PSId" SERIAL NOT NULL,
 ADD COLUMN     "PSInvcaruniId" INTEGER NOT NULL,
 ADD COLUMN     "PSOrgSecuencia" INTEGER NOT NULL,
-ADD COLUMN     "PSOrganizacionId" TEXT NOT NULL,
+ADD COLUMN     "PSorganizationId" TEXT NOT NULL,
 ADD COLUMN     "PSPedido" VARCHAR(5) NOT NULL,
 ADD COLUMN     "PSValorUnitario" DECIMAL(11,3) NOT NULL,
 ADD CONSTRAINT "pedidos_sucursal_pkey" PRIMARY KEY ("PSId");
@@ -399,7 +399,7 @@ DROP TABLE "UnidadMedida";
 -- CreateTable
 CREATE TABLE "lotes" (
     "id" SERIAL NOT NULL,
-    "organizacionId" TEXT NOT NULL,
+    "organizationId" TEXT NOT NULL,
     "invcaruniId" INTEGER NOT NULL,
     "ciudadId" INTEGER NOT NULL,
     "codigo" VARCHAR(30),
@@ -410,7 +410,7 @@ CREATE TABLE "lotes" (
 -- CreateTable
 CREATE TABLE "unidades_medida" (
     "UMId" SERIAL NOT NULL,
-    "UMOrganizacionId" TEXT NOT NULL,
+    "UMorganizationId" TEXT NOT NULL,
     "UMNombre" TEXT NOT NULL,
     "UMDescripcion" VARCHAR(30) NOT NULL,
     "UMOrgSecuencia" INTEGER NOT NULL,
@@ -423,7 +423,7 @@ CREATE TABLE "unidades_medida" (
 -- CreateTable
 CREATE TABLE "clases_almacen" (
     "CAId" SERIAL NOT NULL,
-    "CAOrganizacionId" TEXT NOT NULL,
+    "CAorganizationId" TEXT NOT NULL,
     "CACodigo" VARCHAR(1) NOT NULL,
     "CADescripcion" VARCHAR(20) NOT NULL,
 
@@ -434,7 +434,7 @@ CREATE TABLE "clases_almacen" (
 CREATE TABLE "invcaruni" (
     "CKId" SERIAL NOT NULL,
     "CKGrupoId" INTEGER NOT NULL,
-    "CKOrganizacionId" TEXT NOT NULL,
+    "CKorganizationId" TEXT NOT NULL,
     "CKUnidadMedidaId" INTEGER NOT NULL,
     "CKCodigo" INTEGER NOT NULL,
     "CKDescripcion" VARCHAR(40) NOT NULL,
@@ -458,7 +458,7 @@ CREATE TABLE "invcaruni" (
 CREATE TABLE "kardex" (
     "KId" SERIAL NOT NULL,
     "KInvcaruniId" INTEGER NOT NULL,
-    "KOrganizacionId" TEXT NOT NULL,
+    "KorganizationId" TEXT NOT NULL,
     "KAlmacenId" INTEGER NOT NULL,
     "KExistenciaInicial" DECIMAL(9,2) NOT NULL DEFAULT 0,
     "KEntradas" DECIMAL(7,2) NOT NULL DEFAULT 0,
@@ -485,7 +485,7 @@ CREATE TABLE "kardex" (
 CREATE TABLE "kardex_lote" (
     "KLId" SERIAL NOT NULL,
     "KLInvcaruniId" INTEGER NOT NULL,
-    "KLOrganizacionId" TEXT NOT NULL,
+    "KLorganizationId" TEXT NOT NULL,
     "KLAlmacenId" INTEGER NOT NULL,
     "KLLoteId" INTEGER NOT NULL,
     "KLKardexId" INTEGER NOT NULL,
@@ -507,7 +507,7 @@ CREATE TABLE "kardex_lote" (
 -- CreateTable
 CREATE TABLE "kardex_det" (
     "KDId" SERIAL NOT NULL,
-    "KDOrganizacionId" TEXT NOT NULL,
+    "KDorganizationId" TEXT NOT NULL,
     "KDInvcaruniId" INTEGER NOT NULL,
     "KDAlmacenId" INTEGER NOT NULL,
     "KDKardexLoteId" INTEGER NOT NULL,
@@ -531,7 +531,7 @@ CREATE TABLE "movkar" (
     "MVId" SERIAL NOT NULL,
     "MVKardexDetId" INTEGER NOT NULL,
     "MVTipoMovimientoId" INTEGER NOT NULL,
-    "MVOrganizacionId" TEXT NOT NULL,
+    "MVorganizationId" TEXT NOT NULL,
     "MVLoteId" INTEGER NOT NULL,
     "MVProveedorId" INTEGER,
     "MVClienteId" INTEGER,
@@ -554,7 +554,7 @@ CREATE TABLE "movkar" (
 -- CreateTable
 CREATE TABLE "tmovkar" (
     "TMId" SERIAL NOT NULL,
-    "TMOrganizacionId" TEXT NOT NULL,
+    "TMorganizationId" TEXT NOT NULL,
     "TDescripcion" VARCHAR(30) NOT NULL,
     "TAbreviatura" VARCHAR(4) NOT NULL,
     "TAfecta" BOOLEAN NOT NULL DEFAULT true,
@@ -571,7 +571,7 @@ CREATE TABLE "tmovkar" (
 -- CreateTable
 CREATE TABLE "rotado" (
     "RId" SERIAL NOT NULL,
-    "ROrganizacionId" TEXT NOT NULL,
+    "RorganizationId" TEXT NOT NULL,
     "RInvcaruniId" INTEGER NOT NULL,
     "RKardexId" INTEGER NOT NULL,
     "RTipoIO" DECIMAL(1,0) NOT NULL,
@@ -595,7 +595,7 @@ CREATE TABLE "rotado" (
 CREATE TABLE "karrev" (
     "RKId" SERIAL NOT NULL,
     "RKKardexId" INTEGER NOT NULL,
-    "RKOrganizacionId" TEXT NOT NULL,
+    "RKorganizationId" TEXT NOT NULL,
     "RKCantidad" DECIMAL(9,2) NOT NULL,
     "RKCaracter" BOOLEAN NOT NULL,
     "RKFecha" DATE NOT NULL,
@@ -609,7 +609,7 @@ CREATE TABLE "karrev" (
 -- CreateTable
 CREATE TABLE "MprovedAcum" (
     "MPAId" SERIAL NOT NULL,
-    "MPAOrganizacionId" TEXT NOT NULL,
+    "MPAorganizationId" TEXT NOT NULL,
     "MPAProveedorId" INTEGER NOT NULL,
     "MPAMes" SMALLINT NOT NULL,
     "MPAAno" SMALLINT NOT NULL,
@@ -625,7 +625,7 @@ CREATE TABLE "MprovedAcum" (
 -- CreateTable
 CREATE TABLE "mproved" (
     "MPId" SERIAL NOT NULL,
-    "MPOrganizacionId" TEXT NOT NULL,
+    "MPorganizationId" TEXT NOT NULL,
     "MPCiudadId" INTEGER NOT NULL,
     "MPNro" VARCHAR(13) NOT NULL,
     "MPDescripcion" VARCHAR(40) NOT NULL,
@@ -645,7 +645,7 @@ CREATE TABLE "mproved" (
 -- CreateTable
 CREATE TABLE "proved" (
     "PId" SERIAL NOT NULL,
-    "POrganizacionId" TEXT NOT NULL,
+    "PorganizationId" TEXT NOT NULL,
     "PProveedorId" INTEGER NOT NULL,
     "PInvcaruniId" INTEGER NOT NULL,
     "PCiudadId" INTEGER NOT NULL,
@@ -662,7 +662,7 @@ CREATE TABLE "proved" (
 -- CreateTable
 CREATE TABLE "paprovee" (
     "PPId" SERIAL NOT NULL,
-    "PPOrganizacionId" TEXT NOT NULL,
+    "PPorganizationId" TEXT NOT NULL,
     "PPProveedorId" INTEGER NOT NULL,
     "PPKardexId" INTEGER NOT NULL,
     "PPNro" INTEGER NOT NULL,
@@ -683,7 +683,7 @@ CREATE TABLE "paprovee" (
 -- CreateTable
 CREATE TABLE "pclteu" (
     "PUId" SERIAL NOT NULL,
-    "PUOrganizacionId" TEXT NOT NULL,
+    "PUorganizationId" TEXT NOT NULL,
     "PUInvcaruniId" INTEGER NOT NULL,
     "PUPedidoId" INTEGER NOT NULL,
     "PUNroPedido" INTEGER NOT NULL,
@@ -708,7 +708,7 @@ CREATE TABLE "pclteu" (
 -- CreateTable
 CREATE TABLE "pclteg" (
     "PGCiudadId" INTEGER NOT NULL,
-    "PGOrganizacionId" TEXT NOT NULL,
+    "PGorganizationId" TEXT NOT NULL,
     "PGClienteId" INTEGER NOT NULL,
     "PGVendedorId" INTEGER,
     "PGNro" INTEGER NOT NULL,
@@ -741,14 +741,14 @@ CREATE TABLE "pclteg" (
     "creadoOModificado" DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "usuario" VARCHAR(50) NOT NULL,
 
-    CONSTRAINT "pclteg_pkey" PRIMARY KEY ("PGNro","PGOrganizacionId")
+    CONSTRAINT "pclteg_pkey" PRIMARY KEY ("PGNro","PGorganizationId")
 );
 
 -- CreateTable
 CREATE TABLE "cltemae" (
     "CId" SERIAL NOT NULL,
     "CCiudadId" INTEGER NOT NULL,
-    "COrganizacionId" TEXT NOT NULL,
+    "CorganizationId" TEXT NOT NULL,
     "CVendedorVId" INTEGER,
     "CNitCedula" BIGINT NOT NULL,
     "CRazonSocial" VARCHAR(30) NOT NULL,
@@ -772,7 +772,7 @@ CREATE TABLE "cltemae" (
 -- CreateTable
 CREATE TABLE "facturau" (
     "FUId" SERIAL NOT NULL,
-    "FUOrganizacionId" TEXT NOT NULL,
+    "FUorganizationId" TEXT NOT NULL,
     "FUInvcaruniId" INTEGER NOT NULL,
     "FUFacturaId" INTEGER NOT NULL,
     "FUNro" INTEGER NOT NULL,
@@ -789,7 +789,7 @@ CREATE TABLE "facturau" (
 
 -- CreateTable
 CREATE TABLE "facturag" (
-    "FGOrganizacionId" TEXT NOT NULL,
+    "FGorganizationId" TEXT NOT NULL,
     "FGPedidoId" INTEGER,
     "FGVendedorId" INTEGER,
     "FGClienteId" INTEGER NOT NULL,
@@ -817,13 +817,13 @@ CREATE TABLE "facturag" (
     "creadoOModificado" DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "usuario" VARCHAR(50) NOT NULL,
 
-    CONSTRAINT "facturag_pkey" PRIMARY KEY ("FGNro","FGOrganizacionId")
+    CONSTRAINT "facturag_pkey" PRIMARY KEY ("FGNro","FGorganizationId")
 );
 
 -- CreateTable
 CREATE TABLE "rclteg" (
     "RGId" SERIAL NOT NULL,
-    "RGOrganizacionId" TEXT NOT NULL,
+    "RGorganizationId" TEXT NOT NULL,
     "RGClienteId" INTEGER NOT NULL,
     "RGVendedorId" INTEGER,
     "RGNro" DECIMAL(6,0) NOT NULL,
@@ -856,7 +856,7 @@ CREATE TABLE "rclteg" (
 -- CreateTable
 CREATE TABLE "rclteu" (
     "RUId" SERIAL NOT NULL,
-    "RUOrganizacionId" TEXT NOT NULL,
+    "RUorganizationId" TEXT NOT NULL,
     "RURemisionId" INTEGER NOT NULL,
     "RUNroRemision" DECIMAL(6,0) NOT NULL,
     "RUSecuencia" SMALLINT NOT NULL,
@@ -871,43 +871,43 @@ CREATE TABLE "rclteu" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "lotes_organizacionId_invcaruniId_ciudadId_key" ON "lotes"("organizacionId", "invcaruniId", "ciudadId");
+CREATE UNIQUE INDEX "lotes_organizationId_invcaruniId_ciudadId_key" ON "lotes"("organizationId", "invcaruniId", "ciudadId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "unidades_medida_UMOrganizacionId_UMOrgSecuencia_key" ON "unidades_medida"("UMOrganizacionId", "UMOrgSecuencia");
+CREATE UNIQUE INDEX "unidades_medida_UMorganizationId_UMOrgSecuencia_key" ON "unidades_medida"("UMorganizationId", "UMOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "clases_almacen_CAOrganizacionId_CACodigo_key" ON "clases_almacen"("CAOrganizacionId", "CACodigo");
+CREATE UNIQUE INDEX "clases_almacen_CAorganizationId_CACodigo_key" ON "clases_almacen"("CAorganizationId", "CACodigo");
 
 -- CreateIndex
-CREATE INDEX "invcaruni_CKOrganizacionId_CKDescripcion_idx" ON "invcaruni"("CKOrganizacionId", "CKDescripcion");
+CREATE INDEX "invcaruni_CKorganizationId_CKDescripcion_idx" ON "invcaruni"("CKorganizationId", "CKDescripcion");
 
 -- CreateIndex
-CREATE INDEX "invcaruni_CKOrganizacionId_CKReferencia_idx" ON "invcaruni"("CKOrganizacionId", "CKReferencia");
+CREATE INDEX "invcaruni_CKorganizationId_CKReferencia_idx" ON "invcaruni"("CKorganizationId", "CKReferencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "invcaruni_CKOrganizacionId_CKGrupoId_CKCodigo_key" ON "invcaruni"("CKOrganizacionId", "CKGrupoId", "CKCodigo");
+CREATE UNIQUE INDEX "invcaruni_CKorganizationId_CKGrupoId_CKCodigo_key" ON "invcaruni"("CKorganizationId", "CKGrupoId", "CKCodigo");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "invcaruni_CKOrganizacionId_CKOrgSecuencia_key" ON "invcaruni"("CKOrganizacionId", "CKOrgSecuencia");
+CREATE UNIQUE INDEX "invcaruni_CKorganizationId_CKOrgSecuencia_key" ON "invcaruni"("CKorganizationId", "CKOrgSecuencia");
 
 -- CreateIndex
-CREATE INDEX "kardex_KOrganizacionId_KExistenciaFin_idx" ON "kardex"("KOrganizacionId", "KExistenciaFin");
+CREATE INDEX "kardex_KorganizationId_KExistenciaFin_idx" ON "kardex"("KorganizationId", "KExistenciaFin");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "kardex_KOrganizacionId_KOrgSecuencia_key" ON "kardex"("KOrganizacionId", "KOrgSecuencia");
+CREATE UNIQUE INDEX "kardex_KorganizationId_KOrgSecuencia_key" ON "kardex"("KorganizationId", "KOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "kardex_KOrganizacionId_KInvcaruniId_KAlmacenId_key" ON "kardex"("KOrganizacionId", "KInvcaruniId", "KAlmacenId");
+CREATE UNIQUE INDEX "kardex_KorganizationId_KInvcaruniId_KAlmacenId_key" ON "kardex"("KorganizationId", "KInvcaruniId", "KAlmacenId");
 
 -- CreateIndex
-CREATE INDEX "kardex_lote_KLOrganizacionId_KLExistenciaFin_idx" ON "kardex_lote"("KLOrganizacionId", "KLExistenciaFin");
+CREATE INDEX "kardex_lote_KLorganizationId_KLExistenciaFin_idx" ON "kardex_lote"("KLorganizationId", "KLExistenciaFin");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "kardex_lote_KLOrganizacionId_KLInvcaruniId_KLAlmacenId_KLLo_key" ON "kardex_lote"("KLOrganizacionId", "KLInvcaruniId", "KLAlmacenId", "KLLoteId");
+CREATE UNIQUE INDEX "kardex_lote_KLorganizationId_KLInvcaruniId_KLAlmacenId_KLLo_key" ON "kardex_lote"("KLorganizationId", "KLInvcaruniId", "KLAlmacenId", "KLLoteId");
 
 -- CreateIndex
-CREATE INDEX "kardex_det_KDOrganizacionId_KDFecha_idx" ON "kardex_det"("KDOrganizacionId", "KDFecha");
+CREATE INDEX "kardex_det_KDorganizationId_KDFecha_idx" ON "kardex_det"("KDorganizationId", "KDFecha");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "kardex_det_KDKardexLoteId_KDFecha_key" ON "kardex_det"("KDKardexLoteId", "KDFecha");
@@ -919,40 +919,40 @@ CREATE INDEX "movkar_MVTipoMovimientoId_MVFecha_idx" ON "movkar"("MVTipoMovimien
 CREATE INDEX "movkar_MVTipoMovimientoId_MVNroDocumento_idx" ON "movkar"("MVTipoMovimientoId", "MVNroDocumento");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "movkar_MVOrganizacionId_MVOrgSecuencia_key" ON "movkar"("MVOrganizacionId", "MVOrgSecuencia");
+CREATE UNIQUE INDEX "movkar_MVorganizationId_MVOrgSecuencia_key" ON "movkar"("MVorganizationId", "MVOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "tmovkar_TMOrganizacionId_TPOrgSecuencia_key" ON "tmovkar"("TMOrganizacionId", "TPOrgSecuencia");
+CREATE UNIQUE INDEX "tmovkar_TMorganizationId_TPOrgSecuencia_key" ON "tmovkar"("TMorganizationId", "TPOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "rotado_ROrganizacionId_ROrgSecuencia_key" ON "rotado"("ROrganizacionId", "ROrgSecuencia");
+CREATE UNIQUE INDEX "rotado_RorganizationId_ROrgSecuencia_key" ON "rotado"("RorganizationId", "ROrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "karrev_RKOrganizacionId_RKOrgSecuencia_key" ON "karrev"("RKOrganizacionId", "RKOrgSecuencia");
+CREATE UNIQUE INDEX "karrev_RKorganizationId_RKOrgSecuencia_key" ON "karrev"("RKorganizationId", "RKOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "MprovedAcum_MPAOrganizacionId_MPAOrgSecuencia_key" ON "MprovedAcum"("MPAOrganizacionId", "MPAOrgSecuencia");
+CREATE UNIQUE INDEX "MprovedAcum_MPAorganizationId_MPAOrgSecuencia_key" ON "MprovedAcum"("MPAorganizationId", "MPAOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "mproved_MPNro_MPOrganizacionId_key" ON "mproved"("MPNro", "MPOrganizacionId");
+CREATE UNIQUE INDEX "mproved_MPNro_MPorganizationId_key" ON "mproved"("MPNro", "MPorganizationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "mproved_MPOrganizacionId_MPOrgSecuencia_key" ON "mproved"("MPOrganizacionId", "MPOrgSecuencia");
+CREATE UNIQUE INDEX "mproved_MPorganizationId_MPOrgSecuencia_key" ON "mproved"("MPorganizationId", "MPOrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "proved_PInvcaruniId_PFecha_idx" ON "proved"("PInvcaruniId", "PFecha");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "proved_POrganizacionId_POrgSecuencia_key" ON "proved"("POrganizacionId", "POrgSecuencia");
+CREATE UNIQUE INDEX "proved_PorganizationId_POrgSecuencia_key" ON "proved"("PorganizationId", "POrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "paprovee_PPNro_PPOrganizacionId_key" ON "paprovee"("PPNro", "PPOrganizacionId");
+CREATE UNIQUE INDEX "paprovee_PPNro_PPorganizationId_key" ON "paprovee"("PPNro", "PPorganizationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "paprovee_PPOrganizacionId_PPOrgSecuencia_key" ON "paprovee"("PPOrganizacionId", "PPOrgSecuencia");
+CREATE UNIQUE INDEX "paprovee_PPorganizationId_PPOrgSecuencia_key" ON "paprovee"("PPorganizationId", "PPOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "pclteu_PUOrganizacionId_PUOrgSecuencia_key" ON "pclteu"("PUOrganizacionId", "PUOrgSecuencia");
+CREATE UNIQUE INDEX "pclteu_PUorganizationId_PUOrgSecuencia_key" ON "pclteu"("PUorganizationId", "PUOrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "pclteg_PGNitCliente_idx" ON "pclteg"("PGNitCliente");
@@ -964,16 +964,16 @@ CREATE INDEX "pclteg_PGPago_idx" ON "pclteg"("PGPago");
 CREATE INDEX "pclteg_PGFechaEntrega_idx" ON "pclteg"("PGFechaEntrega");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "pclteg_PGOrganizacionId_PGOrgSecuencia_key" ON "pclteg"("PGOrganizacionId", "PGOrgSecuencia");
+CREATE UNIQUE INDEX "pclteg_PGorganizationId_PGOrgSecuencia_key" ON "pclteg"("PGorganizationId", "PGOrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "cltemae_CRazonSocial_idx" ON "cltemae"("CRazonSocial");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "cltemae_CNitCedula_COrganizacionId_key" ON "cltemae"("CNitCedula", "COrganizacionId");
+CREATE UNIQUE INDEX "cltemae_CNitCedula_CorganizationId_key" ON "cltemae"("CNitCedula", "CorganizationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "cltemae_COrganizacionId_COrgSecuencia_key" ON "cltemae"("COrganizacionId", "COrgSecuencia");
+CREATE UNIQUE INDEX "cltemae_CorganizationId_COrgSecuencia_key" ON "cltemae"("CorganizationId", "COrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "facturag_FGNitCliente_idx" ON "facturag"("FGNitCliente");
@@ -982,7 +982,7 @@ CREATE INDEX "facturag_FGNitCliente_idx" ON "facturag"("FGNitCliente");
 CREATE INDEX "facturag_FGPago_idx" ON "facturag"("FGPago");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "facturag_FGOrganizacionId_FGOrgSecuencia_key" ON "facturag"("FGOrganizacionId", "FGOrgSecuencia");
+CREATE UNIQUE INDEX "facturag_FGorganizationId_FGOrgSecuencia_key" ON "facturag"("FGorganizationId", "FGOrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "rclteg_RGNitCliente_idx" ON "rclteg"("RGNitCliente");
@@ -994,7 +994,7 @@ CREATE INDEX "rclteg_RGPago_idx" ON "rclteg"("RGPago");
 CREATE INDEX "rclteg_RGFechaEntrega_idx" ON "rclteg"("RGFechaEntrega");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "rclteg_RGOrganizacionId_RGOrgSecuencia_key" ON "rclteg"("RGOrganizacionId", "RGOrgSecuencia");
+CREATE UNIQUE INDEX "rclteg_RGorganizationId_RGOrgSecuencia_key" ON "rclteg"("RGorganizationId", "RGOrgSecuencia");
 
 -- CreateIndex
 CREATE INDEX "rclteu_RUGrupo_RUCodigo_RUNroRemision_idx" ON "rclteu"("RUGrupo", "RUCodigo", "RUNroRemision");
@@ -1003,22 +1003,22 @@ CREATE INDEX "rclteu_RUGrupo_RUCodigo_RUNroRemision_idx" ON "rclteu"("RUGrupo", 
 CREATE UNIQUE INDEX "rclteu_RUNroRemision_RUSecuencia_key" ON "rclteu"("RUNroRemision", "RUSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "almacenes_ALOrganizacionId_ALOrgSecuencia_key" ON "almacenes"("ALOrganizacionId", "ALOrgSecuencia");
+CREATE UNIQUE INDEX "almacenes_ALorganizationId_ALOrgSecuencia_key" ON "almacenes"("ALorganizationId", "ALOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "grupos_GNro_GOrganizacionId_key" ON "grupos"("GNro", "GOrganizacionId");
+CREATE UNIQUE INDEX "grupos_GNro_GorganizationId_key" ON "grupos"("GNro", "GorganizationId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "grupos_GOrganizacionId_GOrgSecuencia_key" ON "grupos"("GOrganizacionId", "GOrgSecuencia");
+CREATE UNIQUE INDEX "grupos_GorganizationId_GOrgSecuencia_key" ON "grupos"("GorganizationId", "GOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "pedidos_sucursal_PSOrganizacionId_PSOrgSecuencia_key" ON "pedidos_sucursal"("PSOrganizacionId", "PSOrgSecuencia");
+CREATE UNIQUE INDEX "pedidos_sucursal_PSorganizationId_PSOrgSecuencia_key" ON "pedidos_sucursal"("PSorganizationId", "PSOrgSecuencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "vendedores_VOrganizacionId_VOrgSecuencia_key" ON "vendedores"("VOrganizacionId", "VOrgSecuencia");
+CREATE UNIQUE INDEX "vendedores_VorganizationId_VOrgSecuencia_key" ON "vendedores"("VorganizationId", "VOrgSecuencia");
 
 -- AddForeignKey
-ALTER TABLE "lotes" ADD CONSTRAINT "lotes_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "lotes" ADD CONSTRAINT "lotes_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "lotes" ADD CONSTRAINT "lotes_invcaruniId_fkey" FOREIGN KEY ("invcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1027,13 +1027,13 @@ ALTER TABLE "lotes" ADD CONSTRAINT "lotes_invcaruniId_fkey" FOREIGN KEY ("invcar
 ALTER TABLE "lotes" ADD CONSTRAINT "lotes_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "unidades_medida" ADD CONSTRAINT "unidades_medida_UMOrganizacionId_fkey" FOREIGN KEY ("UMOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "unidades_medida" ADD CONSTRAINT "unidades_medida_UMorganizationId_fkey" FOREIGN KEY ("UMorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "clases_almacen" ADD CONSTRAINT "clases_almacen_CAOrganizacionId_fkey" FOREIGN KEY ("CAOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "clases_almacen" ADD CONSTRAINT "clases_almacen_CAorganizationId_fkey" FOREIGN KEY ("CAorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_ALOrganizacionId_fkey" FOREIGN KEY ("ALOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_ALorganizationId_fkey" FOREIGN KEY ("ALorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "almacenes" ADD CONSTRAINT "almacenes_ALCiudadId_fkey" FOREIGN KEY ("ALCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1048,10 +1048,10 @@ ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSAlmacenId_fkey
 ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSInvcaruniId_fkey" FOREIGN KEY ("PSInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSOrganizacionId_fkey" FOREIGN KEY ("PSOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSorganizationId_fkey" FOREIGN KEY ("PSorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "invcaruni" ADD CONSTRAINT "invcaruni_CKOrganizacionId_fkey" FOREIGN KEY ("CKOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "invcaruni" ADD CONSTRAINT "invcaruni_CKorganizationId_fkey" FOREIGN KEY ("CKorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "invcaruni" ADD CONSTRAINT "invcaruni_CKGrupoId_fkey" FOREIGN KEY ("CKGrupoId") REFERENCES "grupos"("GId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1060,13 +1060,13 @@ ALTER TABLE "invcaruni" ADD CONSTRAINT "invcaruni_CKGrupoId_fkey" FOREIGN KEY ("
 ALTER TABLE "invcaruni" ADD CONSTRAINT "invcaruni_CKUnidadMedidaId_fkey" FOREIGN KEY ("CKUnidadMedidaId") REFERENCES "unidades_medida"("UMId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "grupos" ADD CONSTRAINT "grupos_GOrganizacionId_fkey" FOREIGN KEY ("GOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "grupos" ADD CONSTRAINT "grupos_GorganizationId_fkey" FOREIGN KEY ("GorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "kardex" ADD CONSTRAINT "kardex_KInvcaruniId_fkey" FOREIGN KEY ("KInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "kardex" ADD CONSTRAINT "kardex_KOrganizacionId_fkey" FOREIGN KEY ("KOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "kardex" ADD CONSTRAINT "kardex_KorganizationId_fkey" FOREIGN KEY ("KorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "kardex" ADD CONSTRAINT "kardex_KAlmacenId_fkey" FOREIGN KEY ("KAlmacenId") REFERENCES "almacenes"("ALId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1075,7 +1075,7 @@ ALTER TABLE "kardex" ADD CONSTRAINT "kardex_KAlmacenId_fkey" FOREIGN KEY ("KAlma
 ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLInvcaruniId_fkey" FOREIGN KEY ("KLInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLOrganizacionId_fkey" FOREIGN KEY ("KLOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLorganizationId_fkey" FOREIGN KEY ("KLorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLAlmacenId_fkey" FOREIGN KEY ("KLAlmacenId") REFERENCES "almacenes"("ALId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1087,7 +1087,7 @@ ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLLoteId_fkey" FOREIGN KEY
 ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLKardexId_fkey" FOREIGN KEY ("KLKardexId") REFERENCES "kardex"("KId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "kardex_det" ADD CONSTRAINT "kardex_det_KDOrganizacionId_fkey" FOREIGN KEY ("KDOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "kardex_det" ADD CONSTRAINT "kardex_det_KDorganizationId_fkey" FOREIGN KEY ("KDorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "kardex_det" ADD CONSTRAINT "kardex_det_KDInvcaruniId_fkey" FOREIGN KEY ("KDInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1105,7 +1105,7 @@ ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVKardexDetId_fkey" FOREIGN KEY ("MV
 ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVTipoMovimientoId_fkey" FOREIGN KEY ("MVTipoMovimientoId") REFERENCES "tmovkar"("TMId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVOrganizacionId_fkey" FOREIGN KEY ("MVOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVorganizationId_fkey" FOREIGN KEY ("MVorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVProveedorId_fkey" FOREIGN KEY ("MVProveedorId") REFERENCES "mproved"("MPId") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -1123,10 +1123,10 @@ ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVAlmacenId_fkey" FOREIGN KEY ("MVAl
 ALTER TABLE "movkar" ADD CONSTRAINT "movkar_MVInvcaruniId_fkey" FOREIGN KEY ("MVInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "tmovkar" ADD CONSTRAINT "tmovkar_TMOrganizacionId_fkey" FOREIGN KEY ("TMOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "tmovkar" ADD CONSTRAINT "tmovkar_TMorganizationId_fkey" FOREIGN KEY ("TMorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "rotado" ADD CONSTRAINT "rotado_ROrganizacionId_fkey" FOREIGN KEY ("ROrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "rotado" ADD CONSTRAINT "rotado_RorganizationId_fkey" FOREIGN KEY ("RorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "rotado" ADD CONSTRAINT "rotado_RKardexId_fkey" FOREIGN KEY ("RKardexId") REFERENCES "kardex"("KId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1135,10 +1135,10 @@ ALTER TABLE "rotado" ADD CONSTRAINT "rotado_RKardexId_fkey" FOREIGN KEY ("RKarde
 ALTER TABLE "karrev" ADD CONSTRAINT "karrev_RKKardexId_fkey" FOREIGN KEY ("RKKardexId") REFERENCES "kardex"("KId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "karrev" ADD CONSTRAINT "karrev_RKOrganizacionId_fkey" FOREIGN KEY ("RKOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "karrev" ADD CONSTRAINT "karrev_RKorganizationId_fkey" FOREIGN KEY ("RKorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "MprovedAcum" ADD CONSTRAINT "MprovedAcum_MPAOrganizacionId_fkey" FOREIGN KEY ("MPAOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "MprovedAcum" ADD CONSTRAINT "MprovedAcum_MPAorganizationId_fkey" FOREIGN KEY ("MPAorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "MprovedAcum" ADD CONSTRAINT "MprovedAcum_MPAProveedorId_fkey" FOREIGN KEY ("MPAProveedorId") REFERENCES "mproved"("MPId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1147,10 +1147,10 @@ ALTER TABLE "MprovedAcum" ADD CONSTRAINT "MprovedAcum_MPAProveedorId_fkey" FOREI
 ALTER TABLE "mproved" ADD CONSTRAINT "mproved_MPCiudadId_fkey" FOREIGN KEY ("MPCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "mproved" ADD CONSTRAINT "mproved_MPOrganizacionId_fkey" FOREIGN KEY ("MPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "mproved" ADD CONSTRAINT "mproved_MPorganizationId_fkey" FOREIGN KEY ("MPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "proved" ADD CONSTRAINT "proved_POrganizacionId_fkey" FOREIGN KEY ("POrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "proved" ADD CONSTRAINT "proved_PorganizationId_fkey" FOREIGN KEY ("PorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "proved" ADD CONSTRAINT "proved_PCiudadId_fkey" FOREIGN KEY ("PCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1162,7 +1162,7 @@ ALTER TABLE "proved" ADD CONSTRAINT "proved_PInvcaruniId_fkey" FOREIGN KEY ("PIn
 ALTER TABLE "proved" ADD CONSTRAINT "proved_PProveedorId_fkey" FOREIGN KEY ("PProveedorId") REFERENCES "mproved"("MPId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "paprovee" ADD CONSTRAINT "paprovee_PPOrganizacionId_fkey" FOREIGN KEY ("PPOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "paprovee" ADD CONSTRAINT "paprovee_PPorganizationId_fkey" FOREIGN KEY ("PPorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "paprovee" ADD CONSTRAINT "paprovee_PPKardexId_fkey" FOREIGN KEY ("PPKardexId") REFERENCES "kardex"("KId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1171,10 +1171,10 @@ ALTER TABLE "paprovee" ADD CONSTRAINT "paprovee_PPKardexId_fkey" FOREIGN KEY ("P
 ALTER TABLE "paprovee" ADD CONSTRAINT "paprovee_PPProveedorId_fkey" FOREIGN KEY ("PPProveedorId") REFERENCES "mproved"("MPId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "pclteu" ADD CONSTRAINT "pclteu_PUOrganizacionId_fkey" FOREIGN KEY ("PUOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "pclteu" ADD CONSTRAINT "pclteu_PUorganizationId_fkey" FOREIGN KEY ("PUorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "pclteu" ADD CONSTRAINT "pclteu_PUNroPedido_PUOrganizacionId_fkey" FOREIGN KEY ("PUNroPedido", "PUOrganizacionId") REFERENCES "pclteg"("PGNro", "PGOrganizacionId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "pclteu" ADD CONSTRAINT "pclteu_PUNroPedido_PUorganizationId_fkey" FOREIGN KEY ("PUNroPedido", "PUorganizationId") REFERENCES "pclteg"("PGNro", "PGorganizationId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "pclteu" ADD CONSTRAINT "pclteu_PUInvcaruniId_fkey" FOREIGN KEY ("PUInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1186,7 +1186,7 @@ ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGCiudadId_fkey" FOREIGN KEY ("PGCiu
 ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGClienteId_fkey" FOREIGN KEY ("PGClienteId") REFERENCES "cltemae"("CId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGOrganizacionId_fkey" FOREIGN KEY ("PGOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGorganizationId_fkey" FOREIGN KEY ("PGorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGVendedorId_fkey" FOREIGN KEY ("PGVendedorId") REFERENCES "vendedores"("VId") ON DELETE SET NULL ON UPDATE CASCADE;
@@ -1195,22 +1195,22 @@ ALTER TABLE "pclteg" ADD CONSTRAINT "pclteg_PGVendedorId_fkey" FOREIGN KEY ("PGV
 ALTER TABLE "cltemae" ADD CONSTRAINT "cltemae_CCiudadId_fkey" FOREIGN KEY ("CCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "cltemae" ADD CONSTRAINT "cltemae_COrganizacionId_fkey" FOREIGN KEY ("COrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "cltemae" ADD CONSTRAINT "cltemae_CorganizationId_fkey" FOREIGN KEY ("CorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "cltemae" ADD CONSTRAINT "cltemae_CVendedorVId_fkey" FOREIGN KEY ("CVendedorVId") REFERENCES "vendedores"("VId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "facturau" ADD CONSTRAINT "facturau_FUOrganizacionId_fkey" FOREIGN KEY ("FUOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "facturau" ADD CONSTRAINT "facturau_FUorganizationId_fkey" FOREIGN KEY ("FUorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "facturau" ADD CONSTRAINT "facturau_FUNro_FUOrganizacionId_fkey" FOREIGN KEY ("FUNro", "FUOrganizacionId") REFERENCES "facturag"("FGNro", "FGOrganizacionId") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "facturau" ADD CONSTRAINT "facturau_FUNro_FUorganizationId_fkey" FOREIGN KEY ("FUNro", "FUorganizationId") REFERENCES "facturag"("FGNro", "FGorganizationId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "facturau" ADD CONSTRAINT "facturau_FUInvcaruniId_fkey" FOREIGN KEY ("FUInvcaruniId") REFERENCES "invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "facturag" ADD CONSTRAINT "facturag_FGOrganizacionId_fkey" FOREIGN KEY ("FGOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "facturag" ADD CONSTRAINT "facturag_FGorganizationId_fkey" FOREIGN KEY ("FGorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "facturag" ADD CONSTRAINT "facturag_FGClienteId_fkey" FOREIGN KEY ("FGClienteId") REFERENCES "cltemae"("CId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1219,7 +1219,7 @@ ALTER TABLE "facturag" ADD CONSTRAINT "facturag_FGClienteId_fkey" FOREIGN KEY ("
 ALTER TABLE "facturag" ADD CONSTRAINT "facturag_FGVendedorId_fkey" FOREIGN KEY ("FGVendedorId") REFERENCES "vendedores"("VId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "rclteg" ADD CONSTRAINT "rclteg_RGOrganizacionId_fkey" FOREIGN KEY ("RGOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "rclteg" ADD CONSTRAINT "rclteg_RGorganizationId_fkey" FOREIGN KEY ("RGorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "rclteg" ADD CONSTRAINT "rclteg_RGClienteId_fkey" FOREIGN KEY ("RGClienteId") REFERENCES "cltemae"("CId") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1228,7 +1228,7 @@ ALTER TABLE "rclteg" ADD CONSTRAINT "rclteg_RGClienteId_fkey" FOREIGN KEY ("RGCl
 ALTER TABLE "rclteg" ADD CONSTRAINT "rclteg_RGVendedorId_fkey" FOREIGN KEY ("RGVendedorId") REFERENCES "vendedores"("VId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "rclteu" ADD CONSTRAINT "rclteu_RUOrganizacionId_fkey" FOREIGN KEY ("RUOrganizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "rclteu" ADD CONSTRAINT "rclteu_RUorganizationId_fkey" FOREIGN KEY ("RUorganizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "rclteu" ADD CONSTRAINT "rclteu_RURemisionId_fkey" FOREIGN KEY ("RURemisionId") REFERENCES "rclteg"("RGId") ON DELETE RESTRICT ON UPDATE CASCADE;

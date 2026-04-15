@@ -1,4 +1,4 @@
-import { getSession } from "next-auth/react";
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import { Ciudad } from "@/lib/api/geography";
 import { Producto } from "@/features/products";
@@ -14,21 +14,8 @@ import type {
   MovementFormDataSingle,
 } from "../schemas/movement-form-schema";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const movementsApi = {
@@ -55,11 +42,10 @@ export const movementsApi = {
     if (params?.nroDocumento)
       searchParams.set("nroDocumento", params.nroDocumento.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/movkar?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -68,11 +54,10 @@ export const movementsApi = {
 
   // Obtener movimiento por secuencial
   async obtenerMovimiento(secuencial: number): Promise<Movimiento> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/movkar/${secuencial}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -83,9 +68,8 @@ export const movementsApi = {
   async crearMovimiento(
     data: MovementFormData,
   ): Promise<{ message: string; data: Movimiento }> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/movkar`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/movkar`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(data),
     });
 
@@ -96,9 +80,8 @@ export const movementsApi = {
   async crearMovimientosBulk(payload: {
     lineas: MovementFormDataSingle[];
   }): Promise<{ message: string; data: Movimiento[]; count: number }> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/movkar/bulk`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/movkar/bulk`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(payload),
     });
 
@@ -114,11 +97,10 @@ export const movementsApi = {
     const searchParams = new URLSearchParams();
     if (search) searchParams.set("search", search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -128,9 +110,8 @@ export const movementsApi = {
 
   // Obtener almacenes
   async obtenerAlmacenes(): Promise<Almacen[]> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/almacenes`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/almacenes`, {
       method: "GET",
-      headers: await getAuthHeaders(),
     });
 
     const result = await handleApiResponse<{ data: Almacen[] }>(response);
@@ -143,13 +124,12 @@ export const movementsApi = {
       return [];
     }
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/search/ciudades?q=${encodeURIComponent(
         query,
       )}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -167,11 +147,10 @@ export const movementsApi = {
     searchParams.set("almacenId", almacenId.toString());
     if (ciudadId) searchParams.set("ciudadId", ciudadId.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/kardex/lotes-disponibles?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -190,11 +169,10 @@ export const movementsApi = {
     searchParams.set("invcaruniId", productoId.toString());
     searchParams.set("almacenId", almacenId.toString());
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/movkar/costo-promedio?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -217,11 +195,10 @@ export const movementsApi = {
       searchParams.set("nroDocumento", params.nroDocumento);
     }
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/movkar/ultimo-lote?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       },
     );
 
@@ -241,11 +218,10 @@ export const movementsApi = {
       salidasActualizadas: number;
     };
   }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/movkar/${movimientoId}`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify({ nuevoCosto }),
       },
     );

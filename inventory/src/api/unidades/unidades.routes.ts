@@ -1,10 +1,10 @@
 import { Router } from "express";
-import * as controller from "./unidades.controller";
-import { validate } from "../../middleware/validate";
+import * as controller from "./unidades.controller.js";
+import { validate } from "../../middleware/validate.js";
 import {
   unidadMedidaSchema,
   actualizarUnidadMedidaSchema,
-} from "./unidades.validator";
+} from "./unidades.validator.js";
 
 const router = Router();
 
@@ -18,14 +18,14 @@ router.get("/:secuencia", controller.getUnidadBySecuenciaHandler);
 router.post(
   "/",
   validate({ body: unidadMedidaSchema }),
-  controller.createUnidadHandler
+  controller.createUnidadHandler,
 );
 
 // PUT /api/v1/unidades/:id - Actualizar una unidad
 router.put(
   "/:id",
   validate({ body: actualizarUnidadMedidaSchema }),
-  controller.updateUnidadHandler
+  controller.updateUnidadHandler,
 );
 
 // DELETE /api/v1/unidades/:id - Eliminar una unidad

@@ -1,6 +1,6 @@
 "use client";
 
-import { useSession } from "next-auth/react";
+import { useSession } from "@/lib/auth-client";
 import { Member } from "../types/server-types";
 import UserAvatar from "./UserAvatar";
 import StatusBadge from "./StatusBadge";
@@ -24,8 +24,8 @@ export function MembersTable({
 
   const getPrimaryRole = (
     roles: string[]
-  ): "org_admin" | "warehouse_manager" | null => {
-    if (roles.includes("org_admin")) return "org_admin";
+  ): "admin" | "warehouse_manager" | null => {
+    if (roles.includes("admin")) return "admin";
     if (roles.includes("warehouse_manager")) return "warehouse_manager";
     return null;
   };

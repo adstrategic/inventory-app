@@ -11,7 +11,7 @@
   - You are about to alter the column `FUVrNeto` on the `facturau` table. The data in that column could be lost. The data in that column will be cast from `Integer` to `Decimal(9,2)`.
   - You are about to alter the column `FUVrBruto` on the `facturau` table. The data in that column could be lost. The data in that column will be cast from `Integer` to `Decimal(9,2)`.
   - You are about to alter the column `FUVrUnitario` on the `facturau` table. The data in that column could be lost. The data in that column will be cast from `Integer` to `Decimal(9,2)`.
-  - A unique constraint covering the columns `[TOrganizacionId,TProposito]` on the table `tmovkar` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[TorganizationId,TProposito]` on the table `tmovkar` will be added. If there are existing duplicate values, this will fail.
 
 */
 -- AlterTable
@@ -29,4 +29,4 @@ ALTER COLUMN "FUVrBruto" SET DATA TYPE DECIMAL(9,2),
 ALTER COLUMN "FUVrUnitario" SET DATA TYPE DECIMAL(9,2);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "tmovkar_TOrganizacionId_TProposito_key" ON "tmovkar"("TOrganizacionId", "TProposito");
+CREATE UNIQUE INDEX "tmovkar_TorganizationId_TProposito_key" ON "tmovkar"("TorganizationId", "TProposito");

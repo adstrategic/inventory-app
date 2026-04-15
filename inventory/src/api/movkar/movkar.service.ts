@@ -1,11 +1,11 @@
-import { Prisma } from "../../generated/prisma/client";
-import { prisma } from "../../core/db";
-import {
+import { Prisma } from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
   BuscarMovimientosOptions,
   CrearMovimientoDto,
   ValidarExistenciasDto,
-} from "./movkar.validator";
-import { getReservedQuantityByLote } from "../reservations/reservations.service";
+} from "./movkar.validator.js";
+import { getReservedQuantityByLote } from "../reservations/reservations.service.js";
 
 // ===============================================
 // SERVICIOS DE CONSULTA
@@ -14,13 +14,13 @@ import { getReservedQuantityByLote } from "../reservations/reservations.service"
 // Función para obtener costo promedio (para uso del frontend)
 export const obtenerCostoPromedioProducto = async (
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
 ) => {
   const kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -35,13 +35,13 @@ export const obtenerCostoPromedioProducto = async (
 };
 
 export const listarMovimientos = async (
-  options: BuscarMovimientosOptions & { organizacionId: string },
+  options: BuscarMovimientosOptions & { organizationId: string },
 ) => {
   const {
     page,
     limit,
     search,
-    organizacionId,
+    organizationId,
     tipoMovimiento,
     fechaInicio,
     fechaFin,
@@ -54,7 +54,7 @@ export const listarMovimientos = async (
   const skip = (page - 1) * limit;
 
   const where: Prisma.MovkarWhereInput = {
-    MVOrganizacionId: organizacionId,
+    MVOrganizationId: organizationId,
   };
 
   // Filtros opcionales
@@ -151,18 +151,18 @@ export const listarMovimientos = async (
 
 export const obtenerMovimientoPorId = async (
   id: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   return prisma.movkar.findFirst({
     where: {
       MVId: id,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
     },
     include: {
       tmovkar: true,
       invcaruni: true,
       almacen: true,
-      organizacion: true,
+      organization: true,
       mproved: true,
       cltemae: true,
       ciudad: true,
@@ -172,12 +172,12 @@ export const obtenerMovimientoPorId = async (
 
 export const obtenerMovimientoPorSecuencial = async (
   secuencial: number,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   const movimiento = await prisma.movkar.findFirst({
     where: {
       MVOrgSecuencia: secuencial,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
     },
     include: {
       tmovkar: {
@@ -206,10 +206,10 @@ export const obtenerMovimientoPorSecuencial = async (
           ALTelefono: true,
         },
       },
-      organizacion: {
+      organization: {
         select: {
           id: true,
-          nombre: true,
+          name: true,
         },
       },
       mproved: {
@@ -245,14 +245,14 @@ export const obtenerMovimientoPorSecuencial = async (
 
 export const validarTipoMovimiento = async (
   tipoMovimientoId: number,
-  organizacionId: string,
+  organizationId: string,
   tx?: Prisma.TransactionClient,
 ) => {
   const client = tx || prisma;
   const tipoMovimiento = await client.tmovkar.findFirst({
     where: {
       TId: tipoMovimientoId,
-      TOrganizacionId: organizacionId,
+      TOrganizationId: organizationId,
     },
   });
 
@@ -265,12 +265,12 @@ export const validarTipoMovimiento = async (
 
 export const validarExistencias = async (
   data: ValidarExistenciasDto & {
-    organizacionId: string;
+    organizationId: string;
     invcaruniId: number;
     almacenId: number;
   },
 ) => {
-  const { tipoMovimiento, organizacionId, invcaruniId, almacenId } = data;
+  const { tipoMovimiento, organizationId, invcaruniId, almacenId } = data;
 
   // Solo validar para salidas (tipo 2)
   if (tipoMovimiento !== 2) {
@@ -280,7 +280,7 @@ export const validarExistencias = async (
   // NUEVA LÓGICA: Buscar en Kardex padre para obtener existencias totales
   const kardex = await prisma.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -305,13 +305,13 @@ export const validarExistencias = async (
 };
 
 export const obtenerUltimoLoteDisponible = async (
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   nroDocumento?: string,
 ): Promise<number> => {
   const whereClause: any = {
-    MVOrganizacionId: organizacionId,
+    MVOrganizationId: organizationId,
     MVAlmacenId: almacenId,
     tmovkar: {
       TTipo: 1, // Solo entradas
@@ -338,7 +338,7 @@ export const obtenerUltimoLoteDisponible = async (
 
 export const validarMesCerrado = async (
   fecha: Date,
-  organizacionId: string,
+  organizationId: string,
 ) => {
   // Validación del mes cerrado similar a líneas 314-318 del COBOL
   const mes = fecha.getMonth() + 1;
@@ -352,7 +352,7 @@ export const validarProveedorCliente = async (
   tipoMovimiento: any,
   proveedorId: number | null,
   clienteId: number | null,
-  organizacionId: string,
+  organizationId: string,
   tx?: Prisma.TransactionClient,
 ) => {
   const client = tx || prisma;
@@ -366,7 +366,7 @@ export const validarProveedorCliente = async (
     const proveedor = await client.mproved.findFirst({
       where: {
         MPId: proveedorId,
-        MPOrganizacionId: organizacionId,
+        MPOrganizationId: organizationId,
       },
     });
 
@@ -382,7 +382,7 @@ export const validarProveedorCliente = async (
     const cliente = await client.cltemae.findFirst({
       where: {
         CId: clienteId,
-        COrganizacionId: organizacionId,
+        COrganizationId: organizationId,
       },
     });
 
@@ -404,29 +404,29 @@ export const crearMovimientoConTx = async (
   tx: Prisma.TransactionClient,
   data: CrearMovimientoDto & {
     MVLoteNroDocumento?: string;
-    organizacionId: string;
+    organizationId: string;
   },
   usuario: string,
   devolucionDeCliente: boolean,
 ) => {
-  const { organizacionId, invcaruniId, almacenId, ciudadId } = data;
+  const { organizationId, invcaruniId, almacenId, ciudadId } = data;
 
   // 1. Validar tipo de movimiento (líneas 348-356 del COBOL)
   const tipoMovimiento = await validarTipoMovimiento(
     data.MVTipoMovimientoId,
-    organizacionId,
+    organizationId,
     tx,
   );
 
   const calcularCostoPromedio = tipoMovimiento.TRecalcular;
 
   // 2. Validar mes cerrado (líneas 314-318 del COBOL)
-  await validarMesCerrado(data.MVFecha, organizacionId);
+  await validarMesCerrado(data.MVFecha, organizationId);
 
   // 3. Obtener o crear kardex padre (producto-almacén)
   const kardex = await obtenerOCrearKardex(
     tx,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     usuario,
@@ -438,7 +438,7 @@ export const crearMovimientoConTx = async (
       tipoMovimiento,
       data.MVProveedorId || null,
       data.MVClienteId || null,
-      organizacionId,
+      organizationId,
       tx,
     );
   }
@@ -454,7 +454,7 @@ export const crearMovimientoConTx = async (
       kardex,
       data,
       tipoMovimiento,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
       ciudadId,
@@ -466,7 +466,7 @@ export const crearMovimientoConTx = async (
     // ============ SALIDA ============
     const { costoPromedio, costoUltimo } = await obtenerCostosKardex(
       tx,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
     );
@@ -481,7 +481,7 @@ export const crearMovimientoConTx = async (
       kardex,
       dataConCosto,
       tipoMovimiento,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
       ciudadId,
@@ -495,7 +495,7 @@ export const crearMovimientoConTx = async (
 
 export const crearMovimiento = async (
   data: CrearMovimientoDto & {
-    organizacionId: string;
+    organizationId: string;
   },
   usuario: string,
   devolucionDeCliente: boolean,
@@ -511,7 +511,7 @@ export const crearMovimiento = async (
  */
 export const crearMovimientosBulk = async (
   payload: { lineas: CrearMovimientoDto[] },
-  organizacionId: string,
+  organizationId: string,
   usuario: string,
   devolucionDeCliente: boolean = false,
 ) => {
@@ -520,7 +520,7 @@ export const crearMovimientosBulk = async (
     for (const linea of payload.lineas) {
       const movimiento = await crearMovimientoConTx(
         tx,
-        { ...linea, organizacionId },
+        { ...linea, organizationId },
         usuario,
         devolucionDeCliente,
       );
@@ -538,13 +538,13 @@ export const crearMovimientosBulk = async (
 // Función para obtener el costo promedio del kardex padre
 async function obtenerCostoPromedioKardex(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
 ): Promise<number> {
   const kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -559,13 +559,13 @@ async function obtenerCostoPromedioKardex(
 // Función para obtener costo promedio y costo último del kardex padre
 async function obtenerCostosKardex(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
 ): Promise<{ costoPromedio: number; costoUltimo: number }> {
   const kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -583,7 +583,7 @@ async function obtenerCostosKardex(
 
 async function obtenerOCrearKardex(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   usuario: string,
@@ -595,7 +595,7 @@ async function obtenerOCrearKardex(
   // Buscar kardex padre existente
   let kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
       KMes: mes,
@@ -607,12 +607,12 @@ async function obtenerOCrearKardex(
     // Crear kardex padre si no existe (líneas 887-894 del COBOL)
     const siguienteSecuencia = await obtenerSiguienteSecuenciaKardex(
       tx,
-      organizacionId,
+      organizationId,
     );
 
     kardex = await tx.kardex.create({
       data: {
-        KOrganizacionId: organizacionId,
+        KOrganizationId: organizationId,
         KInvcaruniId: invcaruniId,
         KAlmacenId: almacenId,
         KNroTarjeta: "000001", // Valor por defecto
@@ -636,7 +636,7 @@ async function obtenerOCrearKardexLote(
   lote: number,
   nroDocumento: string,
   ciudadId: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   usuario: string,
@@ -652,7 +652,7 @@ async function obtenerOCrearKardexLote(
       KLLote: lote,
       KLNroDocumento: nroDocumento,
       KLCiudadId: ciudadId,
-      KLOrganizacionId: organizacionId,
+      KLOrganizationId: organizationId,
       KLMes: mes,
       KLAno: ano,
     },
@@ -662,7 +662,7 @@ async function obtenerOCrearKardexLote(
     // Crear kardex lote si no existe (líneas 923-934 del COBOL)
     kardexLote = await tx.kardexLote.create({
       data: {
-        KLOrganizacionId: organizacionId,
+        KLOrganizationId: organizationId,
         KLKardexId: kardexId,
         KLCiudadId: ciudadId,
         KLInvcaruniId: invcaruniId,
@@ -683,7 +683,7 @@ async function obtenerOCrearKardexLote(
 async function obtenerOCrearKardexDet(
   tx: Prisma.TransactionClient,
   kardexLoteId: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -710,7 +710,7 @@ async function obtenerOCrearKardexDet(
     kardexDet = await tx.kardexDet.create({
       data: {
         KDKardexLoteId: kardexLoteId,
-        KDOrganizacionId: organizacionId,
+        KDOrganizationId: organizationId,
         KDInvcaruniId: invcaruniId,
         KDAlmacenId: almacenId,
         KDCiudadId: ciudadId,
@@ -730,10 +730,10 @@ async function obtenerOCrearKardexDet(
 
 async function obtenerSiguienteSecuenciaKardex(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
 ): Promise<number> {
   const ultimoKardex = await tx.kardex.findFirst({
-    where: { KOrganizacionId: organizacionId },
+    where: { KOrganizationId: organizationId },
     orderBy: { KOrgSecuencia: "desc" },
   });
 
@@ -742,10 +742,10 @@ async function obtenerSiguienteSecuenciaKardex(
 
 async function obtenerSiguienteOrgSecuencia(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
 ): Promise<number> {
   const ultimoMovimiento = await tx.movkar.findFirst({
-    where: { MVOrganizacionId: organizacionId },
+    where: { MVOrganizationId: organizationId },
     orderBy: { MVOrgSecuencia: "desc" },
   });
 
@@ -754,10 +754,10 @@ async function obtenerSiguienteOrgSecuencia(
 
 async function obtenerSiguienteSecuencial(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
 ): Promise<number> {
   const ultimoMovimiento = await tx.movkar.findFirst({
-    where: { MVOrganizacionId: organizacionId },
+    where: { MVOrganizationId: organizationId },
     orderBy: { MVSecuencial: "desc" },
   });
 
@@ -877,7 +877,7 @@ async function calcularNuevoCostoPromedioEntrada(
 // Función única para calcular el costo promedio ponderado del inventario
 async function calcularCostoPromedioPonderado(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
 ): Promise<number> {
@@ -885,7 +885,7 @@ async function calcularCostoPromedioPonderado(
   const lotesDisponibles = await tx.kardexLote.findMany({
     where: {
       kardex: {
-        KOrganizacionId: organizacionId,
+        KOrganizationId: organizationId,
         KInvcaruniId: invcaruniId,
         KAlmacenId: almacenId,
       },
@@ -1101,7 +1101,7 @@ async function procesarEntrada(
   kardex: any,
   data: CrearMovimientoDto & { MVLoteNroDocumento?: string },
   tipoMovimiento: any,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1128,7 +1128,7 @@ async function procesarEntrada(
     where: {
       MVLote: data.MVLote,
       MVNroDocumento: data.MVNroDocumento,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
       MVAlmacenId: almacenId,
       MVInvcaruniId: {
         not: invcaruniId, // Diferente producto
@@ -1167,7 +1167,7 @@ async function procesarEntrada(
     data.MVLote,
     isReturn ? data.MVLoteNroDocumento! : data.MVNroDocumento,
     ciudadId,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     usuario,
@@ -1178,7 +1178,7 @@ async function procesarEntrada(
   let kardexDet = await obtenerOCrearKardexDet(
     tx,
     kardexLote.KLId,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     ciudadId,
@@ -1204,11 +1204,11 @@ async function procesarEntrada(
   // 4. Generar secuencias para el movimiento
   const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
     tx,
-    organizacionId,
+    organizationId,
   );
   const siguienteSecuencial = await obtenerSiguienteSecuencial(
     tx,
-    organizacionId,
+    organizationId,
   );
 
   // 5. Crear el movimiento: MVCostoUltimo = purchase price, MVCostoPrecio = 0, MVCostoSalida = new average
@@ -1224,7 +1224,7 @@ async function procesarEntrada(
       MVAlmacenId: almacenId,
       MVInvcaruniId: invcaruniId,
       MVProveedorId: data.MVProveedorId,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
       MVFecha: data.MVFecha,
       MVPedido: data.MVPedido,
       MVNroDocumento: data.MVNroDocumento,
@@ -1278,7 +1278,7 @@ async function procesarSalida(
   kardex: any,
   data: CrearMovimientoDto,
   tipoMovimiento: any,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1322,7 +1322,7 @@ async function procesarSalida(
         data.MVDescuento || 0,
         data.MVImpuesto || 0,
         data.MVPedido,
-        organizacionId,
+        organizationId,
         invcaruniId,
         almacenId,
         ciudadId,
@@ -1355,7 +1355,7 @@ async function procesarSalida(
         data.MVDescuento || 0,
         data.MVImpuesto || 0,
         data.MVPedido,
-        organizacionId,
+        organizationId,
         invcaruniId,
         almacenId,
         ciudadId,
@@ -1380,7 +1380,7 @@ async function procesarSalida(
       kardex,
       data,
       tipoMovimiento,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
       ciudadId,
@@ -1394,7 +1394,7 @@ async function crearMovimientoSinAfectarInventario(
   kardex: any,
   data: CrearMovimientoDto,
   tipoMovimiento: any,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1413,7 +1413,7 @@ async function crearMovimientoSinAfectarInventario(
     data.MVLote,
     data.MVNroDocumento.toString(),
     ciudadId,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     usuario,
@@ -1423,7 +1423,7 @@ async function crearMovimientoSinAfectarInventario(
   let kardexDet = await obtenerOCrearKardexDet(
     tx,
     kardexLote.KLId,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     ciudadId,
@@ -1434,11 +1434,11 @@ async function crearMovimientoSinAfectarInventario(
 
   const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
     tx,
-    organizacionId,
+    organizationId,
   );
   const siguienteSecuencial = await obtenerSiguienteSecuencial(
     tx,
-    organizacionId,
+    organizationId,
   );
 
   return await tx.movkar.create({
@@ -1450,7 +1450,7 @@ async function crearMovimientoSinAfectarInventario(
       MVClienteId: data.MVClienteId,
       MVAlmacenId: almacenId,
       MVInvcaruniId: invcaruniId,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
       MVFecha: data.MVFecha,
       MVPedido: data.MVPedido,
       MVNroDocumento: data.MVNroDocumento,
@@ -1504,7 +1504,7 @@ async function buscarLotesConInventario(
  * Obtiene la distribución de lotes para una salida usando FIFO
  * SIN crear movimientos de inventario. Solo retorna la propuesta de distribución.
  * @param tx - Cliente de transacción
- * @param organizacionId - ID de la organización
+ * @param organizationId - ID de la organización
  * @param invcaruniId - ID del producto
  * @param almacenId - ID del almacén
  * @param cantidadSolicitada - Cantidad total a distribuir
@@ -1514,7 +1514,7 @@ async function buscarLotesConInventario(
  */
 export async function obtenerLotesParaSalida(
   tx: Prisma.TransactionClient,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   cantidadSolicitada: number,
@@ -1524,7 +1524,7 @@ export async function obtenerLotesParaSalida(
   // 1. Obtener o crear kardex padre
   let kardex = await tx.kardex.findFirst({
     where: {
-      KOrganizacionId: organizacionId,
+      KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
     },
@@ -1560,14 +1560,19 @@ export async function obtenerLotesParaSalida(
 
   // 3.5. Validar existencia disponible total (física - reservada)
   let totalDisponible = 0;
+  let totalFisicoEnLotes = 0;
+  let totalReservadoEnLotes = 0;
   for (const lote of lotesDisponibles) {
     const reservedQty = await getReservedQuantityByLote(
       lote.KLId,
-      organizacionId,
+      organizationId,
       tx,
       excludeDispatchOrderGId,
     );
-    const existenciaDisponible = Number(lote.KLExistenciaFin) - reservedQty;
+    const fisico = Number(lote.KLExistenciaFin);
+    totalFisicoEnLotes += fisico;
+    totalReservadoEnLotes += reservedQty;
+    const existenciaDisponible = fisico - reservedQty;
     if (existenciaDisponible > 0) {
       totalDisponible += existenciaDisponible;
     }
@@ -1581,7 +1586,7 @@ export async function obtenerLotesParaSalida(
 
   if (cantidadSolicitada > totalDisponible) {
     throw new Error(
-      `Insufficient available stock (considering reservations). Available: ${totalDisponible}, Requested: ${cantidadSolicitada}`,
+      `Insufficient stock for this item: on-hand ${totalFisicoEnLotes}, reserved ${totalReservadoEnLotes}, available ${totalDisponible}.`,
     );
   }
 
@@ -1598,7 +1603,7 @@ export async function obtenerLotesParaSalida(
 
     const reservedQty = await getReservedQuantityByLote(
       lote.KLId,
-      organizacionId,
+      organizationId,
       tx,
       excludeDispatchOrderGId,
     );
@@ -1636,7 +1641,7 @@ async function procesarSalidaManual(
   descuento: number,
   impuesto: number,
   pedido: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1686,7 +1691,7 @@ async function procesarSalidaManual(
       descuento,
       impuesto,
       pedido,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
       ciudadId,
@@ -1713,7 +1718,7 @@ async function procesarSalidaFIFO(
   descuento: number,
   impuesto: number,
   pedido: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1751,7 +1756,7 @@ async function procesarSalidaFIFO(
       descuento,
       impuesto,
       pedido,
-      organizacionId,
+      organizationId,
       invcaruniId,
       almacenId,
       ciudadId,
@@ -1778,7 +1783,7 @@ async function procesarSalidaFIFO(
 async function validarActualizacionSecuencial(
   tx: Prisma.TransactionClient,
   movimientoId: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   fechaMovimiento: Date,
@@ -1787,7 +1792,7 @@ async function validarActualizacionSecuencial(
   // en el mismo producto/almacén
   const entradasAnterioresPendientes = await tx.movkar.findMany({
     where: {
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
       MVInvcaruniId: invcaruniId,
       MVAlmacenId: almacenId,
       MVEsCostoTemporalCero: true,
@@ -1814,9 +1819,9 @@ async function validarActualizacionSecuencial(
   if (entradasAnterioresPendientes.length > 0) {
     const primeraEntradaPendiente = entradasAnterioresPendientes[0];
     const fechaFormateada =
-      primeraEntradaPendiente.MVFecha.toLocaleDateString("en-US");
+      primeraEntradaPendiente?.MVFecha.toLocaleDateString("en-US");
     throw new Error(
-      `You must update the entry from ${fechaFormateada} (sequential #${primeraEntradaPendiente.MVSecuencial}) before updating this one`,
+      `You must update the entry from ${fechaFormateada} (sequential #${primeraEntradaPendiente?.MVSecuencial}) before updating this one`,
     );
   }
 }
@@ -1834,7 +1839,7 @@ async function crearMovimientoPorLote(
   descuento: number,
   impuesto: number,
   pedido: number,
-  organizacionId: string,
+  organizationId: string,
   invcaruniId: number,
   almacenId: number,
   ciudadId: number,
@@ -1845,7 +1850,7 @@ async function crearMovimientoPorLote(
   let kardexDet = await obtenerOCrearKardexDet(
     tx,
     kardexLote.KLId,
-    organizacionId,
+    organizationId,
     invcaruniId,
     almacenId,
     ciudadId,
@@ -1856,11 +1861,11 @@ async function crearMovimientoPorLote(
 
   const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
     tx,
-    organizacionId,
+    organizationId,
   );
   const siguienteSecuencial = await obtenerSiguienteSecuencial(
     tx,
-    organizacionId,
+    organizationId,
   );
 
   const nuevoMovimiento = await tx.movkar.create({
@@ -1873,7 +1878,7 @@ async function crearMovimientoPorLote(
       MVClienteId: clienteId,
       MVAlmacenId: almacenId,
       MVInvcaruniId: invcaruniId,
-      MVOrganizacionId: organizacionId,
+      MVOrganizationId: organizationId,
       MVFecha: fecha,
       MVPedido: pedido,
       MVNroDocumento: nroDocumento,
@@ -1906,7 +1911,7 @@ async function crearMovimientoPorLote(
 }
 
 export async function actualizarCostoEntradaCero(
-  organizacionId: string,
+  organizationId: string,
   movimientoId: number,
   nuevoCosto: number,
 ) {
@@ -1949,7 +1954,7 @@ export async function actualizarCostoEntradaCero(
     await validarActualizacionSecuencial(
       tx,
       movimientoId,
-      organizacionId,
+      organizationId,
       movimiento.MVInvcaruniId,
       movimiento.MVAlmacenId,
       movimiento.MVFecha,
@@ -1971,7 +1976,7 @@ export async function actualizarCostoEntradaCero(
 
     const salidasPosteriores = await tx.movkar.findMany({
       where: {
-        MVOrganizacionId: organizacionId,
+        MVOrganizationId: organizationId,
         MVInvcaruniId: movimiento.MVInvcaruniId,
         MVAlmacenId: movimiento.MVAlmacenId,
         MVFecha: {
@@ -2147,7 +2152,7 @@ export async function actualizarCostoEntradaCero(
       if (!Number.isNaN(nroDocDispatch)) {
         await tx.dispatchOrderU.updateMany({
           where: {
-            DOUOrganizacionId: organizacionId,
+            DOUOrganizationId: organizationId,
             DOUNro: nroDocDispatch,
             DOUInvcaruniId: salida.MVInvcaruniId,
             DOULote: salida.MVLote,
@@ -2159,7 +2164,7 @@ export async function actualizarCostoEntradaCero(
         // 10.5 Actualizar Facturau de facturas por despacho (no balance-invoices)
         await tx.facturau.updateMany({
           where: {
-            FUOrganizacionId: organizacionId,
+            FUOrganizationId: organizationId,
             FUNro: nroDocDispatch,
             FUInvcaruniId: salida.MVInvcaruniId,
             FULote: salida.MVLote,

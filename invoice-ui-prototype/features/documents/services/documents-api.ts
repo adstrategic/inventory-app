@@ -1,5 +1,5 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // features/documents/services/documents-api.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
   DocumentType,
@@ -8,28 +8,6 @@ import type {
   DocumentDownloadResponse,
 } from "../types/documents-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
-
-// Function helper to get headers with authentication
-async function getAuthHeaders(
-  contentType: string = "application/json"
-): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No active session");
-  }
-
-  const headers: HeadersInit = {
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-
-  if (contentType !== "multipart/form-data") {
-    headers["Content-Type"] = contentType;
-  }
-
-  return headers;
-}
 
 // API Functions
 export const documentsApi = {
@@ -39,11 +17,10 @@ export const documentsApi = {
     page: number = 1,
     limit: number = 50
   ): Promise<DocumentsGroupedResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/documents/${type}?page=${page}&limit=${limit}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -55,11 +32,10 @@ export const documentsApi = {
     type: DocumentType,
     sequence: number
   ): Promise<DocumentsForDocumentResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/documents/${type}/${sequence}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -78,11 +54,10 @@ export const documentsApi = {
       formData.append("documents", file);
     });
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/documents/${type}/${sequence}`,
       {
         method: "POST",
-        headers: await getAuthHeaders("multipart/form-data"),
         body: formData,
       }
     );
@@ -95,11 +70,10 @@ export const documentsApi = {
     documentId: number,
     download: boolean = false
   ): Promise<DocumentDownloadResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/documents/${documentId}/download?download=${download}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -108,11 +82,10 @@ export const documentsApi = {
 
   // Delete a document
   async deleteDocument(documentId: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/documents/${documentId}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 

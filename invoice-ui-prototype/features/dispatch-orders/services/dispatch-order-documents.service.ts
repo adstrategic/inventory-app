@@ -1,8 +1,7 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // features/dispatch-orders/services/dispatch-order-documents.service.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Types - Updated to match the new unified Document model
 export interface DispatchOrderDocument {
@@ -35,27 +34,6 @@ export interface DispatchOrderResponse {
   documents: DispatchOrderDocument[];
 }
 
-// Function helper to get headers with authentication
-async function getAuthHeaders(
-  contentType: string = "application/json"
-): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No active session");
-  }
-
-  const headers: HeadersInit = {
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-
-  if (contentType !== "multipart/form-data") {
-    headers["Content-Type"] = contentType;
-  }
-
-  return headers;
-}
-
 // API Functions
 export const dispatchOrderDocumentsApi = {
   // Dispatch order with documents (EMITTED -> DISPATCHED)
@@ -69,11 +47,10 @@ export const dispatchOrderDocumentsApi = {
       formData.append("documents", file);
     });
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/dispatch`,
       {
         method: "POST",
-        headers: await getAuthHeaders("multipart/form-data"),
         body: formData,
       }
     );
@@ -85,11 +62,10 @@ export const dispatchOrderDocumentsApi = {
   async getDispatchOrderDocuments(
     sequence: number
   ): Promise<DocumentsResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/documents`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -101,13 +77,12 @@ export const dispatchOrderDocumentsApi = {
     documentId: number,
     download: boolean = false
   ): Promise<DocumentDownloadResponse> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/documents/${documentId}/download?download=${
         download ? "true" : "false"
       }`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -116,11 +91,10 @@ export const dispatchOrderDocumentsApi = {
 
   // Delete a document
   async deleteDocument(documentId: number): Promise<void> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/documents/${documentId}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 

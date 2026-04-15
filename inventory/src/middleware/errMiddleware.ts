@@ -1,7 +1,7 @@
-import { NextFunction, Request, Response } from "express";
-import CustomError from "../errors/CustomError";
-import { Prisma } from "../generated/prisma/client";
-import { FormFieldError } from "../errors/FormFieldError";
+import type { NextFunction, Request, Response } from "express";
+import CustomError from "../errors/CustomError.js";
+import { Prisma } from "../generated/prisma/client.js";
+import { FormFieldError } from "../errors/FormFieldError.js";
 
 /**
  * Error handling middleware

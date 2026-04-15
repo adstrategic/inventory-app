@@ -1,21 +1,21 @@
-import { Request, Response } from "express";
-import * as service from "./proveedores.service";
+import type { Request, Response } from "express";
+import * as service from "./proveedores.service.js";
 import {
   listProveedoresSchema,
   getProveedorBySecuenciaSchema,
   crearProveedorSchema,
   actualizarProveedorSchema,
   eliminarProveedorSchema,
-} from "./proveedores.validator";
-import { getContext } from "../../middleware/context.middleware";
-import { TypedRequest } from "zod-express-middleware";
+} from "./proveedores.validator.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import type { TypedRequest } from "zod-express-middleware";
 
 export const listProveedoresHandler = async (
   req: TypedRequest<any, typeof listProveedoresSchema, any>,
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, search } = req.query;
     const limit = 10;
@@ -24,7 +24,7 @@ export const listProveedoresHandler = async (
       page,
       limit,
       search,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -46,12 +46,12 @@ export const getProveedorBySecuenciaHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
 
     const proveedor = await service.getProveedorBySecuencia(
       secuencia,
-      organizacionId,
+      organizationId,
     );
     if (!proveedor) {
       return res.status(404).json({ message: "Supplier not found" });
@@ -67,12 +67,12 @@ export const createProveedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const data = req.body;
 
     const nuevoProveedor = await service.createProveedor(
       data,
-      organizacionId,
+      organizationId,
       usuario,
     );
     res.status(201).json(nuevoProveedor);
@@ -90,14 +90,14 @@ export const updateProveedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
     const proveedorActualizado = await service.updateProveedor(
       id,
       data,
-      organizacionId,
+      organizationId,
     );
     res.status(200).json(proveedorActualizado);
   } catch (error: any) {
@@ -110,10 +110,10 @@ export const deleteProveedorHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id } = req.params;
 
-    await service.deleteProveedor(id, organizacionId);
+    await service.deleteProveedor(id, organizationId);
     res.status(204).send(); // 204 No Content es estándar para un DELETE exitoso
   } catch (error: any) {
     // Si el servicio lanza un error por pedidos asociados, será un 400.

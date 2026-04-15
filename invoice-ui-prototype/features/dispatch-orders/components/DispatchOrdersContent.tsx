@@ -162,9 +162,11 @@ export function DispatchOrdersContent() {
             </div>
             {["all", "unissued", "issued", "dispatched"].map((tab) => (
               <TabsContent value={tab} className="p-0" key={tab}>
+                {/* TODO(test): remove showTestPdfDownload before shipping */}
                 <DispatchOrdersTable
                   dispatchOrders={activeData?.data || []}
                   isLoading={activeIsFetching}
+                  showTestPdfDownload
                   currentPage={currentPage}
                   totalPages={activeData?.pagination.totalPages || 1}
                   totalItems={activeData?.pagination.totalItems || 0}

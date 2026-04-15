@@ -93,7 +93,7 @@ CREATE TABLE "UnidadMedida" (
 CREATE TABLE "INVCARUNI" (
     "id" SERIAL NOT NULL,
     "grupoId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "unidadMedidaId" INTEGER NOT NULL,
     "CKCodigo" DECIMAL(5,0) NOT NULL,
     "CKDescripcion" VARCHAR(40) NOT NULL,
@@ -115,7 +115,7 @@ CREATE TABLE "INVCARUNI" (
 -- CreateTable
 CREATE TABLE "grupos" (
     "id" SERIAL NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "nro" DECIMAL(3,0) NOT NULL,
     "descripcion" VARCHAR(30) NOT NULL,
     "creadoOModificado" DATE NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -128,7 +128,7 @@ CREATE TABLE "grupos" (
 CREATE TABLE "KARDEX" (
     "id" SERIAL NOT NULL,
     "productoId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "KExistenciaInicial" DECIMAL(9,2) NOT NULL,
     "KEntradas" DECIMAL(7,2) NOT NULL,
     "KValorEntradas" DECIMAL(9,2) NOT NULL,
@@ -156,7 +156,7 @@ CREATE TABLE "MOVKAR" (
     "id" SERIAL NOT NULL,
     "kardexId" INTEGER NOT NULL,
     "tipoMovimientoId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "ciudadId" INTEGER NOT NULL,
     "proveedorId" INTEGER NOT NULL,
     "MVTipoIO" DECIMAL(1,0) NOT NULL,
@@ -178,7 +178,7 @@ CREATE TABLE "MOVKAR" (
 -- CreateTable
 CREATE TABLE "TMOVKAR" (
     "id" SERIAL NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "TDescripcion" VARCHAR(30) NOT NULL,
     "TAbreviatura" VARCHAR(4) NOT NULL,
     "TAfecta" BOOLEAN NOT NULL DEFAULT true,
@@ -216,7 +216,7 @@ CREATE TABLE "ROTADO" (
 CREATE TABLE "KARREV" (
     "id" SERIAL NOT NULL,
     "kardexId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "RKCantidad" DECIMAL(9,2) NOT NULL,
     "RKCaracter" BOOLEAN NOT NULL,
     "RKFecha" DATE NOT NULL,
@@ -243,7 +243,7 @@ CREATE TABLE "MPROVEDACUM" (
 -- CreateTable
 CREATE TABLE "MPROVED" (
     "id" SERIAL NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "ciudadId" INTEGER NOT NULL,
     "MPNro" DECIMAL(13,0) NOT NULL,
     "MPDescripcion" VARCHAR(40) NOT NULL,
@@ -320,7 +320,7 @@ CREATE TABLE "PCLTEU" (
 CREATE TABLE "PCLTEG" (
     "id" SERIAL NOT NULL,
     "ciudadId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "clienteId" INTEGER NOT NULL,
     "PGNitCliente" BIGINT NOT NULL,
     "PGNro" DECIMAL(6,0) NOT NULL,
@@ -360,7 +360,7 @@ CREATE TABLE "PCLTEG" (
 CREATE TABLE "CLTEMAE" (
     "id" SERIAL NOT NULL,
     "ciudadId" INTEGER NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "nitCedula" BIGINT NOT NULL,
     "CDistrito" DECIMAL(2,0) NOT NULL,
     "CRazonSocial" VARCHAR(30) NOT NULL,
@@ -412,7 +412,7 @@ CREATE TABLE "FACTURAU" (
 -- CreateTable
 CREATE TABLE "FACTURAG" (
     "id" SERIAL NOT NULL,
-    "organizacionId" INTEGER NOT NULL,
+    "organizationId" INTEGER NOT NULL,
     "pedidoId" INTEGER,
     "FGNro" DECIMAL(6,0) NOT NULL,
     "FGNitCliente" BIGINT NOT NULL,
@@ -503,13 +503,13 @@ CREATE UNIQUE INDEX "acumulados_estado_estadoId_mes_ano_key" ON "acumulados_esta
 CREATE UNIQUE INDEX "acumulados_ciudad_ciudadId_mes_ano_key" ON "acumulados_ciudad"("ciudadId", "mes", "ano");
 
 -- CreateIndex
-CREATE INDEX "INVCARUNI_organizacionId_CKDescripcion_idx" ON "INVCARUNI"("organizacionId", "CKDescripcion");
+CREATE INDEX "INVCARUNI_organizationId_CKDescripcion_idx" ON "INVCARUNI"("organizationId", "CKDescripcion");
 
 -- CreateIndex
-CREATE INDEX "INVCARUNI_organizacionId_CKReferencia_idx" ON "INVCARUNI"("organizacionId", "CKReferencia");
+CREATE INDEX "INVCARUNI_organizationId_CKReferencia_idx" ON "INVCARUNI"("organizationId", "CKReferencia");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "INVCARUNI_organizacionId_grupoId_CKCodigo_key" ON "INVCARUNI"("organizacionId", "grupoId", "CKCodigo");
+CREATE UNIQUE INDEX "INVCARUNI_organizationId_grupoId_CKCodigo_key" ON "INVCARUNI"("organizationId", "grupoId", "CKCodigo");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "grupos_nro_key" ON "grupos"("nro");
@@ -518,7 +518,7 @@ CREATE UNIQUE INDEX "grupos_nro_key" ON "grupos"("nro");
 CREATE UNIQUE INDEX "KARDEX_productoId_key" ON "KARDEX"("productoId");
 
 -- CreateIndex
-CREATE INDEX "KARDEX_organizacionId_KExistenciaFin_idx" ON "KARDEX"("organizacionId", "KExistenciaFin");
+CREATE INDEX "KARDEX_organizationId_KExistenciaFin_idx" ON "KARDEX"("organizationId", "KExistenciaFin");
 
 -- CreateIndex
 CREATE INDEX "MOVKAR_tipoMovimientoId_MVFecha_idx" ON "MOVKAR"("tipoMovimientoId", "MVFecha");
@@ -614,7 +614,7 @@ ALTER TABLE "acumulados_estado" ADD CONSTRAINT "acumulados_estado_estadoId_fkey"
 ALTER TABLE "acumulados_ciudad" ADD CONSTRAINT "acumulados_ciudad_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "INVCARUNI" ADD CONSTRAINT "INVCARUNI_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "INVCARUNI" ADD CONSTRAINT "INVCARUNI_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "INVCARUNI" ADD CONSTRAINT "INVCARUNI_grupoId_fkey" FOREIGN KEY ("grupoId") REFERENCES "grupos"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -623,13 +623,13 @@ ALTER TABLE "INVCARUNI" ADD CONSTRAINT "INVCARUNI_grupoId_fkey" FOREIGN KEY ("gr
 ALTER TABLE "INVCARUNI" ADD CONSTRAINT "INVCARUNI_unidadMedidaId_fkey" FOREIGN KEY ("unidadMedidaId") REFERENCES "UnidadMedida"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "grupos" ADD CONSTRAINT "grupos_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "grupos" ADD CONSTRAINT "grupos_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "KARDEX" ADD CONSTRAINT "KARDEX_productoId_fkey" FOREIGN KEY ("productoId") REFERENCES "INVCARUNI"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "KARDEX" ADD CONSTRAINT "KARDEX_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "KARDEX" ADD CONSTRAINT "KARDEX_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_kardexId_fkey" FOREIGN KEY ("kardexId") REFERENCES "KARDEX"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -638,7 +638,7 @@ ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_kardexId_fkey" FOREIGN KEY ("kardexI
 ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_tipoMovimientoId_fkey" FOREIGN KEY ("tipoMovimientoId") REFERENCES "TMOVKAR"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_proveedorId_fkey" FOREIGN KEY ("proveedorId") REFERENCES "MPROVED"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -647,7 +647,7 @@ ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_proveedorId_fkey" FOREIGN KEY ("prov
 ALTER TABLE "MOVKAR" ADD CONSTRAINT "MOVKAR_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "TMOVKAR" ADD CONSTRAINT "TMOVKAR_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "TMOVKAR" ADD CONSTRAINT "TMOVKAR_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "ROTADO" ADD CONSTRAINT "ROTADO_kardexId_fkey" FOREIGN KEY ("kardexId") REFERENCES "KARDEX"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -656,7 +656,7 @@ ALTER TABLE "ROTADO" ADD CONSTRAINT "ROTADO_kardexId_fkey" FOREIGN KEY ("kardexI
 ALTER TABLE "KARREV" ADD CONSTRAINT "KARREV_kardexId_fkey" FOREIGN KEY ("kardexId") REFERENCES "KARDEX"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "KARREV" ADD CONSTRAINT "KARREV_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "KARREV" ADD CONSTRAINT "KARREV_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "MPROVEDACUM" ADD CONSTRAINT "MPROVEDACUM_proveedorId_fkey" FOREIGN KEY ("proveedorId") REFERENCES "MPROVED"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -665,7 +665,7 @@ ALTER TABLE "MPROVEDACUM" ADD CONSTRAINT "MPROVEDACUM_proveedorId_fkey" FOREIGN 
 ALTER TABLE "MPROVED" ADD CONSTRAINT "MPROVED_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "MPROVED" ADD CONSTRAINT "MPROVED_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "MPROVED" ADD CONSTRAINT "MPROVED_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "PROVED" ADD CONSTRAINT "PROVED_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -695,13 +695,13 @@ ALTER TABLE "PCLTEG" ADD CONSTRAINT "PCLTEG_ciudadId_fkey" FOREIGN KEY ("ciudadI
 ALTER TABLE "PCLTEG" ADD CONSTRAINT "PCLTEG_clienteId_fkey" FOREIGN KEY ("clienteId") REFERENCES "CLTEMAE"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "PCLTEG" ADD CONSTRAINT "PCLTEG_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "PCLTEG" ADD CONSTRAINT "PCLTEG_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "CLTEMAE" ADD CONSTRAINT "CLTEMAE_ciudadId_fkey" FOREIGN KEY ("ciudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "CLTEMAE" ADD CONSTRAINT "CLTEMAE_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "CLTEMAE" ADD CONSTRAINT "CLTEMAE_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FACTURAU" ADD CONSTRAINT "FACTURAU_facturaG_fkey" FOREIGN KEY ("facturaG") REFERENCES "FACTURAG"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -710,7 +710,7 @@ ALTER TABLE "FACTURAU" ADD CONSTRAINT "FACTURAU_facturaG_fkey" FOREIGN KEY ("fac
 ALTER TABLE "FACTURAU" ADD CONSTRAINT "FACTURAU_productoId_fkey" FOREIGN KEY ("productoId") REFERENCES "INVCARUNI"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "FACTURAG" ADD CONSTRAINT "FACTURAG_organizacionId_fkey" FOREIGN KEY ("organizacionId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+ALTER TABLE "FACTURAG" ADD CONSTRAINT "FACTURAG_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "organizaciones"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "FACTURAG" ADD CONSTRAINT "FACTURAG_FGNitCedula_fkey" FOREIGN KEY ("FGNitCedula") REFERENCES "CLTEMAE"("nitCedula") ON DELETE RESTRICT ON UPDATE CASCADE;

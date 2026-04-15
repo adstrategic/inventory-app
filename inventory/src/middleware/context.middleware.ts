@@ -1,5 +1,5 @@
 // src/middleware/context.middleware.ts
-import { Request, Response, NextFunction } from "express";
+import type { Request, Response, NextFunction } from "express";
 
 // Extender Request para incluir propiedades estandarizadas
 declare global {
@@ -10,9 +10,9 @@ declare global {
       modules?: string[];
       // Propiedades estandarizadas
       context?: {
-        organizacionId: string;
+        organizationId: string;
         usuario: string;
-        organizacionIdRaw: any;
+        organizationIdRaw: any;
         usuarioRaw: any;
       };
     }
@@ -20,64 +20,31 @@ declare global {
 }
 
 /**
- * Middleware para extraer y estandarizar organizacionId y usuario del request
+ * Middleware para extraer y estandarizar organizationId y usuario del request
  * Este middleware debe ejecutarse después de keycloak.protect() y requireOrganization
  * Now extracts from req.kauth.grant.access_token.content
  */
 export const extractContext = (
   req: Request,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) => {
   try {
-    // Extract from keycloak token structure
-    const token = req.kauth?.grant?.access_token;
-    if (!token) {
-      return res.status(401).json({
-        error: "Token no encontrado en el contexto de la petición",
-        code: "MISSING_TOKEN",
-      });
+    // Better Auth path (session-based)
+    const activeOrgId = req.auth?.session?.activeOrganizationId ?? null;
+    const authUser = req.auth?.user ?? null;
+    const usuarioFromAuth = authUser?.email ?? null;
+
+    if (activeOrgId && usuarioFromAuth) {
+      req.context = {
+        organizationId: activeOrgId,
+        usuario: usuarioFromAuth,
+        organizationIdRaw: activeOrgId,
+        usuarioRaw: authUser,
+      };
+      next();
+      return;
     }
-
-    const tokenContent = token.content;
-
-    // Extraer organizacionId de manera consistente
-    // Try from token content first, then fallback to req.organizationId (for backward compatibility)
-    const organizacionIdRaw = tokenContent.organizationId || req.organizationId;
-    const organizacionId = organizacionIdRaw
-      ? (Object.values(organizacionIdRaw)[0] as { id: string })?.id ||
-        (typeof organizacionIdRaw === "string" ? organizacionIdRaw : null)
-      : null;
-
-    // Extraer usuario de manera consistente
-    // Use token content email, fallback to req.user.email
-    const usuarioRaw = tokenContent;
-    const usuario = tokenContent.email || req.user?.email || null;
-
-    // Validar que ambos datos estén presentes
-    if (!organizacionId) {
-      return res.status(400).json({
-        error: "Organización no encontrada en el contexto de la petición",
-        code: "MISSING_ORGANIZATION",
-      });
-    }
-
-    if (!usuario) {
-      return res.status(400).json({
-        error: "Usuario no encontrado en el contexto de la petición",
-        code: "MISSING_USER",
-      });
-    }
-
-    // Añadir contexto estandarizado al request
-    req.context = {
-      organizacionId,
-      usuario,
-      organizacionIdRaw,
-      usuarioRaw,
-    };
-
-    next();
   } catch (error) {
     console.error("Error extrayendo contexto:", error);
     res.status(500).json({
@@ -88,15 +55,15 @@ export const extractContext = (
 };
 
 /**
- * Función helper para obtener organizacionId del contexto
+ * Función helper para obtener organizationId del contexto
  * @param req - Request object
- * @returns string - organizacionId
+ * @returns string - organizationId
  */
-export const getOrganizacionId = (req: Request): string => {
-  if (!req.context?.organizacionId) {
+export const getorganizationId = (req: Request): string => {
+  if (!req.context?.organizationId) {
     throw new Error("Organización no encontrada en el contexto");
   }
-  return req.context.organizacionId;
+  return req.context.organizationId;
 };
 
 /**
@@ -114,30 +81,30 @@ export const getUsuario = (req: Request): string => {
 /**
  * Función helper para obtener ambos del contexto
  * @param req - Request object
- * @returns object - { organizacionId, usuario }
+ * @returns object - { organizationId, usuario }
  */
 export const getContext = (
-  req: Request<any, any, any, any>
-): { organizacionId: string; usuario: string } => {
-  if (!req.context?.organizacionId || !req.context?.usuario) {
+  req: Request<any, any, any, any>,
+): { organizationId: string; usuario: string } => {
+  if (!req.context?.organizationId || !req.context?.usuario) {
     throw new Error("Contexto incompleto: faltan organización o usuario");
   }
   return {
-    organizacionId: req.context.organizacionId,
+    organizationId: req.context.organizationId,
     usuario: req.context.usuario,
   };
 };
 
 /**
- * Función helper para obtener solo organizacionId (para casos donde no se requiere usuario)
+ * Función helper para obtener solo organizationId (para casos donde no se requiere usuario)
  * @param req - Request object
- * @returns string - organizacionId
+ * @returns string - organizationId
  */
-export const getOrganizacionIdOnly = (
-  req: Request<any, any, any, any>
+export const getorganizationIdOnly = (
+  req: Request<any, any, any, any>,
 ): string => {
-  if (!req.context?.organizacionId) {
+  if (!req.context?.organizationId) {
     throw new Error("Organización no encontrada en el contexto");
   }
-  return req.context.organizacionId;
+  return req.context.organizationId;
 };

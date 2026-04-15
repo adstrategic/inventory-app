@@ -1,5 +1,5 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 // services/movement-types.services.ts
-import { getSession } from "next-auth/react";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import {
   TipoMovimiento,
@@ -9,21 +9,8 @@ import {
   TipoPropositoMovkar,
 } from "../types/server-types";
 
-const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
 // Función helper para obtener headers con autenticación
-async function getAuthHeaders(): Promise<HeadersInit> {
-  const session = await getSession();
-
-  if (!session?.accessToken) {
-    throw new Error("No hay sesión activa");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.accessToken}`,
-  };
-}
 
 // API Functions
 export const movementTypesApi = {
@@ -39,11 +26,10 @@ export const movementTypesApi = {
     if (params?.limit) searchParams.set("limit", params.limit.toString());
     if (params?.search) searchParams.set("search", params.search);
 
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/tmovkar?${searchParams}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -52,11 +38,10 @@ export const movementTypesApi = {
 
   // Obtener tipo de movimiento por secuencia
   async obtenerTipoMovimiento(orgSecuencia: number): Promise<TipoMovimiento> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/tmovkar/${orgSecuencia}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -67,9 +52,8 @@ export const movementTypesApi = {
   async crearTipoMovimiento(
     data: CrearTipoMovimientoData
   ): Promise<TipoMovimiento> {
-    const response = await fetch(`${API_BASE_URL}/api/inventario/tmovkar`, {
+    const response = await apiFetch(`${API_BASE_URL}/api/inventario/tmovkar`, {
       method: "POST",
-      headers: await getAuthHeaders(),
       body: JSON.stringify(data),
     });
 
@@ -82,11 +66,10 @@ export const movementTypesApi = {
     id: number,
     data: ActualizarTipoMovimientoData
   ): Promise<TipoMovimiento> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/tmovkar/${id}`,
       {
         method: "PATCH",
-        headers: await getAuthHeaders(),
         body: JSON.stringify(data),
       }
     );
@@ -96,11 +79,10 @@ export const movementTypesApi = {
 
   // Eliminar tipo de movimiento
   async eliminarTipoMovimiento(id: number): Promise<{ message: string }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/tmovkar/${id}`,
       {
         method: "DELETE",
-        headers: await getAuthHeaders(),
       }
     );
 
@@ -124,9 +106,8 @@ export const movementTypesApi = {
     const url = `${API_BASE_URL}/api/inventario/tmovkar/available-purposes${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
     }`;
-    const response = await fetch(url, {
+    const response = await apiFetch(url, {
       method: "GET",
-      headers: await getAuthHeaders(),
     });
     const result = await handleApiResponse<{ data: TipoPropositoMovkar[] }>(
       response
@@ -138,11 +119,10 @@ export const movementTypesApi = {
   async obtenerSiguienteClaseDisponible(
     tipo: number
   ): Promise<{ nextClass: number }> {
-    const response = await fetch(
+    const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/tmovkar/next-available-class?tipo=${tipo}`,
       {
         method: "GET",
-        headers: await getAuthHeaders(),
       }
     );
 

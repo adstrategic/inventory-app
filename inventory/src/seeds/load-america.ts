@@ -1,9 +1,12 @@
 import fs from "fs";
 import path from "path";
+import { fileURLToPath } from "url";
 import { parse } from "csv-parse";
-import { prisma } from "../core/db";
+import { prisma } from "../core/db.js";
 
-const CSV_DIR = path.join(__dirname, "../../csv"); // Ajusta si tu carpeta csv está en otro lugar
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const CSV_DIR = path.resolve(__dirname, "../../csv");
 
 async function loadCSV(filePath: string) {
   return new Promise<any[]>((resolve, reject) => {
@@ -24,7 +27,7 @@ async function main() {
   for (const country of countries) {
     // Puedes filtrar por región aquí si solo quieres América
     const pais = await prisma.pais.findFirst({
-      where: { codigo: country.iso2, organizacionId: null },
+      where: { codigo: country.iso2, organizationId: null },
     });
 
     if (pais) {

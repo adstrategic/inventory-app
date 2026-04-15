@@ -2,7 +2,7 @@
   Warnings:
 
   - You are about to drop the column `KUltimoConteo` on the `kardex_lote` table. All the data in the column will be lost.
-  - A unique constraint covering the columns `[KOrganizacionId,KInvcaruniId,KAlmacenId,KMes,KAno]` on the table `kardex` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[KorganizationId,KInvcaruniId,KAlmacenId,KMes,KAno]` on the table `kardex` will be added. If there are existing duplicate values, this will fail.
   - A unique constraint covering the columns `[KDKardexLoteId,KDFecha,KDMes,KDAno]` on the table `kardex_det` will be added. If there are existing duplicate values, this will fail.
   - A unique constraint covering the columns `[KLKardexId,KLCiudadId,KLLote,KLNroDocumento,KLMes,KLAno]` on the table `kardex_lote` will be added. If there are existing duplicate values, this will fail.
   - Added the required column `KAno` to the `kardex` table without a default value. This is not possible if the table is not empty.
@@ -14,7 +14,7 @@
 
 */
 -- DropIndex
-DROP INDEX "kardex_KOrganizacionId_KInvcaruniId_KAlmacenId_key";
+DROP INDEX "kardex_KorganizationId_KInvcaruniId_KAlmacenId_key";
 
 -- DropIndex
 DROP INDEX "kardex_det_KDKardexLoteId_KDFecha_key";
@@ -40,7 +40,7 @@ ADD COLUMN     "KLUltimoConteo" DECIMAL(9,2) DEFAULT 0;
 ALTER TABLE "tmovkar" ALTER COLUMN "TAbreviatura" SET DATA TYPE VARCHAR(10);
 
 -- CreateIndex
-CREATE UNIQUE INDEX "kardex_KOrganizacionId_KInvcaruniId_KAlmacenId_KMes_KAno_key" ON "kardex"("KOrganizacionId", "KInvcaruniId", "KAlmacenId", "KMes", "KAno");
+CREATE UNIQUE INDEX "kardex_KorganizationId_KInvcaruniId_KAlmacenId_KMes_KAno_key" ON "kardex"("KorganizationId", "KInvcaruniId", "KAlmacenId", "KMes", "KAno");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "kardex_det_KDKardexLoteId_KDFecha_KDMes_KDAno_key" ON "kardex_det"("KDKardexLoteId", "KDFecha", "KDMes", "KDAno");

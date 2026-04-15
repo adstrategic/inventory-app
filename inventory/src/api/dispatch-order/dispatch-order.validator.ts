@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { nullableOptional } from "../../utils/fns";
+import { nullableOptional } from "../../utils/fns.js";
 
 // ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
 

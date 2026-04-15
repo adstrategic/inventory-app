@@ -10,7 +10,7 @@
   - You are about to drop the column `MPTelefono` on the `mproved` table. All the data in the column will be lost.
   - You are about to drop the `lotes` table. If the table is not empty, all the data it contains will be lost.
   - A unique constraint covering the columns `[KLKardexId,KLCiudadId,KLLote]` on the table `kardex_lote` will be added. If there are existing duplicate values, this will fail.
-  - A unique constraint covering the columns `[MVOrganizacionId,MVSecuencial]` on the table `movkar` will be added. If there are existing duplicate values, this will fail.
+  - A unique constraint covering the columns `[MVorganizationId,MVSecuencial]` on the table `movkar` will be added. If there are existing duplicate values, this will fail.
   - Added the required column `CTelefono1` to the `cltemae` table without a default value. This is not possible if the table is not empty.
   - Added the required column `CTelefono2` to the `cltemae` table without a default value. This is not possible if the table is not empty.
   - Added the required column `KFechaUltimoConteo` to the `kardex` table without a default value. This is not possible if the table is not empty.
@@ -40,19 +40,19 @@ ALTER TABLE "lotes" DROP CONSTRAINT "lotes_ciudadId_fkey";
 ALTER TABLE "lotes" DROP CONSTRAINT "lotes_invcaruniId_fkey";
 
 -- DropForeignKey
-ALTER TABLE "lotes" DROP CONSTRAINT "lotes_organizacionId_fkey";
+ALTER TABLE "lotes" DROP CONSTRAINT "lotes_organizationId_fkey";
 
 -- DropForeignKey
 ALTER TABLE "movkar" DROP CONSTRAINT "movkar_MVLoteId_fkey";
 
 -- DropIndex
-DROP INDEX "kardex_det_KDOrganizacionId_KDFecha_idx";
+DROP INDEX "kardex_det_KDorganizationId_KDFecha_idx";
 
 -- DropIndex
-DROP INDEX "kardex_lote_KLOrganizacionId_KLExistenciaFin_idx";
+DROP INDEX "kardex_lote_KLorganizationId_KLExistenciaFin_idx";
 
 -- DropIndex
-DROP INDEX "kardex_lote_KLOrganizacionId_KLInvcaruniId_KLAlmacenId_KLLo_key";
+DROP INDEX "kardex_lote_KLorganizationId_KLInvcaruniId_KLAlmacenId_KLLo_key";
 
 -- AlterTable
 ALTER TABLE "cltemae" DROP COLUMN "CTelefono",
@@ -108,13 +108,13 @@ CREATE INDEX "kardex_lote_KLExistenciaFin_idx" ON "kardex_lote"("KLExistenciaFin
 CREATE UNIQUE INDEX "kardex_lote_KLKardexId_KLCiudadId_KLLote_key" ON "kardex_lote"("KLKardexId", "KLCiudadId", "KLLote");
 
 -- CreateIndex
-CREATE INDEX "idx_movkar_org_fecha" ON "movkar"("MVOrganizacionId", "MVFecha");
+CREATE INDEX "idx_movkar_org_fecha" ON "movkar"("MVorganizationId", "MVFecha");
 
 -- CreateIndex
-CREATE INDEX "idx_movkar_org_inventario" ON "movkar"("MVOrganizacionId", "MVInvcaruniId", "MVAlmacenId");
+CREATE INDEX "idx_movkar_org_inventario" ON "movkar"("MVorganizationId", "MVInvcaruniId", "MVAlmacenId");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "movkar_MVOrganizacionId_MVSecuencial_key" ON "movkar"("MVOrganizacionId", "MVSecuencial");
+CREATE UNIQUE INDEX "movkar_MVorganizationId_MVSecuencial_key" ON "movkar"("MVorganizationId", "MVSecuencial");
 
 -- AddForeignKey
 ALTER TABLE "kardex_lote" ADD CONSTRAINT "kardex_lote_KLCiudadId_fkey" FOREIGN KEY ("KLCiudadId") REFERENCES "ciudades"("id") ON DELETE RESTRICT ON UPDATE CASCADE;

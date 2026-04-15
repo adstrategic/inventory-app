@@ -1,13 +1,13 @@
-import { Request, Response } from "express";
-import * as service from "./locations.service";
-import { getContext } from "../../middleware/context.middleware";
+import type { Request, Response } from "express";
+import * as service from "./locations.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
 
 // --- Handlers de Países ---
 export const createPaisHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
-    const pais = await service.createPais(req.body, organizacionId);
+    const pais = await service.createPais(req.body, organizationId);
     res.status(201).json(pais);
   } catch (error: any) {
     res.status(400).json({ message: error.message });
@@ -16,12 +16,12 @@ export const createPaisHandler = async (req: Request, res: Response) => {
 // handlers para update y delete de países:
 export const updatePaisHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const pais = await service.updatePais(
-      parseInt(req.params.id),
+      parseInt(req.params.id!),
       req.body,
-      organizacionId
+      organizationId,
     );
 
     res.status(200).json(pais);
@@ -33,12 +33,12 @@ export const updatePaisHandler = async (req: Request, res: Response) => {
 // --- Handlers de Estados ---
 export const createEstadoHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const estado = await service.createEstado(
       req.body,
       // parseInt(req.params.paisId),
-      organizacionId
+      organizationId,
     );
     res.status(201).json(estado);
   } catch (error: any) {
@@ -50,12 +50,12 @@ export const createEstadoHandler = async (req: Request, res: Response) => {
 // --- Handlers de Ciudades ---
 export const createCiudadHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const ciudad = await service.createCiudad(
       req.body,
       //  parseInt(req.params.estadoId),
-      organizacionId
+      organizationId,
     );
     res.status(201).json(ciudad);
   } catch (error: any) {
@@ -71,7 +71,7 @@ export const searchCiudadesHandler = async (req: Request, res: Response) => {
   try {
     const ciudades = await service.searchCiudades(
       String(q),
-      (req as any).organizationId
+      (req as any).organizationId,
     );
     res.json(
       ciudades.map((c) => ({
@@ -80,7 +80,7 @@ export const searchCiudadesHandler = async (req: Request, res: Response) => {
         estado: c.estado.nombre,
         pais: c.estado.pais.nombre,
         label: `${c.nombre}, ${c.estado.nombre}, ${c.estado.pais.nombre}`,
-      }))
+      })),
     );
   } catch (error: any) {
     res.status(500).json({ message: "Error interno del servidor" });
@@ -90,11 +90,11 @@ export const searchCiudadesHandler = async (req: Request, res: Response) => {
 // --- Handler de Búsqueda de Estados ---
 export const searchPaisesHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { q } = req.query;
     const query = q ? String(q) : "";
 
-    const paises = await service.searchPaises(query, organizacionId);
+    const paises = await service.searchPaises(query, organizationId);
 
     res.json(paises);
   } catch (error) {
@@ -106,11 +106,11 @@ export const searchPaisesHandler = async (req: Request, res: Response) => {
 // --- Handler de Búsqueda de Estados ---
 export const searchEstadosHandler = async (req: Request, res: Response) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { q } = req.query;
     const query = q ? String(q) : "";
 
-    const estados = await service.searchEstados(query, organizacionId);
+    const estados = await service.searchEstados(query, organizationId);
 
     res.json(
       estados.map((estado) => ({
@@ -118,7 +118,7 @@ export const searchEstadosHandler = async (req: Request, res: Response) => {
         nombre: estado.nombre,
         pais: estado.pais,
         label: `${estado.nombre}, ${estado.pais.nombre}`,
-      }))
+      })),
     );
   } catch (error) {
     console.error("Error buscando estados:", error);
@@ -129,10 +129,10 @@ export const searchEstadosHandler = async (req: Request, res: Response) => {
 // --- Handler de Listado de Ciudades con Relaciones ---
 export const listCiudadesConRelacionesHandler = async (
   req: Request,
-  res: Response
+  res: Response,
 ) => {
   try {
-    const { organizacionId, usuario } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
 
     const { page = 1, limit = 10, search } = req.query;
 
@@ -140,7 +140,7 @@ export const listCiudadesConRelacionesHandler = async (
       page: Number(page),
       limit: Number(limit),
       search: search as string | undefined,
-      organizacionId,
+      organizationId,
     });
 
     res.status(200).json({
@@ -155,7 +155,7 @@ export const listCiudadesConRelacionesHandler = async (
             nombre: ciudad.estado.pais.nombre,
           },
         },
-        fromOrganization: ciudad.organizacionId ? true : false,
+        fromOrganization: ciudad.organizationId ? true : false,
       })),
       pagination: {
         page: Number(page),
