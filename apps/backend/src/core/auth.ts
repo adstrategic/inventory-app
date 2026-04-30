@@ -48,9 +48,15 @@ function getRateLimitKey(headers: Headers | undefined, intent: string): string {
  */
 export const auth = betterAuth({
   advanced: {
-    // Needed for ui.<domain> + api.<domain> deployments (cross-origin cookies).
+    // Frontend (Vercel) and API (Railway) are cross-site origins, so cookies must be
+    // explicitly marked for third-party contexts to avoid get-session redirect loops.
+    defaultCookieAttributes: {
+      sameSite: "none",
+      secure: true,
+      partitioned: true,
+    },
+    // Kept disabled because frontend/api are not sibling subdomains of one parent domain.
     crossSubDomainCookies: { enabled: false },
-    // useSecureCookies: envVars.BETTER_AUTH_URL.startsWith("https://"),
   },
 
   database: prismaAdapter(prisma, {
