@@ -1,27 +1,20 @@
-ARG NODE_VERSION=22
+# Turborepo-style Dockerfile: one per service, turbo prune, Railway builds from repo.
+# Build from repo root: docker build -f apps/pdf-service/Dockerfile .
+# Refs: https://turborepo.dev/docs/guides/tools/docker
 
-FROM node:${NODE_VERSION}-slim AS build
+ARG NODE_VERSION=22
+FROM node:${NODE_VERSION}-slim AS base
 
 ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 
-RUN apt-get update -qq && apt-get install --no-install-recommends -y \
-    ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-
+RUN apt-get update -qq && apt-get install --no-install-recommends -y ca-certificates && rm -rf /var/lib/apt/lists/*
 RUN corepack enable && corepack prepare pnpm@10.30.1 --activate
 
 WORKDIR /app
 
-COPY package.json tsconfig.json eslint.config.mjs ./
-RUN pnpm install --no-frozen-lockfile
-
-COPY src ./src
-RUN pnpm build
-RUN pnpm prune --prod
-
-FROM node:${NODE_VERSION}-slim AS runner
-
+# ---
+FROM base AS base-pdf
 RUN apt-get update -qq && apt-get install --no-install-recommends -y \
     ca-certificates \
     chromium \
@@ -44,22 +37,38 @@ RUN apt-get update -qq && apt-get install --no-install-recommends -y \
     xdg-utils \
     && rm -rf /var/lib/apt/lists/*
 
-WORKDIR /app
-
-ENV NODE_ENV=production
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=1
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
 ENV XDG_CONFIG_HOME=/tmp/.chromium
 ENV XDG_CACHE_HOME=/tmp/.chromium
+# ---
+FROM base AS prepare
+RUN pnpm add -g turbo
+COPY . .
+RUN turbo prune @repo/pdf-service --docker
 
-RUN addgroup --system --gid 1001 pdfsvc && \
-    adduser --system --uid 1001 --ingroup pdfsvc pdfsvc
+# ---
+FROM base AS builder
+WORKDIR /app
 
-COPY --from=build --chown=pdfsvc:pdfsvc /app/dist ./dist
-COPY --from=build --chown=pdfsvc:pdfsvc /app/node_modules ./node_modules
-COPY --from=build --chown=pdfsvc:pdfsvc /app/package.json ./package.json
+COPY --from=prepare /app/out/json/ .
+RUN pnpm install --frozen-lockfile
 
+COPY --from=prepare /app/out/full/ .
+
+RUN pnpm turbo build
+
+RUN pnpm --filter @repo/pdf-service --prod deploy --legacy /app-prod
+
+# ---
+FROM base-pdf AS runner
+
+RUN addgroup --system --gid 1001 pdfsvc 
+RUN adduser --system --uid 1001 pdfsvc
 USER pdfsvc
 
-EXPOSE 4001
+COPY --from=builder --chown=pdfsvc:pdfsvc /app-prod ./
+ENV NODE_ENV=production
+
 CMD ["node", "dist/server.js"]
