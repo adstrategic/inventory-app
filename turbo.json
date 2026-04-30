@@ -1,10 +1,20 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "globalEnv": [
-    "API_SERVER_URL",
+    "PORT",
+    "FRONTEND_URL",
     "DATABASE_URL",
     "BETTER_AUTH_SECRET",
-    "PDF_SERVICE_URL"
+    "PDF_SERVICE_URL",
+    "PDF_SERVICE_SECRET",
+    "REDIS_URL",
+    "REDIS_HOST",
+    "REDIS_PORT",
+    "SINGLE_ORG_ID",
+    "NEXT_PUBLIC_*",
+    "AWS_*",
+    "RESEND_*",
+    "SEED_*"
   ],
   "ui": "tui",
   "tasks": {

@@ -8,9 +8,6 @@ import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-/**
- * Formats a date to M/D/YYYY format
- */
 function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
   const month = d.getMonth() + 1;
@@ -80,10 +77,6 @@ export async function buildDispatchOrderPdfPayload(
   };
 }
 
-/**
- * Generates a dispatch order PDF via the remote PDF service only (no pdfmake).
- * Configure `PDF_SERVICE_URL`, `PDF_SERVICE_SECRET`, and ensure the service implements `/generate-dispatch-order`.
- */
 export async function generateDispatchOrderPDF(
   secuencia: number,
   organizationId: string,

@@ -419,3 +419,68 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
     }
   }
 }
+
+/**
+ * Processes a single OutboxEvent by ID, called from the BullMQ worker.
+ * Uses the same optimistic-claim pattern as processOutboxEvents() to be
+ * safe against concurrent cron and BullMQ runs.
+ */
+export async function processSingleOutboxEvent(eventId: number): Promise<void> {
+  const event = await prisma.outboxEvent.findUnique({
+    where: { id: eventId },
+  });
+
+  if (!event) {
+    // Deleted or never existed - no-op so BullMQ marks the job complete.
+    console.warn(`[outbox-worker] Event ${eventId} not found; skipping.`);
+    return;
+  }
+
+  // Already processed (cron ran first) - skip silently.
+  if (event.status === OutboxStatus.PROCESSED) {
+    console.log(`[outbox-worker] Event ${eventId} already PROCESSED; skipping.`);
+    return;
+  }
+
+  // Optimistic claim: PENDING -> PROCESSING
+  const claimed = await prisma.outboxEvent.updateMany({
+    where: { id: event.id, status: OutboxStatus.PENDING },
+    data: {
+      status: OutboxStatus.PROCESSING,
+      attempts: { increment: 1 },
+    },
+  });
+
+  if (claimed.count === 0) {
+    // Another worker beat us to it.
+    console.log(
+      `[outbox-worker] Event ${eventId} already claimed by another worker; skipping.`,
+    );
+    return;
+  }
+
+  try {
+    await handleEvent(event);
+
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: { status: OutboxStatus.PROCESSED, processedAt: new Date() },
+    });
+  } catch (error: any) {
+    const nextAttempt = event.attempts + 1;
+    const isMaxed = nextAttempt >= event.maxAttempts;
+    const delayMs = Math.pow(3, nextAttempt) * 60_000; // 1min, 5min, 15min
+
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: {
+        status: isMaxed ? OutboxStatus.FAILED : OutboxStatus.PENDING,
+        lastError: error?.message?.substring(0, 500) ?? "Unknown error",
+        processAfter: new Date(Date.now() + delayMs),
+      },
+    });
+
+    // Re-throw so BullMQ knows the job failed and applies its own retry.
+    throw error;
+  }
+}

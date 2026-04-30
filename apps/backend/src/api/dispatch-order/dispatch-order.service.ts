@@ -44,6 +44,10 @@ import {
   calculateRequestedTotalForLot,
   sumReturnsByOriginalItemId,
 } from "./dispatch-order.utils.js";
+import {
+  outboxProcessQueue,
+  emailDispatchDispatchedQueue,
+} from "../../queue/queues.js";
 
 // ===== INTERFACES =====
 
@@ -975,7 +979,8 @@ export const emitInvoice = async (
   organizationId: string,
   data: EmitirDispatchOrderDto,
 ) => {
-  const result = await prisma.$transaction(async (tx) => {
+  const { dispatchOrderEmitida, outboxEventId } = await prisma.$transaction(
+    async (tx) => {
     // 1. Buscar dispatch order
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: {
@@ -1200,7 +1205,7 @@ export const emitInvoice = async (
     );
 
     // Create outbox event for async processing (PDF, S3, Email)
-    await tx.outboxEvent.create({
+    const outboxEvent = await tx.outboxEvent.create({
       data: {
         organizationId: organizationId,
         eventType: "DISPATCH_ORDER_EMITTED",
@@ -1217,13 +1222,22 @@ export const emitInvoice = async (
       },
     });
 
-    return dispatchOrderEmitida;
+    return { dispatchOrderEmitida, outboxEventId: outboxEvent.id };
   });
 
-  return result;
+  outboxProcessQueue
+    .add("process-dispatch-order-emitted", { eventId: outboxEventId })
+    .catch((err) =>
+      console.error(
+        "[queue] Failed to enqueue DISPATCH_ORDER_EMITTED outbox event, cron will retry:",
+        err,
+      ),
+    );
+
+  return dispatchOrderEmitida;
 };
 
-async function notifyClientDispatchedWithEmitPdfFromS3(params: {
+export async function notifyClientDispatchedWithEmitPdfFromS3(params: {
   DOGId: number;
   DOGNro: number;
   DOGCorreo1: string;
@@ -1377,24 +1391,25 @@ export const dispatchOrder = async (
     };
   });
 
-  try {
-    const { dispatchOrder: d } = result;
-    const clientDisplayName =
-      d.cltemae.CRazonSocial?.trim() || d.cltemae.CNombreCliente;
-    await notifyClientDispatchedWithEmitPdfFromS3({
-      DOGId: d.DOGId,
+  const { dispatchOrder: d } = result;
+  const clientDisplayName =
+    d.cltemae.CRazonSocial?.trim() || d.cltemae.CNombreCliente;
+
+  emailDispatchDispatchedQueue
+    .add("notify-client-dispatched", {
+      dispatchOrderGId: d.DOGId,
       DOGNro: d.DOGNro,
-      DOGCorreo1: d.DOGCorreo1,
-      DOGCorreo2: d.DOGCorreo2,
-      clientDisplayName,
       organizationId,
-    });
-  } catch (err) {
-    console.error(
-      `[dispatchOrder] Client dispatch email or S3 read failed (dispatch already saved) DOGId=${result.dispatchOrder.DOGId}:`,
-      err,
+      clienteEmail1: d.DOGCorreo1,
+      clienteEmail2: d.DOGCorreo2,
+      clientDisplayName,
+    })
+    .catch((err) =>
+      console.error(
+        `[queue] Failed to enqueue dispatch client notification for DOGId=${d.DOGId}:`,
+        err,
+      ),
     );
-  }
 
   return result;
 };

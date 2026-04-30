@@ -107,8 +107,7 @@ export function DownloadStatementTestDialog({
           <DialogTitle>Download statement (test)</DialogTitle>
           <DialogDescription>
             Pick a customer with outstanding balance to download the statement
-            PDF. Set PDF_PROVIDER_STATEMENT=service (or PDF_PROVIDER=service) on
-            the inventory API to use Puppeteer via pdf-service.
+            PDF using the external pdf-service.
           </DialogDescription>
         </DialogHeader>
 

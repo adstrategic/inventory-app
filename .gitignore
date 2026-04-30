@@ -145,3 +145,6 @@ dist
 
 # SvelteKit build / generate output
 .svelte-kit
+.turbo
+.pnpm-store
+extracted_data.sql

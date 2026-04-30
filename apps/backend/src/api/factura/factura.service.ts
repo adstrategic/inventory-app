@@ -24,6 +24,7 @@ import {
 } from "../../errors/EntityErrors.js";
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
+import { outboxProcessQueue } from "../../queue/queues.js";
 
 // ===== INTERFACES =====
 
@@ -452,7 +453,7 @@ const obtenerAlmacenParaFactura = async (
 // ===== CREACIÓN Y ACTUALIZACIÓN =====
 
 export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
-  return prisma.$transaction(async (tx) => {
+  const { factura, outboxEventId } = await prisma.$transaction(async (tx) => {
     // 1. Validar que el dispatch order existe
     const dispatchOrder = await tx.dispatchOrderG.findUnique({
       where: { DOGId: data.dispatchOrderId },
@@ -718,7 +719,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
     });
 
     // 14. Create outbox event for async processing (PDF, S3, Email)
-    await tx.outboxEvent.create({
+    const outboxEvent = await tx.outboxEvent.create({
       data: {
         organizationId: dispatchOrder.DOGOrganizationId,
         eventType: "INVOICE_CREATED",
@@ -739,8 +740,20 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
       },
     });
 
-    return factura;
+    return { factura, outboxEventId: outboxEvent.id };
   });
+
+  // Fire-and-forget - the cron is the fallback if Redis is unavailable.
+  outboxProcessQueue
+    .add("process-invoice-created", { eventId: outboxEventId })
+    .catch((err) =>
+      console.error(
+        "[queue] Failed to enqueue INVOICE_CREATED outbox event, cron will retry:",
+        err,
+      ),
+    );
+
+  return factura;
 };
 
 /**

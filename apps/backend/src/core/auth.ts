@@ -25,6 +25,8 @@ const acceptInvitationRateLimiter = new FixedWindowRateLimiter({
   windowMs: 15 * 60 * 1000,
 });
 
+const isDevelopment = process.env.NODE_ENV === "development";
+
 function getIpHash(headers?: Headers): string {
   if (!headers) {
     return "unknown";
@@ -48,13 +50,18 @@ function getRateLimitKey(headers: Headers | undefined, intent: string): string {
  */
 export const auth = betterAuth({
   advanced: {
-    // Frontend (Vercel) and API (Railway) are cross-site origins, so cookies must be
-    // explicitly marked for third-party contexts to avoid get-session redirect loops.
-    defaultCookieAttributes: {
-      sameSite: "none",
-      secure: true,
-      partitioned: true,
-    },
+    // Only force third-party cookie attributes in production. In local dev
+    // (`http://localhost`), these attributes can make session behavior flaky.
+    defaultCookieAttributes: isDevelopment
+      ? {
+          sameSite: "lax",
+          secure: false,
+        }
+      : {
+          sameSite: "none",
+          secure: true,
+          partitioned: true,
+        },
     // Kept disabled because frontend/api are not sibling subdomains of one parent domain.
     crossSubDomainCookies: { enabled: false },
   },

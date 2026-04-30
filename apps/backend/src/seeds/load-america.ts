@@ -7,6 +7,25 @@ import { prisma } from "../core/db.js";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const CSV_DIR = path.resolve(__dirname, "../../csv");
+const LOOKUP_BATCH_SIZE = 500;
+const INSERT_BATCH_SIZE = 1_000;
+
+type CountryCSV = {
+  id: string;
+  name: string;
+  iso2: string;
+};
+
+type StateCSV = {
+  id: string;
+  name: string;
+  country_id: string;
+};
+
+type CityCSV = {
+  name: string;
+  state_id: string;
+};
 
 async function loadCSV(filePath: string) {
   return new Promise<any[]>((resolve, reject) => {
@@ -19,69 +38,155 @@ async function loadCSV(filePath: string) {
   });
 }
 
+function chunkArray<T>(items: T[], chunkSize: number): T[][] {
+  if (chunkSize <= 0) {
+    throw new Error("chunkSize must be greater than 0");
+  }
+
+  const chunks: T[][] = [];
+  for (let i = 0; i < items.length; i += chunkSize) {
+    chunks.push(items.slice(i, i + chunkSize));
+  }
+  return chunks;
+}
+
 async function main() {
-  // 1. Cargar países
-  const countries = await loadCSV(path.join(CSV_DIR, "countries.csv"));
+  const startTime = Date.now();
+  console.log("Iniciando carga de países, estados y ciudades...");
+
+  // 1. Cargar países (batch)
+  const countries = (await loadCSV(path.join(CSV_DIR, "countries.csv"))) as CountryCSV[];
   const countryIdMap: Record<string, number> = {};
+  const normalizedCountries = countries
+    .filter((country) => country.iso2 && country.name)
+    .map((country) => ({
+      csvId: country.id,
+      code: country.iso2.trim().toUpperCase(),
+      name: country.name.trim(),
+    }));
 
-  for (const country of countries) {
-    // Puedes filtrar por región aquí si solo quieres América
-    const pais = await prisma.pais.findFirst({
-      where: { codigo: country.iso2, organizationId: null },
+  const uniqueCountryCodes = Array.from(new Set(normalizedCountries.map((country) => country.code)));
+  const existingCountriesByCode = new Map<string, { id: number; codigo: string }>();
+  for (const chunk of chunkArray(uniqueCountryCodes, LOOKUP_BATCH_SIZE)) {
+    const foundCountries = await prisma.pais.findMany({
+      where: { codigo: { in: chunk }, organizationId: null },
+      select: { id: true, codigo: true },
     });
-
-    if (pais) {
-      // País ya existe, usar su ID
-      countryIdMap[country.id] = pais.id;
-    } else {
-      // Crear nuevo país
-      const nuevoPais = await prisma.pais.create({
-        data: {
-          nombre: country.name,
-          codigo: country.iso2,
-        },
-      });
-      countryIdMap[country.id] = nuevoPais.id;
+    for (const country of foundCountries) {
+      existingCountriesByCode.set(country.codigo.toUpperCase(), country);
     }
   }
 
-  // 2. Cargar estados
-  const states = await loadCSV(path.join(CSV_DIR, "states.csv"));
-  const stateIdMap: Record<string, number> = {};
+  const missingCountries = normalizedCountries.filter(
+    (country) => !existingCountriesByCode.has(country.code),
+  );
 
-  for (const state of states) {
-    // Solo estados cuyo país fue cargado
-    const paisId = countryIdMap[state.country_id];
-    if (!paisId) continue;
-    const estado = await prisma.estado.upsert({
-      where: { nombre_paisId: { nombre: state.name, paisId } },
-      update: {},
-      create: {
-        nombre: state.name,
-        paisId,
-      },
-    });
-    stateIdMap[state.id] = estado.id;
+  if (missingCountries.length > 0) {
+    console.log(`Creando ${missingCountries.length} países nuevos...`);
+    for (const chunk of chunkArray(missingCountries, INSERT_BATCH_SIZE)) {
+      await prisma.pais.createMany({
+        data: chunk.map((country) => ({
+          nombre: country.name,
+          codigo: country.code,
+        })),
+      });
+    }
+  } else {
+    console.log("Todos los países ya existen.");
   }
 
-  // 3. Cargar ciudades
-  const cities = await loadCSV(path.join(CSV_DIR, "cities.csv"));
-  let count = 0;
+  for (const chunk of chunkArray(uniqueCountryCodes, LOOKUP_BATCH_SIZE)) {
+    const refreshedCountries = await prisma.pais.findMany({
+      where: { codigo: { in: chunk }, organizationId: null },
+      select: { id: true, codigo: true },
+    });
+    for (const country of refreshedCountries) {
+      existingCountriesByCode.set(country.codigo.toUpperCase(), country);
+    }
+  }
 
-  const cityData = [];
+  for (const country of normalizedCountries) {
+    const persistedCountry = existingCountriesByCode.get(country.code);
+    if (persistedCountry) {
+      countryIdMap[country.csvId] = persistedCountry.id;
+    }
+  }
+  console.log(`Países procesados: ${Object.keys(countryIdMap).length}`);
+
+  // 2. Cargar estados (batch)
+  const states = (await loadCSV(path.join(CSV_DIR, "states.csv"))) as StateCSV[];
+  const stateIdMap: Record<string, number> = {};
+  const stateRows = states
+    .map((state) => {
+      const paisId = countryIdMap[state.country_id];
+      if (!paisId || !state.name) return null;
+      return {
+        csvId: state.id,
+        nombre: state.name.trim(),
+        paisId,
+      };
+    })
+    .filter((state): state is NonNullable<typeof state> => Boolean(state));
+
+  if (stateRows.length > 0) {
+    console.log(`Insertando/actualizando ${stateRows.length} estados...`);
+    for (const chunk of chunkArray(stateRows, INSERT_BATCH_SIZE)) {
+      await prisma.estado.createMany({
+        data: chunk.map((state) => ({
+          nombre: state.nombre,
+          paisId: state.paisId,
+        })),
+        skipDuplicates: true,
+      });
+    }
+  } else {
+    console.log("No hay estados válidos para insertar.");
+  }
+
+  const involvedCountryIds = Array.from(new Set(stateRows.map((state) => state.paisId)));
+  const statesByKey = new Map<string, number>();
+  for (const chunk of chunkArray(involvedCountryIds, LOOKUP_BATCH_SIZE)) {
+    const persistedStates = await prisma.estado.findMany({
+      where: { paisId: { in: chunk } },
+      select: { id: true, nombre: true, paisId: true },
+    });
+    for (const state of persistedStates) {
+      statesByKey.set(`${state.nombre}::${state.paisId}`, state.id);
+    }
+  }
+
+  for (const state of stateRows) {
+    const persistedStateId = statesByKey.get(`${state.nombre}::${state.paisId}`);
+    if (persistedStateId) {
+      stateIdMap[state.csvId] = persistedStateId;
+    }
+  }
+  console.log(`Estados procesados: ${Object.keys(stateIdMap).length}`);
+
+  // 3. Cargar ciudades (batch + chunking para evitar payload gigante)
+  const cities = (await loadCSV(path.join(CSV_DIR, "cities.csv"))) as CityCSV[];
+
+  const cityData: Array<{ nombre: string; estadoId: number }> = [];
   for (const city of cities) {
     const estadoId = stateIdMap[city.state_id];
     if (!estadoId) continue;
-    cityData.push({ nombre: city.name, estadoId });
+    if (!city.name) continue;
+    cityData.push({ nombre: city.name.trim(), estadoId });
   }
 
-  console.log(`Insertando ${cityData.length} ciudades con createMany...`);
-  await prisma.ciudad.createMany({
-    data: cityData,
-    skipDuplicates: true, // Similar a la lógica de upsert
-  });
+  console.log(`Insertando/actualizando ${cityData.length} ciudades en lotes...`);
+  const cityChunks = chunkArray(cityData, INSERT_BATCH_SIZE);
+  for (const [i, cityChunk] of cityChunks.entries()) {
+    await prisma.ciudad.createMany({
+      data: cityChunk,
+      skipDuplicates: true,
+    });
+    if ((i + 1) % 25 === 0 || i === cityChunks.length - 1) {
+      console.log(`Lote de ciudades ${i + 1}/${cityChunks.length} completado`);
+    }
+  }
 
-  console.log("Carga completada");
+  console.log(`Carga completada en ${(Date.now() - startTime) / 1000}s`);
 }
 
 main()

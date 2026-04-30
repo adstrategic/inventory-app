@@ -18,7 +18,7 @@ import {
 import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 import { generateFacturaPDF } from "./pdf/factura-pdf.service.js";
 import { generateStatementPDF } from "./pdf/statement-pdf.service.js";
-import { sendStatementEmail } from "../../utils/email.service.js";
+import { emailStatementQueue } from "../../queue/queues.js";
 
 /**
  * Handler para listar facturas con paginación y filtros
@@ -369,10 +369,8 @@ export const sendStatementHandler = async (
   const { organizationId } = getContext(req);
   const { clienteId, email } = req.body;
 
-  const { rows, clientName } = await service.getStatementData(
-    clienteId,
-    organizationId,
-  );
+  // Fast DB check - returns 400 if no outstanding-balance invoices found.
+  const { rows } = await service.getStatementData(clienteId, organizationId);
 
   if (rows.length === 0) {
     return res.status(400).json({
@@ -380,16 +378,12 @@ export const sendStatementHandler = async (
     });
   }
 
-  const statementDate = new Date().toLocaleDateString("en-US", {
-    month: "2-digit",
-    day: "2-digit",
-    year: "numeric",
+  // Enqueue is awaited here so a Redis failure surfaces as a 500, not a silent drop.
+  await emailStatementQueue.add("send-statement", {
+    clienteId,
+    organizationId,
+    email,
   });
 
-  const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
-  await sendStatementEmail(email, clientName, statementDate, pdfBuffer);
-
-  res.status(200).json({
-    message: "Statement sent successfully.",
-  });
+  return res.status(202).json({ message: "Statement queued for delivery." });
 };

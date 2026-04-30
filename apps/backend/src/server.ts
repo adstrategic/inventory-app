@@ -61,9 +61,37 @@ app.use(
 // Manejo de errores
 app.use(errorHandler);
 
+const requiredEnvVars = [
+  "PORT",
+  "FRONTEND_URL",
+  "PDF_SERVICE_SECRET",
+  "DATABASE_URL",
+  "AWS_REGION",
+  "AWS_S3_BUCKET_NAME",
+  "AWS_ACCESS_KEY_ID",
+  "AWS_SECRET_ACCESS_KEY",
+  "RESEND_API_KEY",
+  "RESEND_FROM_EMAIL",
+  "BETTER_AUTH_SECRET",
+  "SINGLE_ORG_ID",
+  "SEED_ORG_NAME",
+  "SEED_ORG_SLUG",
+  "SEED_ADMIN_EMAIL",
+  "SEED_ADMIN_PASSWORD",
+  "SEED_ADMIN_NAME",
+  "PDF_SERVICE_URL",
+  "NODE_ENV",
+] as const;
+
 app.listen(PORT, () => {
   console.log("--------------------------------");
   console.log(process.env.PDF_SERVICE_URL);
+  console.log("--------------------------------");
+  console.log("Environment variables status:");
+  for (const envName of requiredEnvVars) {
+    const value = process.env[envName];
+    console.log(`- ${envName}: ${value ? "set" : "missing"}`);
+  }
   console.log("--------------------------------");
   console.log(`🚀 Servidor Express corriendo en puerto ${PORT}`);
 
