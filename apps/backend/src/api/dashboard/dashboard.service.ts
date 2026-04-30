@@ -1,0 +1,749 @@
+import { prisma } from "../../core/db.js";
+import { EstadoFactura, Prisma, TipoPago, TipoPropositoMovkar } from "../../generated/prisma/client.js";
+import type {
+  BillingDashboardQueryDto,
+  DashboardQueryDto,
+} from "./dashboard.validator.js";
+import { computeItemDio, computeWeightedGlobalDio, roundTo } from "./dio.js";
+
+const getPeriodDays = (dateRange: DashboardQueryDto["dateRange"]): number => {
+  if (dateRange === "30d") return 30;
+  if (dateRange === "60d") return 60;
+  if (dateRange === "90d") return 90;
+  if (dateRange === "1y") return 365;
+  return 180;
+};
+
+const buildStockKey = (productId: number, almacenId: number): string =>
+  `${productId}:${almacenId}`;
+
+export interface InventoryDashboardRow {
+  id: string;
+  code: string;
+  product: string;
+  group: string;
+  lot: string;
+  invIni: number;
+  inputs: number;
+  outputs: number;
+  stock: number;
+  purchaseDate: string;
+  countryOfOrigin: string;
+  unitCostUSD: number;
+  totalValueUSD: number;
+  minStock: number;
+  dio: number;
+  measurementUnit?: string;
+}
+
+export interface InventoryDashboardResponse {
+  kpis: {
+    stockUnits: number;
+    totalValueUsd: number;
+    avgCostUsd: number;
+    globalDio: number;
+    deltas: {
+      stockUnits: number;
+      totalValueUsd: number;
+      avgCostUsd: number;
+      globalDio: number;
+    };
+  };
+  rows: InventoryDashboardRow[];
+  productSummaries: Array<{
+    id: string;
+    code: string;
+    product: string;
+    group: string;
+    unit: string;
+    invIni: number;
+    inputs: number;
+    inputsUSD: number;
+    outputs: number;
+    outputsUSD: number;
+    invEnd: number;
+    avgCost: number;
+    stockValue: number;
+    minStock: number;
+  }>;
+  originBreakdown: Array<{ country: string; stock: number; percentage: number }>;
+  rotationSeries: Array<{ date: string; product: string; dio: number; stock: number }>;
+  filterOptions: {
+    countries: string[];
+    products: string[];
+    groups: string[];
+  };
+  pagination: {
+    products: {
+      page: number;
+      limit: number;
+      totalItems: number;
+      totalPages: number;
+    };
+    lots: {
+      page: number;
+      limit: number;
+      totalItems: number;
+      totalPages: number;
+    };
+  };
+}
+
+export interface BillingDashboardRow {
+  id: string;
+  invoice_number: string;
+  client: string;
+  issue_date: string;
+  due_date: string;
+  amount: number;
+  tax: number;
+  total: number;
+  status: "paid" | "pending" | "overdue";
+  payment_method: "Bank Transfer" | "Credit Card" | "Check" | "Cash" | null;
+  notes?: string;
+}
+
+export interface BillingDashboardResponse {
+  rows: BillingDashboardRow[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+  };
+  kpis: {
+    totalInvoices: number;
+    totalRevenue: number;
+    paidAmount: number;
+    outstandingAmount: number;
+  };
+  statusStats: {
+    paid: number;
+    pending: number;
+    overdue: number;
+  };
+  methodData: Array<{
+    method: "Bank Transfer" | "Credit Card" | "Check" | "Cash";
+    amount: number;
+  }>;
+  monthlyData: Array<{
+    month: string;
+    revenue: number;
+    paid: number;
+  }>;
+  filterOptions: {
+    clients: string[];
+    vendors: string[];
+  };
+}
+
+const dbPaymentToUi: Partial<Record<TipoPago, BillingDashboardRow["payment_method"]>> = {
+  [TipoPago.TRANSFER]: "Bank Transfer",
+  [TipoPago.CREDIT_CARD]: "Credit Card",
+  [TipoPago.CHECK]: "Check",
+  [TipoPago.CONTADO]: "Cash",
+};
+
+const toMonthLabel = (date: Date): string =>
+  new Intl.DateTimeFormat("en-US", { month: "short", year: "numeric" }).format(date);
+
+const toDateOnly = (date: Date): string => date.toISOString().slice(0, 10);
+
+const sortMonthKeys = (keys: string[]): string[] =>
+  keys.sort(
+    (a, b) => new Date(`01 ${a}`).getTime() - new Date(`01 ${b}`).getTime(),
+  );
+
+const buildBillingWhere = (
+  params: BillingDashboardQueryDto & { organizationId: string },
+): Prisma.FacturagWhereInput => {
+  const { organizationId, search, status, client, vendor, dateFrom, dateTo } = params;
+  const where: Prisma.FacturagWhereInput = {
+    FGOrganizationId: organizationId,
+    FGEstado: { not: EstadoFactura.ANULATED },
+  };
+  const getAndConditions = (): Prisma.FacturagWhereInput[] => {
+    if (!where.AND) return [];
+    return Array.isArray(where.AND) ? where.AND : [where.AND];
+  };
+
+  if (status === "paid") {
+    where.OR = [{ FGEstado: EstadoFactura.PAID }, { FGSaldo: { lte: 0 } }];
+  } else if (status === "overdue") {
+    where.FGEstado = EstadoFactura.OVERDUE;
+  } else if (status === "pending") {
+    where.AND = [{ FGEstado: EstadoFactura.ACTIVE }, { FGSaldo: { gt: 0 } }];
+  }
+
+  if (client !== "All") {
+    where.AND = [
+      ...getAndConditions(),
+      {
+        cltemae: {
+          OR: [
+            { CRazonSocial: { equals: client, mode: "insensitive" } },
+            { CNombreCliente: { equals: client, mode: "insensitive" } },
+          ],
+        },
+      },
+    ];
+  }
+
+  if (vendor !== "All") {
+    where.AND = [
+      ...getAndConditions(),
+      {
+        vendedor: {
+          VNombre: { equals: vendor, mode: "insensitive" },
+        },
+      },
+    ];
+  }
+
+  if (search) {
+    const value = search.trim();
+    const maybeNumber = parseInt(value, 10);
+    const searchConditions: Prisma.FacturagWhereInput[] = [
+      { FGPurchaseOrder: { contains: value, mode: "insensitive" } },
+      { cltemae: { CRazonSocial: { contains: value, mode: "insensitive" } } },
+      { cltemae: { CNombreCliente: { contains: value, mode: "insensitive" } } },
+      { vendedor: { VNombre: { contains: value, mode: "insensitive" } } },
+    ];
+    if (!Number.isNaN(maybeNumber)) {
+      searchConditions.push({ FGNro: maybeNumber });
+      searchConditions.push({ FGOrgSecuencia: maybeNumber });
+    }
+    where.AND = [...getAndConditions(), { OR: searchConditions }];
+  }
+
+  if (dateFrom || dateTo) {
+    where.FGFechaCreado = {};
+    if (dateFrom) where.FGFechaCreado.gte = dateFrom;
+    if (dateTo) where.FGFechaCreado.lte = dateTo;
+  }
+
+  return where;
+};
+
+export const getInventoryDashboard = async (
+  params: DashboardQueryDto & { organizationId: string },
+): Promise<InventoryDashboardResponse> => {
+  const {
+    organizationId,
+    country,
+    product,
+    group,
+    dateRange,
+    productPage,
+    productLimit,
+    lotPage,
+    lotLimit,
+  } = params;
+  const periodDays = getPeriodDays(dateRange);
+  const now = new Date();
+  const cutoff = new Date(now);
+  cutoff.setDate(cutoff.getDate() - periodDays);
+  const invcaruniWhere = {
+    ...(product !== "All" ? { CKDescripcion: product } : {}),
+    ...(group !== "All" ? { grupo: { GDescripcion: group } } : {}),
+    ...(country !== "All" ? { origenPais: { nombre: country } } : {}),
+  };
+
+  const lotWhereBase = {
+    KLOrganizationId: organizationId,
+    ...(dateRange !== "Custom" ? { KLFechaUltimaEntrada: { gte: cutoff } } : {}),
+    kardex: {
+      invcaruni: invcaruniWhere,
+    },
+  };
+  const lotWhere = lotWhereBase;
+
+  const lotes = await prisma.kardexLote.findMany({
+    where: lotWhere,
+    include: {
+      kardex: {
+        select: {
+          KId: true,
+          KInvcaruniId: true,
+          KAlmacenId: true,
+          KExistenciaFin: true,
+          KEntradas: true,
+          KSalidas: true,
+          KExistenciaMin: true,
+          KCostoPromedio: true,
+          invcaruni: {
+            select: {
+              CKCodigo: true,
+              CKDescripcion: true,
+              grupo: { select: { GDescripcion: true } },
+              origenPais: { select: { nombre: true } },
+              unidadDeMedida: { select: { UMNombre: true, UMDescripcion: true } },
+            },
+          },
+        },
+      },
+    },
+    orderBy: [{ KLFechaUltimaEntrada: "desc" }, { KLId: "desc" }],
+  });
+
+  const filterOptions = {
+    countries: Array.from(
+      new Set(lotes.map((l) => l.kardex.invcaruni.origenPais.nombre)),
+    ).sort(),
+    products: Array.from(new Set(lotes.map((l) => l.kardex.invcaruni.CKDescripcion))).sort(),
+    groups: Array.from(
+      new Set(lotes.map((l) => l.kardex.invcaruni.grupo.GDescripcion)),
+    ).sort(),
+  };
+
+  const stockByProductAlmacen = new Map<
+    string,
+    { endingStock: number; productId: number; almacenId: number }
+  >();
+  for (const lote of lotes) {
+    const key = buildStockKey(lote.kardex.KInvcaruniId, lote.kardex.KAlmacenId);
+    const current = stockByProductAlmacen.get(key) ?? {
+      endingStock: 0,
+      productId: lote.kardex.KInvcaruniId,
+      almacenId: lote.kardex.KAlmacenId,
+    };
+    current.endingStock += Number(lote.KLExistenciaFin);
+    stockByProductAlmacen.set(key, current);
+  }
+
+  const productIds = Array.from(
+    new Set(lotes.map((l) => l.kardex.KInvcaruniId)),
+  );
+  const almacenIds = Array.from(new Set(lotes.map((l) => l.kardex.KAlmacenId)));
+
+  const movimientos =
+    productIds.length > 0 && almacenIds.length > 0
+      ? await prisma.movkar.findMany({
+          where: {
+            MVOrganizationId: organizationId,
+            MVInvcaruniId: { in: productIds },
+            MVAlmacenId: { in: almacenIds },
+            MVFecha: {
+              gte: cutoff,
+              lte: now,
+            },
+            tmovkar: {
+              TTipo: { in: [1, 2] },
+            },
+          },
+          select: {
+            MVInvcaruniId: true,
+            MVAlmacenId: true,
+            MVCantidad: true,
+            tmovkar: { select: { TTipo: true } },
+          },
+        })
+      : [];
+
+  const flowByProductAlmacen = new Map<string, { inflow: number; outflow: number }>();
+  for (const mov of movimientos) {
+    const key = buildStockKey(mov.MVInvcaruniId, mov.MVAlmacenId);
+    const current = flowByProductAlmacen.get(key) ?? { inflow: 0, outflow: 0 };
+    if (mov.tmovkar.TTipo === 1) {
+      current.inflow += Number(mov.MVCantidad);
+    } else if (mov.tmovkar.TTipo === 2) {
+      current.outflow += Number(mov.MVCantidad);
+    }
+    flowByProductAlmacen.set(key, current);
+  }
+
+  const dioByProductAlmacen = new Map<string, number | null>();
+  stockByProductAlmacen.forEach((stockInfo, key) => {
+    const flow = flowByProductAlmacen.get(key) ?? { inflow: 0, outflow: 0 };
+    const openingStock = Math.max(
+      stockInfo.endingStock - flow.inflow + flow.outflow,
+      0,
+    );
+    const dio = computeItemDio({
+      openingStockUnits: openingStock,
+      endingStockUnits: stockInfo.endingStock,
+      outflowUnitsInPeriod: flow.outflow,
+      periodDays,
+    });
+    dioByProductAlmacen.set(key, dio);
+  });
+
+  const allRows: InventoryDashboardRow[] = lotes.map((lote) => {
+    const stock = Number(lote.KLExistenciaFin);
+    const unitCostUSD = Number(lote.KLCostoPromedio);
+    const stockKey = buildStockKey(lote.kardex.KInvcaruniId, lote.kardex.KAlmacenId);
+    const rowDio = dioByProductAlmacen.get(stockKey) ?? null;
+
+    return {
+      id: String(lote.KLId),
+      code: String(lote.kardex.invcaruni.CKCodigo),
+      product: lote.kardex.invcaruni.CKDescripcion,
+      group: lote.kardex.invcaruni.grupo.GDescripcion,
+      lot: `${lote.KLLote}-${lote.KLNroDocumento}`,
+      invIni: roundTo(Number(lote.KLExistenciaInicial), 2),
+      inputs: Number(lote.KLEntradas),
+      outputs: Number(lote.KLSalidas),
+      stock: roundTo(stock, 2),
+      purchaseDate: lote.KLFechaUltimaEntrada.toISOString().slice(0, 10),
+      countryOfOrigin: lote.kardex.invcaruni.origenPais.nombre,
+      unitCostUSD: roundTo(unitCostUSD, 2),
+      totalValueUSD: roundTo(stock * unitCostUSD, 2),
+      minStock: lote.kardex.KExistenciaMin,
+      dio: rowDio ?? 0,
+      measurementUnit:
+        lote.kardex.invcaruni.unidadDeMedida.UMNombre ||
+        lote.kardex.invcaruni.unidadDeMedida.UMDescripcion ||
+        undefined,
+    };
+  });
+
+  const productSummaryMap = new Map<
+    string,
+    {
+      id: string;
+      code: string;
+      product: string;
+      group: string;
+      unit: string;
+      invIni: number;
+      inputs: number;
+      inputsUSD: number;
+      outputs: number;
+      outputsUSD: number;
+      invEnd: number;
+      lastCostWeightedSum: number;
+      lastCostWeight: number;
+      stockValue: number;
+      minStock: number;
+      avgCostWeightedSum: number;
+      avgCostWeight: number;
+    }
+  >();
+
+  for (const lote of lotes) {
+    const code = String(lote.kardex.invcaruni.CKCodigo);
+    const product = lote.kardex.invcaruni.CKDescripcion;
+    const productKey = `${code}|${product}`;
+    const stock = Number(lote.KLExistenciaFin);
+    const cost = Number(lote.KLCostoPromedio);
+    const existing = productSummaryMap.get(productKey) ?? {
+      id: productKey,
+      code,
+      product,
+      group: lote.kardex.invcaruni.grupo.GDescripcion,
+      unit:
+        lote.kardex.invcaruni.unidadDeMedida.UMNombre ||
+        lote.kardex.invcaruni.unidadDeMedida.UMDescripcion ||
+        "UN",
+      invIni: 0,
+      inputs: 0,
+      inputsUSD: 0,
+      outputs: 0,
+      outputsUSD: 0,
+      invEnd: 0,
+      lastCostWeightedSum: 0,
+      lastCostWeight: 0,
+      stockValue: 0,
+      minStock: 0,
+      avgCostWeightedSum: 0,
+      avgCostWeight: 0,
+    };
+
+    existing.invIni += Number(lote.KLExistenciaInicial);
+    existing.inputs += Number(lote.KLEntradas);
+    existing.inputsUSD += Number(lote.KLValorEntradas);
+    existing.outputs += Number(lote.KLSalidas);
+    existing.outputsUSD += Number(lote.KLValorSalidas);
+    existing.invEnd += stock;
+    existing.lastCostWeightedSum += cost * stock;
+    existing.lastCostWeight += stock;
+    existing.stockValue += Number(lote.KLValorCostoPromedio);
+    existing.minStock += Number(lote.kardex.KExistenciaMin);
+    existing.avgCostWeightedSum += Number(lote.kardex.KCostoPromedio) * stock;
+    existing.avgCostWeight += stock;
+    productSummaryMap.set(productKey, existing);
+  }
+
+  const allProductSummaries = Array.from(productSummaryMap.values()).map((item) => ({
+    id: item.id,
+    code: item.code,
+    product: item.product,
+    group: item.group,
+    unit: item.unit,
+    invIni: roundTo(item.invIni, 2),
+    inputs: roundTo(item.inputs, 2),
+    inputsUSD: roundTo(item.inputsUSD, 2),
+    outputs: roundTo(item.outputs, 2),
+    outputsUSD: roundTo(item.outputsUSD, 2),
+    invEnd: roundTo(item.invEnd, 2),
+    avgCost:
+      item.avgCostWeight > 0
+        ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
+        : 0,
+    stockValue: roundTo(item.stockValue, 2),
+    minStock: roundTo(item.minStock, 2),
+  }));
+
+  const stockUnits = roundTo(allRows.reduce((acc, row) => acc + row.stock, 0), 2);
+  const totalValueUsd = roundTo(
+    allRows.reduce((acc, row) => acc + row.totalValueUSD, 0),
+    2,
+  );
+  const avgCostUsd = stockUnits > 0 ? roundTo(totalValueUsd / stockUnits, 2) : 0;
+  const globalDio = computeWeightedGlobalDio(
+    allRows.map((row) => ({ dio: row.dio > 0 ? row.dio : null, stock: row.stock })),
+  );
+
+  const originMap = new Map<string, number>();
+  for (const row of allRows) {
+    originMap.set(row.countryOfOrigin, (originMap.get(row.countryOfOrigin) ?? 0) + row.stock);
+  }
+  const originBreakdown = Array.from(originMap.entries())
+    .map(([countryName, countryStock]) => ({
+      country: countryName,
+      stock: roundTo(countryStock, 2),
+      percentage: stockUnits > 0 ? roundTo((countryStock / stockUnits) * 100, 2) : 0,
+    }))
+    .sort((a, b) => b.stock - a.stock);
+
+  const rotationSeries = allRows.map((row) => ({
+    date: row.purchaseDate,
+    product: row.product,
+    dio: row.dio,
+    stock: row.stock,
+  }));
+
+  const totalLotItems = allRows.length;
+  const totalLotPages = Math.max(1, Math.ceil(totalLotItems / lotLimit));
+  const safeLotPage = Math.min(Math.max(1, lotPage), totalLotPages);
+  const lotStart = (safeLotPage - 1) * lotLimit;
+  const rows = allRows.slice(lotStart, lotStart + lotLimit);
+
+  const totalProductItems = allProductSummaries.length;
+  const totalProductPages = Math.max(1, Math.ceil(totalProductItems / productLimit));
+  const safeProductPage = Math.min(Math.max(1, productPage), totalProductPages);
+  const productStart = (safeProductPage - 1) * productLimit;
+  const productSummaries = allProductSummaries.slice(
+    productStart,
+    productStart + productLimit,
+  );
+
+  return {
+    kpis: {
+      stockUnits,
+      totalValueUsd,
+      avgCostUsd,
+      globalDio: globalDio ?? 0,
+      deltas: {
+        stockUnits: 0,
+        totalValueUsd: 0,
+        avgCostUsd: 0,
+        globalDio: 0,
+      },
+    },
+    rows,
+    productSummaries,
+    originBreakdown,
+    rotationSeries,
+    filterOptions,
+    pagination: {
+      products: {
+        page: safeProductPage,
+        limit: productLimit,
+        totalItems: totalProductItems,
+        totalPages: totalProductPages,
+      },
+      lots: {
+        page: safeLotPage,
+        limit: lotLimit,
+        totalItems: totalLotItems,
+        totalPages: totalLotPages,
+      },
+    },
+  };
+};
+
+export const getBillingDashboard = async (
+  params: BillingDashboardQueryDto & { organizationId: string },
+): Promise<BillingDashboardResponse> => {
+  const { page, pageSize, organizationId } = params;
+  const skip = (page - 1) * pageSize;
+
+  const abonoType = await prisma.tmovkar.findFirst({
+    where: {
+      TOrganizationId: organizationId,
+      TProposito: TipoPropositoMovkar.ABONO,
+    },
+    select: { TId: true },
+  });
+  const abonoMovementTypeId = abonoType?.TId ?? null;
+  const where = buildBillingWhere(params);
+
+  const [totalItems, invoicesPage, invoicesForAggregation] = await prisma.$transaction([
+    prisma.facturag.count({ where }),
+    prisma.facturag.findMany({
+      where,
+      skip,
+      take: pageSize,
+      orderBy: { FGFechaCreado: "desc" },
+      include: {
+        cltemae: { select: { CRazonSocial: true, CNombreCliente: true } },
+        vendedor: { select: { VNombre: true } },
+        movCXC: {
+          where: abonoMovementTypeId
+            ? { MCTipoMovimientoId: abonoMovementTypeId }
+            : undefined,
+          orderBy: { MCFecha: "desc" },
+          select: { MCTipoPago: true, MCValor: true, MCFecha: true },
+        },
+      },
+    }),
+    prisma.facturag.findMany({
+      where,
+      orderBy: { FGFechaCreado: "asc" },
+      include: {
+        cltemae: { select: { CRazonSocial: true, CNombreCliente: true } },
+        vendedor: { select: { VNombre: true } },
+        movCXC: {
+          where: abonoMovementTypeId
+            ? { MCTipoMovimientoId: abonoMovementTypeId }
+            : undefined,
+          select: { MCTipoPago: true, MCValor: true, MCFecha: true },
+        },
+      },
+    }),
+  ]);
+
+  const toClientName = (invoice: (typeof invoicesPage)[number]): string =>
+    invoice.cltemae.CRazonSocial || invoice.cltemae.CNombreCliente || "Unknown client";
+
+  const rows: BillingDashboardRow[] = invoicesPage.map((invoice) => {
+    const latestPaymentType = invoice.movCXC[0]?.MCTipoPago;
+    const paymentMethod = latestPaymentType ? (dbPaymentToUi[latestPaymentType] ?? null) : null;
+    const total = Number(invoice.FGValorTotalNeto);
+    const tax = Number(invoice.FGTotalIVA);
+    const amount = total - tax;
+    const balance = Number(invoice.FGSaldo);
+
+    let status: BillingDashboardRow["status"] = "pending";
+    if (invoice.FGEstado === EstadoFactura.OVERDUE) status = "overdue";
+    else if (invoice.FGEstado === EstadoFactura.PAID || balance <= 0) status = "paid";
+
+    return {
+      id: String(invoice.FGId),
+      invoice_number: `INV-${invoice.FGNro}`,
+      client: toClientName(invoice),
+      issue_date: toDateOnly(invoice.FGFechaCreado),
+      due_date: toDateOnly(invoice.FGFechaVencimiento),
+      amount: roundTo(amount, 2),
+      tax: roundTo(tax, 2),
+      total: roundTo(total, 2),
+      status,
+      payment_method: paymentMethod,
+      notes: invoice.FGPurchaseOrder ?? undefined,
+    };
+  });
+
+  const totalRevenue = roundTo(
+    invoicesForAggregation.reduce((sum, invoice) => sum + Number(invoice.FGValorTotalNeto), 0),
+    2,
+  );
+  const outstandingAmount = roundTo(
+    invoicesForAggregation.reduce((sum, invoice) => {
+      const balance = Number(invoice.FGSaldo);
+      return sum + (balance > 0 ? balance : 0);
+    }, 0),
+    2,
+  );
+  const paidAmount = roundTo(Math.max(totalRevenue - outstandingAmount, 0), 2);
+
+  const statusStats = invoicesForAggregation.reduce(
+    (acc, invoice) => {
+      const balance = Number(invoice.FGSaldo);
+      if (invoice.FGEstado === EstadoFactura.OVERDUE) acc.overdue += 1;
+      else if (invoice.FGEstado === EstadoFactura.PAID || balance <= 0) acc.paid += 1;
+      else acc.pending += 1;
+      return acc;
+    },
+    { paid: 0, pending: 0, overdue: 0 },
+  );
+
+  const methodAccumulator = new Map<
+    "Bank Transfer" | "Credit Card" | "Check" | "Cash",
+    number
+  >();
+  const monthlyRevenueMap = new Map<string, { revenue: number; paid: number }>();
+
+  for (const invoice of invoicesForAggregation) {
+    const month = toMonthLabel(invoice.FGFechaCreado);
+    const monthValue = monthlyRevenueMap.get(month) ?? { revenue: 0, paid: 0 };
+    monthValue.revenue += Number(invoice.FGValorTotalNeto);
+
+    for (const payment of invoice.movCXC) {
+      const uiMethod = dbPaymentToUi[payment.MCTipoPago];
+      if (uiMethod) {
+        methodAccumulator.set(
+          uiMethod,
+          (methodAccumulator.get(uiMethod) ?? 0) + Number(payment.MCValor),
+        );
+      }
+      const paidMonth = toMonthLabel(payment.MCFecha);
+      const paidMonthValue = monthlyRevenueMap.get(paidMonth) ?? { revenue: 0, paid: 0 };
+      paidMonthValue.paid += Number(payment.MCValor);
+      monthlyRevenueMap.set(paidMonth, paidMonthValue);
+    }
+
+    monthlyRevenueMap.set(month, monthValue);
+  }
+
+  const monthlyData = sortMonthKeys(Array.from(monthlyRevenueMap.keys())).map((month) => ({
+    month,
+    revenue: roundTo(monthlyRevenueMap.get(month)?.revenue ?? 0, 2),
+    paid: roundTo(monthlyRevenueMap.get(month)?.paid ?? 0, 2),
+  }));
+
+  const methodData = Array.from(methodAccumulator.entries()).map(([method, amount]) => ({
+    method,
+    amount: roundTo(amount, 2),
+  }));
+
+  const clients = Array.from(
+    new Set(
+      invoicesForAggregation.map((invoice) =>
+        invoice.cltemae.CRazonSocial || invoice.cltemae.CNombreCliente || "Unknown client",
+      ),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+  const vendors = Array.from(
+    new Set(
+      invoicesForAggregation
+        .map((invoice) => invoice.vendedor?.VNombre)
+        .filter((vendorName): vendorName is string => Boolean(vendorName)),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  return {
+    rows,
+    pagination: {
+      page,
+      pageSize,
+      totalItems,
+      totalPages,
+    },
+    kpis: {
+      totalInvoices: totalItems,
+      totalRevenue,
+      paidAmount,
+      outstandingAmount,
+    },
+    statusStats,
+    methodData,
+    monthlyData,
+    filterOptions: {
+      clients,
+      vendors,
+    },
+  };
+};

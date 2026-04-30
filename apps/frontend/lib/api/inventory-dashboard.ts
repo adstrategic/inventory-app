@@ -1,0 +1,93 @@
+import { API_BASE_URL, apiFetch } from "@/lib/api-fetch";
+import handleApiResponse from "./handleApiResponse";
+import type { InventoryFilterOptions, InventoryItem } from "@/components/inventory/types";
+
+export interface KardexInventoryRow extends InventoryItem {
+  invIni: number;
+}
+
+export interface InventoryDashboardResponse {
+  kpis: {
+    stockUnits: number;
+    totalValueUsd: number;
+    avgCostUsd: number;
+    globalDio: number;
+    deltas: {
+      stockUnits: number;
+      totalValueUsd: number;
+      avgCostUsd: number;
+      globalDio: number;
+    };
+  };
+  rows: KardexInventoryRow[];
+  productSummaries: Array<{
+    id: string;
+    code: string;
+    product: string;
+    group: string;
+    unit: string;
+    invIni: number;
+    inputs: number;
+    inputsUSD: number;
+    outputs: number;
+    outputsUSD: number;
+    invEnd: number;
+    avgCost?: number;
+    lastCost?: number;
+    stockValue: number;
+    minStock: number;
+  }>;
+  originBreakdown: Array<{ country: string; stock: number; percentage: number }>;
+  rotationSeries: Array<{ date: string; product: string; dio: number; stock: number }>;
+  filterOptions: InventoryFilterOptions;
+  pagination: {
+    products: {
+      page: number;
+      limit: number;
+      totalItems: number;
+      totalPages: number;
+    };
+    lots: {
+      page: number;
+      limit: number;
+      totalItems: number;
+      totalPages: number;
+    };
+  };
+}
+
+export interface InventoryDashboardQuery {
+  dateRange?: "30d" | "60d" | "90d" | "6m" | "1y" | "Custom";
+  country?: string;
+  product?: string;
+  group?: string;
+  productPage?: number;
+  productLimit?: number;
+  lotPage?: number;
+  lotLimit?: number;
+}
+
+export const inventoryDashboardApi = {
+  async getDashboard(
+    query: InventoryDashboardQuery,
+  ): Promise<InventoryDashboardResponse> {
+    const params = new URLSearchParams();
+    if (query.dateRange) params.set("dateRange", query.dateRange);
+    if (query.country) params.set("country", query.country);
+    if (query.product) params.set("product", query.product);
+    if (query.group) params.set("group", query.group);
+    if (query.productPage) params.set("productPage", String(query.productPage));
+    if (query.productLimit) params.set("productLimit", String(query.productLimit));
+    if (query.lotPage) params.set("lotPage", String(query.lotPage));
+    if (query.lotLimit) params.set("lotLimit", String(query.lotLimit));
+
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/dashboard?${params.toString()}`,
+      {
+        method: "GET",
+      },
+    );
+
+    return handleApiResponse<InventoryDashboardResponse>(response);
+  },
+};

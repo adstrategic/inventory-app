@@ -4,22 +4,22 @@
 #
 # Usage:
 #   docker compose -f compose.dev.yml up --watch --build
-#   docker compose -f compose.dev.yml logs -f inventory
+#   docker compose -f compose.dev.yml logs -f backend
 #
 # Before first API run, apply migrations (from host or container):
-#   docker compose -f compose.dev.yml exec inventory yarn migrate:deploy
-# Then seed org + admin (set SINGLE_ORG_ID + SEED_* in inventory/.env first):
-#   docker compose -f compose.dev.yml exec inventory yarn seed
+#   docker compose -f compose.dev.yml exec backend yarn migrate:deploy
+# Then seed org + admin (set SINGLE_ORG_ID + SEED_* in backend/.env first):
+#   docker compose -f compose.dev.yml exec backend yarn seed
 #
 # Env files (create if missing):
-#   inventory/.env — at minimum:
+#   backend/.env — at minimum:
 #     BETTER_AUTH_SECRET=<32+ random bytes>
 #     BETTER_AUTH_URL=http://localhost:4000
 #     FRONTEND_URL=http://localhost:3000
 #     SINGLE_ORG_ID=<stable id e.g. uuid; same value used by yarn seed for auth.organization.id>
 #     DATABASE_URL=... (optional; overridden below for Docker networking)
-#   invoice-ui-prototype/.env.local — NEXT_PUBLIC_* as needed; compose sets API URLs.
-#   Frontend uses pnpm; API (inventory) still uses yarn.
+#   frontend/.env.local — NEXT_PUBLIC_* as needed; compose sets API URLs.
+#   Frontend uses pnpm; API (backend) still uses yarn.
 #
 # https://docs.docker.com/compose/how-tos/file-watch/
 
@@ -46,14 +46,13 @@ services:
       timeout: 5s
       retries: 5
 
-  inventory:
+  backend:
     build:
       context: .
       dockerfile: Dockerfile.dev
-      target: inventory-dev
-    working_dir: /app/inventory
+      target: backend-dev
     ports:
-      - "${INVENTORY_PORT:-4000}:4000"
+      - "4000:4000"
     develop:
       watch:
         - action: sync
@@ -65,34 +64,31 @@ services:
             - .git/
             - "**/dist/"
             - "**/.next/"
-            - inventory/src/generated/
+            - .turbo/
         - action: rebuild
-          path: inventory/package.json
+          path: package.json
         - action: rebuild
-          path: inventory/yarn.lock
-        - action: rebuild
-          path: inventory/prisma.config.ts
-        - action: rebuild
-          path: inventory/prisma
+          path: pnpm-lock.yaml
     env_file:
-      - path: inventory/.env
-        required: false
+      - path: apps/backend/.env
     environment:
+      PDF_SERVICE_URL: "http://pdf-service:4001"
       PORT: "4000"
-      DATABASE_URL: postgresql://${POSTGRES_USER:-invoice}:${POSTGRES_PASSWORD:-invoice_dev}@postgres:5432/${POSTGRES_DB:-invoice_software}
+      DATABASE_URL: postgresql://invoice:invoice_dev@postgres:5432/invoice_software
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
-      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-http://localhost:4000}
-      PDF_SERVICE_URL: ${PDF_SERVICE_URL:-http://pdf-service:4001}
+      # Do not interpolate ${PDF_SERVICE_URL} here: host/shell often sets localhost for
+      # scripts (e.g. process-outbox); inside this container localhost is wrong — use the compose service name.
     depends_on:
       postgres:
         condition: service_healthy
+      pdf-service:
+        condition: service_started
 
-  invoice-ui-prototype:
+  frontend:
     build:
       context: .
       dockerfile: Dockerfile.dev
-      target: invoice-ui-prototype-dev
-    working_dir: /app/invoice-ui-prototype
+      target: frontend-dev
     ports:
       - "3000:3000"
     develop:
@@ -107,17 +103,16 @@ services:
             - "**/dist/"
             - "**/.next/"
         - action: rebuild
-          path: invoice-ui-prototype/package.json
+          path: package.json
         - action: rebuild
-          path: invoice-ui-prototype/pnpm-lock.yaml
+          path: pnpm-lock.yaml
     env_file:
-      - path: invoice-ui-prototype/.env
-        required: false
+      - path: apps/frontend/.env
     environment:
       NEXT_PUBLIC_API_URL: http://localhost:4000
-      API_INTERNAL_URL: http://inventory:4000
+      API_INTERNAL_URL: http://backend:4000
     depends_on:
-      - inventory
+      - backend
 
   pdf-service:
     build:
@@ -139,9 +134,11 @@ services:
             - "**/.next/"
             - .turbo/
         - action: rebuild
-          path: pdf-service/package.json
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
     env_file:
-      - pdf-service/.env
+      - apps/pdf-service/.env
     environment:
       PORT: "4001"
       PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
