@@ -1,0 +1,150 @@
+# Development stack: Dockerfile.dev targets + bind mount (.:/app) for live reload.
+# Compose Watch keeps docker compose up --watch in sync with the host; node_modules
+# use named volumes so image-built installs are preserved over the bind mount.
+#
+# Usage:
+#   docker compose -f compose.dev.yml up --watch --build
+#   docker compose -f compose.dev.yml logs -f backend
+#
+# Before first API run, apply migrations (from host or container):
+#   docker compose -f compose.dev.yml exec backend yarn migrate:deploy
+# Then seed org + admin (set SINGLE_ORG_ID + SEED_* in backend/.env first):
+#   docker compose -f compose.dev.yml exec backend yarn seed
+#
+# Env files (create if missing):
+#   backend/.env — at minimum:
+#     BETTER_AUTH_SECRET=<32+ random bytes>
+#     BETTER_AUTH_URL=http://localhost:4000
+#     FRONTEND_URL=http://localhost:3000
+#     SINGLE_ORG_ID=<stable id e.g. uuid; same value used by yarn seed for auth.organization.id>
+#     DATABASE_URL=... (optional; overridden below for Docker networking)
+#   frontend/.env.local — NEXT_PUBLIC_* as needed; compose sets API URLs.
+#   Frontend uses pnpm; API (backend) still uses yarn.
+#
+# https://docs.docker.com/compose/how-tos/file-watch/
+
+name: invoice-software-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-invoice}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-invoice_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-invoice_software}
+    volumes:
+      - postgres_data_dev:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "pg_isready -U ${POSTGRES_USER:-invoice} -d ${POSTGRES_DB:-invoice_software}",
+        ]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: backend-dev
+    ports:
+      - "4000:4000"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+            - .turbo/
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+    env_file:
+      - path: apps/backend/.env
+    environment:
+      PDF_SERVICE_URL: "http://pdf-service:4001"
+      PORT: "4000"
+      DATABASE_URL: postgresql://invoice:invoice_dev@postgres:5432/invoice_software
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
+      # Do not interpolate ${PDF_SERVICE_URL} here: host/shell often sets localhost for
+      # scripts (e.g. process-outbox); inside this container localhost is wrong — use the compose service name.
+    depends_on:
+      postgres:
+        condition: service_healthy
+      pdf-service:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: frontend-dev
+    ports:
+      - "3000:3000"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+    env_file:
+      - path: apps/frontend/.env
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+      API_INTERNAL_URL: http://backend:4000
+    depends_on:
+      - backend
+
+  pdf-service:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+      target: pdf-service-dev
+    ports:
+      - "4001:4001"
+    develop:
+      watch:
+        - action: sync
+          path: .
+          target: /app
+          initial_sync: true
+          ignore:
+            - node_modules/
+            - .git/
+            - "**/dist/"
+            - "**/.next/"
+            - .turbo/
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: pnpm-lock.yaml
+    env_file:
+      - apps/pdf-service/.env
+    environment:
+      PORT: "4001"
+      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "1"
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  postgres_data_dev:

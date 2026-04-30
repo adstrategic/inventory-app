@@ -1,6 +1,3 @@
-inventory/src/generated/prisma
-inventory/src/seeds/*
-
 .cursor/
 docs/
 

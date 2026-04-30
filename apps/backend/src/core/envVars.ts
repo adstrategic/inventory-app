@@ -1,0 +1,29 @@
+/**
+ * Centralized env var parsing for the Better Auth backend.
+ *
+ * Keep this small and runtime-safe: if required secrets are missing, fail fast
+ * so auth misconfiguration is caught on startup.
+ */
+export const envVars = {
+  BETTER_AUTH_SECRET: process.env.BETTER_AUTH_SECRET ?? "",
+  FRONTEND_URL: process.env.FRONTEND_URL ?? "",
+  /**
+   * Single-tenant fixed organization ID.
+   * Used to force `activeOrganizationId` and prevent org switching.
+   */
+  SINGLE_ORG_ID: process.env.SINGLE_ORG_ID ?? "",
+};
+
+if (!envVars.BETTER_AUTH_SECRET) {
+  throw new Error("BETTER_AUTH_SECRET environment variable is required");
+}
+
+if (!envVars.FRONTEND_URL) {
+  throw new Error("FRONTEND_URL environment variable is required");
+}
+
+if (!envVars.SINGLE_ORG_ID) {
+  throw new Error(
+    "SINGLE_ORG_ID environment variable is required for single-tenant mode",
+  );
+}

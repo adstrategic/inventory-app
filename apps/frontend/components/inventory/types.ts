@@ -1,0 +1,43 @@
+export interface InventoryItem {
+  id: string;
+  code: string;
+  product: string;
+  group: string;
+  lot: string;
+  inputs: number;
+  outputs: number;
+  stock: number; // Balance in kg
+  purchaseDate: string; // ISO format or YYYY-MM-DD
+  countryOfOrigin: string;
+  unitCostUSD: number;
+  totalValueUSD: number;
+  minStock: number;
+  dio: number; // Days Inventory Outstanding
+  measurementUnit?: string;
+}
+
+export interface KPIMetric {
+  title: string;
+  value: number | string;
+  delta: number; // Percentage change
+  unit?: string;
+  tooltip: string;
+  icon: any; // We'll pass the lucide-react icon component
+  iconColor?: string;
+  iconBg?: string;
+  cardBg?: string;
+}
+
+export interface FilterState {
+  dateRange: "30d" | "60d" | "90d" | "6m" | "1y" | "Custom";
+  country: string;
+  product: string;
+  group: string;
+  isDetailedView: boolean;
+}
+
+export interface InventoryFilterOptions {
+  countries: string[];
+  products: string[];
+  groups: string[];
+}

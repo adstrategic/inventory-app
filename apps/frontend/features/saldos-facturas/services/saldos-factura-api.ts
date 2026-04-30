@@ -1,0 +1,274 @@
+import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
+// features/saldos-facturas/services/factura-api.ts
+import handleApiResponse from "@/lib/api/handleApiResponse";
+import type {
+  CreateSaldosFacturaHeaderData,
+  UpdateSaldosFacturaData,
+} from "../schemas/saldos-factura-schema";
+import type {
+  ServerFactura,
+  ServerFacturasResponse,
+  ServerNextNumberResponse,
+  ServerCreateFacturaResponse,
+  ServerUpdateFacturaResponse,
+  ServerEmitFacturaResponse,
+  EstadoFactura,
+} from "../types/server-types";
+
+
+// Function helper to get headers with authentication
+
+// API Functions
+export const facturaApi = {
+  // Get all facturas with pagination and filters
+  async obtenerFacturas(params?: {
+    page?: number;
+    limit?: number;
+    search?: string;
+    estado?: EstadoFactura;
+    clienteId?: number;
+    vendedorId?: number;
+    fechaDesde?: string;
+    fechaHasta?: string;
+  }): Promise<ServerFacturasResponse> {
+    const searchParams = new URLSearchParams();
+
+    if (params?.page) searchParams.set("page", params.page.toString());
+    if (params?.limit) searchParams.set("limit", params.limit.toString());
+    if (params?.search) searchParams.set("search", params.search);
+    if (params?.estado) searchParams.set("estado", params.estado);
+    if (params?.clienteId)
+      searchParams.set("clienteId", params.clienteId.toString());
+    if (params?.vendedorId)
+      searchParams.set("vendedorId", params.vendedorId.toString());
+    if (params?.fechaDesde) searchParams.set("fechaDesde", params.fechaDesde);
+    if (params?.fechaHasta) searchParams.set("fechaHasta", params.fechaHasta);
+
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas?${searchParams}`,
+      {
+        method: "GET",
+      }
+    );
+
+    return handleApiResponse<ServerFacturasResponse>(response);
+  },
+
+  // Get factura by sequence
+  async obtenerFactura(secuencia: number): Promise<ServerFactura> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${secuencia}`,
+      {
+        method: "GET",
+      }
+    );
+
+    return handleApiResponse<ServerFactura>(response);
+  },
+
+  // Get next factura number
+  async obtenerSiguienteNumero(): Promise<number> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/siguiente-numero`,
+      {
+        method: "GET",
+      }
+    );
+
+    const result = await handleApiResponse<ServerNextNumberResponse>(response);
+    return result.siguienteNumero;
+  },
+
+  // Create factura header only (DRAFT)
+  async crearFacturaHeader(
+    data: CreateSaldosFacturaHeaderData
+  ): Promise<ServerFactura> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/headers`,
+      {
+        method: "POST",
+        body: JSON.stringify(data),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      factura: ServerFactura;
+    }>(response);
+    return result.factura;
+  },
+
+  // Update factura (DRAFT only)
+  async actualizarFactura(
+    id: number,
+    data: UpdateSaldosFacturaData
+  ): Promise<ServerUpdateFacturaResponse> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${id}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(data),
+      }
+    );
+
+    return handleApiResponse<ServerUpdateFacturaResponse>(response);
+  },
+
+  // Delete factura (DRAFT only)
+  async eliminarFactura(id: number): Promise<void> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${id}`,
+      {
+        method: "DELETE",
+      }
+    );
+
+    return handleApiResponse<void>(response);
+  },
+
+  // Add item to factura
+  // For manual invoices: only accepts 1 item from group 999, quantity is always 1
+  async agregarFacturaItem(
+    facturaId: number,
+    itemData: {
+      FUInvcaruniId: number;
+      FUVrUnitario: number;
+    }
+  ): Promise<ServerFactura["facturau"]> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items`,
+      {
+        method: "POST",
+        body: JSON.stringify(itemData),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      items: ServerFactura["facturau"];
+    }>(response);
+    return result.items;
+  },
+
+  // Update factura item
+  async actualizarFacturaItem(
+    facturaId: number,
+    itemId: number,
+    updateData: {
+      FUVrUnitario?: number;
+    }
+  ): Promise<ServerFactura["facturau"]> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items/${itemId}`,
+      {
+        method: "PUT",
+        body: JSON.stringify(updateData),
+      }
+    );
+
+    const result = await handleApiResponse<{
+      items: ServerFactura["facturau"];
+    }>(response);
+    return result.items;
+  },
+
+  // Delete factura item
+  async eliminarFacturaItem(facturaId: number, itemId: number): Promise<void> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${facturaId}/items/${itemId}`,
+      {
+        method: "DELETE",
+      }
+    );
+
+    return handleApiResponse<void>(response);
+  },
+
+  // Download factura PDF
+  async downloadFacturaPDF(secuencia: number): Promise<void> {
+        const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/saldos-facturas/${secuencia}/pdf`,
+      {
+        method: "GET",
+        
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.json().catch(() => ({
+        message: "Error downloading PDF",
+      }));
+      throw new Error(error.message || "Error downloading PDF");
+    }
+
+    // Get the blob and trigger download
+    const blob = await response.blob();
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `factura-${secuencia}.pdf`;
+    document.body.appendChild(a);
+    a.click();
+    window.URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
+};
+
+// Hook helpers for React Query keys
+export const useSaldosFacturaQueries = () => {
+  return {
+    keys: {
+      all: ["saldos-facturas"] as const,
+      lists: () => [...useSaldosFacturaQueries().keys.all, "list"] as const,
+      list: (params?: {
+        page?: number;
+        estado?: EstadoFactura;
+        clienteId?: number;
+        search?: string;
+      }) => [...useSaldosFacturaQueries().keys.lists(), params] as const,
+      details: () => [...useSaldosFacturaQueries().keys.all, "detail"] as const,
+      detail: (secuencia: number) =>
+        [...useSaldosFacturaQueries().keys.details(), secuencia] as const,
+      siguienteNumero: () =>
+        [...useSaldosFacturaQueries().keys.all, "siguienteNumero"] as const,
+    },
+  };
+};
+
+// Utility functions
+export const facturaUtils = {
+  // Get status label in English
+  // obtenerEstadoLabel: (
+  //   estado: EstadoFactura
+  // ): string => {
+  //   switch (estado) {
+  //     case EstadoFactura.ACTIVE:
+  //       return "Active";
+  //     case EstadoFactura.PAID:
+  //       return "Paid";
+  //     case EstadoFactura.OVERDUE:
+  //       return "Overdue";
+  //     case EstadoFactura.ANULATED:
+  //       return "Anulated";
+  //     default:
+  //       return estado;
+  //   }
+  // },
+
+  // Get payment type label
+  obtenerTipoPagoLabel: (tipo: "CONTADO" | "CANJE" | "CREDITO"): string => {
+    if (tipo === "CONTADO") return "Cash";
+    if (tipo === "CANJE") return "Exchange";
+    return "Credit";
+  },
+
+  // Calculate factura total from items
+  calcularTotalFactura: (factura: ServerFactura): number => {
+    if (!factura.facturau || factura.facturau.length === 0) return 0;
+
+    return factura.facturau.reduce((total, item) => {
+      // Use calculated values from server
+      return total + Number(item.FUVrBruto);
+    }, 0);
+  },
+};
+
+export default facturaApi;
