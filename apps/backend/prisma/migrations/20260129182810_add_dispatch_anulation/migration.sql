@@ -1,2 +1,0 @@
--- AlterEnum
-ALTER TYPE "TipoPropositoMovkar" ADD VALUE 'DISPATCH_ORDER_ANULACION';

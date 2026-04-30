@@ -1,8 +1,0 @@
--- AlterTable
-ALTER TABLE "check_payments" ALTER COLUMN "CHPFechaCheque" SET DATA TYPE TIMESTAMP(3);
-
--- AlterTable
-ALTER TABLE "cltemae" ALTER COLUMN "CFechaIngreso" SET DATA TYPE TIMESTAMP(3);
-
--- AlterTable
-ALTER TABLE "movkar" ALTER COLUMN "MVFecha" SET DATA TYPE TIMESTAMP(3);

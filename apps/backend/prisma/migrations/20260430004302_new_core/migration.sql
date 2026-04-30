@@ -276,7 +276,7 @@ CREATE TABLE "business"."invcaruni" (
     "CKUnidadMedidaId" INTEGER NOT NULL,
     "CKCodigo" INTEGER NOT NULL,
     "CKDescripcion" VARCHAR(40) NOT NULL,
-    "CKOrigen" VARCHAR(20) NOT NULL DEFAULT 'N/A',
+    "CKOrigenId" INTEGER NOT NULL,
     "CKPrecioPublico" DECIMAL(9,2) NOT NULL,
     "CKPrecioVenta1" DECIMAL(9,2) NOT NULL,
     "CKPrecioVenta2" DECIMAL(9,2) NOT NULL,
@@ -284,9 +284,9 @@ CREATE TABLE "business"."invcaruni" (
     "CKPorcenMargenTopeDesc" DECIMAL(4,2) NOT NULL DEFAULT 0,
     "CKTopeDescuento" DECIMAL(9,2) NOT NULL DEFAULT 0,
     "CKIva" DECIMAL(4,2) NOT NULL DEFAULT 0,
+    "CKPesoPromedioKg" DECIMAL(9,2) NOT NULL DEFAULT 0,
     "CKExento" BOOLEAN NOT NULL DEFAULT false,
     "CKOrgSecuencia" INTEGER NOT NULL,
-    "CKProductoPadreId" INTEGER,
     "creadoOModificado" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "usuario" VARCHAR(50) NOT NULL,
 
@@ -346,7 +346,7 @@ CREATE TABLE "business"."kardex_lote" (
     "KLOrganizationId" TEXT NOT NULL,
     "KLInvcaruniId" INTEGER NOT NULL,
     "KAlmacenId" INTEGER NOT NULL,
-    "KLLote" INTEGER NOT NULL,
+    "KLLote" TEXT NOT NULL,
     "KLNroDocumento" VARCHAR(50) NOT NULL,
     "KLExistenciaInicial" DECIMAL(9,2) NOT NULL DEFAULT 0,
     "KLEntradas" DECIMAL(7,2) NOT NULL DEFAULT 0,
@@ -377,7 +377,7 @@ CREATE TABLE "business"."kardex_det" (
     "KDAlmacenId" INTEGER NOT NULL,
     "KDInvcaruniId" INTEGER NOT NULL,
     "KDCiudadId" INTEGER NOT NULL,
-    "KDLote" INTEGER NOT NULL,
+    "KDLote" TEXT NOT NULL,
     "KDFecha" DATE NOT NULL,
     "KDExistenciaInicial" DECIMAL(9,2) NOT NULL DEFAULT 0,
     "KDEntradas" DECIMAL(7,2) NOT NULL DEFAULT 0,
@@ -400,7 +400,7 @@ CREATE TABLE "business"."movkar" (
     "MVId" SERIAL NOT NULL,
     "MVKardexDetId" INTEGER NOT NULL,
     "MVTipoMovimientoId" INTEGER NOT NULL,
-    "MVLote" INTEGER NOT NULL,
+    "MVLote" TEXT NOT NULL,
     "MVLoteNroDocumento" TEXT NOT NULL,
     "MVProveedorId" INTEGER,
     "MVClienteId" INTEGER,
@@ -410,7 +410,6 @@ CREATE TABLE "business"."movkar" (
     "MVCiudadId" INTEGER NOT NULL,
     "MVSecuencial" INTEGER NOT NULL,
     "MVFecha" TIMESTAMP(3) NOT NULL,
-    "MVPedido" DECIMAL(3,0) NOT NULL,
     "MVNroDocumento" TEXT NOT NULL,
     "MVCantidad" DECIMAL(7,0) NOT NULL,
     "MVCostoSalida" DECIMAL(9,2),
@@ -741,9 +740,11 @@ CREATE TABLE "business"."dispatch_order_g" (
     "DOGValorTotalBruto" DECIMAL(9,2) NOT NULL,
     "DOGTotalDescuento" DECIMAL(9,2) NOT NULL,
     "DOGTotalIVA" DECIMAL(9,2) NOT NULL,
+    "DOGPesoTotalKg" DECIMAL(9,3) NOT NULL DEFAULT 0,
     "DOGEstado" "business"."EstadoDispatchOrder" NOT NULL DEFAULT 'DRAFT',
     "DOGAprobado" VARCHAR(5) NOT NULL,
     "DOGDespachado" VARCHAR(5) NOT NULL,
+    "DOGEmittedPdfNeedsWarehouseRefresh" BOOLEAN NOT NULL DEFAULT false,
     "DOGFechaCreado" TIMESTAMP(3) NOT NULL,
     "DOGFechaEmision" TIMESTAMP(3),
     "DOGFechaDespacho" TIMESTAMP(3),
@@ -767,6 +768,7 @@ CREATE TABLE "business"."dispatch_order_u" (
     "DOUId" SERIAL NOT NULL,
     "DOUOrganizationId" TEXT NOT NULL,
     "DOUDispatchOrderGId" INTEGER NOT NULL,
+    "DOUOriginalItemId" INTEGER,
     "DOUInvcaruniId" INTEGER NOT NULL,
     "DOUTipoMovimientoId" INTEGER NOT NULL,
     "DOUModoSalida" "business"."ModoSalida" NOT NULL DEFAULT 'AUTOMATICO',
@@ -780,7 +782,8 @@ CREATE TABLE "business"."dispatch_order_u" (
     "DOUTieneImpuesto" BOOLEAN NOT NULL DEFAULT false,
     "DOUReservado" BOOLEAN NOT NULL DEFAULT false,
     "DOUCostoPromedio" DECIMAL(9,2) NOT NULL,
-    "DOULote" INTEGER NOT NULL,
+    "DOUPesoTotalKg" DECIMAL(9,3) NOT NULL DEFAULT 0,
+    "DOULote" TEXT NOT NULL,
     "DOUNroDocumento" VARCHAR(50) NOT NULL,
     "creadoOModificado" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
     "usuario" VARCHAR(50) NOT NULL,
@@ -825,7 +828,6 @@ CREATE TABLE "business"."inventory_reservations" (
 CREATE TABLE "business"."facturag" (
     "FGId" SERIAL NOT NULL,
     "FGOrganizationId" TEXT NOT NULL,
-    "FGPurchaseOrderId" INTEGER,
     "FGDispatchOrderGId" INTEGER,
     "FGVendedorId" INTEGER NOT NULL,
     "FGClienteId" INTEGER NOT NULL,
@@ -950,6 +952,7 @@ CREATE TABLE "business"."facturau" (
     "FUId" SERIAL NOT NULL,
     "FUOrganizationId" TEXT NOT NULL,
     "FUFacturaId" INTEGER NOT NULL,
+    "FUOriginalItemId" INTEGER,
     "FUInvcaruniId" INTEGER NOT NULL,
     "FUNro" INTEGER NOT NULL,
     "FUCantidad" DECIMAL(9,2) NOT NULL,
@@ -959,7 +962,7 @@ CREATE TABLE "business"."facturau" (
     "FUVrUnitario" DECIMAL(9,2) NOT NULL,
     "FUDetalle" TEXT NOT NULL,
     "FUTieneImpuesto" BOOLEAN NOT NULL DEFAULT false,
-    "FULote" INTEGER NOT NULL,
+    "FULote" TEXT NOT NULL,
     "FULoteNroDocumento" VARCHAR(50) NOT NULL,
     "FUMovCXCId" INTEGER,
     "FUCostoPromedio" DECIMAL(9,2) NOT NULL,
@@ -1315,7 +1318,7 @@ CREATE UNIQUE INDEX "pedidos_sucursal_PSOrganizationId_PSOrgSecuencia_key" ON "b
 CREATE INDEX "invcaruni_CKOrganizationId_CKDescripcion_idx" ON "business"."invcaruni"("CKOrganizationId", "CKDescripcion");
 
 -- CreateIndex
-CREATE INDEX "invcaruni_CKOrganizationId_CKOrigen_idx" ON "business"."invcaruni"("CKOrganizationId", "CKOrigen");
+CREATE INDEX "invcaruni_CKOrganizationId_CKOrigenId_idx" ON "business"."invcaruni"("CKOrganizationId", "CKOrigenId");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "invcaruni_CKOrganizationId_CKGrupoId_CKCodigo_key" ON "business"."invcaruni"("CKOrganizationId", "CKGrupoId", "CKCodigo");
@@ -1471,6 +1474,9 @@ CREATE UNIQUE INDEX "dispatch_order_g_DOGOrganizationId_DOGOrgSecuencia_key" ON 
 CREATE UNIQUE INDEX "dispatch_order_g_DOGOrganizationId_DOGNro_key" ON "business"."dispatch_order_g"("DOGOrganizationId", "DOGNro");
 
 -- CreateIndex
+CREATE INDEX "dispatch_order_u_DOUOrganizationId_DOUOriginalItemId_idx" ON "business"."dispatch_order_u"("DOUOrganizationId", "DOUOriginalItemId");
+
+-- CreateIndex
 CREATE UNIQUE INDEX "reservation_config_RCOrganizationId_key" ON "business"."reservation_config"("RCOrganizationId");
 
 -- CreateIndex
@@ -1523,6 +1529,9 @@ CREATE UNIQUE INDEX "transfer_payments_TPMovCXCId_key" ON "business"."transfer_p
 
 -- CreateIndex
 CREATE UNIQUE INDEX "check_payments_CHPMovCXCId_key" ON "business"."check_payments"("CHPMovCXCId");
+
+-- CreateIndex
+CREATE INDEX "facturau_FUOrganizationId_FUOriginalItemId_idx" ON "business"."facturau"("FUOrganizationId", "FUOriginalItemId");
 
 -- CreateIndex
 CREATE INDEX "rclteg_RGNitCliente_idx" ON "business"."rclteg"("RGNitCliente");
@@ -1621,9 +1630,6 @@ ALTER TABLE "business"."pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSInv
 ALTER TABLE "business"."pedidos_sucursal" ADD CONSTRAINT "pedidos_sucursal_PSOrganizationId_fkey" FOREIGN KEY ("PSOrganizationId") REFERENCES "auth"."organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "business"."invcaruni" ADD CONSTRAINT "invcaruni_CKProductoPadreId_fkey" FOREIGN KEY ("CKProductoPadreId") REFERENCES "business"."invcaruni"("CKId") ON DELETE SET NULL ON UPDATE CASCADE;
-
--- AddForeignKey
 ALTER TABLE "business"."invcaruni" ADD CONSTRAINT "invcaruni_CKOrganizationId_fkey" FOREIGN KEY ("CKOrganizationId") REFERENCES "auth"."organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -1631,6 +1637,9 @@ ALTER TABLE "business"."invcaruni" ADD CONSTRAINT "invcaruni_CKGrupoId_fkey" FOR
 
 -- AddForeignKey
 ALTER TABLE "business"."invcaruni" ADD CONSTRAINT "invcaruni_CKUnidadMedidaId_fkey" FOREIGN KEY ("CKUnidadMedidaId") REFERENCES "business"."unidades_medida"("UMId") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "business"."invcaruni" ADD CONSTRAINT "invcaruni_CKOrigenId_fkey" FOREIGN KEY ("CKOrigenId") REFERENCES "business"."paises"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "business"."grupos" ADD CONSTRAINT "grupos_GOrganizationId_fkey" FOREIGN KEY ("GOrganizationId") REFERENCES "auth"."organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -1807,6 +1816,9 @@ ALTER TABLE "business"."dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUOr
 ALTER TABLE "business"."dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUDispatchOrderGId_fkey" FOREIGN KEY ("DOUDispatchOrderGId") REFERENCES "business"."dispatch_order_g"("DOGId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
+ALTER TABLE "business"."dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUOriginalItemId_fkey" FOREIGN KEY ("DOUOriginalItemId") REFERENCES "business"."dispatch_order_u"("DOUId") ON DELETE SET NULL ON UPDATE CASCADE;
+
+-- AddForeignKey
 ALTER TABLE "business"."dispatch_order_u" ADD CONSTRAINT "dispatch_order_u_DOUInvcaruniId_fkey" FOREIGN KEY ("DOUInvcaruniId") REFERENCES "business"."invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
@@ -1895,6 +1907,9 @@ ALTER TABLE "business"."facturau" ADD CONSTRAINT "facturau_FUOrganizationId_fkey
 
 -- AddForeignKey
 ALTER TABLE "business"."facturau" ADD CONSTRAINT "facturau_FUFacturaId_fkey" FOREIGN KEY ("FUFacturaId") REFERENCES "business"."facturag"("FGId") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- AddForeignKey
+ALTER TABLE "business"."facturau" ADD CONSTRAINT "facturau_FUOriginalItemId_fkey" FOREIGN KEY ("FUOriginalItemId") REFERENCES "business"."facturau"("FUId") ON DELETE SET NULL ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "business"."facturau" ADD CONSTRAINT "facturau_FUInvcaruniId_fkey" FOREIGN KEY ("FUInvcaruniId") REFERENCES "business"."invcaruni"("CKId") ON DELETE RESTRICT ON UPDATE CASCADE;

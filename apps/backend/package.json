@@ -5,6 +5,9 @@
   "main": "dist/server.js",
   "scripts": {
     "clean": "rm -rf dist",
+    "db:generate": "prisma generate",
+    "prebuild": "pnpm run db:generate",
+    "predev": "pnpm run db:generate",
     "build": "pnpm run clean && tsc && cp -r src/assets dist/",
     "start": "node dist/server.js",
     "migrate:deploy": "prisma migrate deploy",
