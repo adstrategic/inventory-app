@@ -1,6 +1,8 @@
 import { Queue } from "bullmq";
 
 import { getProducerConnectionOptions } from "./connection.js";
+import { type AuthEmailJobData } from "./auth-email.js";
+export type { AuthEmailJobData } from "./auth-email.js";
 
 const connection = getProducerConnectionOptions();
 
@@ -32,6 +34,11 @@ export const emailDispatchDispatchedQueue = new Queue(
   { connection, defaultJobOptions },
 );
 
+export const authEmailQueue = new Queue<AuthEmailJobData>("auth-email", {
+  connection,
+  defaultJobOptions,
+});
+
 export interface OutboxProcessJobData {
   eventId: number;
 }
@@ -50,3 +57,4 @@ export interface EmailDispatchDispatchedJobData {
   clienteEmail2: string | null;
   clientDisplayName: string;
 }
+

@@ -14,7 +14,7 @@ export const statement = {
     "remove_member",
     "update_member_role",
   ],
-  member: ["read", "update", "remove"],
+  member: ["read", "update", "delete"],
   invitation: ["create", "cancel", "read"],
   dispatchOrder: [
     "create",
@@ -44,7 +44,7 @@ export const admin = ac.newRole({
     "remove_member",
     "update_member_role",
   ],
-  member: ["read", "update", "remove"],
+  member: ["read", "update", "delete"],
   invitation: ["create", "cancel", "read"],
   dispatchOrder: [
     "create",

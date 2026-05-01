@@ -14,9 +14,17 @@ export const statement = {
     "remove_member",
     "update_member_role",
   ],
-  member: ["read", "update", "remove"],
+  member: ["read", "update", "delete"],
   invitation: ["create", "cancel", "read"],
-  dispatchOrder: ["create", "read", "update", "delete", "emit", "dispatch", "void"],
+  dispatchOrder: [
+    "create",
+    "read",
+    "update",
+    "delete",
+    "emit",
+    "dispatch",
+    "void",
+  ],
   invoice: ["create", "read", "update", "delete", "emit", "void"],
 } as const;
 
@@ -36,9 +44,17 @@ export const admin = ac.newRole({
     "remove_member",
     "update_member_role",
   ],
-  member: ["read", "update", "remove"],
+  member: ["read", "update", "delete"],
   invitation: ["create", "cancel", "read"],
-  dispatchOrder: ["create", "read", "update", "delete", "emit", "dispatch", "void"],
+  dispatchOrder: [
+    "create",
+    "read",
+    "update",
+    "delete",
+    "emit",
+    "dispatch",
+    "void",
+  ],
   invoice: ["create", "read", "update", "delete", "emit", "void"],
 });
 

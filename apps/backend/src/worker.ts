@@ -15,12 +15,17 @@ if (!hasRedis) {
   process.exit(1);
 }
 
-const { outboxWorker, statementEmailWorker, dispatchDispatchedEmailWorker } =
-  startWorkers();
+const {
+  authEmailWorker,
+  outboxWorker,
+  statementEmailWorker,
+  dispatchDispatchedEmailWorker,
+} = startWorkers();
 
 async function shutdown(): Promise<void> {
   console.log("[worker] Shutting down...");
   await Promise.all([
+    authEmailWorker.close(),
     outboxWorker.close(),
     statementEmailWorker.close(),
     dispatchDispatchedEmailWorker.close(),

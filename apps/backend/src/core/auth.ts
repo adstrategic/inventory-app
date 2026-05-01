@@ -14,6 +14,10 @@ import {
   isInvitationPendingAndUnexpired,
   shouldGuardSignUpPath,
 } from "./invite-signup.js";
+import {
+  enqueueInvitationEmailJob,
+  enqueueResetPasswordEmailJob,
+} from "../queue/auth-email.jobs.js";
 
 const signUpRateLimiter = new FixedWindowRateLimiter({
   limit: 10,
@@ -92,6 +96,21 @@ export const auth = betterAuth({
     disableSignUp: false,
     minPasswordLength: 8,
     requireEmailVerification: false,
+    async sendResetPassword({ token, user, url }) {
+      void enqueueResetPasswordEmailJob({
+        appName: "Invoice Software",
+        resetUrl: url,
+        token,
+        to: user.email,
+        userName: user.name,
+      }).then((result) => {
+        if (!result) {
+          console.error("auth_reset_password_enqueue_failed", {
+            userId: user.id,
+          });
+        }
+      });
+    },
   },
 
   experimental: {
@@ -262,18 +281,21 @@ export const auth = betterAuth({
         warehouse_manager: roles.warehouse_manager,
       },
       async sendInvitationEmail(data) {
-        console.log("📧 Invitation email would be sent to:", data.email);
-        console.log(
-          "   Organization:",
-          data.organization.name,
-          "Role:",
-          data.role,
-        );
-        console.log(
-          "   Invite link:",
-          `${envVars.FRONTEND_URL}/invite/${data.id}`,
-        );
-        // TODO: wire your email service
+        void enqueueInvitationEmailJob({
+          appName: "Invoice Software",
+          inviteId: data.id,
+          inviterName: data.inviter.user.name,
+          organizationName: data.organization.name,
+          role: data.role,
+          to: data.email,
+        }).then((result) => {
+          if (!result) {
+            console.error("auth_invitation_enqueue_failed", {
+              invitationId: data.id,
+              organizationId: data.organization.id,
+            });
+          }
+        });
       },
     }),
   ],

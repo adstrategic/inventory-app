@@ -15,6 +15,7 @@ import Image from "next/image";
 export default function SignIn() {
   const router = useRouter();
   const params = useSearchParams();
+  const callbackURL = getCallbackURL(params);
 
   return (
     <Card className="w-full rounded-none max-h-[90vh] overflow-y-auto">
@@ -30,8 +31,8 @@ export default function SignIn() {
       <CardContent>
         <div className="grid gap-4">
           <SignInForm
-            onSuccess={() => router.push(getCallbackURL(params))}
-            callbackURL="/"
+            onSuccess={() => router.push(callbackURL)}
+            callbackURL={callbackURL}
           />
         </div>
       </CardContent>

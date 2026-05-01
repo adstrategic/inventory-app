@@ -28,7 +28,6 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.935.0",
     "@aws-sdk/s3-request-presigner": "^3.935.0",
-    "@better-auth/infra": "^0.2.5",
     "@prisma/adapter-pg": "^7.2.0",
     "@prisma/client": "^7.6.0",
     "@types/pdfmake": "^0.3.2",
