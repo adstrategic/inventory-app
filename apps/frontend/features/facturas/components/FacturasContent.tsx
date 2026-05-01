@@ -239,7 +239,6 @@ export function FacturasContent() {
                   facturas={activeData?.data || []}
                   isLoading={activeIsFetching}
                   onDelete={facturaModal.openDeleteModal}
-                  showTestInvoicePdfDownload
                   currentPage={currentPage}
                   totalPages={activeData?.pagination.totalPages || 1}
                   totalItems={activeData?.pagination.totalItems || 0}
@@ -260,15 +259,6 @@ export function FacturasContent() {
         entityName={`Factura #${facturaModal.facturaAEliminar?.number}`}
         isDeleting={facturaModal.isDeleting}
       />
-
-      {/* Emit Confirmation Modal */}
-      {/* <FacturasEmitModal
-        isOpen={facturaModal.isEmitModalOpen}
-        onClose={facturaModal.closeEmitModal}
-        onConfirm={facturaModal.handleEmitWithConfirmation}
-        dispatchOrder={facturaModal.dispatchOrderAEmitir}
-        isEmitting={facturaModal.isEmitting}
-      /> */}
     </div>
   );
 }

@@ -29,14 +29,14 @@ export function MembersTab() {
         onError: (error) => {
           toast.error(
             (error as { error?: { message?: string } })?.error?.message ||
-              "Failed to remove member"
+              "Failed to remove member",
           );
           setRemovingId(null);
         },
         onSuccess: () => {
           setRemovingId(null);
         },
-      }
+      },
     );
   }
 

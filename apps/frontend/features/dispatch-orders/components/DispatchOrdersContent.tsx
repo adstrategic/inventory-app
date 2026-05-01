@@ -166,7 +166,6 @@ export function DispatchOrdersContent() {
                 <DispatchOrdersTable
                   dispatchOrders={activeData?.data || []}
                   isLoading={activeIsFetching}
-                  showTestPdfDownload
                   currentPage={currentPage}
                   totalPages={activeData?.pagination.totalPages || 1}
                   totalItems={activeData?.pagination.totalItems || 0}

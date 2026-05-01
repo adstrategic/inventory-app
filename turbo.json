@@ -14,7 +14,8 @@
     "NEXT_PUBLIC_*",
     "AWS_*",
     "RESEND_*",
-    "SEED_*"
+    "SEED_*",
+    "NODE_ENV"
   ],
   "ui": "tui",
   "tasks": {
