@@ -164,20 +164,20 @@ export function FacturasContent() {
             Remind statement
           </Button>
           {/* TODO(test): remove Download statement (test) before shipping */}
-          <Button
+          {/* <Button
             type="button"
             variant="outline"
             onClick={() => setDownloadStatementTestOpen(true)}
           >
             Download statement (test)
-          </Button>
+          </Button> */}
         </div>
       </div>
 
-      <RemindStatementDialog
+      {/* <RemindStatementDialog
         open={remindStatementOpen}
         onOpenChange={setRemindStatementOpen}
-      />
+      /> */}
 
       <DownloadStatementTestDialog
         open={downloadStatementTestOpen}

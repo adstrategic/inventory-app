@@ -5,7 +5,6 @@ import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
 import { redirect } from "next/navigation";
 import { OrganizationSelect } from "./_components/organization-select";
-import { CreateOrganizationButton } from "./_components/create-organization-button";
 import { OrganizationTabs } from "./_components/organization-tabs";
 import { PermissionGuard } from "@/components/permission-guard";
 
@@ -32,7 +31,6 @@ export default function OrganizationsPage() {
 
         <div className="flex items-center mb-8 gap-2">
           <OrganizationSelect />
-          <CreateOrganizationButton />
         </div>
 
         <OrganizationTabs />
