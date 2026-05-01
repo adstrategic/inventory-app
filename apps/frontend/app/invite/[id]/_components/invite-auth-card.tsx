@@ -1,8 +1,9 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useTransition } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
@@ -12,11 +13,6 @@ import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
 const INVITE_SIGNUP_HEADER = "x-invitation-id";
-
-const signInSchema = z.object({
-  email: z.string().email("Please enter a valid email address."),
-  password: z.string().min(1, "Password is required."),
-});
 
 const signUpSchema = z
   .object({
@@ -31,18 +27,11 @@ const signUpSchema = z
     path: ["passwordConfirmation"],
   });
 
-type SignInValues = z.infer<typeof signInSchema>;
 type SignUpValues = z.infer<typeof signUpSchema>;
 
 export function InviteAuthCard({ invitationId }: { invitationId: string }) {
   const router = useRouter();
-  const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-up");
   const [loading, startTransition] = useTransition();
-
-  const signInForm = useForm<SignInValues>({
-    resolver: zodResolver(signInSchema),
-    defaultValues: { email: "", password: "" },
-  });
 
   const signUpForm = useForm<SignUpValues>({
     resolver: zodResolver(signUpSchema),
@@ -56,27 +45,6 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
   });
 
   const callbackURL = `/invite/${invitationId}`;
-
-  function handleSignInSubmit(values: SignInValues) {
-    startTransition(async () => {
-      await authClient.signIn.email(
-        {
-          callbackURL,
-          email: values.email,
-          password: values.password,
-        },
-        {
-          onError: ({ error }) => {
-            toast.error(error.message);
-          },
-          onSuccess: () => {
-            toast.success("Signed in");
-            router.replace(callbackURL);
-          },
-        },
-      );
-    });
-  }
 
   function handleSignUpSubmit(values: SignUpValues) {
     startTransition(async () => {
@@ -102,128 +70,88 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        <Button
-          variant={mode === "sign-up" ? "default" : "outline"}
-          onClick={() => setMode("sign-up")}
-          type="button"
-        >
-          Create account
-        </Button>
-        <Button
-          variant={mode === "sign-in" ? "default" : "outline"}
-          onClick={() => setMode("sign-in")}
-          type="button"
-        >
-          Sign in
-        </Button>
-      </div>
-
-      {mode === "sign-up" ? (
-        <form
-          onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)}
-          className="space-y-3"
-        >
-          <FieldGroup>
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="firstName"
-                control={signUpForm.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>First name</FieldLabel>
-                    <Input {...field} autoComplete="given-name" />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                  </Field>
-                )}
-              />
-              <Controller
-                name="lastName"
-                control={signUpForm.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Last name</FieldLabel>
-                    <Input {...field} autoComplete="family-name" />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                  </Field>
-                )}
-              />
-            </div>
+    <div className="space-y-5">
+      <form
+        onSubmit={signUpForm.handleSubmit(handleSignUpSubmit)}
+        className="space-y-4"
+      >
+        <FieldGroup>
+          <div className="grid grid-cols-2 gap-3">
             <Controller
-              name="email"
+              name="firstName"
               control={signUpForm.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Email</FieldLabel>
-                  <Input {...field} type="email" autoComplete="email" />
+                  <FieldLabel>First name</FieldLabel>
+                  <Input {...field} autoComplete="given-name" />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
             />
-            <div className="grid grid-cols-2 gap-3">
-              <Controller
-                name="password"
-                control={signUpForm.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Password</FieldLabel>
-                    <Input {...field} type="password" autoComplete="new-password" />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                  </Field>
-                )}
-              />
-              <Controller
-                name="passwordConfirmation"
-                control={signUpForm.control}
-                render={({ field, fieldState }) => (
-                  <Field data-invalid={fieldState.invalid}>
-                    <FieldLabel>Confirm password</FieldLabel>
-                    <Input {...field} type="password" autoComplete="new-password" />
-                    {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-                  </Field>
-                )}
-              />
-            </div>
-          </FieldGroup>
-          <Button disabled={loading} type="submit">
-            {loading ? "Creating..." : "Create account"}
-          </Button>
-        </form>
-      ) : (
-        <form
-          onSubmit={signInForm.handleSubmit(handleSignInSubmit)}
-          className="space-y-3"
-        >
-          <FieldGroup>
             <Controller
-              name="email"
-              control={signInForm.control}
+              name="lastName"
+              control={signUpForm.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
-                  <FieldLabel>Email</FieldLabel>
-                  <Input {...field} type="email" autoComplete="email" />
+                  <FieldLabel>Last name</FieldLabel>
+                  <Input {...field} autoComplete="family-name" />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
             />
+          </div>
+          <Controller
+            name="email"
+            control={signUpForm.control}
+            render={({ field, fieldState }) => (
+              <Field data-invalid={fieldState.invalid}>
+                <FieldLabel>Email</FieldLabel>
+                <Input {...field} type="email" autoComplete="email" />
+                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              </Field>
+            )}
+          />
+          <div className="grid grid-cols-2 gap-3">
             <Controller
               name="password"
-              control={signInForm.control}
+              control={signUpForm.control}
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Password</FieldLabel>
-                  <Input {...field} type="password" autoComplete="current-password" />
+                  <Input {...field} type="password" autoComplete="new-password" />
                   {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                 </Field>
               )}
             />
-          </FieldGroup>
-          <Button disabled={loading} type="submit">
-            {loading ? "Signing in..." : "Sign in"}
-          </Button>
-        </form>
-      )}
+            <Controller
+              name="passwordConfirmation"
+              control={signUpForm.control}
+              render={({ field, fieldState }) => (
+                <Field data-invalid={fieldState.invalid}>
+                  <FieldLabel>Confirm password</FieldLabel>
+                  <Input {...field} type="password" autoComplete="new-password" />
+                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                </Field>
+              )}
+            />
+          </div>
+        </FieldGroup>
+        <Button disabled={loading} type="submit" className="w-full">
+          {loading ? "Creating account…" : "Create account"}
+        </Button>
+      </form>
+
+      <div className="relative flex items-center gap-3">
+        <div className="flex-1 border-t" />
+        <span className="text-xs text-muted-foreground uppercase tracking-wider">or</span>
+        <div className="flex-1 border-t" />
+      </div>
+
+      <Button asChild variant="outline" className="w-full">
+        <Link href={`/sign-in?callbackUrl=${encodeURIComponent(callbackURL)}`}>
+          Sign in to existing account
+        </Link>
+      </Button>
     </div>
   );
 }

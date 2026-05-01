@@ -1,7 +1,28 @@
 import { Resend } from "resend";
 
-// Inicializar cliente Resend
-const resend = new Resend(process.env.RESEND_API_KEY);
+let resendClient: null | Resend = null;
+
+function getResendClient(): null | Resend {
+  if (!process.env.RESEND_API_KEY) {
+    return null;
+  }
+  if (!resendClient) {
+    resendClient = new Resend(process.env.RESEND_API_KEY);
+  }
+  return resendClient;
+}
+
+const resend = {
+  emails: {
+    send: (...args: Parameters<Resend["emails"]["send"]>) => {
+      const client = getResendClient();
+      if (!client) {
+        throw new Error("Missing API key. Pass RESEND_API_KEY in environment.");
+      }
+      return client.emails.send(...args);
+    },
+  },
+};
 
 // Types for batch email results
 export interface BatchEmailResult {
@@ -22,6 +43,161 @@ function isTransientError(error: any): boolean {
     error?.code === "ETIMEDOUT" ||
     error?.code === "ENOTFOUND"
   );
+}
+
+export interface AuthEmailTemplate {
+  html: string;
+  subject: string;
+  text: string;
+}
+
+interface BuildAuthResetPasswordEmailParams {
+  appName?: string;
+  resetUrl: string;
+  userEmail: string;
+  userName?: null | string;
+}
+
+interface BuildAuthOrganizationInvitationEmailParams {
+  appName?: string;
+  inviteId: string;
+  inviterName?: null | string;
+  organizationName: string;
+  role: string;
+}
+
+export function buildAuthResetPasswordEmail({
+  appName = "Inventory System",
+  resetUrl,
+  userEmail,
+  userName,
+}: BuildAuthResetPasswordEmailParams): AuthEmailTemplate {
+  const safeName = userName?.trim() || userEmail;
+  return {
+    subject: `${appName} password reset request`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">Reset your password</h2>
+        <p>Hello ${safeName},</p>
+        <p>We received a request to reset the password for <strong>${userEmail}</strong>.</p>
+        <p>Use the button below to set a new password:</p>
+        <p style="margin: 24px 0;">
+          <a href="${resetUrl}" style="background: #111827; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 6px; display: inline-block;">
+            Reset password
+          </a>
+        </p>
+        <p>If you didn't request this, you can safely ignore this email.</p>
+        <p>Regards,<br>${appName}</p>
+      </div>
+    `,
+    text: `Reset your password\n\nHello ${safeName},\n\nWe received a request to reset the password for ${userEmail}.\n\nReset link: ${resetUrl}\n\nIf you didn't request this, you can safely ignore this email.\n\nRegards,\n${appName}`,
+  };
+}
+
+export function buildAuthOrganizationInvitationEmail({
+  appName = "Inventory System",
+  inviteId,
+  inviterName,
+  organizationName,
+  role,
+}: BuildAuthOrganizationInvitationEmailParams): AuthEmailTemplate {
+  const actorName = inviterName?.trim() || "An admin";
+  const inviteUrl = `${process.env.FRONTEND_URL ?? ""}/invite/${inviteId}`;
+
+  return {
+    subject: `Invitation to join ${organizationName} on ${appName}`,
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #333;">You're invited to join ${organizationName}</h2>
+        <p>${actorName} invited you to join <strong>${organizationName}</strong> as <strong>${role}</strong>.</p>
+        <p style="margin: 24px 0;">
+          <a href="${inviteUrl}" style="background: #111827; color: #fff; padding: 12px 20px; text-decoration: none; border-radius: 6px; display: inline-block;">
+            Accept invitation
+          </a>
+        </p>
+        <p>If you did not expect this invitation, you can ignore this email.</p>
+        <p>Regards,<br>${appName}</p>
+      </div>
+    `,
+    text: `You're invited to join ${organizationName}\n\n${actorName} invited you to join ${organizationName} as ${role}.\n\nAccept invitation: ${inviteUrl}\n\nIf you did not expect this invitation, you can ignore this email.\n\nRegards,\n${appName}`,
+  };
+}
+
+export async function sendAuthResetPasswordEmail({
+  appName,
+  resetUrl,
+  to,
+  userName,
+}: {
+  appName?: string;
+  resetUrl: string;
+  to: string;
+  userName?: null | string;
+}): Promise<{ error?: string; success: boolean }> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    return { error: "Email service not configured", success: false };
+  }
+
+  const email = buildAuthResetPasswordEmail({
+    appName,
+    resetUrl,
+    userEmail: to,
+    userName,
+  });
+
+  try {
+    await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL,
+      html: email.html,
+      subject: email.subject,
+      text: email.text,
+      to,
+    });
+    return { success: true };
+  } catch (error: any) {
+    return { error: error?.message ?? "Unknown email error", success: false };
+  }
+}
+
+export async function sendAuthOrganizationInvitationEmail({
+  appName,
+  inviteId,
+  inviterName,
+  organizationName,
+  role,
+  to,
+}: {
+  appName?: string;
+  inviteId: string;
+  inviterName?: null | string;
+  organizationName: string;
+  role: string;
+  to: string;
+}): Promise<{ error?: string; success: boolean }> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    return { error: "Email service not configured", success: false };
+  }
+
+  const email = buildAuthOrganizationInvitationEmail({
+    appName,
+    inviteId,
+    inviterName,
+    organizationName,
+    role,
+  });
+
+  try {
+    await resend.emails.send({
+      from: process.env.RESEND_FROM_EMAIL,
+      html: email.html,
+      subject: email.subject,
+      text: email.text,
+      to,
+    });
+    return { success: true };
+  } catch (error: any) {
+    return { error: error?.message ?? "Unknown email error", success: false };
+  }
 }
 
 /**

@@ -16,7 +16,8 @@ import { PrismaClient } from "../src/generated/prisma/client.js";
 import { generateRandomString, hashPassword } from "better-auth/crypto";
 
 const SINGLE_ORG_ID = process.env.SINGLE_ORG_ID?.trim();
-const SEED_ORG_NAME = process.env.SEED_ORG_NAME?.trim() || "Client organization";
+const SEED_ORG_NAME =
+  process.env.SEED_ORG_NAME?.trim() || "Client organization";
 const SEED_ORG_SLUG = process.env.SEED_ORG_SLUG?.trim() || "client";
 const SEED_ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL?.trim().toLowerCase();
 const SEED_ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD ?? "";
@@ -64,7 +65,9 @@ async function main() {
       },
     });
 
-    console.log(`✓ Organization upserted: id=${SINGLE_ORG_ID} slug=${SEED_ORG_SLUG}`);
+    console.log(
+      `✓ Organization upserted: id=${SINGLE_ORG_ID} slug=${SEED_ORG_SLUG}`,
+    );
 
     const passwordHash = await hashPassword(SEED_ADMIN_PASSWORD);
 

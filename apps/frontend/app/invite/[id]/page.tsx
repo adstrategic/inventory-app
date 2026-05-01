@@ -51,51 +51,60 @@ export default function InvitePage() {
 
   if (!session) {
     return (
-      <div className="container mx-auto my-6 max-w-2xl px-4">
-        <Card className="mb-4">
-          <CardHeader>
-            <CardTitle>Organization invitation</CardTitle>
-            <CardDescription>
-              Create your account or sign in to continue with your invitation.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <InviteAuthCard invitationId={id} />
-          </CardContent>
-        </Card>
+      <div className="flex min-h-svh items-start justify-center px-4 pt-16 sm:pt-24">
+        <div className="w-full max-w-md">
+          <Card className="shadow-md">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-xl">You&apos;ve been invited</CardTitle>
+              <CardDescription>
+                Create a new account or sign in to accept the invitation.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <InviteAuthCard invitationId={id} />
+            </CardContent>
+          </Card>
+        </div>
       </div>
     );
   }
 
   if (fetchFailed || invitation == null) {
     return (
-      <div className="container mx-auto my-6 max-w-2xl px-4">
-        <Card>
-          <CardHeader>
-            <CardTitle>Invitation unavailable</CardTitle>
-            <CardDescription>
-              This invitation is invalid, expired, or no longer available.
-            </CardDescription>
-          </CardHeader>
-        </Card>
+      <div className="flex min-h-svh items-start justify-center px-4 pt-16 sm:pt-24">
+        <div className="w-full max-w-md">
+          <Card className="shadow-md">
+            <CardHeader>
+              <CardTitle className="text-xl">Invitation unavailable</CardTitle>
+              <CardDescription>
+                This invitation is invalid, expired, or no longer available.
+              </CardDescription>
+            </CardHeader>
+          </Card>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="container mx-auto my-6 max-w-2xl px-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>Organization invitation</CardTitle>
-          <CardDescription>
-            You have been invited to join {invitation.organizationName ?? "an organization"}{" "}
-            as {invitation.role ?? "a member"}.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <InviteInformation invitation={invitation} />
-        </CardContent>
-      </Card>
+    <div className="flex min-h-svh items-start justify-center px-4 pt-16 sm:pt-24">
+      <div className="w-full max-w-md">
+        <Card className="shadow-md">
+          <CardHeader className="pb-4">
+            <CardTitle className="text-xl">Organization invitation</CardTitle>
+            <CardDescription>
+              You have been invited to join{" "}
+              <span className="font-medium text-foreground">
+                {invitation.organizationName ?? "an organization"}
+              </span>{" "}
+              as {invitation.role ?? "a member"}.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <InviteInformation invitation={invitation} />
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }
