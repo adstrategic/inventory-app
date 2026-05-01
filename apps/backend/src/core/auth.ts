@@ -161,6 +161,10 @@ export const auth = betterAuth({
           });
         }
 
+        // Inject the invitation email so the account is always created with the correct address,
+        // regardless of what the client sent.
+        (ctx.body as Record<string, unknown>).email = invitation.email;
+
         console.info("invite_signup_allowed", {
           inviteId,
           ipHash: getIpHash(ctx.headers),

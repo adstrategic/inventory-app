@@ -8,7 +8,12 @@ import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
 
@@ -18,7 +23,6 @@ const signUpSchema = z
   .object({
     firstName: z.string().min(1, "First name is required."),
     lastName: z.string().min(1, "Last name is required."),
-    email: z.string().email("Please enter a valid email address."),
     password: z.string().min(8, "Password must be at least 8 characters."),
     passwordConfirmation: z.string().min(1, "Please confirm your password."),
   })
@@ -38,7 +42,6 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
     defaultValues: {
       firstName: "",
       lastName: "",
-      email: "",
       password: "",
       passwordConfirmation: "",
     },
@@ -49,14 +52,13 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
   function handleSignUpSubmit(values: SignUpValues) {
     startTransition(async () => {
       await authClient.signUp.email({
-        callbackURL,
-        email: values.email,
+        // The backend hook overwrites this with the invitation email before creating the user.
+        email: "placeholder@gmail.com",
         name: `${values.firstName} ${values.lastName}`.trim(),
         password: values.password,
+        callbackURL,
         fetchOptions: {
-          headers: {
-            [INVITE_SIGNUP_HEADER]: invitationId,
-          },
+          headers: { [INVITE_SIGNUP_HEADER]: invitationId },
           onError: ({ error }) => {
             toast.error(error.message);
           },
@@ -84,7 +86,9 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>First name</FieldLabel>
                   <Input {...field} autoComplete="given-name" />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -95,22 +99,13 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Last name</FieldLabel>
                   <Input {...field} autoComplete="family-name" />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
           </div>
-          <Controller
-            name="email"
-            control={signUpForm.control}
-            render={({ field, fieldState }) => (
-              <Field data-invalid={fieldState.invalid}>
-                <FieldLabel>Email</FieldLabel>
-                <Input {...field} type="email" autoComplete="email" />
-                {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-              </Field>
-            )}
-          />
           <div className="grid grid-cols-2 gap-3">
             <Controller
               name="password"
@@ -118,8 +113,14 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Password</FieldLabel>
-                  <Input {...field} type="password" autoComplete="new-password" />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  <Input
+                    {...field}
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -129,8 +130,14 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
               render={({ field, fieldState }) => (
                 <Field data-invalid={fieldState.invalid}>
                   <FieldLabel>Confirm password</FieldLabel>
-                  <Input {...field} type="password" autoComplete="new-password" />
-                  {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  <Input
+                    {...field}
+                    type="password"
+                    autoComplete="new-password"
+                  />
+                  {fieldState.invalid && (
+                    <FieldError errors={[fieldState.error]} />
+                  )}
                 </Field>
               )}
             />
@@ -143,7 +150,9 @@ export function InviteAuthCard({ invitationId }: { invitationId: string }) {
 
       <div className="relative flex items-center gap-3">
         <div className="flex-1 border-t" />
-        <span className="text-xs text-muted-foreground uppercase tracking-wider">or</span>
+        <span className="text-xs text-muted-foreground uppercase tracking-wider">
+          or
+        </span>
         <div className="flex-1 border-t" />
       </div>
 

@@ -55,7 +55,9 @@ export default function InvitePage() {
         <div className="w-full max-w-md">
           <Card className="shadow-md">
             <CardHeader className="pb-4">
-              <CardTitle className="text-xl">You&apos;ve been invited</CardTitle>
+              <CardTitle className="text-xl">
+                You&apos;ve been invited
+              </CardTitle>
               <CardDescription>
                 Create a new account or sign in to accept the invitation.
               </CardDescription>
