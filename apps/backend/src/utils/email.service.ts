@@ -1,8 +1,25 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
+
+const emailServiceDir = dirname(fileURLToPath(import.meta.url));
+const ACCOUNTING_SIGNATURE_CONTENT_ID = "accounting-signature";
+
+let accountingSignaturePng: Buffer | undefined;
+
+function getAccountingSignaturePng(): Buffer {
+  if (!accountingSignaturePng) {
+    accountingSignaturePng = readFileSync(
+      join(emailServiceDir, "../assets/accounting-img.png"),
+    );
+  }
+  return accountingSignaturePng;
+}
 
 let resendClient: null | Resend = null;
 
-function getResendClient(): null | Resend {
+export function getResendClient(): null | Resend {
   if (!process.env.RESEND_API_KEY) {
     return null;
   }
@@ -344,21 +361,37 @@ export async function sendStatementEmail(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Statement - ${clientName} - ${statementDate}`;
+  const subject = "Outstanding Payment Reminder";
   const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
   const filename = `statement-${safeName}-${statementDate.replace(/\//g, "-")}.pdf`;
 
+  const contactEmail = "admin@cimaproduceinc.com";
+
   const htmlContent = `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Account Statement</h2>
-      <p>Dear ${clientName},</p>
-      <p>Please find attached your account statement as of ${statementDate}.</p>
-      <p>If you have any questions, please don't hesitate to contact us.</p>
-      <p>Regards,<br>CIMA PRODUCE INC.</p>
+    <div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222222; max-width: 600px;">
+      <p style="margin: 0 0 16px;">Good morning,</p>
+      <p style="margin: 0 0 16px;">I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.</p>
+      <p style="margin: 0 0 16px;">If you have already processed the payment, please disregard this reminder.</p>
+      <p style="margin: 0 0 16px;">If you have any questions, please contact us at <strong>${contactEmail}</strong>.</p>
+      <p style="margin: 0 0 20px;">Thank you for your prompt attention to this matter.</p>
+      <p style="margin: 0;">
+        <img src="cid:${ACCOUNTING_SIGNATURE_CONTENT_ID}" alt="CIMA PRODUCE INC. Accounting" width="600" style="max-width: 100%; height: auto; display: block; border: 0;" />
+      </p>
     </div>
   `;
 
-  const textContent = `Dear ${clientName},\n\nPlease find attached your account statement as of ${statementDate}.\n\nRegards,\nCIMA PRODUCE INC.`;
+  const textContent = `Good morning,
+
+I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.
+
+If you have already processed the payment, please disregard this reminder.
+
+If you have any questions, please contact us at ${contactEmail}.
+
+Thank you for your prompt attention to this matter.
+
+---
+Statement PDF attached: ${filename} (${statementDate})`;
 
   await resend.emails.send({
     from: fromEmail,
@@ -367,6 +400,12 @@ export async function sendStatementEmail(
     html: htmlContent,
     text: textContent,
     attachments: [
+      {
+        content: getAccountingSignaturePng(),
+        filename: "accounting-img.png",
+        contentId: ACCOUNTING_SIGNATURE_CONTENT_ID,
+        contentType: "image/png",
+      },
       {
         content: pdfBuffer.toString("base64"),
         filename,
@@ -585,9 +624,7 @@ function buildDispatchOrderDispatchedClientEmailHtml(
   organizationName: string | undefined,
   clientName: string,
 ): string {
-  const organizationText = organizationName
-    ? ` (${organizationName})`
-    : "";
+  const organizationText = organizationName ? ` (${organizationName})` : "";
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #333;">Dispatch Order #${dispatchOrderNumber}</h2>
@@ -605,9 +642,7 @@ function buildDispatchOrderDispatchedClientEmailText(
   organizationName: string | undefined,
   clientName: string,
 ): string {
-  const organizationText = organizationName
-    ? ` (${organizationName})`
-    : "";
+  const organizationText = organizationName ? ` (${organizationName})` : "";
   return `Dear ${clientName},\n\nYour dispatch order #${dispatchOrderNumber}${organizationText} has been dispatched.\n\nPlease find the dispatch order document attached.\n\nIf you have any questions, please don't hesitate to contact us.\n\nRegards,\nCIMA PRODUCE INC.`;
 }
 
@@ -997,5 +1032,37 @@ Inventory System`;
       `Failed to send admin notification for invoice #${invoiceNumber}:`,
       error,
     );
+  }
+}
+
+export async function sendClienteRegistroInviteEmail(params: {
+  inviteUrl: string;
+  organizationName: string;
+  to: string;
+}): Promise<boolean> {
+  const client = getResendClient();
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  if (!client || !fromEmail) {
+    return false;
+  }
+  const { inviteUrl, organizationName, to } = params;
+  try {
+    await client.emails.send({
+      from: fromEmail,
+      to,
+      subject: `Complete your registration — ${organizationName}`,
+      html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #0e5829;">${organizationName}</h2>
+        <p>You have been invited to complete your customer registration.</p>
+        <p><a href="${inviteUrl}" style="display:inline-block;padding:12px 20px;background:#2c854d;color:#fff;text-decoration:none;border-radius:6px;">Complete registration</a></p>
+        <p style="font-size:12px;color:#666;">If the button does not work, copy this link:<br/>${inviteUrl}</p>
+      </div>`,
+      text: `${organizationName} — Complete your customer registration:\n${inviteUrl}`,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendClienteRegistroInviteEmail", e);
+    return false;
   }
 }
