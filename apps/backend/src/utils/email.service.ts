@@ -1,18 +1,19 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import fs from "fs";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
 
-const emailServiceDir = dirname(fileURLToPath(import.meta.url));
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
 const ACCOUNTING_SIGNATURE_CONTENT_ID = "accounting-signature";
 
 let accountingSignaturePng: Buffer | undefined;
 
 function getAccountingSignaturePng(): Buffer {
   if (!accountingSignaturePng) {
-    accountingSignaturePng = readFileSync(
-      join(emailServiceDir, "../assets/accounting-img.png"),
-    );
+    const imgPath = path.join(__dirname, "../assets/accounting-img.png");
+    accountingSignaturePng = fs.readFileSync(imgPath);
   }
   return accountingSignaturePng;
 }
