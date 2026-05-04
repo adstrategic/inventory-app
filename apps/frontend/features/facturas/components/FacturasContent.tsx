@@ -174,14 +174,14 @@ export function FacturasContent() {
         </div>
       </div>
 
-      {/* <RemindStatementDialog
-        open={remindStatementOpen}
-        onOpenChange={setRemindStatementOpen}
-      /> */}
-
-      <DownloadStatementTestDialog
+      {/* <DownloadStatementTestDialog
         open={downloadStatementTestOpen}
         onOpenChange={setDownloadStatementTestOpen}
+      /> */}
+
+      <RemindStatementDialog
+        open={remindStatementOpen}
+        onOpenChange={setRemindStatementOpen}
       />
 
       {/* Main Content */}
