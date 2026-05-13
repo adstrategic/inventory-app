@@ -82,14 +82,17 @@ model Organization {
   members     Member[]
   invitations Invitation[]
 
+  statementRemindersEnabled Boolean @default(true)
+
   // Business relations (models defined in business.prisma)
-  invcaruni       Invcaruni[]
-  invgrupos       Invgrupos[]
-  kardex          Kardex[]
-  mproved         Mproved[]
-  cltemae         Cltemae[]
-  pclteg          Pclteg[]
-  facturag        Facturag[]
+  invcaruni Invcaruni[]
+  invgrupos Invgrupos[]
+  kardex    Kardex[]
+  mproved   Mproved[]
+  cltemae   Cltemae[]
+  pclteg    Pclteg[]
+  facturag  Facturag[]
+
   karrev          Karrev[]
   tmovkar         Tmovkar[]
   acumuladoPais   AcumuladoPais[]
@@ -129,6 +132,9 @@ model Organization {
   transferPayments      TransferPayment[]
   checkPayments         CheckPayment[]
   banks                 Bank[]
+
+  registroInvitaciones RegistroInvitacion[]
+  businessEmailSendLogs BusinessEmailSendLog[]
 
   @@unique([slug])
   @@map("organization")

@@ -1,5 +1,5 @@
 import { LayoutWrapper } from "@/components/layout-wrapper";
-import { SupplierDetails } from "@/components/suppliers/supplier-details";
+import { SupplierDetails } from "@/features/suppliers";
 import { notFound } from "next/navigation";
 
 interface SupplierPageProps {
@@ -16,7 +16,7 @@ export default async function SupplierPage({ params }: SupplierPageProps) {
 
   return (
     <LayoutWrapper pageTitle="Supplier details">
-      <SupplierDetails supplierSequence={secuencia} />
+      <SupplierDetails supplierSequence={Number(secuencia)} />
     </LayoutWrapper>
   );
 }

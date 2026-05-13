@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useClientes } from "../hooks/useClients";
@@ -8,6 +9,7 @@ import { useClientDelete } from "../hooks/useClientDelete"; // Nuevo hook separa
 import { ClientTable } from "./ClientTable";
 import { ClientFilters } from "./ClientFilter";
 import { ClientActions } from "./ClientAction";
+import { ClientInviteDialog } from "./ClientInviteDialog";
 import { ErrorBoundary } from "../../../components/error-boundary";
 import { EntityDeleteModal } from "../../../components/shared/entity-delete-modal";
 import { ClientFormModal } from "../forms/ClientFormModal";
@@ -15,6 +17,7 @@ import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTabState } from "@/hooks/useTabState";
 
 export function ClientsContent() {
+  const [inviteOpen, setInviteOpen] = useState(false);
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
 
@@ -50,8 +53,13 @@ export function ClientsContent() {
           </p>
         </div>
 
-        <ClientActions onOpenCreateModal={clientManager.openCreate} />
+        <ClientActions
+          onOpenCreateModal={clientManager.openCreate}
+          onOpenInviteDialog={() => setInviteOpen(true)}
+        />
       </div>
+
+      <ClientInviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />
 
       {/* Main Content */}
       <Card>

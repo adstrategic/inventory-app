@@ -274,7 +274,7 @@ export const geographyApi = {
     if (params?.search) searchParams.set("search", params.search);
 
     const response = await apiFetch(
-      `${API_BASE_URL}/api/inventario/search/ciudades?${searchParams}`,
+      `${API_BASE_URL}/api/public/search/ciudades?${searchParams}`,
       {
         method: "GET",
       },

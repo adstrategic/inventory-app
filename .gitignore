@@ -1,6 +1,9 @@
 .cursor/
 docs/
 .worktrees/
+.turbo/
+.pnpm-store/
+.worktrees/
 
 ### Node ###
 # Logs

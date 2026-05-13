@@ -203,7 +203,7 @@ export function buildFacturaHtml(payload: FacturaPdfPayload): string {
         <tr>
           <th style="width: 100px;">ITEM</th>
           <th>DESCRIPTION</th>
-          <th style="width: 100px;">QTY</th>
+          <th style="width: 100px;">BOXES</th>
           <th style="width: 100px;">PRICE PER UNIT</th>
           <th style="width: 100px;">AMOUNT</th>
         </tr>

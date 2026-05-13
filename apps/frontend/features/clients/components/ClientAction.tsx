@@ -1,23 +1,24 @@
 import { Button } from "@/components/ui/button";
-import { Plus, Download, Upload } from "lucide-react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Plus, Mail } from "lucide-react";
 
 interface ClientActionsProps {
   onOpenCreateModal: () => void;
+  onOpenInviteDialog: () => void;
 }
 
-export function ClientActions({ onOpenCreateModal }: ClientActionsProps) {
+export function ClientActions({
+  onOpenCreateModal,
+  onOpenInviteDialog,
+}: ClientActionsProps) {
   return (
-    <div className="flex gap-2">
-      {/* Primary Action - Create Client */}
+    <div className="flex flex-wrap gap-2">
       <Button onClick={onOpenCreateModal} className="gap-2">
         <Plus className="h-4 w-4" />
         Add Client
+      </Button>
+      <Button variant="outline" onClick={onOpenInviteDialog} className="gap-2">
+        <Mail className="h-4 w-4" />
+        Invite client
       </Button>
 
       {/* Secondary Actions */}

@@ -24,6 +24,7 @@ import { VendedorActions } from "./vendedores-actions";
 import { VendedorFormModal } from "../forms/VendedorFormModal";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { VendedorInviteDialog } from "./vendedores-invite-dialog";
 
 export function VendedoresContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
@@ -33,6 +34,8 @@ export function VendedoresContent() {
     defaultValue: "todos",
     resetPaginationOnChange: true,
   });
+
+  const [inviteOpen, setInviteOpen] = useState(false);
 
   // Hook para manejo del Formulario (Create/Edit)
   const vendedorManager = useVendedorManager();
@@ -62,8 +65,13 @@ export function VendedoresContent() {
           </p>
         </div>
 
-        <VendedorActions onOpenCreateModal={vendedorManager.openCreate} />
+        <VendedorActions
+          onOpenCreateModal={vendedorManager.openCreate}
+          onOpenInviteDialog={() => setInviteOpen(true)}
+        />
       </div>
+
+      <VendedorInviteDialog open={inviteOpen} onOpenChange={setInviteOpen} />
 
       {/* Main Content */}
       <Card>

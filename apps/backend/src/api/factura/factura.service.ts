@@ -25,6 +25,7 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
+import { toDateStringInTimezone } from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
 
@@ -45,27 +46,6 @@ interface CalculatedTotals {
 interface ListFacturasOptions extends ListFacturasQuery {
   organizationId: string;
   limit: number;
-}
-
-/** Business timezone for date-only comparisons (avoids UTC vs local mismatches). */
-const BUSINESS_TZ = "America/Bogota";
-
-/**
- * Returns calendar date YYYY-MM-DD in business timezone.
- * Use this to compare "issue date" vs "payment date" so that e.g. an invoice
- * created at 9pm Colombia (stored as 2am next day UTC) is still considered "today".
- */
-function toDateStringInTimezone(
-  date: Date,
-  timeZone: string = BUSINESS_TZ,
-): string {
-  return date.toLocaleDateString("en-CA", { timeZone });
-}
-
-function startOfDay(date: Date): Date {
-  const copy = new Date(date);
-  copy.setHours(0, 0, 0, 0);
-  return copy;
 }
 
 // ===== SERVICIOS DE LISTADO Y CONSULTA =====

@@ -67,7 +67,7 @@ export const CiudadSelector = ({
               aria-expanded={openCiudades}
               className={cn(
                 "w-full justify-between text-left font-normal",
-                !selectedCiudad && "text-muted-foreground"
+                !selectedCiudad && "text-muted-foreground",
               )}
               type="button"
             >
@@ -114,7 +114,7 @@ export const CiudadSelector = ({
                         "mr-2 h-4 w-4",
                         selectedCiudad?.id === ciudad.id
                           ? "opacity-100"
-                          : "opacity-0"
+                          : "opacity-0",
                       )}
                     />
                     <div>

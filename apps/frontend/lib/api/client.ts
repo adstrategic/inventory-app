@@ -15,7 +15,7 @@ const createApiClient = (): AxiosInstance => {
   const baseURL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000";
 
   const client = axios.create({
-    baseURL: `${baseURL}/api/v1`,
+    baseURL: `${baseURL}/api/inventario`,
     headers: {
       "Content-Type": "application/json",
     },

@@ -5,7 +5,6 @@ import express from "express";
 import cors from "cors";
 import helmet from "helmet";
 import dotenv from "dotenv";
-import session from "express-session";
 import {
   requireActiveOrganization,
   requireSession,
@@ -13,7 +12,7 @@ import {
 import { toNodeHandler } from "better-auth/node";
 import { auth } from "./core/auth.js";
 import inventarioRoutes from "./routes/inventario.routes.js";
-// import organizationRoutes from "./routes/organization.routes.js";
+import publicRoutes from "./routes/public.routes.js";
 import { extractContext } from "./middleware/context.middleware.js";
 import { errorHandler } from "./middleware/errMiddleware.js";
 // import { restResponseTimeHistogram, startMetricsServer } from "./utils/metrics";
@@ -44,6 +43,7 @@ app.get("/health", (req, res) => {
   res.json({ status: "ok", timestamp: new Date().toISOString() });
 });
 
+app.use("/api/public", publicRoutes);
 // Rutas de organización
 // Algunas rutas requieren autenticación, otras son públicas (como verificar código)
 // app.use("/api/organizations", organizationRoutes);

@@ -416,6 +416,79 @@ Statement PDF attached: ${filename} (${statementDate})`;
 }
 
 /**
+ * Same as sendStatementEmail but with a distinct subject for Mon/Thu scheduled cron sends.
+ */
+export async function sendStatementScheduledReminderEmail(
+  toEmail: string,
+  clientName: string,
+  statementDate: string,
+  pdfBuffer: Buffer,
+): Promise<void> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    console.warn("Email service not configured. Statement email not sent.");
+    return;
+  }
+
+  if (!toEmail || toEmail === "N/A") {
+    console.log(`No valid email address for statement to ${clientName}`);
+    return;
+  }
+
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  const subject = "Account statement — scheduled reminder";
+  const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
+  const filename = `statement-${safeName}-${statementDate.replace(/\//g, "-")}.pdf`;
+
+  const contactEmail = "admin@cimaproduceinc.com";
+
+  const htmlContent = `
+    <div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222222; max-width: 600px;">
+      <p style="margin: 0 0 16px;">Good morning,</p>
+      <p style="margin: 0 0 16px;">I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.</p>
+      <p style="margin: 0 0 16px;">If you have already processed the payment, please disregard this reminder.</p>
+      <p style="margin: 0 0 16px;">If you have any questions, please contact us at <strong>${contactEmail}</strong>.</p>
+      <p style="margin: 0 0 20px;">Thank you for your prompt attention to this matter.</p>
+      <p style="margin: 0;">
+        <img src="cid:${ACCOUNTING_SIGNATURE_CONTENT_ID}" alt="CIMA PRODUCE INC. Accounting" width="600" style="max-width: 100%; height: auto; display: block; border: 0;" />
+      </p>
+    </div>
+  `;
+
+  const textContent = `Good morning,
+
+I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.
+
+If you have already processed the payment, please disregard this reminder.
+
+If you have any questions, please contact us at ${contactEmail}.
+
+Thank you for your prompt attention to this matter.
+
+---
+Statement PDF attached: ${filename} (${statementDate})`;
+
+  await resend.emails.send({
+    from: fromEmail,
+    to: toEmail,
+    subject,
+    html: htmlContent,
+    text: textContent,
+    attachments: [
+      {
+        content: getAccountingSignaturePng(),
+        filename: "accounting-img.png",
+        contentId: ACCOUNTING_SIGNATURE_CONTENT_ID,
+        contentType: "image/png",
+      },
+      {
+        content: pdfBuffer.toString("base64"),
+        filename,
+      },
+    ],
+  });
+}
+
+/**
  * Builds HTML content for invoice email
  */
 function buildInvoiceEmailHtml(
@@ -441,6 +514,167 @@ function buildInvoiceEmailText(
   clienteNombre: string,
 ): string {
   return `Dear ${clienteNombre},\n\nPlease find attached your invoice #${invoiceNumber}.\n\nRegards,\nCIMA PRODUCE INC.`;
+}
+
+function buildInvoiceDueTodayEmailHtml(
+  invoiceNumber: number,
+  clienteNombre: string,
+): string {
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2 style="color: #333;">Invoice #${invoiceNumber} — payment due today</h2>
+      <p>Dear ${clienteNombre},</p>
+      <p>This invoice is <strong>due for payment today</strong>. Please find your invoice #${invoiceNumber} attached.</p>
+      <p>If you have any questions, please don't hesitate to contact us.</p>
+      <p>Regards,<br>CIMA PRODUCE INC.</p>
+    </div>
+  `;
+}
+
+function buildInvoiceDueTodayEmailText(
+  invoiceNumber: number,
+  clienteNombre: string,
+): string {
+  return `Dear ${clienteNombre},\n\nThis invoice is due for payment today. Please find attached your invoice #${invoiceNumber}.\n\nRegards,\nCIMA PRODUCE INC.`;
+}
+
+/**
+ * Sends invoice PDF emails with copy indicating payment is due today (cron use).
+ */
+export async function sendInvoiceDueTodayEmailBatch(
+  emails: string[],
+  invoiceNumber: number,
+  clienteNombre: string,
+  pdfBuffer: Buffer,
+): Promise<BatchEmailResult> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    console.warn(
+      "Email service not configured. Invoice due-today emails not sent.",
+    );
+    return {
+      success: [],
+      permanentFailures: emails.map((email) => ({
+        email,
+        error: "Email service not configured",
+      })),
+      transientFailures: [],
+    };
+  }
+
+  const validEmails = emails.filter((email) => email && email !== "N/A");
+
+  if (validEmails.length === 0) {
+    return {
+      success: [],
+      permanentFailures: [],
+      transientFailures: [],
+    };
+  }
+
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  const subject = `Invoice #${invoiceNumber} — due today - ${clienteNombre}`;
+  const htmlContent = buildInvoiceDueTodayEmailHtml(
+    invoiceNumber,
+    clienteNombre,
+  );
+  const textContent = buildInvoiceDueTodayEmailText(
+    invoiceNumber,
+    clienteNombre,
+  );
+  const attachment = {
+    content: pdfBuffer.toString("base64"),
+    filename: `invoice-${invoiceNumber}.pdf`,
+  };
+
+  const emailPayloads = validEmails.map((email) => ({
+    from: fromEmail,
+    to: email,
+    subject,
+    html: htmlContent,
+    text: textContent,
+    attachments: [attachment],
+  }));
+
+  try {
+    const emailPromises = emailPayloads.map((payload, index) =>
+      resend.emails
+        .send(payload)
+        .then(() => ({ email: validEmails[index], success: true }))
+        .catch((error: any) => ({
+          email: validEmails[index],
+          success: false,
+          error,
+        })),
+    );
+
+    const results = await Promise.allSettled(emailPromises);
+
+    const success: string[] = [];
+    const permanentFailures: Array<{ email: string; error: string }> = [];
+    const transientFailures: Array<{ email: string; error: string }> = [];
+
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        const emailResult = result.value;
+        if (emailResult.success) {
+          success.push(emailResult.email!);
+        } else {
+          const errorResult = emailResult as {
+            email: string;
+            success: false;
+            error: any;
+          };
+          if (isTransientError(errorResult.error)) {
+            transientFailures.push({
+              email: errorResult.email,
+              error:
+                errorResult.error?.message ||
+                errorResult.error?.name ||
+                "Transient error",
+            });
+          } else {
+            permanentFailures.push({
+              email: errorResult.email,
+              error:
+                errorResult.error?.message ||
+                errorResult.error?.name ||
+                "Permanent error",
+            });
+          }
+        }
+      } else {
+        transientFailures.push({
+          email: "unknown",
+          error: result.reason?.message || "Promise rejection",
+        });
+      }
+    }
+
+    return {
+      success,
+      permanentFailures,
+      transientFailures,
+    };
+  } catch (error: any) {
+    if (isTransientError(error)) {
+      return {
+        success: [],
+        permanentFailures: [],
+        transientFailures: validEmails.map((email) => ({
+          email,
+          error: error.message || "Network error",
+        })),
+      };
+    }
+    return {
+      success: [],
+      permanentFailures: validEmails.map((email) => ({
+        email,
+        error: error.message || "Unknown error",
+      })),
+      transientFailures: [],
+    };
+  }
 }
 
 /**
@@ -1064,6 +1298,68 @@ export async function sendClienteRegistroInviteEmail(params: {
     return true;
   } catch (e) {
     console.error("sendClienteRegistroInviteEmail", e);
+    return false;
+  }
+}
+export async function sendVendorRegistroInviteEmail(params: {
+  inviteUrl: string;
+  organizationName: string;
+  to: string;
+}): Promise<boolean> {
+  const client = getResendClient();
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  if (!client || !fromEmail) {
+    return false;
+  }
+  const { inviteUrl, organizationName, to } = params;
+  try {
+    await client.emails.send({
+      from: fromEmail,
+      to,
+      subject: `Complete your registration — ${organizationName}`,
+      html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #0e5829;">${organizationName}</h2>
+        <p>You have been invited to complete your vendor registration.</p>
+        <p><a href="${inviteUrl}" style="display:inline-block;padding:12px 20px;background:#2c854d;color:#fff;text-decoration:none;border-radius:6px;">Complete registration</a></p>
+        <p style="font-size:12px;color:#666;">If the button does not work, copy this link:<br/>${inviteUrl}</p>
+      </div>`,
+      text: `${organizationName} — Complete your vendor registration:\n${inviteUrl}`,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendVendorRegistroInviteEmail", e);
+    return false;
+  }
+}
+export async function sendSupplierRegistroInviteEmail(params: {
+  inviteUrl: string;
+  organizationName: string;
+  to: string;
+}): Promise<boolean> {
+  const client = getResendClient();
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  if (!client || !fromEmail) {
+    return false;
+  }
+  const { inviteUrl, organizationName, to } = params;
+  try {
+    await client.emails.send({
+      from: fromEmail,
+      to,
+      subject: `Complete your registration — ${organizationName}`,
+      html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+        <h2 style="color: #0e5829;">${organizationName}</h2>
+        <p>You have been invited to complete your supplier registration.</p>
+        <p><a href="${inviteUrl}" style="display:inline-block;padding:12px 20px;background:#2c854d;color:#fff;text-decoration:none;border-radius:6px;">Complete registration</a></p>
+        <p style="font-size:12px;color:#666;">If the button does not work, copy this link:<br/>${inviteUrl}</p>
+      </div>`,
+      text: `${organizationName} — Complete your supplier registration:\n${inviteUrl}`,
+    });
+    return true;
+  } catch (e) {
+    console.error("sendSupplierRegistroInviteEmail", e);
     return false;
   }
 }

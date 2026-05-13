@@ -28,7 +28,7 @@ export function TopNavbar({ pageTitle }: TopNavbarProps) {
       <div className="flex items-center gap-4">
         <SearchPages />
 
-        <SettingsModal />
+        {/* <SettingsModal />
 
         <Link
           href="/account-settings"
@@ -41,7 +41,7 @@ export function TopNavbar({ pageTitle }: TopNavbarProps) {
           <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-800 text-white cursor-pointer">
             <span className="text-xs font-bold">C</span>
           </div>
-        </Link>
+        </Link> */}
       </div>
     </header>
   );

@@ -286,6 +286,31 @@ export const facturaApi = {
     const result = await handleApiResponse<{ clienteIds: number[] }>(response);
     return result.clienteIds;
   },
+
+  // Get per-organization reminder config (currently: statement scheduled reminders)
+  async getReminderConfig(): Promise<{ statementRemindersEnabled: boolean }> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/reminder-config`,
+      {
+        method: "GET",
+      },
+    );
+    return handleApiResponse<{ statementRemindersEnabled: boolean }>(response);
+  },
+
+  // Update per-organization reminder config
+  async updateReminderConfig(
+    statementRemindersEnabled: boolean,
+  ): Promise<{ statementRemindersEnabled: boolean }> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/reminder-config`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ statementRemindersEnabled }),
+      },
+    );
+    return handleApiResponse<{ statementRemindersEnabled: boolean }>(response);
+  },
 };
 
 // Hook helpers for React Query keys
@@ -314,6 +339,8 @@ export const useFacturaQueries = () => {
           "statement",
           "clients-with-outstanding",
         ] as const,
+      reminderConfig: () =>
+        [...useFacturaQueries().keys.all, "reminder-config"] as const,
     },
   };
 };

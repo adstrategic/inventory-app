@@ -87,6 +87,7 @@ services:
       PDF_SERVICE_URL: "http://pdf-service:4001"
       PORT: "4000"
       DATABASE_URL: postgresql://invoice:invoice_dev@postgres:5432/invoice_software
+      # DATABASE_URL: postgresql://postgres:nOUvnElHXIMkpfLwfXEibnLeMIjyONzb@monorail.proxy.rlwy.net:44188/railway
       REDIS_URL: redis://redis:6379
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
       # Do not interpolate ${PDF_SERVICE_URL} here: host/shell often sets localhost for
@@ -126,6 +127,7 @@ services:
     environment:
       PDF_SERVICE_URL: "http://pdf-service:4001"
       DATABASE_URL: postgresql://invoice:invoice_dev@postgres:5432/invoice_software
+      # DATABASE_URL: postgresql://postgres:nOUvnElHXIMkpfLwfXEibnLeMIjyONzb@monorail.proxy.rlwy.net:44188/railway
       REDIS_URL: redis://redis:6379
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:3000}
     depends_on:

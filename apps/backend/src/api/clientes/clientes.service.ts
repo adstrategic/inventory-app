@@ -114,6 +114,69 @@ export const getSiguienteNumeroCliente = async (
 // ===== CREACIÓN Y ACTUALIZACIÓN =====
 
 /**
+ * Creates a customer inside an existing transaction (e.g. client invite flow).
+ */
+export const createClienteWithinTransaction = async (
+  tx: Prisma.TransactionClient,
+  data: CrearClienteDto,
+  organizationId: string,
+  usuario: string,
+) => {
+  const ciudad = await tx.ciudad.findUnique({
+    where: { id: data.CCiudadId },
+  });
+  if (!ciudad) {
+    throw new Error("City not found");
+  }
+
+  if (data.CVendedorVId) {
+    const vendedor = await tx.vendedor.findUnique({
+      where: { VId: data.CVendedorVId },
+    });
+    if (!vendedor || vendedor.VOrganizationId !== organizationId) {
+      throw new Error("Vendor not found or does not belong to organization");
+    }
+  }
+
+  const clienteExistente = await tx.cltemae.findUnique({
+    where: {
+      CNitCedula_COrganizationId: {
+        CNitCedula: data.CNitCedula,
+        COrganizationId: organizationId,
+      },
+    },
+  });
+
+  if (clienteExistente) {
+    throw new Error(
+      `Customer with NIT/Cedula ${data.CNitCedula} already exists`,
+    );
+  }
+
+  const siguienteSecuencia = await getSiguienteNumeroCliente(
+    tx,
+    organizationId,
+  );
+
+  return tx.cltemae.create({
+    data: {
+      ...data,
+      COrganizationId: organizationId,
+      COrgSecuencia: siguienteSecuencia,
+      CNitCedula: data.CNitCedula,
+      CVendedorVId: data.CVendedorVId || null,
+      CCorreo2: data.CCorreo2 || null,
+      CFechaIngreso: data.CFechaIngreso || new Date(),
+      usuario,
+    },
+    include: {
+      ciudad: true,
+      vendedor: true,
+    },
+  });
+};
+
+/**
  * Crea un nuevo cliente
  */
 export const createCliente = async (
@@ -121,65 +184,9 @@ export const createCliente = async (
   organizationId: string,
   usuario: string,
 ) => {
-  return prisma.$transaction(async (tx) => {
-    // 1. Validar que la ciudad existe
-    const ciudad = await tx.ciudad.findUnique({
-      where: { id: data.CCiudadId },
-    });
-    if (!ciudad) {
-      throw new Error("City not found");
-    }
-
-    // 2. Validar vendedor si se proporciona
-    if (data.CVendedorVId) {
-      const vendedor = await tx.vendedor.findUnique({
-        where: { VId: data.CVendedorVId },
-      });
-      if (!vendedor || vendedor.VOrganizationId !== organizationId) {
-        throw new Error("Vendor not found or does not belong to organization");
-      }
-    }
-
-    // 3. Validar que el NIT/Cedula no exista ya
-    const clienteExistente = await tx.cltemae.findUnique({
-      where: {
-        CNitCedula_COrganizationId: {
-          CNitCedula: data.CNitCedula,
-          COrganizationId: organizationId,
-        },
-      },
-    });
-
-    if (clienteExistente) {
-      throw new Error(
-        `Customer with NIT/Cedula ${data.CNitCedula} already exists`,
-      );
-    }
-
-    // 4. Calcular siguiente secuencia
-    const siguienteSecuencia = await getSiguienteNumeroCliente(
-      tx,
-      organizationId,
-    );
-
-    // 5. Crear cliente
-    return tx.cltemae.create({
-      data: {
-        ...data,
-        COrganizationId: organizationId,
-        COrgSecuencia: siguienteSecuencia,
-        CNitCedula: data.CNitCedula,
-        CVendedorVId: data.CVendedorVId || null,
-        CCorreo2: data.CCorreo2 || null,
-        CFechaIngreso: data.CFechaIngreso || new Date(),
-        usuario,
-      },
-      include: {
-        ciudad: true,
-        vendedor: true,
-      },
-    });
-  });
+  return prisma.$transaction((tx) =>
+    createClienteWithinTransaction(tx, data, organizationId, usuario),
+  );
 };
 
 /**

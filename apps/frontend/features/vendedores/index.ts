@@ -44,6 +44,11 @@ export {
   type UpdateVendedorData,
 } from "./schemas/vendedor-form-schema";
 
+export {
+  joinVendorFormSchema,
+  type JoinVendorFormData,
+} from "./schemas/join-vendor-form-schema";
+
 // ============================================================================
 // TYPES
 // ============================================================================

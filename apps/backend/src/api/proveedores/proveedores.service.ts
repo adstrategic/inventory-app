@@ -7,6 +7,7 @@ import { verificarYDesactivarCiudad } from "../locations/locations.service.js";
 import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
 import { prisma } from "../../core/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
+import { getSiguienteNumeroCliente } from "../clientes/clientes.service.js";
 
 /**
  * Obtiene una lista paginada y filtrada de proveedores.
@@ -77,60 +78,129 @@ export const getProveedorBySecuencia = async (
   });
 };
 
+// /**
+//  * Crea un nuevo proveedor.
+//  * Lógica extraída de tu endpoint POST.
+//  */
+// export const createProveedor = async (
+//   data: CrearProveedorDto,
+//   organizationId: string,
+//   usuario: string,
+// ) => {
+//   return prisma.$transaction(async (tx) => {
+//     // Verificar que la ciudad existe
+//     const ciudad = await tx.ciudad.findUnique({
+//       where: { id: data.MPCiudadId },
+//     });
+//     if (!ciudad) {
+//       throw new Error("The specified city does not exist.");
+//     }
+
+//     // Verificar si el proveedor ya existe para esta organización
+//     const proveedorExistente = await tx.mproved.findUnique({
+//       where: {
+//         MPNro_MPOrganizationId: {
+//           MPNro: data.MPNro,
+//           MPOrganizationId: organizationId,
+//         },
+//       },
+//     });
+
+//     if (proveedorExistente) {
+//       throw new Error(`The supplier with NIT ${data.MPNro} already exists.`);
+//     }
+
+//     // 1. Calcular el siguiente orgSecuencia disponible
+//     const ultimoSecuencial = await tx.mproved.findFirst({
+//       where: { MPOrganizationId: organizationId },
+//       orderBy: { MPOrgSecuencia: "desc" },
+//     });
+
+//     const siguienteSecuencial = (ultimoSecuencial?.MPOrgSecuencia || 0) + 1;
+
+//     const nuevoProveedor = await tx.mproved.create({
+//       data: {
+//         ...data,
+//         MPOrganizationId: organizationId,
+//         usuario: usuario,
+//         MPOrgSecuencia: siguienteSecuencial,
+//       },
+//     });
+
+//     // Activar la ciudad dentro de la misma transacción
+//     await activarCiudad(nuevoProveedor.MPCiudadId, organizationId, tx);
+
+//     return nuevoProveedor;
+//   });
+// };
 /**
- * Crea un nuevo proveedor.
- * Lógica extraída de tu endpoint POST.
+ * Creates a customer inside an existing transaction (e.g. client invite flow).
+ */
+export const createProveedorWithinTransaction = async (
+  tx: Prisma.TransactionClient,
+  data: CrearProveedorDto,
+  organizationId: string,
+  usuario: string,
+) => {
+  const ciudad = await tx.ciudad.findUnique({
+    where: { id: data.MPCiudadId },
+  });
+  if (!ciudad) {
+    throw new Error("City not found");
+  }
+
+  const proveedorExistente = await tx.mproved.findUnique({
+    where: {
+      MPNro_MPOrganizationId: {
+        MPNro: data.MPNro,
+        MPOrganizationId: organizationId,
+      },
+    },
+  });
+
+  if (proveedorExistente) {
+    throw new Error(`Supplier with NIT ${data.MPNro} already exists`);
+  }
+
+  const siguienteSecuencia = await getSiguienteNumeroCliente(
+    tx,
+    organizationId,
+  );
+
+  return tx.mproved.create({
+    data: {
+      ...data,
+      MPOrganizationId: organizationId,
+      MPOrgSecuencia: siguienteSecuencia,
+      MPNro: data.MPNro,
+      MPDescripcion: data.MPDescripcion,
+      MPResponsable: data.MPResponsable,
+      MPDireccion: data.MPDireccion,
+      MPTelefono1: data.MPTelefono1,
+      MPTelefono2: data.MPTelefono2 || null,
+      MPCorreo1: data.MPCorreo1,
+      MPCorreo2: data.MPCorreo2 || null,
+      MPRetencion: data.MPRetencion,
+      MPFechaCreado: new Date(),
+      usuario,
+    },
+    include: {
+      ciudad: true,
+    },
+  });
+};
+
+/**
+ * Crea un nuevo cliente
  */
 export const createProveedor = async (
   data: CrearProveedorDto,
   organizationId: string,
   usuario: string,
 ) => {
-  return prisma.$transaction(async (tx) => {
-    // Verificar que la ciudad existe
-    const ciudad = await tx.ciudad.findUnique({
-      where: { id: data.MPCiudadId },
-    });
-    if (!ciudad) {
-      throw new Error("The specified city does not exist.");
-    }
-
-    // Verificar si el proveedor ya existe para esta organización
-    const proveedorExistente = await tx.mproved.findUnique({
-      where: {
-        MPNro_MPOrganizationId: {
-          MPNro: data.MPNro,
-          MPOrganizationId: organizationId,
-        },
-      },
-    });
-
-    if (proveedorExistente) {
-      throw new Error(`The supplier with NIT ${data.MPNro} already exists.`);
-    }
-
-    // 1. Calcular el siguiente orgSecuencia disponible
-    const ultimoSecuencial = await tx.mproved.findFirst({
-      where: { MPOrganizationId: organizationId },
-      orderBy: { MPOrgSecuencia: "desc" },
-    });
-
-    const siguienteSecuencial = (ultimoSecuencial?.MPOrgSecuencia || 0) + 1;
-
-    const nuevoProveedor = await tx.mproved.create({
-      data: {
-        ...data,
-        MPOrganizationId: organizationId,
-        usuario: usuario,
-        MPOrgSecuencia: siguienteSecuencial,
-      },
-    });
-
-    // Activar la ciudad dentro de la misma transacción
-    await activarCiudad(nuevoProveedor.MPCiudadId, organizationId, tx);
-
-    return nuevoProveedor;
-  });
+  return prisma.$transaction((tx) =>
+    createProveedorWithinTransaction(tx, data, organizationId, usuario),
+  );
 };
 
 /**

@@ -83,7 +83,51 @@ export const getSiguienteNumeroVendedor = async (
 /**
  * Crea un nuevo cliente
  */
-export const createVendedor = async (
+// export const createVendedor = async (
+//   data: CrearVendedorDto,
+//   organizationId: string,
+//   usuario: string,
+// ) => {
+//   return prisma.$transaction(async (tx) => {
+//     // 1. Validar que el NIT/Cedula no exista ya
+//     const vendedorExistente = await tx.vendedor.findUnique({
+//       where: {
+//         VNitCedula_VOrganizationId: {
+//           VNitCedula: data.VNitCedula,
+//           VOrganizationId: organizationId,
+//         },
+//       },
+//     });
+
+//     if (vendedorExistente) {
+//       throw new Error(
+//         `Vendor with NIT/Cedula ${data.VNitCedula} already exists`,
+//       );
+//     }
+
+//     // 2. Calcular siguiente secuencia
+//     const siguienteSecuencia = await getSiguienteNumeroVendedor(
+//       tx,
+//       organizationId,
+//     );
+
+//     // 3. Crear vendedor
+//     return tx.vendedor.create({
+//       data: {
+//         ...data,
+//         VOrganizationId: organizationId,
+//         VOrgSecuencia: siguienteSecuencia,
+//         usuario,
+//       },
+//     });
+//   });
+// };
+
+/**
+ * Creates a customer inside an existing transaction (e.g. client invite flow).
+ */
+export const createVendedorWithinTransaction = async (
+  tx: Prisma.TransactionClient,
   data: CrearVendedorDto,
   organizationId: string,
   usuario: string,
@@ -124,7 +168,19 @@ export const createVendedor = async (
 };
 
 /**
- * Actualiza un cliente existente
+ * Crea un nuevo vendedor
+ */
+export const createVendedor = async (
+  data: CrearVendedorDto,
+  organizationId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction((tx) =>
+    createVendedorWithinTransaction(tx, data, organizationId, usuario),
+  );
+};
+/**
+ * Actualiza un vendedor existente
  */
 export const updateVendedor = async (
   id: number,
@@ -132,7 +188,7 @@ export const updateVendedor = async (
   organizationId: string,
 ) => {
   return prisma.$transaction(async (tx) => {
-    // 1. Buscar cliente
+    // 1. Buscar vendedor
     const vendedorExistente = await tx.vendedor.findUnique({
       where: {
         VId: id,

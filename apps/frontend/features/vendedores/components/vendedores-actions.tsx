@@ -1,5 +1,5 @@
 // Icons
-import { Plus, Download, Upload } from "lucide-react";
+import { Plus, Download, Upload, Mail } from "lucide-react";
 
 // UI Components
 import { Button } from "@/components/ui/button";
@@ -12,9 +12,13 @@ import {
 
 interface VendedorActionsProps {
   onOpenCreateModal: () => void;
+  onOpenInviteDialog: () => void;
 }
 
-export function VendedorActions({ onOpenCreateModal }: VendedorActionsProps) {
+export function VendedorActions({
+  onOpenCreateModal,
+  onOpenInviteDialog,
+}: VendedorActionsProps) {
   const handleExport = () => {
     // TODO: Implement export functionality
     console.log("Export vendors");
@@ -31,6 +35,10 @@ export function VendedorActions({ onOpenCreateModal }: VendedorActionsProps) {
       <Button onClick={onOpenCreateModal} className="gap-2">
         <Plus className="h-4 w-4" />
         Add Vendor
+      </Button>
+      <Button variant="outline" onClick={onOpenInviteDialog} className="gap-2">
+        <Mail className="h-4 w-4" />
+        Invite vendor
       </Button>
 
       {/* Secondary Actions */}

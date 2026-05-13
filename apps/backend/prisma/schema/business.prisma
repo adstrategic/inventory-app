@@ -921,8 +921,6 @@ model Vendedor {
   dispatchOrderGs DispatchOrderG[]
 
   @@unique([VOrganizationId, VOrgSecuencia])
-  @@unique([VCorreo, VOrganizationId])
-  @@unique([VTelefono, VOrganizationId])
   @@unique([VNitCedula, VOrganizationId])
   @@map("vendedores")
   @@schema("business")
@@ -977,6 +975,38 @@ model Cltemae {
   @@unique([COrganizationId, COrgSecuencia])
   @@index([CRazonSocial])
   @@map("cltemae")
+  @@schema("business")
+}
+
+// Self-registration invite: one row per magic link, discriminated by `modulo`.
+// Module-specific defaults live in `defaultsJson` (see backend registro-invite/defaults/*).
+enum RegistroInvitacionModulo {
+  CLIENTE
+  PROVEEDOR
+  VENDEDOR
+
+  @@schema("business")
+}
+
+model RegistroInvitacion {
+  id               String                   @id @default(cuid())
+  tokenHash        String                   @unique
+  organizationId   String
+  modulo           RegistroInvitacionModulo
+  expiresAt        DateTime
+  usedAt           DateTime?
+  createdAt        DateTime                 @default(now())
+  createdByUsuario String                   @db.VarChar(100)
+
+  invitedEmail String?
+
+  /// JSON snapshot merged on submit (shape depends on `modulo`).
+  defaultsJson Json
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId, modulo, usedAt])
+  @@map("registro_invitacion")
   @@schema("business")
 }
 
@@ -1118,25 +1148,20 @@ model OutboxEvent {
   @@schema("business")
 }
 
-// Dispatch Order Documents
-// model DispatchOrderDocument {
-//   DODId               Int      @id @default(autoincrement())
-//   DODOrganizationId   String
-//   DODDispatchOrderGId Int
-//   DODFileName         String // Original filename
-//   DODFileKey          String // S3 key
-//   DODFileSize         Int // Size in bytes
-//   DODMimeType         String // image/png, image/jpeg, application/pdf
-//   DODUploadedAt       DateTime @default(now())
-//   DODUploadedBy       String   @db.VarChar(50) // Usuario que subió
+// Idempotent send log for scheduled / due-today email crons (dedupe by org + scopeKey).
+model BusinessEmailSendLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  scopeKey       String
+  sentAt         DateTime @default(now())
 
-//   // Relations
-//   organization   Organization   @relation(fields: [DODOrganizationId], references: [id])
-//   dispatchOrderG DispatchOrderG @relation(fields: [DODDispatchOrderGId], references: [DOGId])
+  organization Organization @relation(fields: [organizationId], references: [id])
 
-//   @@index([DODOrganizationId, DODDispatchOrderGId])
-//   @@map("dispatch_order_documents")
-// }
+  @@unique([organizationId, scopeKey])
+  @@index([organizationId])
+  @@map("business_email_send_logs")
+  @@schema("business")
+}
 
 // 25. FACTURAG - Facturas General
 model DispatchOrderG {

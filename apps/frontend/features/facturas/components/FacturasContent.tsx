@@ -1,9 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { FacturasTable } from "./FacturasTable";
 import { FacturasFilter } from "./FacturasFilter";
 import { FacturasActions } from "./FacturasActions";
@@ -14,15 +17,71 @@ import { RemindStatementDialog } from "./RemindStatementDialog";
 import { DownloadStatementTestDialog } from "./DownloadStatementTestDialog";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { useToast } from "@/hooks/use-toast";
 import { useFacturas } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useFacturasDateRangeParams } from "../hooks/useFacturasDateRangeParams";
+import { facturaApi, useFacturaQueries } from "../services/factura-api";
 import { EstadoFactura } from "../types/server-types";
 
 export function FacturasContent() {
   const [remindStatementOpen, setRemindStatementOpen] = useState(false);
   const [downloadStatementTestOpen, setDownloadStatementTestOpen] =
     useState(false);
+  const { toast } = useToast();
+  const queryClient = useQueryClient();
+  const queries = useFacturaQueries();
+
+  const reminderConfigKey = queries.keys.reminderConfig();
+  const { data: reminderConfig, isLoading: isReminderConfigLoading } = useQuery(
+    {
+      queryKey: reminderConfigKey,
+      queryFn: () => facturaApi.getReminderConfig(),
+    },
+  );
+
+  const updateReminderConfigMutation = useMutation({
+    mutationFn: (next: boolean) => facturaApi.updateReminderConfig(next),
+    onMutate: async (next) => {
+      await queryClient.cancelQueries({ queryKey: reminderConfigKey });
+      const previous = queryClient.getQueryData<{
+        statementRemindersEnabled: boolean;
+      }>(reminderConfigKey);
+      queryClient.setQueryData(reminderConfigKey, {
+        statementRemindersEnabled: next,
+      });
+      return { previous };
+    },
+    onError: (err, _next, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(reminderConfigKey, context.previous);
+      }
+      const message =
+        err instanceof Error
+          ? err.message
+          : "Failed to update auto reminders setting.";
+      toast({
+        title: "Error",
+        description: message,
+        variant: "destructive",
+      });
+    },
+    onSuccess: (data) => {
+      queryClient.setQueryData(reminderConfigKey, data);
+      toast({
+        title: data.statementRemindersEnabled
+          ? "Auto reminders enabled"
+          : "Auto reminders disabled",
+        description: data.statementRemindersEnabled
+          ? "Scheduled statement reminders will be sent automatically."
+          : "Scheduled statement reminders will not be sent.",
+      });
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: reminderConfigKey });
+    },
+  });
+
   // URL parameter management hooks
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
@@ -156,6 +215,26 @@ export function FacturasContent() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2 mr-2">
+            <Label
+              htmlFor="auto-reminders-switch"
+              className="text-sm cursor-pointer"
+            >
+              Auto reminders
+            </Label>
+            <Switch
+              id="auto-reminders-switch"
+              checked={reminderConfig?.statementRemindersEnabled ?? false}
+              onCheckedChange={(checked) =>
+                updateReminderConfigMutation.mutate(checked)
+              }
+              disabled={
+                isReminderConfigLoading ||
+                updateReminderConfigMutation.isPending
+              }
+              aria-label="Toggle automatic statement reminders"
+            />
+          </div>
           <Button
             type="button"
             variant="outline"

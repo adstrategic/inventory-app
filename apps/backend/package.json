@@ -19,7 +19,9 @@
     "worker:start": "node dist/worker.js",
     "cron:release-expired": "node dist/scripts/release-expired-reservations.js",
     "cron:process-outbox": "node dist/scripts/process-outbox.js",
-    "test": "tsx --test src/**/*.test.ts"
+    "cron:invoice-due-today": "node dist/scripts/send-invoice-due-today-reminders.js",
+    "cron:statement-scheduled": "node dist/scripts/send-statement-scheduled-reminders.js",
+    "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/api/registro-invite/token.util.test.ts src/utils/business-dates.test.ts"
   },
   "keywords": [],
   "author": "",
