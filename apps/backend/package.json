@@ -21,6 +21,7 @@
     "cron:process-outbox": "node dist/scripts/process-outbox.js",
     "cron:invoice-due-today": "node dist/scripts/send-invoice-due-today-reminders.js",
     "cron:statement-scheduled": "node dist/scripts/send-statement-scheduled-reminders.js",
+    "cron:mark-overdue": "node dist/scripts/mark-invoices-overdue.js",
     "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/api/registro-invite/token.util.test.ts src/utils/business-dates.test.ts"
   },
   "keywords": [],
