@@ -11,6 +11,7 @@ const ACCOUNTING_SIGNATURE_CONTENT_ID = "accounting-signature";
 const STATEMENT_EMAIL_BCC = [
   "sales@cimaproduceinc.com",
   "admin@cimaproduceinc.com",
+  "accounting@cimaproduceinc.com",
 ];
 
 let accountingSignaturePng: Buffer | undefined;
