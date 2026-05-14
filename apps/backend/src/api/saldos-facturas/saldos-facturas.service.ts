@@ -361,6 +361,18 @@ export const updateSaldosFactura = async (
 
 // ===== NUEVAS FUNCIONES PARA PERSISTENCIA EN TIEMPO REAL =====
 
+/** Optional split totals / SKU for imports or tools (API omits this; defaults match legacy behavior). */
+export type CreateSaldosFacturaHeaderOptions = {
+  /** FGValorTotalNeto / FGValorTotalBruto on facturag (defaults to data.FGValorTotal). */
+  facturaValorNetoBruto?: number;
+  /** FGSaldo on facturag (defaults to data.FGValorTotal). */
+  facturaSaldo?: number;
+  /** facturau FUVrNeto / FUVrBruto / FUVrUnitario (defaults to data.FGValorTotal). */
+  facturauMonto?: number;
+  /** Load invcaruni by CKId + org instead of first grupo 999 product. */
+  facturauInvcaruniCkId?: number;
+};
+
 /**
  * Crea solo el encabezado (header) de una factura en estado DRAFT
  */
@@ -368,6 +380,7 @@ export const createSaldosFacturaHeader = async (
   data: CrearSaldosFacturaHeaderDto,
   organizationId: string,
   usuario: string,
+  options?: CreateSaldosFacturaHeaderOptions,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar que el cliente existe
@@ -397,6 +410,11 @@ export const createSaldosFacturaHeader = async (
     });
     const siguienteSecuencia = (ultimoSecuencia?.FGOrgSecuencia || 0) + 1;
 
+    const valorNetoBruto =
+      options?.facturaValorNetoBruto ?? data.FGValorTotal;
+    const saldoHeader = options?.facturaSaldo ?? data.FGValorTotal;
+    const montoLinea = options?.facturauMonto ?? data.FGValorTotal;
+
     // 3. Crear factura header
     const factura = await tx.facturag.create({
       data: {
@@ -407,11 +425,11 @@ export const createSaldosFacturaHeader = async (
         FGVendedorId: data.FGVendedorId,
         FGPurchaseOrder: data.FGPurchaseOrder,
         FGPago: data.FGPago,
-        FGValorTotalNeto: data.FGValorTotal,
-        FGValorTotalBruto: data.FGValorTotal,
+        FGValorTotalNeto: valorNetoBruto,
+        FGValorTotalBruto: valorNetoBruto,
         FGTotalDescuento: 0,
         FGTotalIVA: 0,
-        FGSaldo: data.FGValorTotal,
+        FGSaldo: saldoHeader,
         FGEstado: EstadoFactura.ACTIVE,
         FGFacturaDeSaldo: true,
         FGTelefono1: data.FGTelefono1,
@@ -444,17 +462,31 @@ export const createSaldosFacturaHeader = async (
     });
 
     // 4. Crear item de factura
-    const producto = await tx.invcaruni.findFirst({
-      where: {
-        grupo: {
-          GNro: 999,
+    let producto;
+    if (options?.facturauInvcaruniCkId != null) {
+      producto = await tx.invcaruni.findFirst({
+        where: {
+          CKId: options.facturauInvcaruniCkId,
+          CKOrganizationId: organizationId,
         },
-        CKOrganizationId: organizationId,
-      },
-    });
-
-    if (!producto) {
-      throw new EntityNotFoundError("Balance item not found");
+      });
+      if (!producto) {
+        throw new EntityNotFoundError(
+          `Balance SKU not found (invcaruni CKId ${options.facturauInvcaruniCkId} for organization)`,
+        );
+      }
+    } else {
+      producto = await tx.invcaruni.findFirst({
+        where: {
+          grupo: {
+            GNro: 999,
+          },
+          CKOrganizationId: organizationId,
+        },
+      });
+      if (!producto) {
+        throw new EntityNotFoundError("Balance item not found");
+      }
     }
 
     await tx.facturau.create({
@@ -464,9 +496,9 @@ export const createSaldosFacturaHeader = async (
         FUInvcaruniId: producto.CKId,
         FUNro: factura.FGNro,
         FUCantidad: 1,
-        FUVrNeto: data.FGValorTotal,
-        FUVrBruto: data.FGValorTotal,
-        FUVrUnitario: data.FGValorTotal,
+        FUVrNeto: montoLinea,
+        FUVrBruto: montoLinea,
+        FUVrUnitario: montoLinea,
         FUDescuento: 0,
         FUDetalle: "",
         FUTieneImpuesto: false,

@@ -72,7 +72,7 @@ export interface StatementPdfPayload {
     amount: number;
     dueDate: string;
     invoiceNumber: string;
-    isOverdueThirtyDays: boolean;
+    isPastDue: boolean;
     issueDate: string;
   }>;
   statementDate: string;

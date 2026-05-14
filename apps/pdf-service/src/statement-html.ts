@@ -17,9 +17,12 @@ function formatCurrency(amount: number): string {
 }
 
 export function buildStatementHtml(payload: StatementPdfPayload): string {
+  const hasAnyPastDue = payload.rows.some((row) => row.isPastDue);
+  const totalRowStyle = hasAnyPastDue ? " style='color: red;'" : "";
+
   const rows = payload.rows
     .map((row) => {
-      const color = row.isOverdueThirtyDays ? " style='color: red;'" : "";
+      const color = row.isPastDue ? " style='color: red;'" : "";
       return `
       <tr${color}>
         <td>${escapeHtml(row.issueDate)}</td>
@@ -114,7 +117,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
           <th class="center">AMOUNT</th>
         </tr>
         ${rows}
-        <tr>
+        <tr${totalRowStyle}>
           <td class="center" colspan="3"><strong>TOTAL</strong></td>
           <td class="center"><strong>${formatCurrency(payload.total)}</strong></td>
         </tr>

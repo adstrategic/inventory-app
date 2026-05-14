@@ -16,12 +16,15 @@ function formatDate(date: Date | string): string {
   return `${month}/${day}/${year}`;
 }
 
-function isMoreThanThirtyDaysPastDue(date: Date | string): boolean {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const today = new Date();
-  const diffInMs = today.getTime() - d.getTime();
-  const diffInDays = diffInMs / (1000 * 60 * 60 * 24);
-  return diffInDays > 30;
+function startOfLocalDay(d: Date): Date {
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
+/** True when today is at least one calendar day after the due date (not red on the due date itself). */
+function isPastDueByAtLeastOneDay(date: Date | string): boolean {
+  const due = typeof date === "string" ? new Date(date) : date;
+  const msPerDay = 1000 * 60 * 60 * 24;
+  return startOfLocalDay(new Date()).getTime() - startOfLocalDay(due).getTime() >= msPerDay;
 }
 
 function getLogoDataUrl(): string {
@@ -61,7 +64,7 @@ export async function buildStatementPdfPayload(
       amount: row.amount,
       dueDate: formatDate(row.dueDate),
       invoiceNumber: row.invoiceNumber.toString(),
-      isOverdueThirtyDays: isMoreThanThirtyDaysPastDue(row.dueDate),
+      isPastDue: isPastDueByAtLeastOneDay(row.dueDate),
       issueDate: formatDate(row.issueDate),
     })),
     statementDate: formatDate(new Date()),

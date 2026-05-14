@@ -135,14 +135,6 @@ export function ShortcutsContent() {
 
         <div className="flex items-center gap-4" aria-label="Quick actions">
           <SearchPages />
-
-          <SettingsModal />
-
-          <Link href="/account-settings" aria-label="Go to account settings">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-600 text-white cursor-pointer hover:bg-green-700 transition-colors">
-              <span className="text-xs font-bold">C</span>
-            </div>
-          </Link>
         </div>
       </header>
 

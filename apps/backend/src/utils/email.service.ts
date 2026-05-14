@@ -8,6 +8,11 @@ const __dirname = path.dirname(__filename);
 
 const ACCOUNTING_SIGNATURE_CONTENT_ID = "accounting-signature";
 
+const STATEMENT_EMAIL_BCC = [
+  "sales@cimaproduceinc.com",
+  "admin@cimaproduceinc.com",
+];
+
 let accountingSignaturePng: Buffer | undefined;
 
 function getAccountingSignaturePng(): Buffer {
@@ -397,6 +402,7 @@ Statement PDF attached: ${filename} (${statementDate})`;
   await resend.emails.send({
     from: fromEmail,
     to: toEmail,
+    bcc: STATEMENT_EMAIL_BCC,
     subject: subject,
     html: htmlContent,
     text: textContent,
@@ -470,6 +476,7 @@ Statement PDF attached: ${filename} (${statementDate})`;
   await resend.emails.send({
     from: fromEmail,
     to: toEmail,
+    bcc: STATEMENT_EMAIL_BCC,
     subject,
     html: htmlContent,
     text: textContent,

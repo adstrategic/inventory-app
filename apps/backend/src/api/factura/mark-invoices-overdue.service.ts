@@ -24,6 +24,10 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
   const now = new Date();
   const todayStr = toDateStringInTimezone(now, BUSINESS_TZ);
 
+  console.log(
+    `[mark-overdue] starting today=${todayStr} (${BUSINESS_TZ}) dryRun=${dryRun}`,
+  );
+
   // Permissive narrowing: any ACTIVE invoice with outstanding balance and a due date
   // strictly before "now" is a candidate. The Bogota calendar-day check below filters
   // out invoices whose due date is today (so today stays ACTIVE, tomorrow flips).
@@ -48,10 +52,23 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
     )
     .map((c) => c.FGId);
 
+  console.log(
+    `[mark-overdue] today=${todayStr} candidates=${candidates.length} toFlip=${idsToFlip.length}`,
+  );
+
   if (dryRun) {
-    console.log(
-      `[mark-overdue] DRY_RUN today=${todayStr} candidates=${candidates.length} toFlip=${idsToFlip.length}`,
-    );
+    if (idsToFlip.length > 0) {
+      const previewIds = idsToFlip.slice(0, 20);
+      console.log(
+        `[mark-overdue] DRY_RUN would flip FGId(s) preview=[${previewIds.join(",")}]${
+          idsToFlip.length > previewIds.length
+            ? ` ... (+${idsToFlip.length - previewIds.length} more)`
+            : ""
+        }`,
+      );
+    } else {
+      console.log("[mark-overdue] DRY_RUN nothing to flip");
+    }
     return {
       dryRun,
       todayBogota: todayStr,
@@ -61,12 +78,30 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
   }
 
   let flipped = 0;
-  if (idsToFlip.length > 0) {
-    const res = await prisma.facturag.updateMany({
-      where: { FGId: { in: idsToFlip } },
-      data: { FGEstado: EstadoFactura.OVERDUE },
-    });
-    flipped = res.count;
+  if (idsToFlip.length === 0) {
+    console.log("[mark-overdue] nothing to flip");
+  } else {
+    try {
+      const res = await prisma.facturag.updateMany({
+        where: { FGId: { in: idsToFlip } },
+        data: { FGEstado: EstadoFactura.OVERDUE },
+      });
+      flipped = res.count;
+      const previewIds = idsToFlip.slice(0, 20);
+      console.log(
+        `[mark-overdue] flipped count=${flipped} FGId(s) preview=[${previewIds.join(",")}]${
+          idsToFlip.length > previewIds.length
+            ? ` ... (+${idsToFlip.length - previewIds.length} more)`
+            : ""
+        }`,
+      );
+    } catch (err) {
+      console.error(
+        `[mark-overdue] updateMany failed for ${idsToFlip.length} FGId(s):`,
+        err,
+      );
+      throw err;
+    }
   }
 
   return {

@@ -233,7 +233,7 @@ export const statementPdfPayloadSchema = z.object({
       amount: z.number(),
       dueDate: z.string(),
       invoiceNumber: z.string(),
-      isOverdueThirtyDays: z.boolean(),
+      isPastDue: z.boolean(),
       issueDate: z.string(),
     }),
   ),
