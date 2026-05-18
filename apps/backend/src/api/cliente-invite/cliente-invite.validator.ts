@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns.js";
+import { nitCedulaSchema } from "../../utils/nit-cedula.js";
 
 export const inviteTokenParamSchema = z.object({
   token: z
@@ -14,7 +15,7 @@ export const publicCiudadesQuerySchema = z.object({
 
 /** Fields submitted by the prospect; merged with invite defaults server-side. */
 export const publicRegistrarClienteBodySchema = z.object({
-  CNitCedula: z.string().min(1, "NIT/Cedula is required"),
+  CNitCedula: nitCedulaSchema(40),
 
   CRazonSocial: z
     .string()

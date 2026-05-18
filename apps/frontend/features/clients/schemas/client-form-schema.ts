@@ -1,15 +1,12 @@
 import { Cliente } from "../types/server-types";
 import { nullableOptional, parsearFechaSinZonaHoraria } from "@/lib/utils";
 import { z } from "zod";
+import { nitCedulaField } from "./nit-cedula";
 
 // Client form validation schema
 export const clientFormSchema = z.object({
   // Required fields
-  CNitCedula: z
-    .string()
-    .min(1, "NIT/ID is required")
-    .max(20, "NIT/ID must be 20 characters or less")
-    .regex(/^[0-9-]+$/, "NIT/ID must contain only numbers and hyphens"),
+  CNitCedula: nitCedulaField(20),
 
   CRazonSocial: z
     .string()

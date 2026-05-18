@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns.js";
+import { nitCedulaSchema } from "../../utils/nit-cedula.js";
 
 // ===== ESQUEMAS DE VALIDACIÓN =====
 
@@ -33,7 +34,7 @@ export const crearClienteSchema = z.object({
     z.coerce.number().int().positive("Vendor ID must be a positive number"),
   ),
 
-  CNitCedula: z.string({ required_error: "NIT/Cedula is required" }),
+  CNitCedula: nitCedulaSchema(40),
 
   CRazonSocial: z
     .string({ required_error: "Business name is required" })

@@ -1,11 +1,9 @@
 import { z } from "zod";
 import { nullableOptional } from "@/lib/utils";
+import { nitCedulaField } from "./nit-cedula";
 
 export const joinClientFormSchema = z.object({
-  CNitCedula: z
-    .string()
-    .min(1, "NIT/ID is required")
-    .max(40, "NIT/ID is too long"),
+  CNitCedula: nitCedulaField(40),
 
   CRazonSocial: z
     .string()
