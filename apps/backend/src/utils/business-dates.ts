@@ -50,3 +50,29 @@ export function isMondayOrThursdayInBogota(date: Date): boolean {
   const w = getWeekdayShortInTimezone(date, BUSINESS_TZ);
   return w === "Mon" || w === "Thu";
 }
+
+/**
+ * True when `asOf` falls on a calendar day strictly after the due date's calendar day in
+ * `timeZone` (day boundaries at 00:00), so a due timestamp late in the day does not shorten
+ * the grace period.
+ */
+export function isInvoicePastDue(
+  dueDate: Date | string,
+  asOf: Date = new Date(),
+  timeZone: string = BUSINESS_TZ,
+): boolean {
+  const due = typeof dueDate === "string" ? new Date(dueDate) : dueDate;
+  const dueStr = toDateStringInTimezone(due, timeZone);
+  const asOfStr = toDateStringInTimezone(asOf, timeZone);
+  return dueStr < asOfStr;
+}
+
+/** Calendar date as dd-mm-yyyy in the given timezone. */
+export function formatDateDdMmYyyyInTimezone(
+  date: Date | string,
+  timeZone: string = BUSINESS_TZ,
+): string {
+  const d = typeof date === "string" ? new Date(date) : date;
+  const [year, month, day] = toDateStringInTimezone(d, timeZone).split("-");
+  return `${day}-${month}-${year}`;
+}

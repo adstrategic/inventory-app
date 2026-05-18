@@ -1,31 +1,16 @@
 import { getStatementData } from "../factura.service.js";
 import type { StatementPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestStatementPdf } from "../../../pdf/pdf-service.client.js";
+import {
+  formatDateDdMmYyyyInTimezone,
+  isInvoicePastDue,
+} from "../../../utils/business-dates.js";
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function formatDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${month}/${day}/${year}`;
-}
-
-function startOfLocalDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-/** True when today is at least one calendar day after the due date (not red on the due date itself). */
-function isPastDueByAtLeastOneDay(date: Date | string): boolean {
-  const due = typeof date === "string" ? new Date(date) : date;
-  const msPerDay = 1000 * 60 * 60 * 24;
-  return startOfLocalDay(new Date()).getTime() - startOfLocalDay(due).getTime() >= msPerDay;
-}
 
 function getLogoDataUrl(): string {
   const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
@@ -62,12 +47,12 @@ export async function buildStatementPdfPayload(
     },
     rows: rows.map((row) => ({
       amount: row.amount,
-      dueDate: formatDate(row.dueDate),
+      dueDate: formatDateDdMmYyyyInTimezone(row.dueDate),
       invoiceNumber: row.invoiceNumber.toString(),
-      isPastDue: isPastDueByAtLeastOneDay(row.dueDate),
-      issueDate: formatDate(row.issueDate),
+      isPastDue: isInvoicePastDue(row.dueDate),
+      issueDate: formatDateDdMmYyyyInTimezone(row.issueDate),
     })),
-    statementDate: formatDate(new Date()),
+    statementDate: formatDateDdMmYyyyInTimezone(new Date()),
     total,
   };
 }

@@ -25,7 +25,10 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
-import { toDateStringInTimezone } from "../../utils/business-dates.js";
+import {
+  isInvoicePastDue,
+  toDateStringInTimezone,
+} from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
 
@@ -312,6 +315,29 @@ export const getClienteIdsWithOutstandingBalance = async (
     distinct: ["FGClienteId"],
   });
   return rows.map((r) => r.FGClienteId);
+};
+
+/** Clients with outstanding balance and at least one invoice past due (24h after due day). */
+export const getClienteIdsWithOutstandingBalanceAndPastDue = async (
+  organizationId: string,
+  asOf: Date = new Date(),
+): Promise<number[]> => {
+  const facturas = await prisma.facturag.findMany({
+    where: {
+      FGOrganizationId: organizationId,
+      FGSaldo: { gt: 0 },
+      FGEstado: { in: [EstadoFactura.ACTIVE, EstadoFactura.OVERDUE] },
+    },
+    select: { FGClienteId: true, FGFechaVencimiento: true },
+  });
+
+  const clienteIds = new Set<number>();
+  for (const f of facturas) {
+    if (isInvoicePastDue(f.FGFechaVencimiento, asOf)) {
+      clienteIds.add(f.FGClienteId);
+    }
+  }
+  return [...clienteIds];
 };
 
 /**

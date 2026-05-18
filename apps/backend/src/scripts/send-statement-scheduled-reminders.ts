@@ -1,15 +1,47 @@
 import "dotenv/config";
 import { prisma } from "../core/db.js";
-import { runStatementScheduledReminders } from "../api/factura/statement-scheduled-reminder.service.js";
+import {
+  runStatementScheduledReminders,
+  runStatementScheduledRemindersForTestEmail,
+} from "../api/factura/statement-scheduled-reminder.service.js";
+
+const DEFAULT_TEST_EMAIL = "santiagoariascamero@gmail.com";
+
+function parseTestMode(): { test: boolean; testEmail: string } {
+  const argv = process.argv.slice(2);
+  const test =
+    argv.includes("--test") ||
+    ["true", "1", "yes"].includes(
+      (process.env.STATEMENT_SCHEDULED_TEST ?? "").trim().toLowerCase(),
+    );
+
+  const emailFlag = argv.find((a) => a.startsWith("--test-email="));
+  const testEmail =
+    emailFlag?.slice("--test-email=".length).trim() ||
+    process.env.STATEMENT_SCHEDULED_TEST_EMAIL?.trim() ||
+    DEFAULT_TEST_EMAIL;
+
+  return { test, testEmail };
+}
 
 async function main() {
+  const { test, testEmail } = parseTestMode();
   const startTime = new Date();
+  const modeLabel = test ? `TEST (${testEmail})` : "production";
   console.log(
-    `[CRON] Statement scheduled reminders starting at ${startTime.toISOString()}`,
+    `[CRON] Statement scheduled reminders (${modeLabel}) starting at ${startTime.toISOString()}`,
   );
 
+  if (test) {
+    console.log(
+      `[CRON] Test mode: all statements go to ${testEmail} only — client emails are never used. Mon/Thu skipped, no send logs.`,
+    );
+  }
+
   try {
-    const stats = await runStatementScheduledReminders();
+    const stats = test
+      ? await runStatementScheduledRemindersForTestEmail(testEmail)
+      : await runStatementScheduledReminders();
     const endTime = new Date();
     const duration = endTime.getTime() - startTime.getTime();
     console.log(

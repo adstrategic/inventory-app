@@ -4,7 +4,7 @@ import {
   isMondayOrThursdayInBogota,
   toDateStringInTimezone,
 } from "../../utils/business-dates.js";
-import { getClienteIdsWithOutstandingBalance } from "./factura.service.js";
+import { getClienteIdsWithOutstandingBalanceAndPastDue } from "./factura.service.js";
 import { generateStatementPDF } from "./pdf/statement-pdf.service.js";
 import { sendStatementScheduledReminderEmail } from "../../utils/email.service.js";
 import {
@@ -32,6 +32,12 @@ export interface StatementScheduledRunStats {
   skippedNoEmail: number;
   skippedDisabled: number;
   errors: number;
+}
+
+export interface StatementScheduledTestRunStats
+  extends Omit<StatementScheduledRunStats, "skippedNotMonThu" | "skippedNoEmail"> {
+  testMode: true;
+  testEmail: string;
 }
 
 function clienteDisplayName(row: {
@@ -83,7 +89,7 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
     }
 
     const clienteIds =
-      await getClienteIdsWithOutstandingBalance(organizationId);
+      await getClienteIdsWithOutstandingBalanceAndPastDue(organizationId, now);
 
     for (const clienteId of clienteIds) {
       const scopeKey = statementCycleScopeKey(clienteId, todayStr);
@@ -161,6 +167,97 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
       } catch (err) {
         console.error(
           `[statement-scheduled] failed org=${organizationId} clienteId=${clienteId}:`,
+          err,
+        );
+        stats.errors += 1;
+      }
+    }
+  }
+
+  return stats;
+}
+
+/** Test-only run: all outstanding-balance statements go to `testEmail` only (never client emails). */
+export async function runStatementScheduledRemindersForTestEmail(
+  testEmail: string,
+): Promise<StatementScheduledTestRunStats> {
+  const dryRun = parseStatementScheduledDryRun();
+  const now = new Date();
+  const redirectTo = testEmail.trim();
+
+  const stats: StatementScheduledTestRunStats = {
+    testMode: true,
+    testEmail: redirectTo,
+    dryRun,
+    sent: 0,
+    skippedAlreadySent: 0,
+    skippedDisabled: 0,
+    errors: 0,
+  };
+
+  console.log(
+    `[statement-scheduled] TEST mode — all statements redirected to ${redirectTo} (client emails never used; no send logs; Mon/Thu skipped)`,
+  );
+
+  const orgs = await prisma.organization.findMany({
+    select: { id: true, statementRemindersEnabled: true },
+  });
+
+  for (const { id: organizationId, statementRemindersEnabled } of orgs) {
+    if (!statementRemindersEnabled) {
+      stats.skippedDisabled += 1;
+      console.log(
+        `[statement-scheduled] TEST skip disabled org=${organizationId}`,
+      );
+      continue;
+    }
+
+    const clienteIds =
+      await getClienteIdsWithOutstandingBalanceAndPastDue(organizationId, now);
+
+    for (const clienteId of clienteIds) {
+      const cltemae = await prisma.cltemae.findFirst({
+        where: { CId: clienteId, COrganizationId: organizationId },
+        select: {
+          CRazonSocial: true,
+          CNombreCliente: true,
+        },
+      });
+
+      const clientName = cltemae
+        ? clienteDisplayName(cltemae)
+        : `Cliente ${clienteId}`;
+
+      if (dryRun) {
+        console.log(
+          `[statement-scheduled] TEST DRY_RUN would send org=${organizationId} clienteId=${clienteId} client=${clientName} to=${redirectTo} (not to client email)`,
+        );
+        stats.sent += 1;
+        continue;
+      }
+
+      try {
+        const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
+        const statementDate = now.toLocaleDateString("en-US", {
+          month: "2-digit",
+          day: "2-digit",
+          year: "numeric",
+        });
+
+        await sendStatementScheduledReminderEmail(
+          redirectTo,
+          clientName,
+          statementDate,
+          pdfBuffer,
+          { skipBcc: true },
+        );
+        stats.sent += 1;
+        console.log(
+          `[statement-scheduled] TEST sent org=${organizationId} clienteId=${clienteId} client=${clientName} to=${redirectTo} (not to client email)`,
+        );
+      } catch (err) {
+        console.error(
+          `[statement-scheduled] TEST failed org=${organizationId} clienteId=${clienteId}:`,
           err,
         );
         stats.errors += 1;

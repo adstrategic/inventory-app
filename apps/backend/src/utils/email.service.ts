@@ -430,6 +430,7 @@ export async function sendStatementScheduledReminderEmail(
   clientName: string,
   statementDate: string,
   pdfBuffer: Buffer,
+  options?: { skipBcc?: boolean },
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Statement email not sent.");
@@ -477,7 +478,7 @@ Statement PDF attached: ${filename} (${statementDate})`;
   await resend.emails.send({
     from: fromEmail,
     to: toEmail,
-    bcc: STATEMENT_EMAIL_BCC,
+    ...(options?.skipBcc ? {} : { bcc: STATEMENT_EMAIL_BCC }),
     subject,
     html: htmlContent,
     text: textContent,

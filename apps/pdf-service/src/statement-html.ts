@@ -16,6 +16,27 @@ function formatCurrency(amount: number): string {
   })}`;
 }
 
+/** Ensures dd-mm-yyyy (day-month-year) for statement table dates. */
+function formatStatementDate(value: string): string {
+  const ddMmYyyy = /^(\d{2})-(\d{2})-(\d{4})$/;
+  if (ddMmYyyy.test(value)) {
+    return value;
+  }
+  const mmDdYyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
+  const mdy = value.match(mmDdYyyy);
+  if (mdy) {
+    const [, month, day, year] = mdy;
+    return `${day!.padStart(2, "0")}-${month!.padStart(2, "0")}-${year}`;
+  }
+  const iso = /^(\d{4})-(\d{2})-(\d{2})/;
+  const isoMatch = value.match(iso);
+  if (isoMatch) {
+    const [, year, month, day] = isoMatch;
+    return `${day}-${month}-${year}`;
+  }
+  return value;
+}
+
 export function buildStatementHtml(payload: StatementPdfPayload): string {
   const hasAnyPastDue = payload.rows.some((row) => row.isPastDue);
   const totalRowStyle = hasAnyPastDue ? " style='color: red;'" : "";
@@ -25,8 +46,8 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
       const color = row.isPastDue ? " style='color: red;'" : "";
       return `
       <tr${color}>
-        <td>${escapeHtml(row.issueDate)}</td>
-        <td>${escapeHtml(row.dueDate)}</td>
+        <td>${escapeHtml(formatStatementDate(row.issueDate))}</td>
+        <td>${escapeHtml(formatStatementDate(row.dueDate))}</td>
         <td class="center">${escapeHtml(row.invoiceNumber)}</td>
         <td class="center">${formatCurrency(row.amount)}</td>
       </tr>
@@ -108,7 +129,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
     <table>
       <tbody>
         <tr class="statement-row">
-          <td colspan="4">STATEMENT ${escapeHtml(payload.clientName)} ${escapeHtml(payload.statementDate)}</td>
+          <td colspan="4">STATEMENT ${escapeHtml(payload.clientName)} ${escapeHtml(formatStatementDate(payload.statementDate))}</td>
         </tr>
         <tr class="header-row">
           <th>ISSUE DATE</th>
