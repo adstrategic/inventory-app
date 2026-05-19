@@ -14,6 +14,8 @@ import {
   SupplierResponse,
 } from "../schemas/SupplierSchemas";
 import { Controller, UseFormReturn } from "react-hook-form";
+import { CiudadSelector } from "@/components/shared/selectors";
+import { ciudadForSelector } from "@/components/shared/selectors/ciudad-for-selector";
 
 interface SupplierFormProps {
   form: UseFormReturn<CreateSupplierDTO>;
@@ -99,17 +101,21 @@ export function SupplierForm({
             Geographic location for shipping and billing.
           </p>
         </div>
-        {/* <Controller
+        <Controller
           control={form.control}
           name="MPCiudadId"
           render={({ field }) => (
             <CiudadSelector
               field={field}
-              initialCiudad={initialData?.ciudad || null}
+              initialCiudad={
+                initialData?.ciudad
+                  ? ciudadForSelector(initialData.ciudad)
+                  : null
+              }
               label="City *"
             />
           )}
-        /> */}
+        /> 
       </div>
 
       <Separator />
