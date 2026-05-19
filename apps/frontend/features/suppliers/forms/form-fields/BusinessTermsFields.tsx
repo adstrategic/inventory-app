@@ -15,6 +15,7 @@ import {
   Field,
   FieldContent,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 
@@ -30,55 +31,67 @@ export function BusinessTermsFields({
   mode,
 }: BusinessTermsFieldsProps) {
   return (
-    <div className="space-y-4">
+    <FieldGroup>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Retention */}
         <Controller
           control={control}
           name="MPRetencion"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Retention</FieldLabel>
-              <Select
-                onValueChange={field.onChange}
-                value={field.value}
-                disabled={isLoading}
-              >
-                <FieldContent>
-                  <SelectTrigger>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-retencion">
+                Retention
+              </FieldLabel>
+              <FieldContent>
+                <Select
+                  name={field.name}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  disabled={isLoading}
+                >
+                  <SelectTrigger
+                    id="supplier-mp-retencion"
+                    aria-invalid={fieldState.invalid}
+                  >
                     <SelectValue placeholder="Retention applies?" />
                   </SelectTrigger>
-                </FieldContent>
-                <SelectContent>
-                  <SelectItem value="NO">No</SelectItem>
-                  <SelectItem value="SI">Yes</SelectItem>
-                </SelectContent>
-              </Select>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+                  <SelectContent>
+                    <SelectItem value="NO">No</SelectItem>
+                    <SelectItem value="SI">Yes</SelectItem>
+                  </SelectContent>
+                </Select>
+              </FieldContent>
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
 
-        {/* Supplier Number */}
         <Controller
           control={control}
           name="MPNro"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Supplier Number *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-nro">
+                Supplier Number *
+              </FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-nro"
                   type="text"
                   placeholder="Ej: 103105247896"
                   disabled={isLoading || mode === "edit"}
-                  {...field}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
       </div>
-    </div>
+    </FieldGroup>
   );
 }

@@ -307,12 +307,13 @@ export function SupplierJoinForm({ token }: { token: string }) {
               <FormField
                 control={form.control}
                 name="MPCiudadId"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <CiudadSelector
                     field={{
                       value: field.value ? Number(field.value) : undefined,
                       onChange: (value) => field.onChange(value),
                     }}
+                    fieldState={fieldState}
                     initialCiudad={null}
                     label="City *"
                   />

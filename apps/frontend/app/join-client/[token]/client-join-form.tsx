@@ -307,12 +307,13 @@ export function ClientJoinForm({ token }: { token: string }) {
               <FormField
                 control={form.control}
                 name="CCiudadId"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <CiudadSelector
                     field={{
                       value: field.value > 0 ? field.value : undefined,
                       onChange: (value) => field.onChange(value),
                     }}
+                    fieldState={fieldState}
                     initialCiudad={null}
                     label="City *"
                   />

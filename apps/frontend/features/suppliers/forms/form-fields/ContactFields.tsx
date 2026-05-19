@@ -9,6 +9,7 @@ import {
   Field,
   FieldContent,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 
@@ -22,15 +23,16 @@ export function ContactFields({
   isLoading = false,
 }: ContactFieldsProps) {
   return (
-    <div className="space-y-4">
+    <FieldGroup>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Phone 1 */}
         <Controller
           control={control}
           name="MPTelefono1"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Main Phone *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-telefono1">
+                Main Phone *
+              </FieldLabel>
               <FieldContent>
                 <PhoneInputField
                   value={field.value || ""}
@@ -39,19 +41,20 @@ export function ContactFields({
                   disabled={isLoading}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
               <PhoneHelp />
             </Field>
           )}
         />
 
-        {/* Phone 2 */}
         <Controller
           control={control}
           name="MPTelefono2"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Phone 2</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-telefono2">Phone 2</FieldLabel>
               <FieldContent>
                 <PhoneInputField
                   value={field.value || ""}
@@ -60,53 +63,61 @@ export function ContactFields({
                   disabled={isLoading}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
               <PhoneHelp />
             </Field>
           )}
         />
 
-        {/* Email 1 */}
         <Controller
           control={control}
           name="MPCorreo1"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Main Email *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-correo1">Main Email *</FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-correo1"
                   type="email"
                   placeholder="correo@ejemplo.com"
                   disabled={isLoading}
-                  {...field}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
 
-        {/* Email 2 */}
         <Controller
           control={control}
           name="MPCorreo2"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Email 2</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-correo2">Email 2</FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-correo2"
                   type="email"
                   placeholder="correo@ejemplo.com"
                   disabled={isLoading}
-                  {...field}
                   value={field.value ?? ""}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
       </div>
-    </div>
+    </FieldGroup>
   );
 }

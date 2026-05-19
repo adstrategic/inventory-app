@@ -111,9 +111,10 @@ export function ClientForm({
           <FormField
             control={form.control}
             name="CCiudadId"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <CiudadSelector
                 field={field}
+                fieldState={fieldState}
                 initialCiudad={initialData?.ciudad || null}
                 label="City *"
               />

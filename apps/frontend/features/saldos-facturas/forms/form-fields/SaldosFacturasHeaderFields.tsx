@@ -311,8 +311,12 @@ export function SaldosFacturasHeaderFields({
         <FormField
           control={control}
           name="FGCiudadId"
-          render={({ field }) => (
-            <CiudadSelector field={field} initialCiudad={displayCiudad} />
+          render={({ field, fieldState }) => (
+            <CiudadSelector
+              field={field}
+              fieldState={fieldState}
+              initialCiudad={displayCiudad}
+            />
           )}
         />
 

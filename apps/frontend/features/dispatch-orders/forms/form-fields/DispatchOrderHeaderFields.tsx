@@ -150,8 +150,12 @@ export function DispatchOrderHeaderFields({
         <FormField
           control={control}
           name="DOGCiudadId"
-          render={({ field }) => (
-            <CiudadSelector field={field} initialCiudad={displayCiudad} />
+          render={({ field, fieldState }) => (
+            <CiudadSelector
+              field={field}
+              fieldState={fieldState}
+              initialCiudad={displayCiudad}
+            />
           )}
         />
 

@@ -8,6 +8,7 @@ import {
   Field,
   FieldContent,
   FieldError,
+  FieldGroup,
   FieldLabel,
 } from "@/components/ui/field";
 
@@ -22,66 +23,79 @@ export function BasicInfoFields({
   isLoading = false,
 }: BasicInfoFieldsProps) {
   return (
-    <div className="space-y-4">
+    <FieldGroup>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Description */}
         <Controller
           control={control}
           name="MPDescripcion"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Description *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-descripcion">
+                Description *
+              </FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-descripcion"
                   placeholder="Ej: Distribuidora Nacional S.A.S"
                   disabled={isLoading}
                   maxLength={40}
-                  {...field}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
 
-        {/* Responsible */}
         <Controller
           control={control}
           name="MPResponsable"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Responsible *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-responsable">
+                Responsible *
+              </FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-responsable"
                   placeholder="Ej: Carlos Rodríguez"
                   disabled={isLoading}
-                  {...field}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
 
-        {/* Address */}
         <Controller
           control={control}
           name="MPDireccion"
           render={({ field, fieldState }) => (
-            <Field>
-              <FieldLabel>Address *</FieldLabel>
+            <Field data-invalid={fieldState.invalid}>
+              <FieldLabel htmlFor="supplier-mp-direccion">Address *</FieldLabel>
               <FieldContent>
                 <Input
+                  {...field}
+                  id="supplier-mp-direccion"
                   placeholder="Ex: 123 Main St"
                   disabled={isLoading}
-                  {...field}
+                  aria-invalid={fieldState.invalid}
                 />
               </FieldContent>
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
+              {fieldState.invalid && (
+                <FieldError errors={[fieldState.error]} />
+              )}
             </Field>
           )}
         />
       </div>
-    </div>
+    </FieldGroup>
   );
-}
+};

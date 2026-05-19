@@ -8,14 +8,12 @@ import { AlertCircle } from "lucide-react";
 import { BasicInfoFields } from "./form-fields/BasicInfoFields";
 import { ContactFields } from "./form-fields/ContactFields";
 import { BusinessTermsFields } from "./form-fields/BusinessTermsFields";
-// import { CiudadSelector } from "@/components/shared/selectors/CiudadSelector";
+import { LocationFields } from "./form-fields/LocationFields";
 import {
   CreateSupplierDTO,
   SupplierResponse,
 } from "../schemas/SupplierSchemas";
-import { Controller, UseFormReturn } from "react-hook-form";
-import { CiudadSelector } from "@/components/shared/selectors";
-import { ciudadForSelector } from "@/components/shared/selectors/ciudad-for-selector";
+import { UseFormReturn } from "react-hook-form";
 
 interface SupplierFormProps {
   form: UseFormReturn<CreateSupplierDTO>;
@@ -101,21 +99,11 @@ export function SupplierForm({
             Geographic location for shipping and billing.
           </p>
         </div>
-        <Controller
+        <LocationFields
           control={form.control}
-          name="MPCiudadId"
-          render={({ field }) => (
-            <CiudadSelector
-              field={field}
-              initialCiudad={
-                initialData?.ciudad
-                  ? ciudadForSelector(initialData.ciudad)
-                  : null
-              }
-              label="City *"
-            />
-          )}
-        /> 
+          initialData={initialData}
+          isLoading={isLoading}
+        />
       </div>
 
       <Separator />

@@ -7,7 +7,18 @@ import { verificarYDesactivarCiudad } from "../locations/locations.service.js";
 import { handlePrismaError } from "../../utils/prismaErrorHandler.js";
 import { prisma } from "../../core/db.js";
 import { Prisma } from "../../generated/prisma/client.js";
-import { getSiguienteNumeroCliente } from "../clientes/clientes.service.js";
+
+const proveedorCiudadInclude = {
+  ciudad: {
+    include: {
+      estado: {
+        include: {
+          pais: true,
+        },
+      },
+    },
+  },
+} satisfies Prisma.MprovedInclude;
 
 /**
  * Obtiene una lista paginada y filtrada de proveedores.
@@ -35,17 +46,7 @@ export const listProveedores = async (options: {
   const [proveedores, total] = await prisma.$transaction([
     prisma.mproved.findMany({
       where,
-      include: {
-        ciudad: {
-          include: {
-            estado: {
-              include: {
-                pais: true,
-              },
-            },
-          },
-        },
-      },
+      include: proveedorCiudadInclude,
       skip,
       take: limit,
     }),
@@ -72,9 +73,7 @@ export const getProveedorBySecuencia = async (
         MPOrgSecuencia: orgSecuencia,
       },
     },
-    include: {
-      ciudad: { include: { estado: { include: { pais: true } } } },
-    },
+    include: proveedorCiudadInclude,
   });
 };
 
@@ -162,10 +161,11 @@ export const createProveedorWithinTransaction = async (
     throw new Error(`Supplier with NIT ${data.MPNro} already exists`);
   }
 
-  const siguienteSecuencia = await getSiguienteNumeroCliente(
-    tx,
-    organizationId,
-  );
+  const ultimo = await tx.mproved.findFirst({
+    where: { MPOrganizationId: organizationId },
+    orderBy: { MPOrgSecuencia: "desc" },
+  });
+  const siguienteSecuencia = (ultimo?.MPOrgSecuencia ?? 0) + 1;
 
   return tx.mproved.create({
     data: {
@@ -184,9 +184,7 @@ export const createProveedorWithinTransaction = async (
       MPFechaCreado: new Date(),
       usuario,
     },
-    include: {
-      ciudad: true,
-    },
+    include: proveedorCiudadInclude,
   });
 };
 
@@ -237,7 +235,7 @@ export const updateProveedor = async (
   return prisma.mproved.update({
     where: { MPId: id },
     data,
-    include: { ciudad: true }, // Incluir datos de la ciudad en la respuesta
+    include: proveedorCiudadInclude,
   });
 };
 

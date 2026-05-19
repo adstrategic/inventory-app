@@ -141,9 +141,10 @@ export function SupplierForm({
           <FormField
             control={form.control}
             name="MPCiudadId"
-            render={({ field }) => (
+            render={({ field, fieldState }) => (
               <CiudadSelector
                 field={field}
+                fieldState={fieldState}
                 initialCiudad={initialData?.ciudad || null}
                 label="City *"
               />

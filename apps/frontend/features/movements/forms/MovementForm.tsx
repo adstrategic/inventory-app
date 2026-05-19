@@ -340,10 +340,11 @@ export function MovementForm({
               <FormField
                 control={form.control}
                 name="ciudadId"
-                render={({ field }) => (
+                render={({ field, fieldState }) => (
                   <CiudadSelector
                     key={almacenId ?? 0}
                     field={field}
+                    fieldState={fieldState}
                     initialCiudad={ciudadDefaultDesdeAlmacen}
                   />
                 )}

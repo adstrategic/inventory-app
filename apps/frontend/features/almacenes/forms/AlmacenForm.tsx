@@ -77,9 +77,10 @@ export function AlmacenForm({
             <FormField
               control={form.control}
               name="ALCiudadId"
-              render={({ field }) => (
+              render={({ field, fieldState }) => (
                 <CiudadSelector
                   field={field}
+                  fieldState={fieldState}
                   initialCiudad={initialData?.ciudad || null}
                   label="City *"
                 />
