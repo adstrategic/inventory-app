@@ -46,6 +46,7 @@ export const listarMovimientos = async (
     fechaInicio,
     fechaFin,
     kardexLoteId,
+    invcaruniId,
     proveedorId,
     clienteId,
     nroDocumento,
@@ -79,6 +80,14 @@ export const listarMovimientos = async (
 
   if (nroDocumento) {
     where.MVNroDocumento = nroDocumento;
+  }
+
+  if (kardexLoteId) {
+    where.kardexDet = { KDKardexLoteId: kardexLoteId };
+  }
+
+  if (invcaruniId) {
+    where.MVInvcaruniId = invcaruniId;
   }
 
   if (search && search.trim()) {

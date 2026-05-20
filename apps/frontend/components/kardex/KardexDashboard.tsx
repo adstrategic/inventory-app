@@ -1,9 +1,7 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
-import {
-  KardexFilters,
-} from "./kardexTypes";
+import React, { useState, useMemo, useEffect } from "react";
+import { KardexFilters, KardexProduct } from "./kardexTypes";
 import { ProductSummaryTable } from "./ProductSummaryTable";
 import { LotDetailTable } from "./LotDetailTable";
 import { TransactionLogTable } from "./TransactionLogTable";
@@ -17,6 +15,61 @@ import {
   mapMovkarToTransactions,
 } from "./kardexAdapters";
 
+const PAGE_LIMIT = 10;
+const DATE_RANGE = "6m" as const;
+
+function getSixMonthDateRange(): { fechaInicio: string; fechaFin: string } {
+  const fechaFin = new Date();
+  const fechaInicio = new Date(fechaFin);
+  fechaInicio.setMonth(fechaInicio.getMonth() - 6);
+  return {
+    fechaInicio: fechaInicio.toISOString(),
+    fechaFin: fechaFin.toISOString(),
+  };
+}
+
+function parseProductId(productId: string): { code: string; name: string } {
+  const sep = productId.indexOf("|");
+  if (sep === -1) {
+    return { code: "", name: productId };
+  }
+  return {
+    code: productId.slice(0, sep),
+    name: productId.slice(sep + 1),
+  };
+}
+
+function productNameFromId(productId: string): string {
+  return parseProductId(productId).name;
+}
+
+function productFromId(
+  id: string,
+  invcaruniId: number,
+  partial?: Partial<KardexProduct>,
+): KardexProduct {
+  const { code, name } = parseProductId(id);
+  return {
+    id,
+    invcaruniId,
+    code,
+    name,
+    group: partial?.group ?? "",
+    unit: partial?.unit ?? "UN",
+    salesPrice: partial?.salesPrice ?? 0,
+    invIni: partial?.invIni ?? 0,
+    inputs: partial?.inputs ?? 0,
+    inputsUSD: partial?.inputsUSD ?? 0,
+    outputs: partial?.outputs ?? 0,
+    outputsUSD: partial?.outputsUSD ?? 0,
+    invEnd: partial?.invEnd ?? 0,
+    avgCost: partial?.avgCost ?? 0,
+    stockValue: partial?.stockValue ?? 0,
+    minStock: partial?.minStock ?? 0,
+    ...partial,
+  };
+}
+
 export default function KardexDashboard() {
   const [filters, setFilters] = useState<KardexFilters>({
     product: "All",
@@ -28,104 +81,234 @@ export default function KardexDashboard() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
+  const [selectedInvcaruniId, setSelectedInvcaruniId] = useState<number | null>(
+    null,
+  );
   const [selectedLotId, setSelectedLotId] = useState<string | null>(null);
+  const [productPage, setProductPage] = useState(1);
+  const [lotPage, setLotPage] = useState(1);
+  const [movPage, setMovPage] = useState(1);
+  const [movSearchInput, setMovSearchInput] = useState("");
+  const [movSearch, setMovSearch] = useState("");
+  const [loadingTable, setLoadingTable] = useState<
+    "products" | "lots" | "transactions" | null
+  >(null);
 
-  const inventoryQuery = useMemo(
+  const drillDownProductName = useMemo(
+    () => (selectedProductId ? productNameFromId(selectedProductId) : null),
+    [selectedProductId],
+  );
+
+  const productListFilters = useMemo(
     () => ({
-      dateRange: "6m" as const,
-      country: "All",
-      product: "All",
-      group: "All",
-      productPage: 1,
-      productLimit: 10,
-      lotPage: 1,
-      lotLimit: 10,
+      dateRange: DATE_RANGE,
+      country: "All" as const,
+      product: filters.product !== "All" ? filters.product : "All",
+      group: filters.group !== "All" ? filters.group : "All",
     }),
-    [],
+    [filters.product, filters.group],
+  );
+
+  const lotScopedFilters = useMemo(
+    () => ({
+      ...productListFilters,
+      product: drillDownProductName ?? productListFilters.product,
+    }),
+    [productListFilters, drillDownProductName],
+  );
+
+  const productInventoryQuery = useMemo(
+    () => ({
+      ...productListFilters,
+      productPage,
+      productLimit: PAGE_LIMIT,
+      lotPage: 1,
+      lotLimit: 1,
+    }),
+    [productListFilters, productPage],
+  );
+
+  const lotInventoryQuery = useMemo(
+    () => ({
+      ...lotScopedFilters,
+      productPage: 1,
+      productLimit: 1,
+      lotPage,
+      lotLimit: PAGE_LIMIT,
+    }),
+    [lotScopedFilters, lotPage],
   );
 
   const {
-    data: inventoryData,
-    isLoading: isLoadingDashboard,
-    isError: isDashboardError,
-  } = useInventoryDashboard(inventoryQuery);
+    data: productInventoryData,
+    isLoading: isLoadingProducts,
+    isFetching: isFetchingProducts,
+    isError: isProductsError,
+  } = useInventoryDashboard(productInventoryQuery);
+
+  const {
+    data: lotInventoryData,
+    isLoading: isLoadingLots,
+    isFetching: isFetchingLots,
+    isError: isLotsError,
+  } = useInventoryDashboard(lotInventoryQuery);
 
   const mappedProducts = useMemo(
-    () => (inventoryData ? mapDashboardRowsToProducts(inventoryData) : []),
-    [inventoryData],
+    () =>
+      productInventoryData
+        ? mapDashboardRowsToProducts(productInventoryData)
+        : [],
+    [productInventoryData],
   );
 
   const mappedLots = useMemo(
-    () => (inventoryData ? mapDashboardRowsToLots(inventoryData) : []),
-    [inventoryData],
+    () =>
+      lotInventoryData ? mapDashboardRowsToLots(lotInventoryData) : [],
+    [lotInventoryData],
   );
 
-  // STEP 1: Filter Products based on Header Selects
   const filteredProducts = useMemo(() => {
     return mappedProducts.filter((p) => {
-      if (filters.product !== "All" && p.name !== filters.product) return false;
-      if (filters.group !== "All" && p.group !== filters.group) return false;
       if (filters.code !== "All" && p.code !== filters.code) return false;
       return true;
     });
-  }, [filters, mappedProducts]);
+  }, [filters.code, mappedProducts]);
 
-  // STEP 2: Selected Product Object
   const activeProduct = useMemo(() => {
     if (!selectedProductId) return null;
-    return filteredProducts.find((p) => p.id === selectedProductId) || null;
-  }, [selectedProductId, filteredProducts]);
 
-  // STEP 3: Lotes for the selected product
-  const activeLots = useMemo(() => {
-    if (!activeProduct) return mappedLots;
-    return mappedLots.filter((l) => l.productId === activeProduct.id);
-  }, [activeProduct, mappedLots]);
+    const fromPage = mappedProducts.find((p) => p.id === selectedProductId);
+    if (fromPage) return fromPage;
+
+    const summary = productInventoryData?.productSummaries.find(
+      (p) => p.id === selectedProductId,
+    );
+    if (summary) {
+      return mapDashboardRowsToProducts({
+        ...productInventoryData!,
+        productSummaries: [summary],
+      })[0];
+    }
+
+    if (selectedInvcaruniId != null) {
+      return productFromId(selectedProductId, selectedInvcaruniId);
+    }
+
+    return productFromId(selectedProductId, 0);
+  }, [
+    selectedProductId,
+    mappedProducts,
+    productInventoryData,
+    selectedInvcaruniId,
+  ]);
+
+  const selectedLotRow = useMemo(() => {
+    if (!selectedLotId) return null;
+    return mappedLots.find((l) => `${l.lote}-${l.documento}` === selectedLotId);
+  }, [selectedLotId, mappedLots]);
+
+  const movkarQuery = useMemo(() => {
+    const { fechaInicio, fechaFin } = getSixMonthDateRange();
+    return {
+      page: movPage,
+      limit: PAGE_LIMIT,
+      search: movSearch.trim() || undefined,
+      fechaInicio,
+      fechaFin,
+      ...(selectedLotRow
+        ? { kardexLoteId: Number(selectedLotRow.id) }
+        : selectedInvcaruniId != null
+          ? { invcaruniId: selectedInvcaruniId }
+          : {}),
+    };
+  }, [movPage, movSearch, selectedLotRow, selectedInvcaruniId]);
 
   const {
     data: movimientosData,
     isLoading: isLoadingMovimientos,
+    isFetching: isFetchingMovimientos,
     isError: isMovimientosError,
-  } = useMovkarMovimientos(
-    {
-      page: 1,
-      limit: 10,
-    },
-    true,
-  );
+  } = useMovkarMovimientos(movkarQuery, true);
+
+  const isInitialDashboardLoad =
+    (isLoadingProducts && !productInventoryData) ||
+    (isLoadingLots && !lotInventoryData);
+  const isInitialMovimientosLoad = isLoadingMovimientos && !movimientosData;
 
   const activeTransactions = useMemo(() => {
     const baseTransactions = mapMovkarToTransactions(movimientosData?.data ?? []);
-    let baseTxs = activeProduct
-      ? baseTransactions.filter((t) => t.productId === activeProduct.id)
-      : baseTransactions;
+    if (filters.transac === "All") return baseTransactions;
+    return baseTransactions.filter((t) => t.transac === filters.transac);
+  }, [filters.transac, movimientosData]);
 
-    // If a specific lot is selected
-    if (selectedLotId) {
-      baseTxs = baseTxs.filter(
-        (t) => `${t.lote ?? "-"}-${t.documentNumber ?? "-"}` === selectedLotId,
+  useEffect(() => {
+    const timer = setTimeout(() => setMovSearch(movSearchInput), 300);
+    return () => clearTimeout(timer);
+  }, [movSearchInput]);
+
+  useEffect(() => {
+    if (!isFetchingProducts) {
+      setLoadingTable((current) => (current === "products" ? null : current));
+    }
+  }, [isFetchingProducts]);
+
+  useEffect(() => {
+    if (!isFetchingLots) {
+      setLoadingTable((current) => (current === "lots" ? null : current));
+    }
+  }, [isFetchingLots]);
+
+  useEffect(() => {
+    if (!isFetchingMovimientos) {
+      setLoadingTable((current) =>
+        current === "transactions" ? null : current,
       );
     }
+  }, [isFetchingMovimientos]);
 
-    // Apply "transac" header filter just to be thorough if requested
-    if (filters.transac !== "All") {
-      baseTxs = baseTxs.filter((t) => t.transac === filters.transac);
-    }
+  useEffect(() => {
+    setProductPage(1);
+    setLotPage(1);
+    setMovPage(1);
+    setLoadingTable(null);
+  }, [filters.product, filters.group, filters.code]);
 
-    return baseTxs;
-  }, [activeProduct, selectedLotId, filters.transac, movimientosData]);
+  useEffect(() => {
+    setLotPage(1);
+    setMovPage(1);
+  }, [selectedProductId]);
 
-  // Handle Drill-Down Selections
-  const handleSelectProduct = (id: string | null) => {
+  useEffect(() => {
+    setMovPage(1);
+  }, [selectedLotId]);
+
+  const handleSelectProduct = (
+    id: string | null,
+    invcaruniId?: number | null,
+  ) => {
     setSelectedProductId(id);
-    setSelectedLotId(null); // reset lot when product changes
+    setSelectedLotId(null);
+    if (!id) {
+      setSelectedInvcaruniId(null);
+      return;
+    }
+    const fromPage = mappedProducts.find((p) => p.id === id);
+    const summary = productInventoryData?.productSummaries.find(
+      (p) => p.id === id,
+    );
+    setSelectedInvcaruniId(
+      invcaruniId ??
+        fromPage?.invcaruniId ??
+        summary?.invcaruniId ??
+        null,
+    );
   };
 
   const handleSelectLot = (loteStr: string | null) => {
     setSelectedLotId(loteStr);
   };
 
-  if (isLoadingDashboard) {
+  if (isInitialDashboardLoad) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFA]">
         <p className="text-sm text-gray-500">Loading kardex dashboard...</p>
@@ -133,7 +316,12 @@ export default function KardexDashboard() {
     );
   }
 
-  if (isDashboardError || !inventoryData) {
+  if (
+    isProductsError ||
+    isLotsError ||
+    !productInventoryData ||
+    !lotInventoryData
+  ) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#F8FAFA]">
         <p className="text-sm text-red-600">
@@ -149,27 +337,67 @@ export default function KardexDashboard() {
         <div className="flex flex-col gap-8">
           <ProductSummaryTable
             products={filteredProducts}
+            totals={productInventoryData.productSummariesTotals}
             selectedProduct={selectedProductId}
             onSelectProduct={handleSelectProduct}
+            isFetching={loadingTable === "products" && isFetchingProducts}
+            serverPagination={{
+              page: productInventoryData.pagination.products.page,
+              totalPages: productInventoryData.pagination.products.totalPages,
+              totalItems: productInventoryData.pagination.products.totalItems,
+              onPageChange: (nextPage) => {
+                setLoadingTable("products");
+                setProductPage(nextPage);
+              },
+            }}
           />
           <LotDetailTable
-            lots={activeLots}
+            lots={mappedLots}
             selectedProductData={activeProduct}
             selectedLot={selectedLotId}
             onSelectLot={handleSelectLot}
+            isFetching={loadingTable === "lots" && isFetchingLots}
+            serverPagination={{
+              page: lotInventoryData.pagination.lots.page,
+              totalPages: lotInventoryData.pagination.lots.totalPages,
+              totalItems: lotInventoryData.pagination.lots.totalItems,
+              onPageChange: (nextPage) => {
+                setLoadingTable("lots");
+                setLotPage(nextPage);
+              },
+            }}
           />
 
-          {/* ZONA E: Transaction Log */}
           <TransactionLogTable
             transactions={activeTransactions}
             selectedProduct={selectedProductId}
             selectedLot={selectedLotId}
+            searchQuery={movSearchInput}
+            onSearchChange={(q: string) => {
+              setMovSearchInput(q);
+              setMovPage(1);
+              setLoadingTable("transactions");
+            }}
+            isLoading={isInitialMovimientosLoad}
+            isFetching={loadingTable === "transactions" && isFetchingMovimientos}
+            serverPagination={
+              movimientosData
+                ? {
+                    page: movimientosData.pagination.page,
+                    totalPages: movimientosData.pagination.totalPages,
+                    totalItems: movimientosData.pagination.totalItems,
+                    pageSize: PAGE_LIMIT,
+                    onPageChange: (nextPage) => {
+                      setLoadingTable("transactions");
+                      setMovPage(nextPage);
+                    },
+                  }
+                : undefined
+            }
           />
-          {isLoadingMovimientos || isMovimientosError ? (
+          {isMovimientosError ? (
             <p className="text-xs text-gray-500 px-1">
-              {isLoadingMovimientos
-                ? "Loading movements..."
-                : "Some movement data could not be loaded."}
+              Some movement data could not be loaded.
             </p>
           ) : null}
         </div>

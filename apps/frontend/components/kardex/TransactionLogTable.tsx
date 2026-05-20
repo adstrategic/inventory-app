@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { KardexTransaction } from "./kardexTypes";
+import type { KardexTableServerPagination } from "./kardexTablePagination";
 import {
   ChevronUp,
   ChevronDown,
@@ -17,51 +18,26 @@ interface TransactionLogProps {
   transactions: KardexTransaction[];
   selectedProduct: string | null;
   selectedLot: string | null;
+  searchQuery: string;
+  onSearchChange: (query: string) => void;
+  isLoading?: boolean;
+  isFetching?: boolean;
+  serverPagination?: KardexTableServerPagination;
 }
 
-type SortKey = "date" | "lote" | "documentNumber" | "costPrice";
+type SortKey = "date" | "lote" | "documentNumber" | "costPrice" | "quantity";
 
-export function TransactionLogTable({
-  transactions,
-  selectedProduct,
-  selectedLot,
-}: TransactionLogProps) {
-  const getTypeLabel = (transaction: KardexTransaction) =>
-    transaction.typeLabel ?? (transaction.type === 1 ? "Entry" : "Exit");
+const DEFAULT_PAGE_SIZE = 10;
 
-  const [sortKey, setSortKey] = useState<SortKey>("date");
-  const [sortAsc, setSortAsc] = useState(false); // default desc for date
-  const [searchQuery, setSearchQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const itemsPerPage = 10;
+function sortTransactions(
+  items: KardexTransaction[],
+  sortKey: SortKey,
+  sortAsc: boolean,
+): KardexTransaction[] {
+  return [...items].sort((a, b) => {
+    let aVal: string | number = a[sortKey] ?? 0;
+    let bVal: string | number = b[sortKey] ?? 0;
 
-  const handleSort = (key: SortKey) => {
-    if (sortKey === key) {
-      setSortAsc(!sortAsc);
-    } else {
-      setSortKey(key);
-      setSortAsc(true);
-    }
-  };
-
-  const filteredData = transactions.filter((t) => {
-    if (searchQuery) {
-      const q = searchQuery.toLowerCase();
-      return (
-        (t.lote ?? "").toLowerCase().includes(q) ||
-        (t.documentNumber ?? "").toLowerCase().includes(q) ||
-        t.csmSppl.toLowerCase().includes(q)
-      );
-    }
-    return true;
-  });
-
-  const sortedData = [...filteredData].sort((a, b) => {
-    let aVal = a[sortKey];
-    let bVal = b[sortKey];
-
-    // basic string sort or number sort, date needs simple parsing if strictly required,
-    // but for mock "15 Jan 2025" a Date.parse works well enough for testing.
     if (sortKey === "date") {
       aVal = Date.parse(a.date);
       bVal = Date.parse(b.date);
@@ -74,12 +50,55 @@ export function TransactionLogTable({
       ? (aVal as number) - (bVal as number)
       : (bVal as number) - (aVal as number);
   });
+}
 
-  const totalPages = Math.ceil(sortedData.length / itemsPerPage) || 1;
-  const paginatedData = sortedData.slice(
-    (page - 1) * itemsPerPage,
-    page * itemsPerPage,
+export function TransactionLogTable({
+  transactions,
+  selectedProduct,
+  selectedLot,
+  searchQuery,
+  onSearchChange,
+  isLoading,
+  isFetching = false,
+  serverPagination,
+}: TransactionLogProps) {
+  const getTypeLabel = (transaction: KardexTransaction) =>
+    transaction.typeLabel ?? (transaction.type === 1 ? "Entry" : "Exit");
+
+  const [sortKey, setSortKey] = useState<SortKey>("date");
+  const [sortAsc, setSortAsc] = useState(false);
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortKey(key);
+      setSortAsc(true);
+    }
+  };
+
+  const isServerMode = Boolean(serverPagination);
+  const page = serverPagination?.page ?? 1;
+  const totalPages = serverPagination?.totalPages ?? 1;
+  const totalItems = serverPagination?.totalItems ?? transactions.length;
+  const pageSize =
+    serverPagination?.pageSize ??
+    (totalPages > 0
+      ? Math.max(1, Math.ceil(totalItems / totalPages))
+      : DEFAULT_PAGE_SIZE);
+
+  const displayData = useMemo(
+    () => sortTransactions(transactions, sortKey, sortAsc),
+    [transactions, sortKey, sortAsc],
   );
+
+  const rowOffset = isServerMode ? (page - 1) * pageSize : 0;
+
+  const showingFrom =
+    totalItems === 0 || displayData.length === 0 ? 0 : rowOffset + 1;
+  const showingTo = isServerMode
+    ? rowOffset + displayData.length
+    : displayData.length;
 
   const SortIcon = ({ columnKey }: { columnKey: SortKey }) => (
     <div className="flex flex-col ml-1">
@@ -126,7 +145,6 @@ export function TransactionLogTable({
 
   return (
     <div className="bg-white border border-[#D1EDE0] rounded-xl shadow-sm overflow-hidden flex flex-col">
-      {/* Header Toolbar */}
       <div className="p-4 border-b border-[#D1EDE0] bg-[#F8FAFA] flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div className="flex items-center gap-2">
           <History size={18} className="text-[#0A2E1E]" />
@@ -142,9 +160,9 @@ export function TransactionLogTable({
 
         <div className="flex items-center gap-4 w-full sm:w-auto">
           <span className="text-[12px] text-gray-500 font-medium whitespace-nowrap hidden sm:inline">
-            Showing {(page - 1) * itemsPerPage + 1}-
-            {Math.min(page * itemsPerPage, sortedData.length)} of{" "}
-            {sortedData.length}
+            {isLoading
+              ? "Loading..."
+              : `Showing ${showingFrom}-${showingTo} of ${totalItems}`}
           </span>
           <div className="relative flex-1 sm:w-[300px]">
             <Search
@@ -156,16 +174,18 @@ export function TransactionLogTable({
               placeholder="Search by lot, customer or supplier..."
               className="pl-8 pr-3 py-1.5 text-[12px] border border-[#D1EDE0] bg-white rounded-md focus:outline-none focus:ring-1 focus:ring-[#4CAF80] w-full"
               value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-                setPage(1);
-              }}
+              onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
         </div>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto relative">
+        {isFetching && !isLoading && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+            <p className="text-xs text-gray-500 font-medium">Loading...</p>
+          </div>
+        )}
         <table className="w-full text-left border-collapse min-w-[1000px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b border-[#D1EDE0]">
             <tr>
@@ -201,6 +221,14 @@ export function TransactionLogTable({
               </th>
               <th
                 className="py-2.5 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("quantity")}
+              >
+                <div className="flex items-center justify-end">
+                  Quantity <SortIcon columnKey="quantity" />
+                </div>
+              </th>
+              <th
+                className="py-2.5 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
                 onClick={() => handleSort("costPrice")}
               >
                 <div className="flex items-center justify-end">
@@ -213,7 +241,7 @@ export function TransactionLogTable({
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((t, idx) => (
+            {displayData.map((t, idx) => (
               <tr
                 key={t.id}
                 className={cn(
@@ -222,7 +250,7 @@ export function TransactionLogTable({
                 )}
               >
                 <td className="py-2.5 px-4 text-[11px] text-gray-500">
-                  {(page - 1) * itemsPerPage + idx + 1}
+                  {isServerMode ? rowOffset + idx + 1 : idx + 1}
                 </td>
                 <td className="py-2.5 px-4">
                   <div className="flex flex-col">
@@ -248,6 +276,9 @@ export function TransactionLogTable({
                   {t.documentNumber ?? "-"}
                 </td>
                 <td className="py-2.5 px-4 text-sm text-gray-600">{t.date}</td>
+                <td className="py-2.5 px-4 text-right font-mono text-sm text-gray-700">
+                  {t.quantity.toLocaleString()}
+                </td>
                 <td className="py-2.5 px-4 text-right">
                   {getTypeLabel(t) === "Exit" ? (
                     <div className="inline-flex flex-col items-end text-sm text-gray-600 leading-tight">
@@ -301,13 +332,23 @@ export function TransactionLogTable({
                 </td>
               </tr>
             ))}
-            {paginatedData.length === 0 && (
+            {!isLoading && displayData.length === 0 && (
               <tr>
                 <td
-                  colSpan={7}
+                  colSpan={8}
                   className="py-8 text-center text-sm text-gray-400"
                 >
                   No transactions match your search.
+                </td>
+              </tr>
+            )}
+            {isLoading && displayData.length === 0 && (
+              <tr>
+                <td
+                  colSpan={8}
+                  className="py-8 text-center text-sm text-gray-400"
+                >
+                  Loading movements...
                 </td>
               </tr>
             )}
@@ -315,14 +356,19 @@ export function TransactionLogTable({
         </table>
       </div>
 
-      {totalPages > 1 && (
+      {serverPagination && totalPages > 1 && (
         <div className="flex items-center justify-between p-3 border-t border-[#D1EDE0] bg-white">
+          <div className="text-[12px] text-gray-500 px-2">
+            Page {page} of {totalPages}
+          </div>
           <div className="flex gap-2 ml-auto">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
+              onClick={() =>
+                serverPagination.onPageChange(Math.max(1, page - 1))
+              }
+              disabled={page === 1 || isLoading || isFetching}
               className="h-8 border-[#D1EDE0]"
             >
               <ChevronLeft size={14} className="mr-1" /> Prev
@@ -330,8 +376,12 @@ export function TransactionLogTable({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
+              onClick={() =>
+                serverPagination.onPageChange(
+                  Math.min(totalPages, page + 1),
+                )
+              }
+              disabled={page === totalPages || isLoading || isFetching}
               className="h-8 border-[#D1EDE0]"
             >
               Next <ChevronRight size={14} className="ml-1" />

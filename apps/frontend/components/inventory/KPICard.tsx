@@ -8,7 +8,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { KPIMetric } from "./types";
-import { TrendingUp, TrendingDown, Minus } from "lucide-react";
+import { TrendingUp, TrendingDown, Minus, CircleHelp } from "lucide-react";
 
 interface KPICardProps {
   metric: KPIMetric;
@@ -22,7 +22,7 @@ export function KPICard({ metric, delay = 0 }: KPICardProps) {
   return (
     <Card
       className={cn(
-        "relative border-[#D1EDE0] rounded-xl border-l-[4px] border-l-[#1B5E3C]",
+        "relative overflow-visible border-[#D1EDE0] rounded-xl border-l-[4px] border-l-[#1B5E3C]",
         metric.cardBg || "bg-white",
         "shadow-sm transition-all duration-300",
         "hover:shadow-[0_0_15px_rgba(27,94,60,0.25)] hover:border-[#1B5E3C] hover:-translate-y-1",
@@ -31,21 +31,36 @@ export function KPICard({ metric, delay = 0 }: KPICardProps) {
       style={{ animationDelay: `${delay}ms` }}
     >
       <CardContent className="p-4 sm:p-6 flex flex-col justify-between h-full">
-        <div className="flex justify-between items-start mb-4">
-          <TooltipProvider delayDuration={100}>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <span className="text-sm font-semibold text-gray-500 hover:text-[#0A2E1E] transition-colors cursor-help border-b border-dashed border-gray-300">
-                  {metric.title}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent className="z-[100] bg-[#16A5AD] text-white text-xs rounded-lg px-3 py-2 shadow-xl border-none max-w-[200px]" sideOffset={8}>
-                {metric.tooltip}
-              </TooltipContent>
-            </Tooltip>
-          </TooltipProvider>
-          <div className={cn("p-1", metric.iconColor || "text-[#1B5E3C]")}>
-            <metric.icon size={20} strokeWidth={2} />
+        <div className="flex justify-between items-start gap-2 mb-4">
+          <span className="text-sm font-semibold text-gray-500 leading-snug pr-1">
+            {metric.title}
+          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <TooltipProvider delayDuration={100}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <button
+                    type="button"
+                    className="rounded-full p-0.5 text-gray-400 hover:text-[#16A5AD] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#16A5AD]/40"
+                    aria-label={`About ${metric.title}`}
+                  >
+                    <CircleHelp size={16} strokeWidth={2} />
+                  </button>
+                </TooltipTrigger>
+                <TooltipContent
+                  side="top"
+                  align="end"
+                  sideOffset={12}
+                  collisionPadding={12}
+                  className="z-[100] bg-[#16A5AD] text-white text-xs leading-relaxed rounded-lg px-3 py-2.5 shadow-xl border-none max-w-[260px]"
+                >
+                  {metric.tooltip}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+            <div className={cn("p-1", metric.iconColor || "text-[#1B5E3C]")}>
+              <metric.icon size={20} strokeWidth={2} />
+            </div>
           </div>
         </div>
 

@@ -1,3 +1,30 @@
+/** Footer totals for the kardex table (full filtered dataset from API). */
+export interface InventoryKardexTableTotals {
+  invEnd: number;
+  inputsUSD: number;
+  stockValue: number;
+}
+
+export interface InventoryKardexSummaryRow {
+  id: string;
+  code: string;
+  product: string;
+  group: string;
+  unit: string;
+  invEnd: number;
+  entryUnitCost: number;
+  avgCost: number;
+  totalValueEntryCost: number;
+  stockValue: number;
+  minStock: number;
+}
+
+export interface OriginBreakdownItem {
+  country: string;
+  stock: number;
+  percentage: number;
+}
+
 export interface InventoryItem {
   id: string;
   code: string;

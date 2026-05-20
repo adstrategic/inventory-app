@@ -166,6 +166,7 @@ export const buscarMovimientosSchema = z.object({
   fechaInicio: z.coerce.date().optional(),
   fechaFin: z.coerce.date().optional(),
   kardexLoteId: z.coerce.number().int().optional(),
+  invcaruniId: z.coerce.number().int().optional(),
   proveedorId: z.coerce.number().int().optional(),
   clienteId: z.coerce.number().int().optional(),
   nroDocumento: z.preprocess(

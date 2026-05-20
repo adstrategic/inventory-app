@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import {
   inventoryDashboardApi,
   type InventoryDashboardQuery,
@@ -19,6 +19,7 @@ export const useInventoryDashboard = (query: InventoryDashboardQuery) =>
   useQuery({
     queryKey: kardexDashboardKeys.inventory(query),
     queryFn: () => inventoryDashboardApi.getDashboard(query),
+    placeholderData: keepPreviousData,
   });
 
 export const useMovkarMovimientos = (
@@ -29,4 +30,5 @@ export const useMovkarMovimientos = (
     queryKey: kardexDashboardKeys.movimientos(query),
     queryFn: () => movkarApi.getMovimientos(query),
     enabled,
+    placeholderData: keepPreviousData,
   });

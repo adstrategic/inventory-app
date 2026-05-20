@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
-import { KardexProduct } from "./kardexTypes";
+import React, { useMemo, useState } from "react";
+import { KardexProduct, KardexProductTotals } from "./kardexTypes";
+import type { KardexTableServerPagination } from "./kardexTablePagination";
 import {
   ChevronUp,
   ChevronDown,
@@ -14,8 +15,11 @@ import { Button } from "@/components/ui/button";
 
 interface ProductSummaryProps {
   products: KardexProduct[];
+  totals: KardexProductTotals;
   selectedProduct: string | null;
-  onSelectProduct: (id: string | null) => void;
+  onSelectProduct: (id: string | null, invcaruniId?: number | null) => void;
+  serverPagination: KardexTableServerPagination;
+  isFetching?: boolean;
 }
 
 type SortKey =
@@ -26,15 +30,19 @@ type SortKey =
   | "invEnd"
   | "stockValue";
 
+const OUTPUTS_USD_COLOR = "text-[#2563EB]";
+
 export function ProductSummaryTable({
   products,
+  totals,
   selectedProduct,
   onSelectProduct,
+  serverPagination,
+  isFetching = false,
 }: ProductSummaryProps) {
   const [sortKey, setSortKey] = useState<SortKey>("name");
   const [sortAsc, setSortAsc] = useState(true);
-  const [page, setPage] = useState(1);
-  const itemsPerPage = 10;
+  const { page, totalPages, totalItems, onPageChange } = serverPagination;
 
   const handleSort = (key: SortKey) => {
     if (sortKey === key) {
@@ -45,44 +53,19 @@ export function ProductSummaryTable({
     }
   };
 
-  const sortedProducts = [...products].sort((a, b) => {
-    let aVal = a[sortKey];
-    let bVal = b[sortKey];
-    if (typeof aVal === "string" && typeof bVal === "string") {
-      return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
-    }
-    return sortAsc
-      ? (aVal as number) - (bVal as number)
-      : (bVal as number) - (aVal as number);
-  });
-
-  const totalPages = Math.ceil(sortedProducts.length / itemsPerPage) || 1;
-  const paginatedData = sortedProducts.slice(
-    (page - 1) * itemsPerPage,
-    page * itemsPerPage,
-  );
-
-  // Totals
-  const totals = products.reduce(
-    (acc, p) => ({
-      invIni: acc.invIni + p.invIni,
-      inputs: acc.inputs + p.inputs,
-      inputsUSD: acc.inputsUSD + p.inputsUSD,
-      outputs: acc.outputs + p.outputs,
-      outputsUSD: acc.outputsUSD + p.outputsUSD,
-      invEnd: acc.invEnd + p.invEnd,
-      stockValue: acc.stockValue + p.stockValue,
-    }),
-    {
-      invIni: 0,
-      inputs: 0,
-      inputsUSD: 0,
-      outputs: 0,
-      outputsUSD: 0,
-      invEnd: 0,
-      stockValue: 0,
-    },
-  );
+  const displayData = useMemo(() => {
+    const sorted = [...products].sort((a, b) => {
+      let aVal = a[sortKey];
+      let bVal = b[sortKey];
+      if (typeof aVal === "string" && typeof bVal === "string") {
+        return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+      }
+      return sortAsc
+        ? (aVal as number) - (bVal as number)
+        : (bVal as number) - (aVal as number);
+    });
+    return sorted;
+  }, [products, sortKey, sortAsc]);
 
   const SortIcon = ({ columnKey }: { columnKey: SortKey }) => (
     <div className="flex flex-col ml-1">
@@ -119,7 +102,12 @@ export function ProductSummaryTable({
 
   return (
     <div className="bg-white border border-[#D1EDE0] rounded-xl shadow-sm overflow-hidden flex flex-col">
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto relative">
+        {isFetching && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+            <p className="text-xs text-gray-500 font-medium">Loading...</p>
+          </div>
+        )}
         <table className="w-full text-left border-collapse min-w-[1000px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b-2 border-[#D1EDE0]">
             <tr>
@@ -161,7 +149,12 @@ export function ProductSummaryTable({
                   Outputs <SortIcon columnKey="outputs" />
                 </div>
               </th>
-              <th className="py-3 px-4 font-semibold text-[#FF4757] text-[11px] uppercase tracking-wider text-right">
+              <th
+                className={cn(
+                  "py-3 px-4 font-semibold text-[11px] uppercase tracking-wider text-right",
+                  OUTPUTS_USD_COLOR,
+                )}
+              >
                 $Outputs
               </th>
               <th
@@ -186,13 +179,18 @@ export function ProductSummaryTable({
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((p, idx) => {
+            {displayData.map((p, idx) => {
               const isSelected = selectedProduct === p.id;
               const isLowStock = p.invEnd < p.minStock;
               return (
                 <tr
                   key={p.id}
-                  onClick={() => onSelectProduct(isSelected ? null : p.id)}
+                  onClick={() =>
+                    onSelectProduct(
+                      isSelected ? null : p.id,
+                      isSelected ? null : p.invcaruniId,
+                    )
+                  }
                   className={cn(
                     "border-b border-[#D1EDE0] hover:bg-[#F0FBF5] transition-colors cursor-pointer group",
                     isSelected
@@ -201,7 +199,7 @@ export function ProductSummaryTable({
                   )}
                 >
                   <td className="py-3 px-4 text-[12px] text-gray-500">
-                    {(page - 1) * itemsPerPage + idx + 1}
+                    {(page - 1) * 10 + idx + 1}
                   </td>
                   <td className="py-3 px-4 text-[13px] font-medium text-[#0A2E1E]">
                     <div className="flex items-center justify-between">
@@ -240,7 +238,12 @@ export function ProductSummaryTable({
                   <td className="py-3 px-4 text-right font-mono text-[12px] text-gray-700">
                     {p.outputs.toLocaleString()}
                   </td>
-                  <td className="py-3 px-4 text-right font-mono text-[12px] text-[#FF4757]">
+                  <td
+                    className={cn(
+                      "py-3 px-4 text-right font-mono text-[12px]",
+                      OUTPUTS_USD_COLOR,
+                    )}
+                  >
                     $
                     {p.outputsUSD.toLocaleString(undefined, {
                       minimumFractionDigits: 2,
@@ -308,7 +311,12 @@ export function ProductSummaryTable({
               <td className="py-3 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
                 {totals.outputs.toLocaleString()}
               </td>
-              <td className="py-3 px-4 text-right font-mono text-[12px] text-[#FF4757]">
+              <td
+                className={cn(
+                  "py-3 px-4 text-right font-mono text-[12px]",
+                  OUTPUTS_USD_COLOR,
+                )}
+              >
                 $
                 {totals.outputsUSD.toLocaleString(undefined, {
                   minimumFractionDigits: 2,
@@ -336,14 +344,14 @@ export function ProductSummaryTable({
       {totalPages > 1 && (
         <div className="flex items-center justify-between p-3 border-t border-[#D1EDE0] bg-white">
           <div className="text-[12px] text-gray-500 px-2">
-            {page} - {totalPages} / {totalPages}
+            Page {page} of {totalPages} ({totalItems} products)
           </div>
           <div className="flex gap-2 pr-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
+              onClick={() => onPageChange(Math.max(1, page - 1))}
+              disabled={page === 1 || isFetching}
               className="h-8 w-8 p-0 border-[#D1EDE0]"
             >
               <ChevronLeft size={14} />
@@ -351,8 +359,8 @@ export function ProductSummaryTable({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
+              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+              disabled={page === totalPages || isFetching}
               className="h-8 w-8 p-0 border-[#D1EDE0]"
             >
               <ChevronRight size={14} />

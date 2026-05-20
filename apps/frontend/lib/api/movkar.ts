@@ -53,6 +53,10 @@ export interface MovkarListQuery {
   search?: string;
   tipoMovimiento?: number;
   nroDocumento?: number;
+  kardexLoteId?: number;
+  invcaruniId?: number;
+  fechaInicio?: string;
+  fechaFin?: string;
 }
 
 export const movkarApi = {
@@ -66,6 +70,18 @@ export const movkarApi = {
     }
     if (params?.nroDocumento) {
       searchParams.set("nroDocumento", String(params.nroDocumento));
+    }
+    if (params?.kardexLoteId) {
+      searchParams.set("kardexLoteId", String(params.kardexLoteId));
+    }
+    if (params?.invcaruniId) {
+      searchParams.set("invcaruniId", String(params.invcaruniId));
+    }
+    if (params?.fechaInicio) {
+      searchParams.set("fechaInicio", params.fechaInicio);
+    }
+    if (params?.fechaFin) {
+      searchParams.set("fechaFin", params.fechaFin);
     }
 
     const response = await apiFetch(

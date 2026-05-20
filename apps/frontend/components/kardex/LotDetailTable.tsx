@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React from "react";
 import { KardexLot, KardexProduct } from "./kardexTypes";
+import type { KardexTableServerPagination } from "./kardexTablePagination";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,8 @@ interface LotDetailProps {
   selectedProductData: KardexProduct | null;
   selectedLot: string | null;
   onSelectLot: (id: string | null) => void;
+  serverPagination: KardexTableServerPagination;
+  isFetching?: boolean;
 }
 
 export function LotDetailTable({
@@ -18,25 +21,11 @@ export function LotDetailTable({
   selectedProductData,
   selectedLot,
   onSelectLot,
+  serverPagination,
+  isFetching = false,
 }: LotDetailProps) {
-  const [page, setPage] = useState(1);
-  const itemsPerPage = 10;
-
-  const totalPages = Math.ceil(lots.length / itemsPerPage) || 1;
-  const paginatedData = lots.slice(
-    (page - 1) * itemsPerPage,
-    page * itemsPerPage,
-  );
-
-  const totals = lots.reduce(
-    (acc, l) => ({
-      invInc: acc.invInc + l.invInc,
-      inputs: acc.inputs + l.inputs,
-      outputs: acc.outputs + l.outputs,
-      invEnd: acc.invEnd + l.invEnd,
-    }),
-    { invInc: 0, inputs: 0, outputs: 0, invEnd: 0 },
-  );
+  const { page, totalPages, totalItems, onPageChange } = serverPagination;
+  const displayData = lots;
 
   return (
     <div className="bg-white border border-[#D1EDE0] border-l-[4px] border-l-[#1B5E3C] rounded-xl shadow-sm overflow-hidden flex flex-col transition-all duration-300">
@@ -49,7 +38,12 @@ export function LotDetailTable({
         </span>
       </div>
 
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto relative">
+        {isFetching && (
+          <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/60">
+            <p className="text-xs text-gray-500 font-medium">Loading...</p>
+          </div>
+        )}
         <table className="w-full text-left border-collapse min-w-[700px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b border-[#D1EDE0]">
             <tr>
@@ -80,7 +74,7 @@ export function LotDetailTable({
             </tr>
           </thead>
           <tbody>
-            {paginatedData.map((lot) => {
+            {displayData.map((lot) => {
               const lotKey = `${lot.lote}-${lot.documento}`;
               const isSelected = selectedLot === lotKey;
               const isClosed = lot.invEnd === 0;
@@ -111,7 +105,7 @@ export function LotDetailTable({
                     {lot.productName}
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono text-[12px] text-gray-700">
-                    {lot.invInc.toLocaleString()}
+                    {lot.invIni.toLocaleString()}
                   </td>
                   <td className="py-2.5 px-4 text-right font-mono text-[12px] text-gray-700">
                     {lot.inputs.toLocaleString()}
@@ -141,36 +135,13 @@ export function LotDetailTable({
                 </tr>
               );
             })}
-            {paginatedData.length === 0 && (
+            {displayData.length === 0 && (
               <tr>
                 <td
                   colSpan={8}
                   className="py-6 text-center text-sm text-gray-400"
                 >
                   No lots found for this product.
-                </td>
-              </tr>
-            )}
-            {/* Totals Row */}
-            {lots.length > 0 && (
-              <tr className="bg-[#EAF3DE] border-t border-[#D1EDE0] font-bold">
-                <td
-                  colSpan={4}
-                  className="py-2.5 px-4 text-[12px] text-[#0A2E1E] text-right uppercase tracking-wider"
-                >
-                  Total
-                </td>
-                <td className="py-2.5 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
-                  {totals.invInc.toLocaleString()}
-                </td>
-                <td className="py-2.5 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
-                  {totals.inputs.toLocaleString()}
-                </td>
-                <td className="py-2.5 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
-                  {totals.outputs.toLocaleString()}
-                </td>
-                <td className="py-2.5 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
-                  {totals.invEnd.toLocaleString()}
                 </td>
               </tr>
             )}
@@ -181,14 +152,14 @@ export function LotDetailTable({
       {totalPages > 1 && (
         <div className="flex items-center justify-between p-2 border-t border-[#D1EDE0] bg-white">
           <div className="text-[12px] text-gray-500 px-2">
-            {page} - {totalPages} / {totalPages}
+            Page {page} of {totalPages} ({totalItems} lots)
           </div>
           <div className="flex gap-2 pr-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
-              disabled={page === 1}
+              onClick={() => onPageChange(Math.max(1, page - 1))}
+              disabled={page === 1 || isFetching}
               className="h-7 w-7 p-0 border-[#D1EDE0]"
             >
               <ChevronLeft size={14} />
@@ -196,8 +167,8 @@ export function LotDetailTable({
             <Button
               variant="outline"
               size="sm"
-              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-              disabled={page === totalPages}
+              onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+              disabled={page === totalPages || isFetching}
               className="h-7 w-7 p-0 border-[#D1EDE0]"
             >
               <ChevronRight size={14} />

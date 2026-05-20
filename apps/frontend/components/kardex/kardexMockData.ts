@@ -72,12 +72,12 @@ export const mockKardexProducts: KardexProduct[] = [
 ];
 
 export const mockKardexLots: KardexLot[] = [
-  { id: "l1", origen: "1", lote: "4587", documento: "PO-001", productId: "p1", productName: "Persian Limes", invInc: 500, inputs: 1000, outputs: 1000, invEnd: 500 },
-  { id: "l2", origen: "2", lote: "4588", documento: "PO-008", productId: "p1", productName: "Persian Limes", invInc: 0, inputs: 1000, outputs: 800, invEnd: 200 },
-  { id: "l3", origen: "3", lote: "9921", documento: "PO-002", productId: "p2", productName: "Hass Avocados", invInc: 200, inputs: 1500, outputs: 1600, invEnd: 100 },
-  { id: "l4", origen: "1", lote: "3310", documento: "PO-015", productId: "p3", productName: "Tommy Mangos", invInc: 800, inputs: 1500, outputs: 2300, invEnd: 0 }, // CLOSED
-  { id: "l5", origen: "4", lote: "3311", documento: "PO-022", productId: "p3", productName: "Tommy Mangos", invInc: 0, inputs: 1500, outputs: 200, invEnd: 1300 },
-  { id: "l6", origen: "2", lote: "7742", documento: "PO-005", productId: "p4", productName: "Golden Pineapples", invInc: 100, inputs: 1000, outputs: 1100, invEnd: 0 }, // CLOSED
+  { id: "l1", origen: "1", lote: "4587", documento: "PO-001", productId: "p1", productName: "Persian Limes", invIni: 500, inputs: 1000, outputs: 1000, invEnd: 500 },
+  { id: "l2", origen: "2", lote: "4588", documento: "PO-008", productId: "p1", productName: "Persian Limes", invIni: 0, inputs: 1000, outputs: 800, invEnd: 200 },
+  { id: "l3", origen: "3", lote: "9921", documento: "PO-002", productId: "p2", productName: "Hass Avocados", invIni: 200, inputs: 1500, outputs: 1600, invEnd: 100 },
+  { id: "l4", origen: "1", lote: "3310", documento: "PO-015", productId: "p3", productName: "Tommy Mangos", invIni: 800, inputs: 1500, outputs: 2300, invEnd: 0 }, // CLOSED
+  { id: "l5", origen: "4", lote: "3311", documento: "PO-022", productId: "p3", productName: "Tommy Mangos", invIni: 0, inputs: 1500, outputs: 200, invEnd: 1300 },
+  { id: "l6", origen: "2", lote: "7742", documento: "PO-005", productId: "p4", productName: "Golden Pineapples", invIni: 100, inputs: 1000, outputs: 1100, invEnd: 0 }, // CLOSED
 ];
 
 export const mockKardexTransactions: KardexTransaction[] = [

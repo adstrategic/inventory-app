@@ -1,7 +1,10 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import { InventoryItem } from "./types";
+import {
+  InventoryKardexSummaryRow,
+  InventoryKardexTableTotals,
+} from "./types";
 import { cn } from "@/lib/utils";
 import {
   Table,
@@ -14,7 +17,6 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { format, parseISO } from "date-fns";
 import {
   Search,
   ChevronDown,
@@ -24,39 +26,86 @@ import {
   ChevronRight,
 } from "lucide-react";
 
-interface InventoryTableProps {
-  data: InventoryItem[];
-  isDetailedView: boolean;
+export interface InventoryTableServerPagination {
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  totalItems: number;
+  onPageChange: (page: number) => void;
 }
 
+interface InventoryTableProps {
+  data: InventoryKardexSummaryRow[];
+  serverPagination?: InventoryTableServerPagination;
+  /** Full-dataset footer totals from API (not current page). */
+  footerTotals?: InventoryKardexTableTotals;
+  /** Controlled search when using server pagination */
+  searchTerm?: string;
+  onSearchTermChange?: (term: string) => void;
+}
+
+type SortKey = keyof Pick<
+  InventoryKardexSummaryRow,
+  | "product"
+  | "code"
+  | "invEnd"
+  | "entryUnitCost"
+  | "avgCost"
+  | "totalValueEntryCost"
+  | "stockValue"
+>;
+
 type SortConfig = {
-  key: keyof InventoryItem;
+  key: SortKey;
   direction: "asc" | "desc";
 } | null;
 
-export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
-  const [searchTerm, setSearchTerm] = useState("");
-  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
-  const [currentPage, setCurrentPage] = useState(1);
-  const rowsPerPage = 15;
+const formatUsd = (value: number) =>
+  `$${value.toLocaleString(undefined, {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
-  // Filter & Sort Data
+const CLIENT_PAGE_SIZE = 15;
+
+export function InventoryTable({
+  data,
+  serverPagination,
+  footerTotals,
+  searchTerm: controlledSearchTerm = "",
+  onSearchTermChange,
+}: InventoryTableProps) {
+  const [localSearchTerm, setLocalSearchTerm] = useState("");
+  const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  const [clientPage, setClientPage] = useState(1);
+
+  const isServerMode = Boolean(serverPagination);
+  const searchTerm = isServerMode ? controlledSearchTerm : localSearchTerm;
+  const rowsPerPage = serverPagination?.pageSize ?? CLIENT_PAGE_SIZE;
+
+  const handleSearchChange = (value: string) => {
+    if (isServerMode && onSearchTermChange) {
+      onSearchTermChange(value);
+    } else {
+      setLocalSearchTerm(value);
+      setClientPage(1);
+    }
+  };
+
   const processedData = useMemo(() => {
     let result = [...data];
 
-    // Search
-    if (searchTerm) {
+    if (!isServerMode && searchTerm) {
       const lowerSearch = searchTerm.toLowerCase();
       result = result.filter(
         (item) =>
           item.product.toLowerCase().includes(lowerSearch) ||
           item.code.toLowerCase().includes(lowerSearch) ||
-          item.lot.toLowerCase().includes(lowerSearch),
+          item.group.toLowerCase().includes(lowerSearch),
       );
     }
 
-    // Sort
-    if (sortConfig !== null) {
+    if (!isServerMode && sortConfig !== null) {
       result.sort((a, b) => {
         const aVal = a[sortConfig.key];
         const bVal = b[sortConfig.key];
@@ -68,16 +117,48 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
     }
 
     return result;
-  }, [data, searchTerm, sortConfig]);
+  }, [data, searchTerm, sortConfig, isServerMode]);
 
-  // Pagination
-  const totalPages = Math.ceil(processedData.length / rowsPerPage);
-  const currentData = processedData.slice(
-    (currentPage - 1) * rowsPerPage,
-    currentPage * rowsPerPage,
+  const clientTotals = useMemo(
+    () =>
+      processedData.reduce(
+        (acc, row) => ({
+          invEnd: acc.invEnd + row.invEnd,
+          totalValueEntryCost: acc.totalValueEntryCost + row.totalValueEntryCost,
+          stockValue: acc.stockValue + row.stockValue,
+        }),
+        { invEnd: 0, totalValueEntryCost: 0, stockValue: 0 },
+      ),
+    [processedData],
   );
 
-  const requestSort = (key: keyof InventoryItem) => {
+  const displayTotals =
+    isServerMode && footerTotals
+      ? {
+          invEnd: footerTotals.invEnd,
+          totalValueEntryCost: footerTotals.inputsUSD,
+          stockValue: footerTotals.stockValue,
+        }
+      : clientTotals;
+
+  const clientTotalPages =
+    Math.ceil(processedData.length / rowsPerPage) || 1;
+  const totalPages = serverPagination?.totalPages ?? clientTotalPages;
+  const activePage = serverPagination?.page ?? clientPage;
+  const totalItems = serverPagination?.totalItems ?? processedData.length;
+
+  const showFooterRow = isServerMode
+    ? Boolean(footerTotals && totalItems > 0)
+    : processedData.length > 0;
+  const currentData = serverPagination
+    ? processedData
+    : processedData.slice(
+        (clientPage - 1) * rowsPerPage,
+        clientPage * rowsPerPage,
+      );
+
+  const requestSort = (key: SortKey) => {
+    if (isServerMode) return;
     let direction: "asc" | "desc" = "asc";
     if (
       sortConfig &&
@@ -89,7 +170,8 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
     setSortConfig({ key, direction });
   };
 
-  const getSortIcon = (key: keyof InventoryItem) => {
+  const getSortIcon = (key: SortKey) => {
+    if (isServerMode) return null;
     if (!sortConfig || sortConfig.key !== key)
       return (
         <ChevronDown
@@ -104,42 +186,16 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
     );
   };
 
-  const getHeaderClass = (key: keyof InventoryItem) =>
+  const getHeaderClass = (key: SortKey) =>
     cn(
-      "cursor-pointer transition-colors hover:text-[#0A2E1E]",
-      sortConfig?.key === key
+      !isServerMode && "cursor-pointer transition-colors hover:text-[#0A2E1E]",
+      sortConfig?.key === key && !isServerMode
         ? "text-[#0A2E1E] font-semibold"
         : "text-gray-500 font-medium",
     );
 
-  const renderBadge = (origin: string) => {
-    switch (origin) {
-      case "Colombia":
-        return (
-          <Badge className="bg-emerald-100 text-emerald-800 hover:bg-emerald-200 border-emerald-200">
-            🇨🇴 {origin}
-          </Badge>
-        );
-      case "Mexico":
-        return (
-          <Badge className="bg-rose-100 text-rose-800 hover:bg-rose-200 border-rose-200">
-            🇲🇽 {origin}
-          </Badge>
-        );
-      case "USA":
-        return (
-          <Badge className="bg-blue-100 text-blue-800 hover:bg-blue-200 border-blue-200">
-            🇺🇸 {origin}
-          </Badge>
-        );
-      default:
-        return <Badge variant="outline">{origin}</Badge>;
-    }
-  };
-
   return (
     <div className="bg-white rounded-xl border border-[#D1EDE0] shadow-sm flex flex-col transition-all duration-300 hover:shadow-[0_0_15px_rgba(27,94,60,0.25)] hover:border-[#1B5E3C]">
-      {/* Search Bar */}
       <div className="p-4 border-b border-[#D1EDE0] flex justify-between items-center bg-[#F8FAFA] rounded-t-xl">
         <div className="relative w-[300px]">
           <Search
@@ -147,12 +203,9 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
             size={16}
           />
           <Input
-            placeholder="Search by product, code or lot..."
+            placeholder="Search by product, code or group..."
             value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setCurrentPage(1); // Reset page on search
-            }}
+            onChange={(e) => handleSearchChange(e.target.value)}
             className="pl-9 bg-white border-[#D1EDE0] focus-visible:ring-[#4CAF80]"
           />
         </div>
@@ -161,11 +214,13 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
           <span className="font-semibold text-[#0A2E1E]">
             {currentData.length}
           </span>{" "}
-          of {processedData.length} items
+          of {totalItems} products
+          {serverPagination && totalPages > 1
+            ? ` (page ${activePage} of ${totalPages})`
+            : null}
         </div>
       </div>
 
-      {/* Table */}
       <div className="overflow-auto max-h-[500px]">
         <Table>
           <TableHeader className="sticky top-0 z-10 bg-[#F8FAFA]">
@@ -173,81 +228,52 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
               <TableHead className="w-[50px] text-center text-gray-500 font-medium">
                 #
               </TableHead>
-              {isDetailedView && (
-                <TableHead
-                  className={getHeaderClass("code")}
-                  onClick={() => requestSort("code")}
-                >
-                  Code {getSortIcon("code")}
-                </TableHead>
-              )}
               <TableHead
                 className={getHeaderClass("product")}
-                onClick={() => requestSort("product")}
+                onClick={isServerMode ? undefined : () => requestSort("product")}
               >
                 Product {getSortIcon("product")}
               </TableHead>
-              {isDetailedView && (
-                <TableHead
-                  className={getHeaderClass("group")}
-                  onClick={() => requestSort("group")}
-                >
-                  Group {getSortIcon("group")}
-                </TableHead>
-              )}
-              {isDetailedView && (
-                <TableHead
-                  className={getHeaderClass("lot")}
-                  onClick={() => requestSort("lot")}
-                >
-                  Lot {getSortIcon("lot")}
-                </TableHead>
-              )}
               <TableHead
-                className={getHeaderClass("purchaseDate")}
-                onClick={() => requestSort("purchaseDate")}
+                className={cn("text-right", getHeaderClass("invEnd"))}
+                onClick={isServerMode ? undefined : () => requestSort("invEnd")}
               >
-                Purchase Date {getSortIcon("purchaseDate")}
+                Stock {getSortIcon("invEnd")}
               </TableHead>
               <TableHead
-                className={getHeaderClass("countryOfOrigin")}
-                onClick={() => requestSort("countryOfOrigin")}
+                className={cn("text-right", getHeaderClass("entryUnitCost"))}
+                onClick={
+                  isServerMode ? undefined : () => requestSort("entryUnitCost")
+                }
               >
-                Origin {getSortIcon("countryOfOrigin")}
-              </TableHead>
-              {isDetailedView && (
-                <TableHead
-                  className={cn("text-right", getHeaderClass("inputs"))}
-                  onClick={() => requestSort("inputs")}
-                >
-                  Inputs {getSortIcon("inputs")}
-                </TableHead>
-              )}
-              {isDetailedView && (
-                <TableHead
-                  className={cn("text-right", getHeaderClass("outputs"))}
-                  onClick={() => requestSort("outputs")}
-                >
-                  Outputs {getSortIcon("outputs")}
-                </TableHead>
-              )}
-              <TableHead
-                className={cn("text-right", getHeaderClass("stock"))}
-                onClick={() => requestSort("stock")}
-              >
-                Stock {getSortIcon("stock")}
+                Avg input unit cost {getSortIcon("entryUnitCost")}
               </TableHead>
               <TableHead
-                className={cn("text-right", getHeaderClass("unitCostUSD"))}
-                onClick={() => requestSort("unitCostUSD")}
+                className={cn("text-right", getHeaderClass("avgCost"))}
+                onClick={isServerMode ? undefined : () => requestSort("avgCost")}
               >
-                Unit Cost {getSortIcon("unitCostUSD")}
+                Average unit cost {getSortIcon("avgCost")}
               </TableHead>
               <TableHead
-                className={cn("text-right", getHeaderClass("totalValueUSD"))}
-                onClick={() => requestSort("totalValueUSD")}
+                className={cn(
+                  "text-right",
+                  getHeaderClass("totalValueEntryCost"),
+                )}
+                onClick={
+                  isServerMode
+                    ? undefined
+                    : () => requestSort("totalValueEntryCost")
+                }
               >
-                Total Value {getSortIcon("totalValueUSD")}
+                Total inputs ($) {getSortIcon("totalValueEntryCost")}
+              </TableHead>
+              <TableHead
+                className={cn("text-right", getHeaderClass("stockValue"))}
+                onClick={
+                  isServerMode ? undefined : () => requestSort("stockValue")
+                }
+              >
+                Total value avg cost {getSortIcon("stockValue")}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -255,7 +281,7 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
             {currentData.length === 0 ? (
               <TableRow>
                 <TableCell
-                  colSpan={isDetailedView ? 12 : 7}
+                  colSpan={7}
                   className="text-center h-32 text-gray-500"
                 >
                   No records found matching your filters.
@@ -263,7 +289,7 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
               </TableRow>
             ) : (
               currentData.map((item, index) => {
-                const isLowStock = item.stock < item.minStock;
+                const isLowStock = item.invEnd < item.minStock;
                 return (
                   <TableRow
                     key={item.id}
@@ -273,81 +299,88 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
                     )}
                   >
                     <TableCell className="text-center text-xs text-gray-400 font-mono">
-                      {(currentPage - 1) * rowsPerPage + index + 1}
+                      {(activePage - 1) * rowsPerPage + index + 1}
                     </TableCell>
-                    {isDetailedView && (
-                      <TableCell className="font-mono text-xs text-gray-500">
-                        {item.code}
-                      </TableCell>
-                    )}
                     <TableCell className="font-medium text-[#0A2E1E]">
-                      {item.product}
-                      {isLowStock && (
-                        <Badge className="ml-2 bg-[#FF4757] hover:bg-[#FF4757] text-white inline-flex h-5 px-1.5 align-middle gap-1 items-center font-normal uppercase text-[10px]">
-                          <AlertTriangle size={10} /> Low Stock
-                        </Badge>
-                      )}
+                      <div className="flex flex-col">
+                        <span className="flex items-center gap-2">
+                          {item.product}
+                          {isLowStock && (
+                            <Badge className="bg-[#FF4757] hover:bg-[#FF4757] text-white inline-flex h-5 px-1.5 align-middle gap-1 items-center font-normal uppercase text-[10px]">
+                              <AlertTriangle size={10} /> Low Stock
+                            </Badge>
+                          )}
+                        </span>
+                        <span className="text-[10px] text-gray-500 font-normal font-mono">
+                          {item.code} • {item.group}
+                        </span>
+                      </div>
                     </TableCell>
-                    {isDetailedView && (
-                      <TableCell className="text-sm text-gray-500">
-                        {item.group}
-                      </TableCell>
-                    )}
-                    {isDetailedView && (
-                      <TableCell className="font-mono text-xs text-gray-500">
-                        {item.lot}
-                      </TableCell>
-                    )}
-                    <TableCell className="text-sm">
-                      {format(parseISO(item.purchaseDate), "MMM dd, yyyy")}
-                    </TableCell>
-                    <TableCell>{renderBadge(item.countryOfOrigin)}</TableCell>
-
-                    {isDetailedView && (
-                      <TableCell className="text-right font-mono text-xs text-gray-500">
-                        {item.inputs.toLocaleString()}
-                      </TableCell>
-                    )}
-                    {isDetailedView && (
-                      <TableCell className="text-right font-mono text-xs text-gray-500">
-                        {item.outputs.toLocaleString()}
-                      </TableCell>
-                    )}
-
                     <TableCell
                       className={cn(
                         "text-right font-mono font-medium",
                         isLowStock ? "text-[#FF4757]" : "text-[#1B5E3C]",
                       )}
                     >
-                      {item.stock.toLocaleString()}
+                      {item.invEnd.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm text-gray-500">
-                      ${item.unitCostUSD.toFixed(2)}
+                      {formatUsd(item.entryUnitCost)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm text-gray-500">
+                      {formatUsd(item.avgCost)}
                     </TableCell>
                     <TableCell className="text-right font-mono font-semibold text-[#0A2E1E]">
-                      $
-                      {item.totalValueUSD.toLocaleString(undefined, {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
+                      {formatUsd(item.totalValueEntryCost)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono font-semibold text-[#0A2E1E]">
+                      {formatUsd(item.stockValue)}
                     </TableCell>
                   </TableRow>
                 );
               })
             )}
+
+            {showFooterRow && (
+              <TableRow className="bg-[#EAF3DE] border-t-2 border-[#D1EDE0] font-bold hover:bg-[#EAF3DE]">
+                <TableCell colSpan={2} className="text-right text-xs uppercase tracking-wider text-[#0A2E1E]">
+                  Total
+                </TableCell>
+                <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
+                  {displayTotals.invEnd.toLocaleString()}
+                </TableCell>
+                <TableCell className="text-right font-mono text-sm text-gray-500">
+                  —
+                </TableCell>
+                <TableCell className="text-right font-mono text-sm text-gray-500">
+                  —
+                </TableCell>
+                <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
+                  {formatUsd(displayTotals.totalValueEntryCost)}
+                </TableCell>
+                <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
+                  {formatUsd(displayTotals.stockValue)}
+                </TableCell>
+              </TableRow>
+            )}
           </TableBody>
         </Table>
       </div>
 
-      {/* Pagination Controls */}
       {totalPages > 1 && (
         <div className="p-3 border-t border-[#D1EDE0] flex items-center justify-between bg-white rounded-b-xl">
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setCurrentPage((prev) => Math.max(prev - 1, 1))}
-            disabled={currentPage === 1}
+            onClick={() => {
+              const prev = Math.max(activePage - 1, 1);
+              if (serverPagination) {
+                serverPagination.onPageChange(prev);
+              } else {
+                setClientPage(prev);
+              }
+            }}
+            disabled={activePage === 1}
             className="h-8 border-[#D1EDE0] text-gray-500 font-medium"
           >
             <ChevronLeft size={16} className="mr-1" /> Previous
@@ -356,12 +389,19 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
             {Array.from({ length: totalPages }).map((_, i) => (
               <Button
                 key={i}
-                variant={currentPage === i + 1 ? "default" : "outline"}
+                variant={activePage === i + 1 ? "default" : "outline"}
                 size="sm"
-                onClick={() => setCurrentPage(i + 1)}
+                onClick={() => {
+                  const next = i + 1;
+                  if (serverPagination) {
+                    serverPagination.onPageChange(next);
+                  } else {
+                    setClientPage(next);
+                  }
+                }}
                 className={cn(
                   "h-8 w-8 p-0 border-[#D1EDE0]",
-                  currentPage === i + 1
+                  activePage === i + 1
                     ? "bg-[#1B5E3C] hover:bg-[#0A2E1E] text-white"
                     : "text-gray-500 font-medium hover:text-gray-900",
                 )}
@@ -373,10 +413,15 @@ export function InventoryTable({ data, isDetailedView }: InventoryTableProps) {
           <Button
             variant="outline"
             size="sm"
-            onClick={() =>
-              setCurrentPage((prev) => Math.min(prev + 1, totalPages))
-            }
-            disabled={currentPage === totalPages}
+            onClick={() => {
+              const next = Math.min(activePage + 1, totalPages);
+              if (serverPagination) {
+                serverPagination.onPageChange(next);
+              } else {
+                setClientPage(next);
+              }
+            }}
+            disabled={activePage === totalPages}
             className="h-8 border-[#D1EDE0] text-gray-500 font-medium"
           >
             Next <ChevronRight size={16} className="ml-1" />

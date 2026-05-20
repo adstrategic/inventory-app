@@ -1,5 +1,6 @@
 export interface KardexProduct {
   id: string;
+  invcaruniId: number;
   group: string;
   code: string;
   name: string;
@@ -23,7 +24,7 @@ export interface KardexLot {
   documento: string; // lot document number/reference
   productId: string;
   productName: string;
-  invInc: number; // initial stock for this lot
+  invIni: number; // initial stock for this lot
   inputs: number;
   outputs: number;
   invEnd: number;
@@ -44,7 +45,25 @@ export interface KardexTransaction {
   csmSppl: string;
   costPrice?: number;
   salePrice?: number;
+  quantity: number;
   isPendingCostZero?: boolean;
+}
+
+export interface KardexProductTotals {
+  invIni: number;
+  inputs: number;
+  inputsUSD: number;
+  outputs: number;
+  outputsUSD: number;
+  invEnd: number;
+  stockValue: number;
+}
+
+export interface KardexLotTotals {
+  invIni: number;
+  inputs: number;
+  outputs: number;
+  invEnd: number;
 }
 
 export interface MonthlyKardexData {

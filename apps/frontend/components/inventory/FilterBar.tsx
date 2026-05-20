@@ -10,7 +10,7 @@ import {
   SelectItem 
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
-import { List, LayoutList, RotateCcw } from "lucide-react";
+import { RotateCcw } from "lucide-react";
 
 interface FilterBarProps {
   filters: FilterState;
@@ -108,19 +108,6 @@ export function FilterBar({
         </div>
 
         <div className="flex items-center gap-2 mt-2 xl:mt-0 xl:border-l xl:border-[#D1EDE0] xl:pl-3">
-          <Button 
-            variant="outline" 
-            size="sm"
-            onClick={() => updateFilter("isDetailedView", !filters.isDetailedView)}
-            className="h-9 text-[#0A2E1E] border-[#D1EDE0] hover:bg-[#E8F5EE] hover:text-[#1B5E3C]"
-          >
-            {filters.isDetailedView ? (
-              <><List size={16} className="mr-2" /> Resumen</>
-            ) : (
-              <><LayoutList size={16} className="mr-2" /> Detalles</>
-            )}
-          </Button>
-
           <Button 
             variant="ghost" 
             size="sm"

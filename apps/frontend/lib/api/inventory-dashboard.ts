@@ -6,22 +6,43 @@ export interface KardexInventoryRow extends InventoryItem {
   invIni: number;
 }
 
+export interface InventoryKardexTableRow {
+  id: string;
+  code: string;
+  product: string;
+  group: string;
+  unit: string;
+  invEnd: number;
+  entryUnitCost: number;
+  avgCost: number;
+  inputsUSD: number;
+  totalValueEntryCost: number;
+  stockValue: number;
+  minStock: number;
+}
+
 export interface InventoryDashboardResponse {
   kpis: {
     stockUnits: number;
     totalValueUsd: number;
     avgCostUsd: number;
+    totalValueAtAvgCostUsd: number;
+    totalValueAtEntryCostUsd: number;
     globalDio: number;
     deltas: {
       stockUnits: number;
       totalValueUsd: number;
       avgCostUsd: number;
+      totalValueAtAvgCostUsd: number;
+      totalValueAtEntryCostUsd: number;
       globalDio: number;
     };
   };
   rows: KardexInventoryRow[];
+  kardexTableRows: InventoryKardexTableRow[];
   productSummaries: Array<{
     id: string;
+    invcaruniId: number;
     code: string;
     product: string;
     group: string;
@@ -32,11 +53,27 @@ export interface InventoryDashboardResponse {
     outputs: number;
     outputsUSD: number;
     invEnd: number;
-    avgCost?: number;
-    lastCost?: number;
+    entryUnitCost: number;
+    avgCost: number;
+    totalValueEntryCost: number;
     stockValue: number;
     minStock: number;
   }>;
+  productSummariesTotals: {
+    invIni: number;
+    inputs: number;
+    inputsUSD: number;
+    outputs: number;
+    outputsUSD: number;
+    invEnd: number;
+    stockValue: number;
+  };
+  lotBreakdownTotals: {
+    invIni: number;
+    inputs: number;
+    outputs: number;
+    invEnd: number;
+  };
   originBreakdown: Array<{ country: string; stock: number; percentage: number }>;
   rotationSeries: Array<{ date: string; product: string; dio: number; stock: number }>;
   filterOptions: InventoryFilterOptions;
@@ -61,6 +98,7 @@ export interface InventoryDashboardQuery {
   country?: string;
   product?: string;
   group?: string;
+  search?: string;
   productPage?: number;
   productLimit?: number;
   lotPage?: number;
@@ -76,6 +114,7 @@ export const inventoryDashboardApi = {
     if (query.country) params.set("country", query.country);
     if (query.product) params.set("product", query.product);
     if (query.group) params.set("group", query.group);
+    if (query.search?.trim()) params.set("search", query.search.trim());
     if (query.productPage) params.set("productPage", String(query.productPage));
     if (query.productLimit) params.set("productLimit", String(query.productLimit));
     if (query.lotPage) params.set("lotPage", String(query.lotPage));

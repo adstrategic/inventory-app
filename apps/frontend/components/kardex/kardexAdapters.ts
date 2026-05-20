@@ -7,6 +7,7 @@ export const mapDashboardRowsToProducts = (
 ): KardexProduct[] => {
   return dashboard.productSummaries.map((summary) => ({
     id: summary.id,
+    invcaruniId: summary.invcaruniId,
     group: summary.group,
     code: summary.code,
     name: summary.product,
@@ -18,7 +19,7 @@ export const mapDashboardRowsToProducts = (
     outputs: summary.outputs,
     outputsUSD: summary.outputsUSD,
     invEnd: summary.invEnd,
-    avgCost: Number(summary.avgCost ?? summary.lastCost ?? 0),
+    avgCost: Number(summary.avgCost ?? 0),
     stockValue: summary.stockValue,
     minStock: summary.minStock,
   }));
@@ -39,7 +40,7 @@ export const mapDashboardRowsToLots = (
       documento,
       productId: `${row.code ?? ""}|${row.product ?? ""}`,
       productName: row.product ?? "-",
-      invInc: Number(row.invIni ?? 0),
+      invIni: Number(row.invIni ?? 0),
       inputs: Number(row.inputs ?? 0),
       outputs: Number(row.outputs ?? 0),
       invEnd: Number(row.stock ?? 0),
@@ -83,6 +84,7 @@ export const mapMovkarToTransactions = (
           : (mov.MVCostoSalida ?? mov.dashboardLastCost ?? 0),
       ),
       salePrice: Number(mov.MVCostoPrecio ?? mov.dashboardSalePrice ?? 0),
+      quantity: Number(mov.MVCantidad),
       isPendingCostZero: Boolean(mov.MVEsCostoTemporalCero && mov.dashboardType === 1),
     };
   });

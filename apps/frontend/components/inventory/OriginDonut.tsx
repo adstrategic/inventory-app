@@ -9,10 +9,9 @@ import {
   Tooltip as RechartsTooltip,
   Legend,
 } from "recharts";
-import { InventoryItem } from "./types";
+import type { OriginBreakdownItem } from "./types";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 
-// Brand colors for the 3 countries
 const COLORS = {
   Colombia: "#1B5E3C",
   Mexico: "#4CAF80",
@@ -20,28 +19,23 @@ const COLORS = {
 };
 
 interface OriginDonutProps {
-  data: InventoryItem[];
+  originBreakdown: OriginBreakdownItem[];
   onCountryClick: (country: string) => void;
 }
 
-export function OriginDonut({ data, onCountryClick }: OriginDonutProps) {
-  const chartData = useMemo(() => {
-    const agg = data.reduce(
-      (acc, item) => {
-        acc[item.countryOfOrigin] =
-          (acc[item.countryOfOrigin] || 0) + item.stock;
-        return acc;
-      },
-      {} as Record<string, number>,
-    );
-
-    return Object.keys(agg)
-      .map((key) => ({
-        name: key,
-        value: agg[key],
-      }))
-      .sort((a, b) => b.value - a.value); // sort descending
-  }, [data]);
+export function OriginDonut({
+  originBreakdown,
+  onCountryClick,
+}: OriginDonutProps) {
+  const chartData = useMemo(
+    () =>
+      originBreakdown.map((entry) => ({
+        name: entry.country,
+        value: entry.stock,
+        percentage: entry.percentage,
+      })),
+    [originBreakdown],
+  );
 
   const totalStock = chartData.reduce((sum, entry) => sum + entry.value, 0);
 

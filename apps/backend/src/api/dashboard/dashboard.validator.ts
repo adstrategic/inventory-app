@@ -8,6 +8,7 @@ export const dashboardQuerySchema = z.object({
   country: z.string().optional().default("All"),
   product: z.string().optional().default("All"),
   group: z.string().optional().default("All"),
+  search: z.string().optional().default(""),
   productPage: z.coerce.number().int().min(1).optional().default(1),
   productLimit: z.coerce.number().int().min(1).max(100).optional().default(10),
   lotPage: z.coerce.number().int().min(1).optional().default(1),

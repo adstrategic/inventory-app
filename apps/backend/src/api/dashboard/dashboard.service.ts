@@ -17,6 +17,33 @@ const getPeriodDays = (dateRange: DashboardQueryDto["dateRange"]): number => {
 const buildStockKey = (productId: number, almacenId: number): string =>
   `${productId}:${almacenId}`;
 
+const sumProductSummariesTotals = (
+  items: Array<{
+    invIni: number;
+    inputs: number;
+    inputsUSD: number;
+    outputs: number;
+    outputsUSD: number;
+    invEnd: number;
+    stockValue: number;
+  }>,
+) => ({
+  invIni: roundTo(items.reduce((acc, p) => acc + p.invIni, 0), 2),
+  inputs: roundTo(items.reduce((acc, p) => acc + p.inputs, 0), 2),
+  inputsUSD: roundTo(items.reduce((acc, p) => acc + p.inputsUSD, 0), 2),
+  outputs: roundTo(items.reduce((acc, p) => acc + p.outputs, 0), 2),
+  outputsUSD: roundTo(items.reduce((acc, p) => acc + p.outputsUSD, 0), 2),
+  invEnd: roundTo(items.reduce((acc, p) => acc + p.invEnd, 0), 2),
+  stockValue: roundTo(items.reduce((acc, p) => acc + p.stockValue, 0), 2),
+});
+
+const sumLotBreakdownTotals = (items: InventoryDashboardRow[]) => ({
+  invIni: roundTo(items.reduce((acc, row) => acc + row.invIni, 0), 2),
+  inputs: roundTo(items.reduce((acc, row) => acc + row.inputs, 0), 2),
+  outputs: roundTo(items.reduce((acc, row) => acc + row.outputs, 0), 2),
+  invEnd: roundTo(items.reduce((acc, row) => acc + row.stock, 0), 2),
+});
+
 export interface InventoryDashboardRow {
   id: string;
   code: string;
@@ -36,22 +63,43 @@ export interface InventoryDashboardRow {
   measurementUnit?: string;
 }
 
+export interface InventoryKardexTableRow {
+  id: string;
+  code: string;
+  product: string;
+  group: string;
+  unit: string;
+  invEnd: number;
+  entryUnitCost: number;
+  avgCost: number;
+  inputsUSD: number;
+  totalValueEntryCost: number;
+  stockValue: number;
+  minStock: number;
+}
+
 export interface InventoryDashboardResponse {
   kpis: {
     stockUnits: number;
     totalValueUsd: number;
     avgCostUsd: number;
+    totalValueAtAvgCostUsd: number;
+    totalValueAtEntryCostUsd: number;
     globalDio: number;
     deltas: {
       stockUnits: number;
       totalValueUsd: number;
       avgCostUsd: number;
+      totalValueAtAvgCostUsd: number;
+      totalValueAtEntryCostUsd: number;
       globalDio: number;
     };
   };
   rows: InventoryDashboardRow[];
+  kardexTableRows: InventoryKardexTableRow[];
   productSummaries: Array<{
     id: string;
+    invcaruniId: number;
     code: string;
     product: string;
     group: string;
@@ -62,10 +110,27 @@ export interface InventoryDashboardResponse {
     outputs: number;
     outputsUSD: number;
     invEnd: number;
+    entryUnitCost: number;
     avgCost: number;
+    totalValueEntryCost: number;
     stockValue: number;
     minStock: number;
   }>;
+  productSummariesTotals: {
+    invIni: number;
+    inputs: number;
+    inputsUSD: number;
+    outputs: number;
+    outputsUSD: number;
+    invEnd: number;
+    stockValue: number;
+  };
+  lotBreakdownTotals: {
+    invIni: number;
+    inputs: number;
+    outputs: number;
+    invEnd: number;
+  };
   originBreakdown: Array<{ country: string; stock: number; percentage: number }>;
   rotationSeries: Array<{ date: string; product: string; dio: number; stock: number }>;
   filterOptions: {
@@ -233,6 +298,7 @@ export const getInventoryDashboard = async (
     country,
     product,
     group,
+    search: searchParam,
     dateRange,
     productPage,
     productLimit,
@@ -401,6 +467,7 @@ export const getInventoryDashboard = async (
     string,
     {
       id: string;
+      invcaruniId: number;
       code: string;
       product: string;
       group: string;
@@ -411,8 +478,6 @@ export const getInventoryDashboard = async (
       outputs: number;
       outputsUSD: number;
       invEnd: number;
-      lastCostWeightedSum: number;
-      lastCostWeight: number;
       stockValue: number;
       minStock: number;
       avgCostWeightedSum: number;
@@ -425,9 +490,9 @@ export const getInventoryDashboard = async (
     const product = lote.kardex.invcaruni.CKDescripcion;
     const productKey = `${code}|${product}`;
     const stock = Number(lote.KLExistenciaFin);
-    const cost = Number(lote.KLCostoPromedio);
     const existing = productSummaryMap.get(productKey) ?? {
       id: productKey,
+      invcaruniId: lote.kardex.KInvcaruniId,
       code,
       product,
       group: lote.kardex.invcaruni.grupo.GDescripcion,
@@ -441,8 +506,6 @@ export const getInventoryDashboard = async (
       outputs: 0,
       outputsUSD: 0,
       invEnd: 0,
-      lastCostWeightedSum: 0,
-      lastCostWeight: 0,
       stockValue: 0,
       minStock: 0,
       avgCostWeightedSum: 0,
@@ -455,8 +518,6 @@ export const getInventoryDashboard = async (
     existing.outputs += Number(lote.KLSalidas);
     existing.outputsUSD += Number(lote.KLValorSalidas);
     existing.invEnd += stock;
-    existing.lastCostWeightedSum += cost * stock;
-    existing.lastCostWeight += stock;
     existing.stockValue += Number(lote.KLValorCostoPromedio);
     existing.minStock += Number(lote.kardex.KExistenciaMin);
     existing.avgCostWeightedSum += Number(lote.kardex.KCostoPromedio) * stock;
@@ -464,32 +525,52 @@ export const getInventoryDashboard = async (
     productSummaryMap.set(productKey, existing);
   }
 
-  const allProductSummaries = Array.from(productSummaryMap.values()).map((item) => ({
-    id: item.id,
-    code: item.code,
-    product: item.product,
-    group: item.group,
-    unit: item.unit,
-    invIni: roundTo(item.invIni, 2),
-    inputs: roundTo(item.inputs, 2),
-    inputsUSD: roundTo(item.inputsUSD, 2),
-    outputs: roundTo(item.outputs, 2),
-    outputsUSD: roundTo(item.outputsUSD, 2),
-    invEnd: roundTo(item.invEnd, 2),
-    avgCost:
-      item.avgCostWeight > 0
-        ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
-        : 0,
-    stockValue: roundTo(item.stockValue, 2),
-    minStock: roundTo(item.minStock, 2),
-  }));
+  const mapProductSummary = (item: (typeof productSummaryMap extends Map<string, infer V> ? V : never)) => {
+    const invEnd = roundTo(item.invEnd, 2);
+    const inputs = roundTo(item.inputs, 2);
+    const inputsUSD = roundTo(item.inputsUSD, 2);
+    return {
+      id: item.id,
+      invcaruniId: item.invcaruniId,
+      code: item.code,
+      product: item.product,
+      group: item.group,
+      unit: item.unit,
+      invIni: roundTo(item.invIni, 2),
+      inputs,
+      inputsUSD,
+      outputs: roundTo(item.outputs, 2),
+      outputsUSD: roundTo(item.outputsUSD, 2),
+      invEnd,
+      entryUnitCost:
+        inputs > 0 ? roundTo(inputsUSD / inputs, 2) : 0,
+      avgCost:
+        item.avgCostWeight > 0
+          ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
+          : 0,
+      totalValueEntryCost: inputsUSD,
+      stockValue: roundTo(item.stockValue, 2),
+      minStock: roundTo(item.minStock, 2),
+    };
+  };
+
+  const allProductSummaries = Array.from(productSummaryMap.values()).map(
+    mapProductSummary,
+  );
 
   const stockUnits = roundTo(allRows.reduce((acc, row) => acc + row.stock, 0), 2);
-  const totalValueUsd = roundTo(
-    allRows.reduce((acc, row) => acc + row.totalValueUSD, 0),
+  const totalValueAtAvgCostUsd = roundTo(
+    lotes.reduce((acc, lote) => acc + Number(lote.KLValorCostoPromedio), 0),
     2,
   );
-  const avgCostUsd = stockUnits > 0 ? roundTo(totalValueUsd / stockUnits, 2) : 0;
+  // Match Kardex $Inputs footer: sum per-product inputsUSD (rounded per product), not raw lot sum
+  const totalValueAtEntryCostUsd = roundTo(
+    allProductSummaries.reduce((acc, p) => acc + p.inputsUSD, 0),
+    2,
+  );
+  const totalValueUsd = totalValueAtAvgCostUsd;
+  const avgCostUsd =
+    stockUnits > 0 ? roundTo(totalValueAtAvgCostUsd / stockUnits, 2) : 0;
   const globalDio = computeWeightedGlobalDio(
     allRows.map((row) => ({ dio: row.dio > 0 ? row.dio : null, stock: row.stock })),
   );
@@ -499,10 +580,10 @@ export const getInventoryDashboard = async (
     originMap.set(row.countryOfOrigin, (originMap.get(row.countryOfOrigin) ?? 0) + row.stock);
   }
   const originBreakdown = Array.from(originMap.entries())
-    .map(([countryName, countryStock]) => ({
-      country: countryName,
-      stock: roundTo(countryStock, 2),
-      percentage: stockUnits > 0 ? roundTo((countryStock / stockUnits) * 100, 2) : 0,
+    .map(([country, stock]) => ({
+      country,
+      stock: roundTo(stock, 2),
+      percentage: stockUnits > 0 ? roundTo((stock / stockUnits) * 100, 2) : 0,
     }))
     .sort((a, b) => b.stock - a.stock);
 
@@ -513,19 +594,54 @@ export const getInventoryDashboard = async (
     stock: row.stock,
   }));
 
+  const searchQuery = (searchParam ?? "").trim().toLowerCase();
+  const filteredProductSummaries =
+    searchQuery.length > 0
+      ? allProductSummaries.filter(
+          (p) =>
+            p.product.toLowerCase().includes(searchQuery) ||
+            p.code.toLowerCase().includes(searchQuery) ||
+            p.group.toLowerCase().includes(searchQuery),
+        )
+      : allProductSummaries;
+
+  const totalProductItems = filteredProductSummaries.length;
+  const totalProductPages = Math.max(1, Math.ceil(totalProductItems / productLimit));
+  const safeProductPage = Math.min(Math.max(1, productPage), totalProductPages);
+  const productStart = (safeProductPage - 1) * productLimit;
+  const productSummaries = filteredProductSummaries.slice(
+    productStart,
+    productStart + productLimit,
+  );
+
   const totalLotItems = allRows.length;
   const totalLotPages = Math.max(1, Math.ceil(totalLotItems / lotLimit));
   const safeLotPage = Math.min(Math.max(1, lotPage), totalLotPages);
   const lotStart = (safeLotPage - 1) * lotLimit;
   const rows = allRows.slice(lotStart, lotStart + lotLimit);
 
-  const totalProductItems = allProductSummaries.length;
-  const totalProductPages = Math.max(1, Math.ceil(totalProductItems / productLimit));
-  const safeProductPage = Math.min(Math.max(1, productPage), totalProductPages);
-  const productStart = (safeProductPage - 1) * productLimit;
-  const productSummaries = allProductSummaries.slice(
-    productStart,
-    productStart + productLimit,
+  // Footer totals: full filtered dataset (not the current page slice)
+  const productSummariesTotals = sumProductSummariesTotals(
+    filteredProductSummaries,
+  );
+  const lotBreakdownTotals = sumLotBreakdownTotals(allRows);
+
+  // Product-scoped kardex table (inventory UI); independent of lot page
+  const kardexTableRows: InventoryKardexTableRow[] = productSummaries.map(
+    (item) => ({
+      id: item.id,
+      code: item.code,
+      product: item.product,
+      group: item.group,
+      unit: item.unit,
+      invEnd: item.invEnd,
+      entryUnitCost: item.entryUnitCost,
+      avgCost: item.avgCost,
+      inputsUSD: item.inputsUSD,
+      totalValueEntryCost: item.inputsUSD,
+      stockValue: item.stockValue,
+      minStock: item.minStock,
+    }),
   );
 
   return {
@@ -533,16 +649,23 @@ export const getInventoryDashboard = async (
       stockUnits,
       totalValueUsd,
       avgCostUsd,
+      totalValueAtAvgCostUsd,
+      totalValueAtEntryCostUsd,
       globalDio: globalDio ?? 0,
       deltas: {
         stockUnits: 0,
         totalValueUsd: 0,
         avgCostUsd: 0,
+        totalValueAtAvgCostUsd: 0,
+        totalValueAtEntryCostUsd: 0,
         globalDio: 0,
       },
     },
     rows,
+    kardexTableRows,
     productSummaries,
+    productSummariesTotals,
+    lotBreakdownTotals,
     originBreakdown,
     rotationSeries,
     filterOptions,
