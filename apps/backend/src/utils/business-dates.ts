@@ -2,6 +2,12 @@
 export const BUSINESS_TZ = "America/Bogota";
 
 /**
+ * Timezone for invoice issue/due dates stored as UTC midnight (balance-invoice date picker).
+ * Use when formatting or comparing those timestamps so the calendar day matches the DB.
+ */
+export const INVOICE_DATE_ONLY_TZ = "UTC";
+
+/**
  * Returns calendar date YYYY-MM-DD in the given timezone (default Bogota).
  */
 export function toDateStringInTimezone(

@@ -140,8 +140,8 @@ export function RemindStatementDialog({
         <DialogHeader>
           <DialogTitle>Remind statement</DialogTitle>
           <DialogDescription>
-            Select a customer and enter the email address to send the account
-            statement.
+            Select a customer with at least one invoice in overdue status and
+            enter the email address to send the account statement.
           </DialogDescription>
         </DialogHeader>
 
@@ -185,7 +185,7 @@ export function RemindStatementDialog({
                       ) : clientes.length === 0 ? (
                         "No customers found."
                       ) : (
-                        "No customers with outstanding balance."
+                        "No customers with invoices in overdue status."
                       )}
                     </CommandEmpty>
                   )}

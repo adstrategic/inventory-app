@@ -4,7 +4,10 @@ import {
   isMondayOrThursdayInBogota,
   toDateStringInTimezone,
 } from "../../utils/business-dates.js";
-import { getClienteIdsWithOutstandingBalanceAndPastDue } from "./factura.service.js";
+import {
+  getClienteIdsWithOutstandingBalanceAndOverdue,
+  getStatementData,
+} from "./factura.service.js";
 import { generateStatementPDF } from "./pdf/statement-pdf.service.js";
 import { sendStatementScheduledReminderEmail } from "../../utils/email.service.js";
 import {
@@ -89,7 +92,7 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
     }
 
     const clienteIds =
-      await getClienteIdsWithOutstandingBalanceAndPastDue(organizationId, now);
+      await getClienteIdsWithOutstandingBalanceAndOverdue(organizationId);
 
     for (const clienteId of clienteIds) {
       const scopeKey = statementCycleScopeKey(clienteId, todayStr);
@@ -135,11 +138,7 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
       try {
         const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
         const clientName = clienteDisplayName(cltemae);
-        const statementDate = now.toLocaleDateString("en-US", {
-          month: "2-digit",
-          day: "2-digit",
-          year: "numeric",
-        });
+        const { total } = await getStatementData(clienteId, organizationId);
 
         let anySuccess = false;
         for (const toEmail of emails) {
@@ -147,7 +146,7 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
             await sendStatementScheduledReminderEmail(
               toEmail,
               clientName,
-              statementDate,
+              total,
               pdfBuffer,
             );
             anySuccess = true;
@@ -213,7 +212,7 @@ export async function runStatementScheduledRemindersForTestEmail(
     }
 
     const clienteIds =
-      await getClienteIdsWithOutstandingBalanceAndPastDue(organizationId, now);
+      await getClienteIdsWithOutstandingBalanceAndOverdue(organizationId);
 
     for (const clienteId of clienteIds) {
       const cltemae = await prisma.cltemae.findFirst({
@@ -238,16 +237,12 @@ export async function runStatementScheduledRemindersForTestEmail(
 
       try {
         const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
-        const statementDate = now.toLocaleDateString("en-US", {
-          month: "2-digit",
-          day: "2-digit",
-          year: "numeric",
-        });
+        const { total } = await getStatementData(clienteId, organizationId);
 
         await sendStatementScheduledReminderEmail(
           redirectTo,
           clientName,
-          statementDate,
+          total,
           pdfBuffer,
           { skipBcc: true },
         );

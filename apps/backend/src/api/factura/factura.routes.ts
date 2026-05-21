@@ -27,7 +27,7 @@ router.get(
   asyncHandler(controller.listFacturasHandler),
 );
 
-// GET /api/inventario/facturas/statement/clients-with-outstanding - Clientes con saldo pendiente
+// GET /api/inventario/facturas/statement/clients-with-outstanding - Clientes con saldo y factura vencida
 router.get(
   "/statement/clients-with-outstanding",
   requirePermission({ invoice: ["read"] }) as any,

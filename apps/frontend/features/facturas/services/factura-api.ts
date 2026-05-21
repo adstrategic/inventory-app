@@ -275,7 +275,7 @@ export const facturaApi = {
     return handleApiResponse<void>(response);
   },
 
-  // Get client IDs that have at least one invoice with outstanding balance (ACTIVE or OVERDUE)
+  // Clients eligible for statement send: outstanding balance + at least one OVERDUE invoice
   async obtenerClienteIdsConSaldoPendiente(): Promise<number[]> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/statement/clients-with-outstanding`,

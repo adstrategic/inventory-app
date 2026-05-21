@@ -1,28 +1,14 @@
-import fs from "fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
+import { BUSINESS_TZ } from "./business-dates.js";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const ACCOUNTING_SIGNATURE_CONTENT_ID = "accounting-signature";
+const STATEMENT_TEMPLATE_ALIAS =
+  process.env.RESEND_STATEMENT_TEMPLATE_ALIAS ?? "statement-oficial";
 
 const STATEMENT_EMAIL_BCC = [
   "sales@cimaproduceinc.com",
   "admin@cimaproduceinc.com",
   "accounting@cimaproduceinc.com",
 ];
-
-let accountingSignaturePng: Buffer | undefined;
-
-function getAccountingSignaturePng(): Buffer {
-  if (!accountingSignaturePng) {
-    const imgPath = path.join(__dirname, "../assets/accounting-img.png");
-    accountingSignaturePng = fs.readFileSync(imgPath);
-  }
-  return accountingSignaturePng;
-}
 
 let resendClient: null | Resend = null;
 
@@ -348,19 +334,72 @@ export async function sendInvoiceEmail(
   });
 }
 
-/**
- * Sends statement email to client with PDF attachment
- */
-export async function sendStatementEmail(
-  toEmail: string,
-  clientName: string,
-  statementDate: string,
-  pdfBuffer: Buffer,
-): Promise<void> {
+const STATEMENT_EMAIL_SUBJECT_PREFIX = "Your statement from CIMA PRODUCE INC.";
+
+/** Calendar day the statement is sent (America/Bogota), same TZ as the PDF statement date. */
+function formatStatementSendDate(sentAt: Date = new Date()): string {
+  return sentAt.toLocaleDateString("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    year: "numeric",
+    timeZone: BUSINESS_TZ,
+  });
+}
+
+function buildStatementEmailSubject(sentAt: Date = new Date()): string {
+  return `${STATEMENT_EMAIL_SUBJECT_PREFIX} - ${formatStatementSendDate(sentAt)}`;
+}
+
+/** Resend `amount` template variable (string, en-US, max 2 decimal places). */
+function formatStatementAmount(total: number): string {
+  return Number(total.toFixed(2)).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+function buildStatementTemplateVariables(options: {
+  toEmail: string;
+  clientName: string;
+  amount: number;
+  sentAt?: Date;
+}) {
+  const { toEmail, clientName, amount, sentAt = new Date() } = options;
+  const email = toEmail.trim();
+  const name = clientName.trim() || "Customer";
+  const date = formatStatementSendDate(sentAt);
+
+  return {
+    client_email: email,
+    client_name: name,
+    customer_email: email,
+    customer_name: name,
+    date,
+    amount: formatStatementAmount(amount),
+  };
+}
+
+function statementPdfFilename(clientName: string, sentAt: Date = new Date()): string {
+  const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
+  const datePart = formatStatementSendDate(sentAt).replace(/\//g, "-");
+  return `statement-${safeName}-${datePart}.pdf`;
+}
+
+async function sendStatementEmailWithTemplate(options: {
+  toEmail: string;
+  clientName: string;
+  amount: number;
+  pdfBuffer: Buffer;
+  bcc?: string[];
+}): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Statement email not sent.");
     return;
   }
+
+  const { toEmail, clientName, amount, pdfBuffer, bcc } = options;
+  const sentAt = new Date();
+  const subject = buildStatementEmailSubject(sentAt);
 
   if (!toEmail || toEmail === "N/A") {
     console.log(`No valid email address for statement to ${clientName}`);
@@ -368,132 +407,67 @@ export async function sendStatementEmail(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = "Outstanding Payment Reminder";
-  const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
-  const filename = `statement-${safeName}-${statementDate.replace(/\//g, "-")}.pdf`;
+  const filename = statementPdfFilename(clientName, sentAt);
 
-  const contactEmail = "admin@cimaproduceinc.com";
-
-  const htmlContent = `
-    <div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222222; max-width: 600px;">
-      <p style="margin: 0 0 16px;">Good morning,</p>
-      <p style="margin: 0 0 16px;">I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.</p>
-      <p style="margin: 0 0 16px;">If you have already processed the payment, please disregard this reminder.</p>
-      <p style="margin: 0 0 16px;">If you have any questions, please contact us at <strong>${contactEmail}</strong>.</p>
-      <p style="margin: 0 0 20px;">Thank you for your prompt attention to this matter.</p>
-      <p style="margin: 0;">
-        <img src="cid:${ACCOUNTING_SIGNATURE_CONTENT_ID}" alt="CIMA PRODUCE INC. Accounting" width="600" style="max-width: 100%; height: auto; display: block; border: 0;" />
-      </p>
-    </div>
-  `;
-
-  const textContent = `Good morning,
-
-I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.
-
-If you have already processed the payment, please disregard this reminder.
-
-If you have any questions, please contact us at ${contactEmail}.
-
-Thank you for your prompt attention to this matter.
-
----
-Statement PDF attached: ${filename} (${statementDate})`;
-
-  await resend.emails.send({
+  const { error } = await resend.emails.send({
     from: fromEmail,
     to: toEmail,
-    bcc: STATEMENT_EMAIL_BCC,
-    subject: subject,
-    html: htmlContent,
-    text: textContent,
+    ...(bcc?.length ? { bcc } : {}),
+    subject,
+    template: {
+      id: STATEMENT_TEMPLATE_ALIAS,
+      variables: buildStatementTemplateVariables({
+        toEmail,
+        clientName,
+        amount,
+        sentAt,
+      }),
+    },
     attachments: [
-      {
-        content: getAccountingSignaturePng(),
-        filename: "accounting-img.png",
-        contentId: ACCOUNTING_SIGNATURE_CONTENT_ID,
-        contentType: "image/png",
-      },
       {
         content: pdfBuffer.toString("base64"),
         filename,
       },
     ],
   });
+
+  if (error) {
+    throw error;
+  }
 }
 
 /**
- * Same as sendStatementEmail but with a distinct subject for Mon/Thu scheduled cron sends.
+ * Sends statement email to client with PDF attachment (Resend template).
  */
+export async function sendStatementEmail(
+  toEmail: string,
+  clientName: string,
+  amount: number,
+  pdfBuffer: Buffer,
+): Promise<void> {
+  await sendStatementEmailWithTemplate({
+    toEmail,
+    clientName,
+    amount,
+    pdfBuffer,
+    bcc: STATEMENT_EMAIL_BCC,
+  });
+}
+
+/** Same subject and template as {@link sendStatementEmail}; optional BCC skip for tests. */
 export async function sendStatementScheduledReminderEmail(
   toEmail: string,
   clientName: string,
-  statementDate: string,
+  amount: number,
   pdfBuffer: Buffer,
   options?: { skipBcc?: boolean },
 ): Promise<void> {
-  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
-    console.warn("Email service not configured. Statement email not sent.");
-    return;
-  }
-
-  if (!toEmail || toEmail === "N/A") {
-    console.log(`No valid email address for statement to ${clientName}`);
-    return;
-  }
-
-  const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = "Account statement — scheduled reminder";
-  const safeName = clientName.replace(/[^a-zA-Z0-9]/g, "-");
-  const filename = `statement-${safeName}-${statementDate.replace(/\//g, "-")}.pdf`;
-
-  const contactEmail = "admin@cimaproduceinc.com";
-
-  const htmlContent = `
-    <div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #222222; max-width: 600px;">
-      <p style="margin: 0 0 16px;">Good morning,</p>
-      <p style="margin: 0 0 16px;">I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.</p>
-      <p style="margin: 0 0 16px;">If you have already processed the payment, please disregard this reminder.</p>
-      <p style="margin: 0 0 16px;">If you have any questions, please contact us at <strong>${contactEmail}</strong>.</p>
-      <p style="margin: 0 0 20px;">Thank you for your prompt attention to this matter.</p>
-      <p style="margin: 0;">
-        <img src="cid:${ACCOUNTING_SIGNATURE_CONTENT_ID}" alt="CIMA PRODUCE INC. Accounting" width="600" style="max-width: 100%; height: auto; display: block; border: 0;" />
-      </p>
-    </div>
-  `;
-
-  const textContent = `Good morning,
-
-I hope this email finds you well. I am writing to follow up on the outstanding payment for the statement attached.
-
-If you have already processed the payment, please disregard this reminder.
-
-If you have any questions, please contact us at ${contactEmail}.
-
-Thank you for your prompt attention to this matter.
-
----
-Statement PDF attached: ${filename} (${statementDate})`;
-
-  await resend.emails.send({
-    from: fromEmail,
-    to: toEmail,
+  await sendStatementEmailWithTemplate({
+    toEmail,
+    clientName,
+    amount,
+    pdfBuffer,
     ...(options?.skipBcc ? {} : { bcc: STATEMENT_EMAIL_BCC }),
-    subject,
-    html: htmlContent,
-    text: textContent,
-    attachments: [
-      {
-        content: getAccountingSignaturePng(),
-        filename: "accounting-img.png",
-        contentId: ACCOUNTING_SIGNATURE_CONTENT_ID,
-        contentType: "image/png",
-      },
-      {
-        content: pdfBuffer.toString("base64"),
-        filename,
-      },
-    ],
   });
 }
 

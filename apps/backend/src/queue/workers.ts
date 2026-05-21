@@ -1,7 +1,10 @@
 import { Worker } from "bullmq";
 
 import { processSingleOutboxEvent } from "../workers/outbox-worker.js";
-import { getStatementData } from "../api/factura/factura.service.js";
+import {
+  clientHasOverdueOutstandingInvoices,
+  getStatementData,
+} from "../api/factura/factura.service.js";
 import { generateStatementPDF } from "../api/factura/pdf/statement-pdf.service.js";
 import { sendStatementEmail } from "../utils/email.service.js";
 import { notifyClientDispatchedWithEmitPdfFromS3 } from "../api/dispatch-order/dispatch-order.service.js";
@@ -45,17 +48,24 @@ export function startStatementEmailWorker(): Worker<EmailStatementJobData> {
     async (job) => {
       const { clienteId, organizationId, email } = job.data;
 
-      const { clientName } = await getStatementData(clienteId, organizationId);
+      const hasOverdue = await clientHasOverdueOutstandingInvoices(
+        clienteId,
+        organizationId,
+      );
+      if (!hasOverdue) {
+        throw new Error(
+          `Statement skipped: clienteId=${clienteId} has no OVERDUE invoices with outstanding balance`,
+        );
+      }
+
+      const { clientName, total } = await getStatementData(
+        clienteId,
+        organizationId,
+      );
 
       const pdfBuffer = await generateStatementPDF(clienteId, organizationId);
 
-      const statementDate = new Date().toLocaleDateString("en-US", {
-        month: "2-digit",
-        day: "2-digit",
-        year: "numeric",
-      });
-
-      await sendStatementEmail(email, clientName, statementDate, pdfBuffer);
+      await sendStatementEmail(email, clientName, total, pdfBuffer);
     },
     { connection },
   );

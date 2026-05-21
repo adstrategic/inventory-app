@@ -5,7 +5,7 @@ import {
   runStatementScheduledRemindersForTestEmail,
 } from "../api/factura/statement-scheduled-reminder.service.js";
 
-const DEFAULT_TEST_EMAIL = "santiagoariascamero@gmail.com";
+const DEFAULT_TEST_EMAIL = "adstrategicbusiness@gmail.com";
 
 function parseTestMode(): { test: boolean; testEmail: string } {
   const argv = process.argv.slice(2);

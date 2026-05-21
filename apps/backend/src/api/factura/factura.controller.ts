@@ -306,7 +306,8 @@ export const generatePDFHandler = async (
 };
 
 /**
- * Handler para obtener IDs de clientes con saldo pendiente (ACTIVE u OVERDUE)
+ * Handler para obtener IDs de clientes elegibles para statement:
+ * saldo pendiente y al menos una factura en estado OVERDUE.
  */
 export const getClientsWithOutstandingBalanceHandler = async (
   req: Request,
@@ -314,7 +315,7 @@ export const getClientsWithOutstandingBalanceHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const clienteIds =
-    await service.getClienteIdsWithOutstandingBalance(organizationId);
+    await service.getClienteIdsWithOutstandingBalanceAndOverdue(organizationId);
   res.status(200).json({ clienteIds });
 };
 
@@ -369,9 +370,18 @@ export const sendStatementHandler = async (
   const { organizationId } = getContext(req);
   const { clienteId, email } = req.body;
 
-  // Fast DB check - returns 400 if no outstanding-balance invoices found.
-  const { rows } = await service.getStatementData(clienteId, organizationId);
+  const hasOverdue = await service.clientHasOverdueOutstandingInvoices(
+    clienteId,
+    organizationId,
+  );
+  if (!hasOverdue) {
+    return res.status(400).json({
+      message:
+        "Statement cannot be sent: this customer has no invoices in OVERDUE status with an outstanding balance.",
+    });
+  }
 
+  const { rows } = await service.getStatementData(clienteId, organizationId);
   if (rows.length === 0) {
     return res.status(400).json({
       message: "No invoices with balance found for this client.",

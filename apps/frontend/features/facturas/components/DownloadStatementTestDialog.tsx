@@ -151,7 +151,7 @@ export function DownloadStatementTestDialog({
                       ) : clientes.length === 0 ? (
                         "No customers found."
                       ) : (
-                        "No customers with outstanding balance."
+                        "No customers with invoices in overdue status."
                       )}
                     </CommandEmpty>
                   )}

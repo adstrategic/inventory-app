@@ -16,23 +16,25 @@ function formatCurrency(amount: number): string {
   })}`;
 }
 
-/** Ensures dd-mm-yyyy (day-month-year) for statement table dates. */
+/** Ensures mm/dd/yyyy for statement dates. */
 function formatStatementDate(value: string): string {
   const ddMmYyyy = /^(\d{2})-(\d{2})-(\d{4})$/;
-  if (ddMmYyyy.test(value)) {
-    return value;
+  const dmy = value.match(ddMmYyyy);
+  if (dmy) {
+    const [, day, month, year] = dmy;
+    return `${month}/${day}/${year}`;
   }
   const mmDdYyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
   const mdy = value.match(mmDdYyyy);
   if (mdy) {
     const [, month, day, year] = mdy;
-    return `${day!.padStart(2, "0")}-${month!.padStart(2, "0")}-${year}`;
+    return `${month!.padStart(2, "0")}/${day!.padStart(2, "0")}/${year}`;
   }
   const iso = /^(\d{4})-(\d{2})-(\d{2})/;
   const isoMatch = value.match(iso);
   if (isoMatch) {
     const [, year, month, day] = isoMatch;
-    return `${day}-${month}-${year}`;
+    return `${month}/${day}/${year}`;
   }
   return value;
 }
@@ -111,6 +113,21 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
         text-align: left;
       }
       .center { text-align: center; }
+      .footer {
+        margin-top: 30px;
+        border-top: 2px solid #333;
+        padding-top: 12px;
+        font-size: 12px;
+        color: #333;
+      }
+      .footer-title {
+        font-weight: 700;
+        font-size: 13px;
+        margin-bottom: 6px;
+      }
+      .footer-line {
+        margin: 2px 0;
+      }
     </style>
   </head>
   <body>
@@ -121,7 +138,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
         <p class="company-line">${escapeHtml(payload.company.address)}</p>
         <p class="company-line">Email: ${escapeHtml(payload.company.email)}</p>
         <p class="company-line">Phone: ${escapeHtml(payload.company.phone)}</p>
-        <p class="company-line">DUMS No: ${escapeHtml(payload.company.dumsNo)}</p>
+        <p class="company-line">DUNS No: ${escapeHtml(payload.company.dumsNo)}</p>
         <p class="company-line">PACA No: ${escapeHtml(payload.company.pacaNo)}</p>
       </div>
     </div>
@@ -144,6 +161,13 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
         </tr>
       </tbody>
     </table>
+    <div class="footer">
+      <p class="footer-title">Wire Transfer Instructions</p>
+      <p class="footer-line"><strong>Account Name:</strong> CIMA PRODUCE INC</p>
+      <p class="footer-line"><strong>Account No:</strong> 898118377154 &nbsp;|&nbsp; <strong>ACH:</strong> 063100277 &nbsp;|&nbsp; <strong>WIRE:</strong> 026009593</p>
+      <p class="footer-line"><strong>Bank:</strong> Bank of America</p>
+      <p class="footer-line"><strong>Zelle:</strong> admin@cimaproduceinc.com</p>
+    </div>
   </body>
 </html>`;
 }

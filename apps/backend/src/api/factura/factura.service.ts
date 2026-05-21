@@ -25,10 +25,7 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
-import {
-  isInvoicePastDue,
-  toDateStringInTimezone,
-} from "../../utils/business-dates.js";
+import { toDateStringInTimezone } from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
 
@@ -291,6 +288,7 @@ export const getStatementData = async (
     dueDate: f.FGFechaVencimiento,
     invoiceNumber: f.FGNro,
     amount: Number(f.FGSaldo),
+    estado: f.FGEstado,
   }));
 
   const total = rows.reduce((sum, r) => sum + r.amount, 0);
@@ -300,7 +298,8 @@ export const getStatementData = async (
 
 /**
  * Obtiene los IDs de clientes que tienen al menos una factura con saldo pendiente
- * (estado ACTIVE u OVERDUE). Usado para filtrar el selector de clientes en el envío de statements.
+ * (estado ACTIVE u OVERDUE). Para envío de statements usar
+ * {@link getClienteIdsWithOutstandingBalanceAndOverdue}.
  */
 export const getClienteIdsWithOutstandingBalance = async (
   organizationId: string,
@@ -317,28 +316,45 @@ export const getClienteIdsWithOutstandingBalance = async (
   return rows.map((r) => r.FGClienteId);
 };
 
-/** Clients with outstanding balance and at least one invoice past due (24h after due day). */
-export const getClienteIdsWithOutstandingBalanceAndPastDue = async (
+/** Clients with outstanding balance and at least one invoice in OVERDUE status. */
+export const getClienteIdsWithOutstandingBalanceAndOverdue = async (
   organizationId: string,
-  asOf: Date = new Date(),
 ): Promise<number[]> => {
-  const facturas = await prisma.facturag.findMany({
+  const rows = await prisma.facturag.findMany({
     where: {
       FGOrganizationId: organizationId,
       FGSaldo: { gt: 0 },
-      FGEstado: { in: [EstadoFactura.ACTIVE, EstadoFactura.OVERDUE] },
+      FGEstado: EstadoFactura.OVERDUE,
     },
-    select: { FGClienteId: true, FGFechaVencimiento: true },
+    select: { FGClienteId: true },
+    distinct: ["FGClienteId"],
   });
-
-  const clienteIds = new Set<number>();
-  for (const f of facturas) {
-    if (isInvoicePastDue(f.FGFechaVencimiento, asOf)) {
-      clienteIds.add(f.FGClienteId);
-    }
-  }
-  return [...clienteIds];
+  return rows.map((r) => r.FGClienteId);
 };
+
+/** @deprecated Use {@link getClienteIdsWithOutstandingBalanceAndOverdue}. */
+export const getClienteIdsWithOutstandingBalanceAndPastDue =
+  getClienteIdsWithOutstandingBalanceAndOverdue;
+
+/** True when the client has balance on at least one OVERDUE invoice (statement send gate). */
+export const clientHasOverdueOutstandingInvoices = async (
+  clienteId: number,
+  organizationId: string,
+): Promise<boolean> => {
+  const count = await prisma.facturag.count({
+    where: {
+      FGOrganizationId: organizationId,
+      FGClienteId: clienteId,
+      FGSaldo: { gt: 0 },
+      FGEstado: EstadoFactura.OVERDUE,
+    },
+  });
+  return count > 0;
+};
+
+/** @deprecated Use {@link clientHasOverdueOutstandingInvoices}. */
+export const clientHasPastDueOutstandingInvoices =
+  clientHasOverdueOutstandingInvoices;
 
 /**
  * Obtiene el siguiente número de factura disponible
