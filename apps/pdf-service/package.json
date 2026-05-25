@@ -8,7 +8,7 @@
   ],
   "scripts": {
     "clean": "rm -rf dist",
-    "build": "pnpm run clean && tsc",
+    "build": "pnpm run clean && tsc && cp -r src/assets dist/assets",
     "start": "node dist/server.js",
     "dev": "tsx watch src/server.ts",
     "lint": "eslint ."

@@ -1,4 +1,5 @@
 import type { FacturaPdfPayload } from "./schema.js";
+import { getWatermarkStyles } from "./watermark.js";
 
 function escapeHtml(value: string): string {
   return value
@@ -44,28 +45,11 @@ export function buildFacturaHtml(payload: FacturaPdfPayload): string {
       * { box-sizing: border-box; }
       body {
         margin: 0;
-        position: relative;
         font-family: Helvetica, Arial, sans-serif;
         font-size: 14px;
         color: #111;
       }
-      body::before {
-        content: "";
-        position: fixed;
-        inset: 0;
-        background-image: url("${payload.company.logoDataUrl}");
-        background-repeat: no-repeat;
-        background-position: center;
-        background-size: 70% auto;
-        filter: grayscale(1);
-        opacity: 0.12;
-        z-index: 0;
-        pointer-events: none;
-      }
-      .invoice-content {
-        position: relative;
-        z-index: 1;
-      }
+      ${getWatermarkStyles()}
       .header {
         display: grid;
         grid-template-columns: 200px 1fr;
@@ -167,7 +151,7 @@ export function buildFacturaHtml(payload: FacturaPdfPayload): string {
     </style>
   </head>
   <body>
-    <div class="invoice-content">
+    <div class="pdf-content">
     <div class="header">
       <div class="logo-wrap">
         <img src="${payload.company.logoDataUrl}" alt="Company logo" />

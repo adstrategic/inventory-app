@@ -1,4 +1,5 @@
 import type { DispatchOrderPdfPayload } from "./schema.js";
+import { getWatermarkStyles } from "./watermark.js";
 
 const pallet = 70;
 
@@ -45,6 +46,7 @@ export function buildDispatchOrderHtml(
         font-size: 14px;
         color: #111;
       }
+      ${getWatermarkStyles()}
       .header {
         display: grid;
         grid-template-columns: 300px 1fr;
@@ -108,6 +110,7 @@ export function buildDispatchOrderHtml(
     </style>
   </head>
   <body>
+    <div class="pdf-content">
     <div class="header">
       <img class="logo" src="${payload.company.logoDataUrl}" alt="Company logo" />
       <div>
@@ -151,6 +154,7 @@ export function buildDispatchOrderHtml(
     <p style="margin: 0;">${escapeHtml(payload.vendorName)}</p>
 
     <p class="paca">${escapeHtml(payload.pacaTerms)}</p>
+    </div>
   </body>
 </html>`;
 }

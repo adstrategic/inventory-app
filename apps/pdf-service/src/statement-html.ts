@@ -1,4 +1,5 @@
 import type { StatementPdfPayload } from "./schema.js";
+import { getWatermarkStyles } from "./watermark.js";
 
 function escapeHtml(value: string): string {
   return value
@@ -70,6 +71,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
         font-size: 14px;
         color: #111;
       }
+      ${getWatermarkStyles()}
       .header {
         display: grid;
         grid-template-columns: 300px 1fr;
@@ -131,6 +133,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
     </style>
   </head>
   <body>
+    <div class="pdf-content">
     <div class="header">
       <img class="logo" src="${payload.company.logoDataUrl}" alt="Company logo" />
       <div class="company">
@@ -167,6 +170,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
       <p class="footer-line"><strong>Account No:</strong> 898118377154 &nbsp;|&nbsp; <strong>ACH:</strong> 063100277 &nbsp;|&nbsp; <strong>WIRE:</strong> 026009593</p>
       <p class="footer-line"><strong>Bank:</strong> Bank of America</p>
       <p class="footer-line"><strong>Zelle:</strong> admin@cimaproduceinc.com</p>
+    </div>
     </div>
   </body>
 </html>`;
