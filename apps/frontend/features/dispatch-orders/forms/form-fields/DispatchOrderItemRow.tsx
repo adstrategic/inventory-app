@@ -40,6 +40,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useQueryClient } from "@tanstack/react-query";
 import { useDispatchOrderQueries } from "../../services/dispatch-order-api";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface DispatchOrderItemRowProps {
   orderId: number;
@@ -689,6 +690,7 @@ export function DispatchOrderItemRow({
                       decimalSeparator=","
                       decimalScale={2}
                       customInput={Input}
+                      {...numericFormatSelectAllIfZero(field.value)}
                     />
                     {isFieldUpdating("DOUCantidad") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
@@ -726,6 +728,7 @@ export function DispatchOrderItemRow({
                       decimalScale={2}
                       prefix="$"
                       customInput={Input}
+                      {...numericFormatSelectAllIfZero(field.value)}
                     />
                     {isFieldUpdating("DOUVrUnitario") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
@@ -769,6 +772,7 @@ export function DispatchOrderItemRow({
                       decimalScale={2}
                       customInput={Input}
                       suffix="%"
+                      {...numericFormatSelectAllIfZero(field.value)}
                     />
                     {isFieldUpdating("DOUDescuento") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />

@@ -31,6 +31,7 @@ import {
   type JoinClientFormData,
 } from "@/features/clients/schemas/join-client-form-schema";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 function publicApiBase(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(
@@ -421,6 +422,7 @@ export function ClientJoinForm({ token }: { token: string }) {
                         decimalScale={2}
                         customInput={Input}
                         prefix="$"
+                        {...numericFormatSelectAllIfZero(field.value)}
                       />
                     </FormControl>
                     <FormMessage />

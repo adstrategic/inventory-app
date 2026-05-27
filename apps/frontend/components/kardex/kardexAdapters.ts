@@ -77,6 +77,7 @@ export const mapMovkarToTransactions = (
       documentNumber: mov.MVLoteNroDocumento || mov.dashboardPurchaseOrInvoiceRef || "-",
       date: new Date(mov.MVFecha).toISOString().slice(0, 10),
       productId: `${mov.invcaruni.CKCodigo}|${mov.invcaruni.CKDescripcion}`,
+      productDescription: mov.invcaruni.CKDescripcion ?? "-",
       csmSppl: mov.dashboardPartner,
       costPrice: Number(
         mov.dashboardType === 1

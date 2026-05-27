@@ -1,6 +1,7 @@
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { forwardRef, useCallback, useEffect, useState } from "react";
 import { NumericFormat, NumericFormatProps } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
 
@@ -90,6 +91,7 @@ export const NumberInput = ({
         className="[appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none rounded-r-none relative"
         //   getInputRef={ref}
         {...props}
+        {...numericFormatSelectAllIfZero(controlledValue)}
       />
     </div>
   );

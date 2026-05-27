@@ -13,6 +13,7 @@ import { CurrencyInput } from "@/components/currency-input";
 import { ProductFormData } from "../../schemas/product-form-schema";
 import { Input } from "@/components/ui/input";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface MarginFieldsProps {
   control: Control<ProductFormData>;
@@ -50,6 +51,7 @@ export function MarginFields({
                   max={100}
                   suffix="%"
                   customInput={Input}
+                  {...numericFormatSelectAllIfZero(field.value)}
                   // required
                 />
               </FormControl>
@@ -83,6 +85,7 @@ export function MarginFields({
                   prefix="$"
                   customInput={Input}
                   disabled={isLoading || marginDiscount > 0}
+                  {...numericFormatSelectAllIfZero(field.value)}
                   // required
                 />
               </FormControl>
@@ -116,6 +119,7 @@ export function MarginFields({
                   suffix="%"
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

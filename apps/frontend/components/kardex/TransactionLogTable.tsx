@@ -17,7 +17,7 @@ import { Button } from "@/components/ui/button";
 interface TransactionLogProps {
   transactions: KardexTransaction[];
   selectedProduct: string | null;
-  selectedLot: string | null;
+  selectedLotLabel: string | null;
   searchQuery: string;
   onSearchChange: (query: string) => void;
   isLoading?: boolean;
@@ -25,7 +25,13 @@ interface TransactionLogProps {
   serverPagination?: KardexTableServerPagination;
 }
 
-type SortKey = "date" | "lote" | "documentNumber" | "costPrice" | "quantity";
+type SortKey =
+  | "date"
+  | "lote"
+  | "documentNumber"
+  | "costPrice"
+  | "quantity"
+  | "productDescription";
 
 const DEFAULT_PAGE_SIZE = 10;
 
@@ -55,7 +61,7 @@ function sortTransactions(
 export function TransactionLogTable({
   transactions,
   selectedProduct,
-  selectedLot,
+  selectedLotLabel,
   searchQuery,
   onSearchChange,
   isLoading,
@@ -150,8 +156,8 @@ export function TransactionLogTable({
           <History size={18} className="text-[#0A2E1E]" />
           <h2 className="text-[14px] font-semibold text-[#0A2E1E]">
             Transaction Log{" "}
-            {selectedLot
-              ? `— Lote ${selectedLot}`
+            {selectedLotLabel
+              ? `— Lote ${selectedLotLabel}`
               : selectedProduct
                 ? ""
                 : "— All products"}
@@ -186,7 +192,7 @@ export function TransactionLogTable({
             <p className="text-xs text-gray-500 font-medium">Loading...</p>
           </div>
         )}
-        <table className="w-full text-left border-collapse min-w-[1000px]">
+        <table className="w-full text-left border-collapse min-w-[1200px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b border-[#D1EDE0]">
             <tr>
               <th className="py-2.5 px-4 w-[40px] text-[11px] text-gray-500 font-medium">
@@ -194,6 +200,14 @@ export function TransactionLogTable({
               </th>
               <th className="py-2.5 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">
                 Type
+              </th>
+              <th
+                className="py-2.5 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50 min-w-[180px]"
+                onClick={() => handleSort("productDescription")}
+              >
+                <div className="flex items-center">
+                  Product <SortIcon columnKey="productDescription" />
+                </div>
               </th>
               <th
                 className="py-2.5 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
@@ -269,6 +283,11 @@ export function TransactionLogTable({
                     </span>
                   </div>
                 </td>
+                <td className="py-2.5 px-4 text-sm text-[#0A2E1E] font-medium max-w-[240px]">
+                  <span className="line-clamp-2" title={t.productDescription}>
+                    {t.productDescription || "-"}
+                  </span>
+                </td>
                 <td className="py-2.5 px-4 font-mono text-sm text-[#1B5E3C] font-semibold">
                   {t.lote ?? "-"}
                 </td>
@@ -335,7 +354,7 @@ export function TransactionLogTable({
             {!isLoading && displayData.length === 0 && (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="py-8 text-center text-sm text-gray-400"
                 >
                   No transactions match your search.
@@ -345,7 +364,7 @@ export function TransactionLogTable({
             {isLoading && displayData.length === 0 && (
               <tr>
                 <td
-                  colSpan={8}
+                  colSpan={9}
                   className="py-8 text-center text-sm text-gray-400"
                 >
                   Loading movements...

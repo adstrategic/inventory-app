@@ -45,6 +45,7 @@ import { useFacturaQueries } from "../../services/factura-api";
 import type { UseFormReturn } from "react-hook-form";
 import type { CreditNoteWithReturnFormData } from "../schemas/mov-cxc-schema";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface ReturnItem {
   FUId: number;
@@ -344,6 +345,9 @@ export function CreditNoteWithReturnDialog({
                                 thousandSeparator="."
                                 decimalSeparator=","
                                 customInput={Input}
+                                {...numericFormatSelectAllIfZero(
+                                  returnQuantities[item.FUId] || 0,
+                                )}
                               />
                             </TableCell>
                           </TableRow>

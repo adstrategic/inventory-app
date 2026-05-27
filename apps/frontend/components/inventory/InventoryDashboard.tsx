@@ -63,8 +63,8 @@ const emptyKpiState = {
 
 const emptyKardexTableTotals: InventoryKardexTableTotals = {
   invEnd: 0,
-  inputsUSD: 0,
-  stockValue: 0,
+  totalValueAvgCost: 0,
+  totalValueLastCost: 0,
 };
 
 export default function InventoryDashboard() {
@@ -136,8 +136,9 @@ export default function InventoryDashboard() {
         setFilterOptions(response.filterOptions);
         setKardexTableTotals({
           invEnd: response.productSummariesTotals.invEnd,
-          inputsUSD: response.productSummariesTotals.inputsUSD,
-          stockValue: response.productSummariesTotals.stockValue,
+          totalValueAvgCost: response.productSummariesTotals.stockValue,
+          totalValueLastCost:
+            response.productSummariesTotals.totalValueLastCost,
         });
       })
       .catch(() => {
@@ -224,7 +225,7 @@ export default function InventoryDashboard() {
         cardBg: "bg-[#EBF5F0]",
       },
       {
-        title: "Total inputs ($)",
+        title: "Total inventory at last cost",
         value: formatUsdKpi(kpiState.totalValueAtEntryCostUsd),
         delta: kpiState.deltas.totalValueAtEntryCostUsd,
         tooltip:

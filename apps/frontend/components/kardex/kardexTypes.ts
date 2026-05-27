@@ -42,6 +42,7 @@ export interface KardexTransaction {
   documentNumber?: string;
   date: string; // "2 jun 2025"
   productId: string;
+  productDescription: string;
   csmSppl: string;
   costPrice?: number;
   salePrice?: number;

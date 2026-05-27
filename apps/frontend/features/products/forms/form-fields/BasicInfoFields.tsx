@@ -15,6 +15,7 @@ import { ProductFormData } from "../../schemas/product-form-schema";
 import type { Producto } from "../../types/server-types";
 import { PaisSelector } from "@/components/shared/selectors/PaisSelector";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface BasicInfoFieldsProps {
   control: Control<ProductFormData>;
@@ -113,6 +114,7 @@ export function BasicInfoFields({
                   decimalScale={2}
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

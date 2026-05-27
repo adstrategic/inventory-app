@@ -16,6 +16,7 @@ import { Factura } from "../../types/server-types";
 import { useDebouncedFieldUpdate } from "../hooks/useDebouncedFieldUpdate";
 import { ItemsFormData } from "../hooks/useSaldosFacturasItemsForm";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface SaldosFacturaItemRowProps {
   index: number;
@@ -125,6 +126,7 @@ export function SaldosFacturaItemRow({
                     decimalScale={2}
                     prefix="$"
                     customInput={Input}
+                    {...numericFormatSelectAllIfZero(field.value)}
                   />
                   {isSubmitting && (
                     <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />

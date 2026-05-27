@@ -13,11 +13,10 @@ export interface InventoryKardexTableRow {
   group: string;
   unit: string;
   invEnd: number;
-  entryUnitCost: number;
   avgCost: number;
-  inputsUSD: number;
-  totalValueEntryCost: number;
-  stockValue: number;
+  lastCost: number;
+  totalValueAvgCost: number;
+  totalValueLastCost: number;
   minStock: number;
 }
 
@@ -55,8 +54,10 @@ export interface InventoryDashboardResponse {
     invEnd: number;
     entryUnitCost: number;
     avgCost: number;
+    lastCost: number;
     totalValueEntryCost: number;
     stockValue: number;
+    totalValueLastCost: number;
     minStock: number;
   }>;
   productSummariesTotals: {
@@ -67,6 +68,7 @@ export interface InventoryDashboardResponse {
     outputsUSD: number;
     invEnd: number;
     stockValue: number;
+    totalValueLastCost: number;
   };
   lotBreakdownTotals: {
     invIni: number;

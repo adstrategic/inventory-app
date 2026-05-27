@@ -15,6 +15,7 @@ import { Trash2 } from "lucide-react";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector as SharedLotSelector } from "@/components/shared/selectors/LotSelector";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 import type { MovementFormData } from "../schemas/movement-form-schema";
 
 interface MovementLineRowProps {
@@ -115,6 +116,7 @@ export function MovementLineRow({
                   decimalScale={2}
                   customInput={Input}
                   className="w-24"
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />
@@ -145,6 +147,7 @@ export function MovementLineRow({
                   prefix="$"
                   customInput={Input}
                   className="w-32"
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

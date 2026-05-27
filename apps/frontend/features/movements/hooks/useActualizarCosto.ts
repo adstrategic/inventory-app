@@ -18,8 +18,10 @@ export function useActualizarCosto() {
     mutationFn: ({ movimientoId, nuevoCosto }: ActualizarCostoParams) =>
       movementsApi.actualizarCostoCero(movimientoId, nuevoCosto),
     onSuccess: (data) => {
-      // Invalidar todas las listas de movimientos
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detailsBySequence(),
+      });
 
       toast.success("Cost updated successfully", {
         description: `${data.data.salidasActualizadas} subsequent exits were updated`,

@@ -1,8 +1,8 @@
 /** Footer totals for the kardex table (full filtered dataset from API). */
 export interface InventoryKardexTableTotals {
   invEnd: number;
-  inputsUSD: number;
-  stockValue: number;
+  totalValueAvgCost: number;
+  totalValueLastCost: number;
 }
 
 export interface InventoryKardexSummaryRow {
@@ -12,10 +12,10 @@ export interface InventoryKardexSummaryRow {
   group: string;
   unit: string;
   invEnd: number;
-  entryUnitCost: number;
   avgCost: number;
-  totalValueEntryCost: number;
-  stockValue: number;
+  lastCost: number;
+  totalValueAvgCost: number;
+  totalValueLastCost: number;
   minStock: number;
 }
 

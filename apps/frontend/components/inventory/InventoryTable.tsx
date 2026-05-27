@@ -1,10 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from "react";
-import {
-  InventoryKardexSummaryRow,
-  InventoryKardexTableTotals,
-} from "./types";
+import { InventoryKardexSummaryRow, InventoryKardexTableTotals } from "./types";
 import { cn } from "@/lib/utils";
 import {
   Table,
@@ -49,10 +46,10 @@ type SortKey = keyof Pick<
   | "product"
   | "code"
   | "invEnd"
-  | "entryUnitCost"
   | "avgCost"
-  | "totalValueEntryCost"
-  | "stockValue"
+  | "lastCost"
+  | "totalValueAvgCost"
+  | "totalValueLastCost"
 >;
 
 type SortConfig = {
@@ -124,25 +121,18 @@ export function InventoryTable({
       processedData.reduce(
         (acc, row) => ({
           invEnd: acc.invEnd + row.invEnd,
-          totalValueEntryCost: acc.totalValueEntryCost + row.totalValueEntryCost,
-          stockValue: acc.stockValue + row.stockValue,
+          totalValueAvgCost: acc.totalValueAvgCost + row.totalValueAvgCost,
+          totalValueLastCost: acc.totalValueLastCost + row.totalValueLastCost,
         }),
-        { invEnd: 0, totalValueEntryCost: 0, stockValue: 0 },
+        { invEnd: 0, totalValueAvgCost: 0, totalValueLastCost: 0 },
       ),
     [processedData],
   );
 
   const displayTotals =
-    isServerMode && footerTotals
-      ? {
-          invEnd: footerTotals.invEnd,
-          totalValueEntryCost: footerTotals.inputsUSD,
-          stockValue: footerTotals.stockValue,
-        }
-      : clientTotals;
+    isServerMode && footerTotals ? footerTotals : clientTotals;
 
-  const clientTotalPages =
-    Math.ceil(processedData.length / rowsPerPage) || 1;
+  const clientTotalPages = Math.ceil(processedData.length / rowsPerPage) || 1;
   const totalPages = serverPagination?.totalPages ?? clientTotalPages;
   const activePage = serverPagination?.page ?? clientPage;
   const totalItems = serverPagination?.totalItems ?? processedData.length;
@@ -230,7 +220,9 @@ export function InventoryTable({
               </TableHead>
               <TableHead
                 className={getHeaderClass("product")}
-                onClick={isServerMode ? undefined : () => requestSort("product")}
+                onClick={
+                  isServerMode ? undefined : () => requestSort("product")
+                }
               >
                 Product {getSortIcon("product")}
               </TableHead>
@@ -241,39 +233,43 @@ export function InventoryTable({
                 Stock {getSortIcon("invEnd")}
               </TableHead>
               <TableHead
-                className={cn("text-right", getHeaderClass("entryUnitCost"))}
+                className={cn("text-right", getHeaderClass("avgCost"))}
                 onClick={
-                  isServerMode ? undefined : () => requestSort("entryUnitCost")
+                  isServerMode ? undefined : () => requestSort("avgCost")
                 }
               >
-                Avg input unit cost {getSortIcon("entryUnitCost")}
+                Avg unit cost {getSortIcon("avgCost")}
               </TableHead>
               <TableHead
-                className={cn("text-right", getHeaderClass("avgCost"))}
-                onClick={isServerMode ? undefined : () => requestSort("avgCost")}
+                className={cn("text-right", getHeaderClass("totalValueAvgCost"))}
+                onClick={
+                  isServerMode
+                    ? undefined
+                    : () => requestSort("totalValueAvgCost")
+                }
               >
-                Average unit cost {getSortIcon("avgCost")}
+                Total value avg cost {getSortIcon("totalValueAvgCost")}
+              </TableHead>
+              <TableHead
+                className={cn("text-right", getHeaderClass("lastCost"))}
+                onClick={
+                  isServerMode ? undefined : () => requestSort("lastCost")
+                }
+              >
+                Last unit cost {getSortIcon("lastCost")}
               </TableHead>
               <TableHead
                 className={cn(
                   "text-right",
-                  getHeaderClass("totalValueEntryCost"),
+                  getHeaderClass("totalValueLastCost"),
                 )}
                 onClick={
                   isServerMode
                     ? undefined
-                    : () => requestSort("totalValueEntryCost")
+                    : () => requestSort("totalValueLastCost")
                 }
               >
-                Total inputs ($) {getSortIcon("totalValueEntryCost")}
-              </TableHead>
-              <TableHead
-                className={cn("text-right", getHeaderClass("stockValue"))}
-                onClick={
-                  isServerMode ? undefined : () => requestSort("stockValue")
-                }
-              >
-                Total value avg cost {getSortIcon("stockValue")}
+                Total value last cost {getSortIcon("totalValueLastCost")}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -325,16 +321,16 @@ export function InventoryTable({
                       {item.invEnd.toLocaleString()}
                     </TableCell>
                     <TableCell className="text-right font-mono text-sm text-gray-500">
-                      {formatUsd(item.entryUnitCost)}
-                    </TableCell>
-                    <TableCell className="text-right font-mono text-sm text-gray-500">
                       {formatUsd(item.avgCost)}
                     </TableCell>
                     <TableCell className="text-right font-mono font-semibold text-[#0A2E1E]">
-                      {formatUsd(item.totalValueEntryCost)}
+                      {formatUsd(item.totalValueAvgCost)}
+                    </TableCell>
+                    <TableCell className="text-right font-mono text-sm text-gray-500">
+                      {formatUsd(item.lastCost)}
                     </TableCell>
                     <TableCell className="text-right font-mono font-semibold text-[#0A2E1E]">
-                      {formatUsd(item.stockValue)}
+                      {formatUsd(item.totalValueLastCost)}
                     </TableCell>
                   </TableRow>
                 );
@@ -343,7 +339,10 @@ export function InventoryTable({
 
             {showFooterRow && (
               <TableRow className="bg-[#EAF3DE] border-t-2 border-[#D1EDE0] font-bold hover:bg-[#EAF3DE]">
-                <TableCell colSpan={2} className="text-right text-xs uppercase tracking-wider text-[#0A2E1E]">
+                <TableCell
+                  colSpan={2}
+                  className="text-right text-xs uppercase tracking-wider text-[#0A2E1E]"
+                >
                   Total
                 </TableCell>
                 <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
@@ -352,14 +351,14 @@ export function InventoryTable({
                 <TableCell className="text-right font-mono text-sm text-gray-500">
                   —
                 </TableCell>
+                <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
+                  {formatUsd(displayTotals.totalValueAvgCost)}
+                </TableCell>
                 <TableCell className="text-right font-mono text-sm text-gray-500">
                   —
                 </TableCell>
                 <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
-                  {formatUsd(displayTotals.totalValueEntryCost)}
-                </TableCell>
-                <TableCell className="text-right font-mono text-sm text-[#0A2E1E]">
-                  {formatUsd(displayTotals.stockValue)}
+                  {formatUsd(displayTotals.totalValueLastCost)}
                 </TableCell>
               </TableRow>
             )}

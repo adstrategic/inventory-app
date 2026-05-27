@@ -204,8 +204,13 @@ export default function KardexDashboard() {
 
   const selectedLotRow = useMemo(() => {
     if (!selectedLotId) return null;
-    return mappedLots.find((l) => `${l.lote}-${l.documento}` === selectedLotId);
+    return mappedLots.find((l) => l.id === selectedLotId) ?? null;
   }, [selectedLotId, mappedLots]);
+
+  const selectedLotLabel = useMemo(() => {
+    if (!selectedLotRow) return null;
+    return `${selectedLotRow.lote} (${selectedLotRow.documento}) — ${selectedLotRow.productName}`;
+  }, [selectedLotRow]);
 
   const movkarQuery = useMemo(() => {
     const { fechaInicio, fechaFin } = getSixMonthDateRange();
@@ -371,7 +376,7 @@ export default function KardexDashboard() {
           <TransactionLogTable
             transactions={activeTransactions}
             selectedProduct={selectedProductId}
-            selectedLot={selectedLotId}
+            selectedLotLabel={selectedLotLabel}
             searchQuery={movSearchInput}
             onSearchChange={(q: string) => {
               setMovSearchInput(q);

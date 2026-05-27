@@ -33,6 +33,7 @@ import type { PaymentFormData } from "../schemas/mov-cxc-schema";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { toDateOnly } from "@/lib/dateUtils";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 import { BankSelector } from "@/features/banks";
 
 interface PaymentFormProps {
@@ -90,6 +91,7 @@ export function PaymentForm({
                   decimalScale={2}
                   prefix="$"
                   customInput={Input}
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

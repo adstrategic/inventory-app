@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { ProductFormData } from "../../schemas/product-form-schema";
 import { Input } from "@/components/ui/input";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface TaxFieldsProps {
   control: Control<ProductFormData>;
@@ -47,6 +48,7 @@ export function TaxFields({ control, isLoading = false }: TaxFieldsProps) {
                   suffix="%"
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

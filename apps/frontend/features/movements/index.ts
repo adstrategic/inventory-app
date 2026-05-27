@@ -5,6 +5,7 @@ export { MovementActions } from "./components/MovementActions";
 export { MovementTable } from "./components/MovementTable";
 export { MovementFilters } from "./components/MovementFilters";
 export { MovementContent } from "./components/MovementContent";
+export { MovementDetail } from "./components/MovementDetail";
 export { ActualizarCostoModal } from "./components/ActualizarCostoModal";
 export { LoteSelector } from "./components/LoteSelector";
 

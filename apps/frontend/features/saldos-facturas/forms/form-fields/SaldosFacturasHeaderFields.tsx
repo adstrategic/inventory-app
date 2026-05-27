@@ -35,6 +35,7 @@ import { VendedorSelector } from "@/components/shared/selectors/vendedor-selecto
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import type { Factura } from "../../types/server-types";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 import { useSaldosClienteAutofill } from "../hooks/useSaldosClienteAutofill";
 import { TipoPago } from "@/features/facturas/types/server-types";
 
@@ -97,6 +98,7 @@ export function SaldosFacturasHeaderFields({
                   placeholder="Invoice number..."
                   decimalScale={0}
                   customInput={Input}
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />
@@ -188,6 +190,7 @@ export function SaldosFacturasHeaderFields({
                   decimalScale={2}
                   prefix="$"
                   customInput={Input}
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

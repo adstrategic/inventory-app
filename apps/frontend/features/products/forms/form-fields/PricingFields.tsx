@@ -11,6 +11,7 @@ import {
 import { CurrencyInput } from "@/components/currency-input";
 import { ProductFormData } from "../../schemas/product-form-schema";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 import { NumberInput } from "@/components/numeric-input-format";
@@ -48,6 +49,7 @@ export function PricingFields({
                   prefix="$"
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />
@@ -76,6 +78,7 @@ export function PricingFields({
                   prefix="$"
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />
@@ -104,6 +107,7 @@ export function PricingFields({
                   prefix="$"
                   customInput={Input}
                   required
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

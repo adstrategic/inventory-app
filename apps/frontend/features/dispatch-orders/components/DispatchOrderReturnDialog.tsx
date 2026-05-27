@@ -28,6 +28,7 @@ import {
 } from "../services/dispatch-order-api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface ReturnItem {
   DOUId: number;
@@ -270,6 +271,9 @@ export function DispatchOrderReturnDialog({
                             thousandSeparator="."
                             decimalSeparator=","
                             customInput={Input}
+                            {...numericFormatSelectAllIfZero(
+                              returnQuantities[item.DOUId] || 0,
+                            )}
                           />
                         </TableCell>
                       </TableRow>

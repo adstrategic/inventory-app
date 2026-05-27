@@ -26,6 +26,7 @@ const sumProductSummariesTotals = (
     outputsUSD: number;
     invEnd: number;
     stockValue: number;
+    totalValueLastCost: number;
   }>,
 ) => ({
   invIni: roundTo(items.reduce((acc, p) => acc + p.invIni, 0), 2),
@@ -35,6 +36,10 @@ const sumProductSummariesTotals = (
   outputsUSD: roundTo(items.reduce((acc, p) => acc + p.outputsUSD, 0), 2),
   invEnd: roundTo(items.reduce((acc, p) => acc + p.invEnd, 0), 2),
   stockValue: roundTo(items.reduce((acc, p) => acc + p.stockValue, 0), 2),
+  totalValueLastCost: roundTo(
+    items.reduce((acc, p) => acc + p.totalValueLastCost, 0),
+    2,
+  ),
 });
 
 const sumLotBreakdownTotals = (items: InventoryDashboardRow[]) => ({
@@ -70,11 +75,10 @@ export interface InventoryKardexTableRow {
   group: string;
   unit: string;
   invEnd: number;
-  entryUnitCost: number;
   avgCost: number;
-  inputsUSD: number;
-  totalValueEntryCost: number;
-  stockValue: number;
+  lastCost: number;
+  totalValueAvgCost: number;
+  totalValueLastCost: number;
   minStock: number;
 }
 
@@ -112,8 +116,10 @@ export interface InventoryDashboardResponse {
     invEnd: number;
     entryUnitCost: number;
     avgCost: number;
+    lastCost: number;
     totalValueEntryCost: number;
     stockValue: number;
+    totalValueLastCost: number;
     minStock: number;
   }>;
   productSummariesTotals: {
@@ -124,6 +130,7 @@ export interface InventoryDashboardResponse {
     outputsUSD: number;
     invEnd: number;
     stockValue: number;
+    totalValueLastCost: number;
   };
   lotBreakdownTotals: {
     invIni: number;
@@ -337,6 +344,7 @@ export const getInventoryDashboard = async (
           KSalidas: true,
           KExistenciaMin: true,
           KCostoPromedio: true,
+          KCostoUltimo: true,
           invcaruni: {
             select: {
               CKCodigo: true,
@@ -479,9 +487,12 @@ export const getInventoryDashboard = async (
       outputsUSD: number;
       invEnd: number;
       stockValue: number;
+      totalValueLastCost: number;
       minStock: number;
       avgCostWeightedSum: number;
       avgCostWeight: number;
+      lastCostWeightedSum: number;
+      lastCostWeight: number;
     }
   >();
 
@@ -507,9 +518,12 @@ export const getInventoryDashboard = async (
       outputsUSD: 0,
       invEnd: 0,
       stockValue: 0,
+      totalValueLastCost: 0,
       minStock: 0,
       avgCostWeightedSum: 0,
       avgCostWeight: 0,
+      lastCostWeightedSum: 0,
+      lastCostWeight: 0,
     };
 
     existing.invIni += Number(lote.KLExistenciaInicial);
@@ -519,9 +533,12 @@ export const getInventoryDashboard = async (
     existing.outputsUSD += Number(lote.KLValorSalidas);
     existing.invEnd += stock;
     existing.stockValue += Number(lote.KLValorCostoPromedio);
+    existing.totalValueLastCost += Number(lote.KLValorCostoUltimo);
     existing.minStock += Number(lote.kardex.KExistenciaMin);
     existing.avgCostWeightedSum += Number(lote.kardex.KCostoPromedio) * stock;
     existing.avgCostWeight += stock;
+    existing.lastCostWeightedSum += Number(lote.kardex.KCostoUltimo) * stock;
+    existing.lastCostWeight += stock;
     productSummaryMap.set(productKey, existing);
   }
 
@@ -548,8 +565,13 @@ export const getInventoryDashboard = async (
         item.avgCostWeight > 0
           ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
           : 0,
+      lastCost:
+        item.lastCostWeight > 0
+          ? roundTo(item.lastCostWeightedSum / item.lastCostWeight, 2)
+          : 0,
       totalValueEntryCost: inputsUSD,
       stockValue: roundTo(item.stockValue, 2),
+      totalValueLastCost: roundTo(item.totalValueLastCost, 2),
       minStock: roundTo(item.minStock, 2),
     };
   };
@@ -635,11 +657,10 @@ export const getInventoryDashboard = async (
       group: item.group,
       unit: item.unit,
       invEnd: item.invEnd,
-      entryUnitCost: item.entryUnitCost,
       avgCost: item.avgCost,
-      inputsUSD: item.inputsUSD,
-      totalValueEntryCost: item.inputsUSD,
-      stockValue: item.stockValue,
+      lastCost: item.lastCost,
+      totalValueAvgCost: item.stockValue,
+      totalValueLastCost: item.totalValueLastCost,
       minStock: item.minStock,
     }),
   );

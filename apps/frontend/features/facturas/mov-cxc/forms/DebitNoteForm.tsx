@@ -24,6 +24,7 @@ import { toDateOnly } from "@/lib/dateUtils";
 import type { UseFormReturn } from "react-hook-form";
 import type { DebitNoteFormData } from "../schemas/mov-cxc-schema";
 import { NumericFormat } from "react-number-format";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
 
 interface DebitNoteFormProps {
   form: UseFormReturn<DebitNoteFormData>;
@@ -63,6 +64,7 @@ export function DebitNoteForm({
                   decimalScale={2}
                   prefix="$"
                   customInput={Input}
+                  {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
               <FormMessage />

@@ -75,14 +75,13 @@ export function LotDetailTable({
           </thead>
           <tbody>
             {displayData.map((lot) => {
-              const lotKey = `${lot.lote}-${lot.documento}`;
-              const isSelected = selectedLot === lotKey;
+              const isSelected = selectedLot === lot.id;
               const isClosed = lot.invEnd === 0;
 
               return (
                 <tr
                   key={lot.id}
-                  onClick={() => onSelectLot(isSelected ? null : lotKey)}
+                  onClick={() => onSelectLot(isSelected ? null : lot.id)}
                   className={cn(
                     "border-b border-[#D1EDE0] hover:bg-[#F0FBF5] transition-colors cursor-pointer",
                     isSelected
