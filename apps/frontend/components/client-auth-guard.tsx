@@ -13,7 +13,6 @@ export function ClientAuthGuard({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { data: session, isPending } = useSession();
-  console.log("session", session);
 
   const authenticated = (() => {
     if (session == null) return false;

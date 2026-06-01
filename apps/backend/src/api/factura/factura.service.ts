@@ -1937,6 +1937,7 @@ export const registrarNotaCreditoConDevolucion = async (
       );
 
       // Crear movimiento de ENTRADA
+      const fechaDev = fechaDevolucion as Date;
       await crearMovimientoConTx(
         tx,
         {
@@ -1957,6 +1958,8 @@ export const registrarNotaCreditoConDevolucion = async (
           almacenId: almacen.ALId,
           organizationId: organizationId,
           ciudadId: factura.FGCiudadId,
+          mes: fechaDev.getMonth() + 1,
+          ano: fechaDev.getFullYear() % 100,
         },
         usuario,
         true, // Activar opción de devolución

@@ -1,11 +1,13 @@
 "use client";
 
-import React from "react";
+import React, { useState, useMemo } from "react";
 import { KardexLot, KardexProduct } from "./kardexTypes";
 import type { KardexTableServerPagination } from "./kardexTablePagination";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+
+type SortKey = "origen" | "lote" | "documento" | "productName" | "invIni" | "inputs" | "outputs" | "invEnd";
 
 interface LotDetailProps {
   lots: KardexLot[];
@@ -25,7 +27,55 @@ export function LotDetailTable({
   isFetching = false,
 }: LotDetailProps) {
   const { page, totalPages, totalItems, onPageChange } = serverPagination;
-  const displayData = lots;
+  const [sortKey, setSortKey] = useState<SortKey>("invEnd");
+  const [sortAsc, setSortAsc] = useState(false);
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortKey(key);
+      setSortAsc(true);
+    }
+  };
+
+  const displayData = useMemo(() => {
+    return [...lots].sort((a, b) => {
+      const aVal = a[sortKey];
+      const bVal = b[sortKey];
+      if (typeof aVal === "string" && typeof bVal === "string") {
+        return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+      }
+      return sortAsc
+        ? (aVal as number) - (bVal as number)
+        : (bVal as number) - (aVal as number);
+    });
+  }, [lots, sortKey, sortAsc]);
+
+  const SortIcon = ({ columnKey }: { columnKey: SortKey }) => (
+    <div className="flex flex-col ml-1">
+      <ChevronUp
+        size={10}
+        className={cn(
+          "-mb-1 cursor-pointer",
+          sortKey === columnKey && sortAsc
+            ? "text-[#1B5E3C]"
+            : "text-gray-400 hover:text-gray-600",
+        )}
+        onClick={(e) => { e.stopPropagation(); setSortKey(columnKey); setSortAsc(true); }}
+      />
+      <ChevronDown
+        size={10}
+        className={cn(
+          "cursor-pointer",
+          sortKey === columnKey && !sortAsc
+            ? "text-[#1B5E3C]"
+            : "text-gray-400 hover:text-gray-600",
+        )}
+        onClick={(e) => { e.stopPropagation(); setSortKey(columnKey); setSortAsc(false); }}
+      />
+    </div>
+  );
 
   return (
     <div className="bg-white border border-[#D1EDE0] border-l-[4px] border-l-[#1B5E3C] rounded-xl shadow-sm overflow-hidden flex flex-col transition-all duration-300">
@@ -47,29 +97,69 @@ export function LotDetailTable({
         <table className="w-full text-left border-collapse min-w-[700px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b border-[#D1EDE0]">
             <tr>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">
-                Origin
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("origen")}
+              >
+                <div className="flex items-center">
+                  Origin <SortIcon columnKey="origen" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">
-                Lot
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("lote")}
+              >
+                <div className="flex items-center">
+                  Lot <SortIcon columnKey="lote" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">
-                Document #
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("documento")}
+              >
+                <div className="flex items-center">
+                  Document # <SortIcon columnKey="documento" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">
-                Product
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("productName")}
+              >
+                <div className="flex items-center">
+                  Product <SortIcon columnKey="productName" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">
-                Inv.Ini.
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("invIni")}
+              >
+                <div className="flex items-center justify-end">
+                  Inv.Ini. <SortIcon columnKey="invIni" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">
-                Inputs
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("inputs")}
+              >
+                <div className="flex items-center justify-end">
+                  Inputs <SortIcon columnKey="inputs" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">
-                Outputs
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("outputs")}
+              >
+                <div className="flex items-center justify-end">
+                  Outputs <SortIcon columnKey="outputs" />
+                </div>
               </th>
-              <th className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">
-                Inv.End.
+              <th
+                className="py-2 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("invEnd")}
+              >
+                <div className="flex items-center justify-end">
+                  Inv.End. <SortIcon columnKey="invEnd" />
+                </div>
               </th>
             </tr>
           </thead>
