@@ -8,7 +8,7 @@ import type {
 } from "./kardex.validator.js";
 
 export const listKardex = async (
-  params: ListKardexDto & { organizationId: string },
+  params: ListKardexDto & { organizationId: string; mes: number; ano: number },
 ) => {
   const {
     page = 1,
@@ -17,11 +17,15 @@ export const listKardex = async (
     almacenId,
     productoId,
     organizationId,
+    mes,
+    ano,
   } = params;
   const skip = (page - 1) * limit;
 
   const where: Prisma.KardexWhereInput = {
     KOrganizationId: organizationId,
+    KMes: mes,
+    KAno: ano,
   };
   if (almacenId) where.KAlmacenId = almacenId;
   if (productoId) where.KInvcaruniId = productoId;
@@ -140,16 +144,18 @@ export const listKardexLotes = async (
 };
 
 export const getLotesDisponiblesByProductoAlmacen = async (
-  params: GetLotesDisponiblesDto & { organizationId: string },
+  params: GetLotesDisponiblesDto & { organizationId: string; mes: number; ano: number },
 ) => {
-  const { productoId, almacenId, organizationId } = params;
+  const { productoId, almacenId, organizationId, mes, ano } = params;
 
-  // Primero buscar el kardex padre para este producto y almacén
+  // Primero buscar el kardex padre para este producto, almacén y período activo
   const kardex = await prisma.kardex.findFirst({
     where: {
       KOrganizationId: organizationId,
       KInvcaruniId: productoId,
       KAlmacenId: almacenId,
+      KMes: mes,
+      KAno: ano,
     },
     select: {
       KId: true,
@@ -160,10 +166,12 @@ export const getLotesDisponiblesByProductoAlmacen = async (
     return { lotes: [] };
   }
 
-  // Buscar lotes con inventario disponible
+  // Buscar lotes del período activo con inventario disponible
   const where: Prisma.KardexLoteWhereInput = {
     KLKardexId: kardex.KId,
     KLOrganizationId: organizationId,
+    KLMes: mes,
+    KLAno: ano,
     KLExistenciaFin: {
       gt: 0, // Solo lotes con inventario disponible
     },

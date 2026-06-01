@@ -1,5 +1,6 @@
 // src/middleware/context.middleware.ts
 import type { Request, Response, NextFunction } from "express";
+import { getPeriodoActivo } from "../api/periodo/periodo.service.js";
 
 // Extender Request para incluir propiedades estandarizadas
 declare global {
@@ -14,6 +15,10 @@ declare global {
         usuario: string;
         organizationIdRaw: any;
         usuarioRaw: any;
+        /** Active working month (1–12) from the user's selected period. */
+        mes: number;
+        /** Active working year (2-digit, e.g. 25 for 2025). */
+        ano: number;
       };
     }
   }
@@ -24,7 +29,7 @@ declare global {
  * Este middleware debe ejecutarse después de keycloak.protect() y requireOrganization
  * Now extracts from req.kauth.grant.access_token.content
  */
-export const extractContext = (
+export const extractContext = async (
   req: Request,
   res: Response,
   next: NextFunction,
@@ -36,11 +41,34 @@ export const extractContext = (
     const usuarioFromAuth = authUser?.email ?? null;
 
     if (activeOrgId && usuarioFromAuth) {
+      // Resolve the user's active working period (fast indexed DB lookup)
+      const userId = authUser?.id ?? null;
+      let mes: number;
+      let ano: number;
+      if (userId) {
+        try {
+          const periodo = await getPeriodoActivo(userId, activeOrgId);
+          mes = periodo.mes;
+          ano = periodo.ano;
+        } catch {
+          // Fallback to current calendar month if lookup fails
+          const now = new Date();
+          mes = now.getMonth() + 1;
+          ano = now.getFullYear() % 100;
+        }
+      } else {
+        const now = new Date();
+        mes = now.getMonth() + 1;
+        ano = now.getFullYear() % 100;
+      }
+
       req.context = {
         organizationId: activeOrgId,
         usuario: usuarioFromAuth,
         organizationIdRaw: activeOrgId,
         usuarioRaw: authUser,
+        mes,
+        ano,
       };
       next();
       return;
@@ -79,19 +107,20 @@ export const getUsuario = (req: Request): string => {
 };
 
 /**
- * Función helper para obtener ambos del contexto
- * @param req - Request object
- * @returns object - { organizationId, usuario }
+ * Función helper para obtener el contexto completo del request.
+ * Incluye organizationId, usuario, y el período activo (mes, ano).
  */
 export const getContext = (
   req: Request<any, any, any, any>,
-): { organizationId: string; usuario: string } => {
+): { organizationId: string; usuario: string; mes: number; ano: number } => {
   if (!req.context?.organizationId || !req.context?.usuario) {
     throw new Error("Contexto incompleto: faltan organización o usuario");
   }
   return {
     organizationId: req.context.organizationId,
     usuario: req.context.usuario,
+    mes: req.context.mes,
+    ano: req.context.ano,
   };
 };
 

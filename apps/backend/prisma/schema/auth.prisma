@@ -136,6 +136,9 @@ model Organization {
   registroInvitaciones RegistroInvitacion[]
   businessEmailSendLogs BusinessEmailSendLog[]
 
+  periodoCierres PeriodoCierre[]
+  periodosActivos PeriodoActivo[]
+
   @@unique([slug])
   @@map("organization")
   @@schema("auth")

@@ -13,6 +13,7 @@ import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { useMovementTypes } from "@/features/movement-types";
 import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
+import { usePeriodo } from "@/lib/context/periodo-context";
 
 interface UseMovementManagerOptions {
   onAfterSubmit?: () => void;
@@ -24,6 +25,7 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
 
   // === ACCIONES ===
   const actions = useMovementActions();
+  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
   const { data: tiposMovimiento, isLoading: isLoadingTiposMovimiento } =
     useMovementTypes();
 
@@ -50,7 +52,7 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
 
   // Crear schema dinámicamente con validaciones condicionales
   const schema = tiposMovimiento?.data
-    ? createMovementFormSchema(tiposMovimiento.data)
+    ? createMovementFormSchema(tiposMovimiento.data, periodoMes, periodoAno)
     : undefined;
 
   const form = useForm<MovementFormData>({
@@ -72,7 +74,14 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
 
   // Abrir modal en modo Crear
   const openCreate = () => {
-    form.reset(defaultValues);
+    const today = new Date();
+    const periodoYear = 2000 + periodoAno;
+    const isCurrentPeriod =
+      periodoMes === today.getMonth() + 1 && periodoYear === today.getFullYear();
+    const defaultFecha = isCurrentPeriod
+      ? today
+      : new Date(periodoYear, periodoMes, 0); // last day of period month
+    form.reset({ ...defaultValues, MVFecha: defaultFecha });
     setIsOpen(true);
   };
 

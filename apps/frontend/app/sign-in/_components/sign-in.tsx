@@ -17,6 +17,11 @@ export default function SignIn() {
   const params = useSearchParams();
   const callbackURL = getCallbackURL(params);
 
+  const handleAuthSuccess = () => {
+    const destination = `/period/select?callbackURL=${encodeURIComponent(callbackURL)}`;
+    router.push(destination);
+  };
+
   return (
     <Card className="w-full rounded-none max-h-[90vh] overflow-y-auto">
       <CardHeader className="flex justify-center items-center">
@@ -30,10 +35,7 @@ export default function SignIn() {
       </CardHeader>
       <CardContent>
         <div className="grid gap-4">
-          <SignInForm
-            onSuccess={() => router.push(callbackURL)}
-            callbackURL={callbackURL}
-          />
+          <SignInForm onSuccess={handleAuthSuccess} callbackURL={callbackURL} />
         </div>
       </CardContent>
       <CardFooter>

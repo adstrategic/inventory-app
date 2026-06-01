@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  FilterState,
   KPIMetric,
   InventoryItem,
   InventoryKardexSummaryRow,
@@ -11,15 +10,13 @@ import {
   InventoryFilterOptions,
 } from "./types";
 import { KPICard } from "./KPICard";
-import { FilterBar } from "./FilterBar";
+import { DashboardFilterBar } from "@/components/shared/DashboardFilterBar";
 import { OriginDonut } from "./OriginDonut";
 import { RotationChart } from "./RotationChart";
 import { InventoryTable } from "./InventoryTable";
 import { inventoryDashboardApi } from "@/lib/api/inventory-dashboard";
-import {
-  alignKardexTableData,
-  computeTotalInputsUsd,
-} from "./alignKardexTableData";
+import { alignKardexTableData } from "./alignKardexTableData";
+import type { KardexDataFilters } from "@/components/kardex/kardexTypes";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -34,12 +31,11 @@ import { Button } from "@/components/ui/button";
 
 const PRODUCT_PAGE_LIMIT = 10;
 
-const initialFilters: FilterState = {
-  dateRange: "6m",
+const initialFilters: KardexDataFilters = {
   country: "All",
   product: "All",
+  invcaruniId: null,
   group: "All",
-  isDetailedView: false,
 };
 
 const formatUsdKpi = (value: number) =>
@@ -69,7 +65,7 @@ const emptyKardexTableTotals: InventoryKardexTableTotals = {
 
 export default function InventoryDashboard() {
   const [loading, setLoading] = useState(true);
-  const [filters, setFilters] = useState<FilterState>(initialFilters);
+  const [filters, setFilters] = useState<KardexDataFilters>(initialFilters);
   const [rotationData, setRotationData] = useState<InventoryItem[]>([]);
   const [kardexTableData, setKardexTableData] = useState<
     InventoryKardexSummaryRow[]
@@ -98,9 +94,10 @@ export default function InventoryDashboard() {
     setLoading(true);
     inventoryDashboardApi
       .getDashboard({
-        dateRange: filters.dateRange,
+        dateRange: "6m",
         country: filters.country,
         product: filters.product,
+        invcaruniId: filters.invcaruniId ?? undefined,
         group: filters.group,
         search: kardexSearch,
         productPage,
@@ -111,7 +108,6 @@ export default function InventoryDashboard() {
       .then((response) => {
         if (!alive) return;
         const { rows: alignedRows } = alignKardexTableData(response);
-        const totalInputsUsd = computeTotalInputsUsd(response);
         setRotationData(response.rows);
         setKardexTableData(alignedRows);
         setOriginBreakdown(response.originBreakdown);
@@ -123,7 +119,7 @@ export default function InventoryDashboard() {
         setKpiState({
           stockUnits: response.kpis.stockUnits,
           totalValueAtAvgCostUsd: response.kpis.totalValueAtAvgCostUsd,
-          totalValueAtEntryCostUsd: totalInputsUsd,
+          totalValueAtEntryCostUsd: response.productSummariesTotals.totalValueLastCost,
           globalDio: response.kpis.globalDio,
           deltas: {
             stockUnits: response.kpis.deltas.stockUnits,
@@ -159,9 +155,9 @@ export default function InventoryDashboard() {
       alive = false;
     };
   }, [
-    filters.dateRange,
     filters.country,
     filters.product,
+    filters.invcaruniId,
     filters.group,
     productPage,
     kardexSearch,
@@ -169,7 +165,7 @@ export default function InventoryDashboard() {
 
   useEffect(() => {
     setProductPage(1);
-  }, [filters.dateRange, filters.country, filters.product, filters.group]);
+  }, [filters.country, filters.product, filters.invcaruniId, filters.group]);
 
   useEffect(() => {
     if (loading) return;
@@ -186,6 +182,7 @@ export default function InventoryDashboard() {
         !filterOptions.products.includes(prev.product)
       ) {
         next.product = "All";
+        next.invcaruniId = null;
       }
       if (prev.group !== "All" && !filterOptions.groups.includes(prev.group)) {
         next.group = "All";
@@ -219,7 +216,7 @@ export default function InventoryDashboard() {
         value: formatUsdKpi(kpiState.totalValueAtAvgCostUsd),
         delta: kpiState.deltas.totalValueAtAvgCostUsd,
         tooltip:
-          "Estimated value of stock on hand using each product’s average unit cost, then summed across products.",
+          "Estimated value of stock on hand using each product's average unit cost, then summed across products.",
         icon: TrendingUp,
         iconColor: "text-amber-600",
         cardBg: "bg-[#EBF5F0]",
@@ -254,7 +251,7 @@ export default function InventoryDashboard() {
     setProductPage(1);
   };
 
-  const handleSetFilters = (next: FilterState) => {
+  const handleSetFilters = (next: KardexDataFilters) => {
     setFilters(next);
     setProductPage(1);
   };
@@ -293,11 +290,10 @@ export default function InventoryDashboard() {
       </div>
 
       <div className="space-y-6">
-        <FilterBar
+        <DashboardFilterBar
           filters={filters}
-          setFilters={handleSetFilters}
-          resetFilters={resetFilters}
-          options={filterOptions}
+          onFiltersChange={handleSetFilters}
+          onReset={resetFilters}
         />
 
         {loading ? (

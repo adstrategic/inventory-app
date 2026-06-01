@@ -1,7 +1,8 @@
 "use client";
 
 import { Control, useFormContext } from "react-hook-form";
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePeriodo } from "@/lib/context/periodo-context";
 import {
   FormField,
   FormItem,
@@ -41,6 +42,18 @@ export function DispatchOrderHeaderFields({
   dispatchOrder,
 }: DispatchOrderHeaderFieldsProps) {
   const { setValue } = useFormContext<DispatchOrderFormData>();
+
+  // Período activo — used to bound the date picker
+  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
+  const periodoBounds = useMemo(() => {
+    const year = 2000 + periodoAno;
+    const monthIdx = periodoMes - 1; // 0-based
+    return {
+      fromDate: new Date(year, monthIdx, 1),
+      toDate: new Date(year, periodoMes, 0), // last day of month
+      defaultMonth: new Date(year, monthIdx, 1),
+    };
+  }, [periodoMes, periodoAno]);
 
   // Hook para manejar el autocompletado cuando se selecciona un cliente
   const { handleClienteSelect, displayVendedor, displayCiudad } =
@@ -122,6 +135,9 @@ export function DispatchOrderHeaderFields({
                     mode="single"
                     selected={field.value}
                     onSelect={field.onChange}
+                    fromDate={periodoBounds.fromDate}
+                    toDate={periodoBounds.toDate}
+                    defaultMonth={periodoBounds.defaultMonth}
                     initialFocus
                   />
                 </PopoverContent>

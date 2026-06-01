@@ -55,14 +55,6 @@ export interface KPIMetric {
   cardBg?: string;
 }
 
-export interface FilterState {
-  dateRange: "30d" | "60d" | "90d" | "6m" | "1y" | "Custom";
-  country: string;
-  product: string;
-  group: string;
-  isDetailedView: boolean;
-}
-
 export interface InventoryFilterOptions {
   countries: string[];
   products: string[];

@@ -99,6 +99,7 @@ export interface InventoryDashboardQuery {
   dateRange?: "30d" | "60d" | "90d" | "6m" | "1y" | "Custom";
   country?: string;
   product?: string;
+  invcaruniId?: number | null;
   group?: string;
   search?: string;
   productPage?: number;
@@ -115,6 +116,7 @@ export const inventoryDashboardApi = {
     if (query.dateRange) params.set("dateRange", query.dateRange);
     if (query.country) params.set("country", query.country);
     if (query.product) params.set("product", query.product);
+    if (query.invcaruniId != null) params.set("invcaruniId", String(query.invcaruniId));
     if (query.group) params.set("group", query.group);
     if (query.search?.trim()) params.set("search", query.search.trim());
     if (query.productPage) params.set("productPage", String(query.productPage));

@@ -352,6 +352,22 @@ export const clientHasOverdueOutstandingInvoices = async (
   return count > 0;
 };
 
+/** True when the client has balance on at least one ACTIVE/OVERDUE invoice. */
+export const clientHasOutstandingBalanceInvoices = async (
+  clienteId: number,
+  organizationId: string,
+): Promise<boolean> => {
+  const count = await prisma.facturag.count({
+    where: {
+      FGOrganizationId: organizationId,
+      FGClienteId: clienteId,
+      FGSaldo: { gt: 0 },
+      FGEstado: { in: [EstadoFactura.ACTIVE, EstadoFactura.OVERDUE] },
+    },
+  });
+  return count > 0;
+};
+
 /** @deprecated Use {@link clientHasOverdueOutstandingInvoices}. */
 export const clientHasPastDueOutstandingInvoices =
   clientHasOverdueOutstandingInvoices;
@@ -1575,7 +1591,9 @@ export const obtenerItemsFacturaParaDevolucion = async (
     // Calcular cantidades ya devueltas por item original de factura (FUId)
     const returnedByOriginalId = sumFacturaReturnsByOriginalItemId(
       factura.facturau
-        .filter((item) => item.FULote != null && item.FULoteNroDocumento != null)
+        .filter(
+          (item) => item.FULote != null && item.FULoteNroDocumento != null,
+        )
         .map((item) => ({
           FUId: item.FUId,
           FUInvcaruniId: item.FUInvcaruniId,
@@ -1584,7 +1602,9 @@ export const obtenerItemsFacturaParaDevolucion = async (
           FUCantidad: Number(item.FUCantidad),
         })),
       returnItems
-        .filter((item) => item.FULote != null && item.FULoteNroDocumento != null)
+        .filter(
+          (item) => item.FULote != null && item.FULoteNroDocumento != null,
+        )
         .map((item) => ({
           FUOriginalItemId:
             (item as { FUOriginalItemId?: number | null }).FUOriginalItemId ??
@@ -1713,7 +1733,9 @@ export const registrarNotaCreditoConDevolucion = async (
     const returnedByOriginalId = sumFacturaReturnsByOriginalItemId(
       factura.facturau
         .filter((item) => Number(item.FUCantidad) > 0)
-        .filter((item) => item.FULote != null && item.FULoteNroDocumento != null)
+        .filter(
+          (item) => item.FULote != null && item.FULoteNroDocumento != null,
+        )
         .map((item) => ({
           FUId: item.FUId,
           FUInvcaruniId: item.FUInvcaruniId,
@@ -1722,7 +1744,9 @@ export const registrarNotaCreditoConDevolucion = async (
           FUCantidad: Number(item.FUCantidad),
         })),
       returnItems
-        .filter((item) => item.FULote != null && item.FULoteNroDocumento != null)
+        .filter(
+          (item) => item.FULote != null && item.FULoteNroDocumento != null,
+        )
         .map((item) => ({
           FUOriginalItemId:
             (item as { FUOriginalItemId?: number | null }).FUOriginalItemId ??
@@ -1771,7 +1795,8 @@ export const registrarNotaCreditoConDevolucion = async (
 
       // Validar cantidad disponible
       if (itemOriginal.FULote) {
-        const cantidadYaDevuelta = returnedByOriginalId.get(itemOriginal.FUId) ?? 0;
+        const cantidadYaDevuelta =
+          returnedByOriginalId.get(itemOriginal.FUId) ?? 0;
         const cantidadOriginal = Number(itemOriginal.FUCantidad);
         const cantidadDisponible = cantidadOriginal - cantidadYaDevuelta;
 

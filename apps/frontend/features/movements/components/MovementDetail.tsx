@@ -37,8 +37,7 @@ export function MovementDetail({ secuencia }: MovementDetailProps) {
   const [isCostModalOpen, setIsCostModalOpen] = useState(false);
 
   const esEntrada = movimiento?.tmovkar.TTipo === 1;
-  const esCostoTemporalCero =
-    movimiento?.MVEsCostoTemporalCero && esEntrada;
+  const esCostoTemporalCero = movimiento?.MVEsCostoTemporalCero && esEntrada;
 
   const handleBackToList = () => {
     router.push("/movements");
@@ -117,11 +116,6 @@ export function MovementDetail({ secuencia }: MovementDetailProps) {
             {
               label: "Document number",
               value: movimiento.MVNroDocumento,
-              icon: <Hash className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Sequence",
-              value: movimiento.MVOrgSecuencia,
               icon: <Hash className="h-4 w-4 text-muted-foreground" />,
             },
             {

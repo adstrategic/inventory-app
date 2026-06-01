@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePeriodo } from "@/lib/context/periodo-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,18 @@ const productos = [
 ];
 
 export function CreateDispatchContent() {
+  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
+  const periodoDates = useMemo(() => {
+    const year = 2000 + periodoAno;
+    const monthIdx = periodoMes - 1; // 0-based
+    const first = new Date(year, monthIdx, 1);
+    const last = new Date(year, periodoMes, 0); // last day
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    return { min: fmt(first), max: fmt(last) };
+  }, [periodoMes, periodoAno]);
+
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showPreviewDialog, setShowPreviewDialog] = useState(false);
   const [items, setItems] = useState<DispatchItem[]>([
@@ -456,6 +469,8 @@ export function CreateDispatchContent() {
                 <Input
                   id="dispatch-date"
                   type="date"
+                  min={periodoDates.min}
+                  max={periodoDates.max}
                   value={dispatchData.dispatchDate}
                   onChange={(e) =>
                     updateDispatchData("dispatchDate", e.target.value)
@@ -467,6 +482,8 @@ export function CreateDispatchContent() {
                 <Input
                   id="due-date"
                   type="date"
+                  min={periodoDates.min}
+                  max={periodoDates.max}
                   value={dispatchData.dueDate}
                   onChange={(e) =>
                     updateDispatchData("dueDate", e.target.value)

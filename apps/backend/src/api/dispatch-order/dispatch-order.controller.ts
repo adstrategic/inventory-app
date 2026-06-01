@@ -175,11 +175,11 @@ export const emitDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId } = getContext(req);
+    const { organizationId, mes, ano } = getContext(req);
     const { id } = req.params;
     const data = req.body;
 
-    const factura = await service.emitInvoice(id, organizationId, data);
+    const factura = await service.emitInvoice(id, organizationId, data, mes, ano);
 
     res.status(200).json({
       message: "Invoice emitted successfully",
@@ -688,7 +688,7 @@ export const crearDevolucionesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { secuencia } = req.params;
     const { devoluciones } = req.body;
 
@@ -697,6 +697,8 @@ export const crearDevolucionesHandler = async (
       devoluciones,
       organizationId,
       usuario,
+      mes,
+      ano,
     );
 
     res.status(201).json({
@@ -723,7 +725,7 @@ export const anularDispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { secuencia } = req.params;
     const { razonAnulacion } = req.body;
 
@@ -732,6 +734,8 @@ export const anularDispatchOrderHandler = async (
       organizationId,
       usuario,
       razonAnulacion,
+      mes,
+      ano,
     );
 
     res.status(200).json({

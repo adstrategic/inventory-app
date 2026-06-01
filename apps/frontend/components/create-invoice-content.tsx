@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { usePeriodo } from "@/lib/context/periodo-context";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -69,6 +70,18 @@ const productos = [
 ];
 
 export function CreateInvoiceContent() {
+  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
+  const periodoDates = useMemo(() => {
+    const year = 2000 + periodoAno;
+    const monthIdx = periodoMes - 1;
+    const first = new Date(year, monthIdx, 1);
+    const last = new Date(year, periodoMes, 0);
+    const pad = (n: number) => String(n).padStart(2, "0");
+    const fmt = (d: Date) =>
+      `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+    return { min: fmt(first), max: fmt(last) };
+  }, [periodoMes, periodoAno]);
+
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [showPreviewDialog, setShowPreviewDialog] = useState(false);
   const [items, setItems] = useState<InvoiceItem[]>([
@@ -473,6 +486,8 @@ export function CreateInvoiceContent() {
                 <Input
                   id="invoice-date"
                   type="date"
+                  min={periodoDates.min}
+                  max={periodoDates.max}
                   value={invoiceData.invoiceDate}
                   onChange={(e) =>
                     updateInvoiceData("invoiceDate", e.target.value)
@@ -484,6 +499,8 @@ export function CreateInvoiceContent() {
                 <Input
                   id="due-date"
                   type="date"
+                  min={periodoDates.min}
+                  max={periodoDates.max}
                   value={invoiceData.dueDate}
                   onChange={(e) => updateInvoiceData("dueDate", e.target.value)}
                 />

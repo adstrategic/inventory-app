@@ -1,13 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { CalendarDays } from "lucide-react";
 import { SidebarTrigger } from "@/components/ui/sidebar";
-import { SettingsModal } from "@/components/settings-modal";
 import { SearchPages } from "./search-pages";
+import { usePeriodo } from "@/lib/context/periodo-context";
 
 interface TopNavbarProps {
   pageTitle: string;
@@ -18,6 +16,9 @@ export function TopNavbar({ pageTitle }: TopNavbarProps) {
   const [searchValue, setSearchValue] = useState("");
   const pathname = usePathname();
 
+  // Period badge — reads from context set by PeriodoProvider in the protected layout
+  const { label: periodoLabel, loading: periodoLoading } = usePeriodo();
+
   return (
     <header className="flex h-16 items-center justify-between border-b px-4 bg-white">
       <div className="flex items-center gap-2">
@@ -25,23 +26,16 @@ export function TopNavbar({ pageTitle }: TopNavbarProps) {
         <span className="text-lg font-medium">{pageTitle}</span>
       </div>
 
-      <div className="flex items-center gap-4">
-        <SearchPages />
-
-        {/* <SettingsModal />
-
-        <Link
-          href="/account-settings"
-          onClick={() => {
-            if (typeof window !== "undefined") {
-              sessionStorage.setItem("prevPath", pathname);
-            }
-          }}
-        >
-          <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-800 text-white cursor-pointer">
-            <span className="text-xs font-bold">C</span>
+      <div className="flex items-center gap-3">
+        {/* Active period badge */}
+        {!periodoLoading && periodoLabel && (
+          <div className="flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-medium text-teal-700">
+            <CalendarDays size={13} />
+            <span>{periodoLabel}</span>
           </div>
-        </Link> */}
+        )}
+
+        <SearchPages />
       </div>
     </header>
   );

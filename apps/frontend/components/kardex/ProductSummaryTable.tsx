@@ -28,7 +28,8 @@ type SortKey =
   | "inputs"
   | "outputs"
   | "invEnd"
-  | "stockValue";
+  | "stockValue"
+  | "totalValueLastCost";
 
 const OUTPUTS_USD_COLOR = "text-[#2563EB]";
 
@@ -108,7 +109,7 @@ export function ProductSummaryTable({
             <p className="text-xs text-gray-500 font-medium">Loading...</p>
           </div>
         )}
-        <table className="w-full text-left border-collapse min-w-[1000px]">
+        <table className="w-full text-left border-collapse min-w-[1200px]">
           <thead className="sticky top-0 z-10 bg-[#F8FAFA] border-b-2 border-[#D1EDE0]">
             <tr>
               <th className="py-3 px-4 w-[40px] text-[12px] text-gray-500 font-medium">
@@ -174,6 +175,17 @@ export function ProductSummaryTable({
               >
                 <div className="flex items-center justify-end">
                   Stock Value <SortIcon columnKey="stockValue" />
+                </div>
+              </th>
+              <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">
+                Last Cost
+              </th>
+              <th
+                className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("totalValueLastCost")}
+              >
+                <div className="flex items-center justify-end">
+                  Stock Value (Last) <SortIcon columnKey="totalValueLastCost" />
                 </div>
               </th>
             </tr>
@@ -283,6 +295,20 @@ export function ProductSummaryTable({
                       maximumFractionDigits: 2,
                     })}
                   </td>
+                  <td className="py-3 px-4 text-right font-mono text-[12px] text-gray-700">
+                    $
+                    {(p.lastCost ?? 0).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
+                  <td className="py-3 px-4 text-right font-mono text-[12px] font-bold text-[#0A2E1E]">
+                    $
+                    {(p.totalValueLastCost ?? 0).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}
+                  </td>
                 </tr>
               );
             })}
@@ -332,6 +358,16 @@ export function ProductSummaryTable({
               <td className="py-3 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
                 $
                 {totals.stockValue.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </td>
+              <td className="py-3 px-4 text-right font-mono text-[12px] text-gray-500">
+                —
+              </td>
+              <td className="py-3 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
+                $
+                {totals.totalValueLastCost.toLocaleString(undefined, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}

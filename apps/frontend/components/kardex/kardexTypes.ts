@@ -13,7 +13,9 @@ export interface KardexProduct {
   outputsUSD: number;
   invEnd: number;
   avgCost: number;
+  lastCost: number;
   stockValue: number;
+  totalValueLastCost: number;
   minStock: number;
 }
 
@@ -58,6 +60,7 @@ export interface KardexProductTotals {
   outputsUSD: number;
   invEnd: number;
   stockValue: number;
+  totalValueLastCost: number;
 }
 
 export interface KardexLotTotals {
@@ -79,4 +82,12 @@ export interface KardexFilters {
   group: string;
   code: string;
   transac: string;
+}
+
+/** Filters that scope the data fetched from the backend (product, group, country). */
+export interface KardexDataFilters {
+  product: string;          // "All" or CKDescripcion
+  invcaruniId: number | null; // null when product is "All"
+  group: string;            // "All" or GDescripcion
+  country: string;          // "All" or pais.nombre
 }

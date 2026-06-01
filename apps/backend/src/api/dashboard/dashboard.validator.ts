@@ -7,6 +7,7 @@ export const dashboardQuerySchema = z.object({
     .default("6m"),
   country: z.string().optional().default("All"),
   product: z.string().optional().default("All"),
+  invcaruniId: z.coerce.number().int().positive().optional(),
   group: z.string().optional().default("All"),
   search: z.string().optional().default(""),
   productPage: z.coerce.number().int().min(1).optional().default(1),

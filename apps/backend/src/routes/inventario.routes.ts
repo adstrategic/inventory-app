@@ -23,6 +23,7 @@ import dashboardRoutes from "../api/dashboard/dashboard.routes.js";
 import supplierInviteRoutes from "../api/supplier-invite/supplier-invite.routes.js";
 import vendorInviteRoutes from "../api/vendor-invite/vendor-invite.routes.js";
 import reminderConfigRoutes from "../api/reminder-config/reminder-config.routes.js";
+import periodoRoutes from "../api/periodo/periodo.routes.js";
 
 const router: Router = Router();
 
@@ -53,6 +54,7 @@ router.use("/tmovkar", tmovkarRoutes);
 router.use("/movkar", movkarRoutes);
 router.use("/reservations", reservationsRoutes);
 router.use("/dashboard", dashboardRoutes);
+router.use("/periodo", periodoRoutes);
 
 // Ruta base de inventario
 router.get("/", (req, res) => {

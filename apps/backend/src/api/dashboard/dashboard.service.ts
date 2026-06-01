@@ -298,12 +298,15 @@ const buildBillingWhere = (
 };
 
 export const getInventoryDashboard = async (
-  params: DashboardQueryDto & { organizationId: string },
+  params: DashboardQueryDto & { organizationId: string; mes: number; ano: number },
 ): Promise<InventoryDashboardResponse> => {
   const {
     organizationId,
+    mes,
+    ano,
     country,
     product,
+    invcaruniId,
     group,
     search: searchParam,
     dateRange,
@@ -317,14 +320,21 @@ export const getInventoryDashboard = async (
   const cutoff = new Date(now);
   cutoff.setDate(cutoff.getDate() - periodDays);
   const invcaruniWhere = {
-    ...(product !== "All" ? { CKDescripcion: product } : {}),
+    // When a specific product ID is provided prefer it over the name string —
+    // avoids matching multiple products that share the same CKDescripcion.
+    ...(invcaruniId
+      ? { CKId: invcaruniId }
+      : product !== "All"
+        ? { CKDescripcion: product }
+        : {}),
     ...(group !== "All" ? { grupo: { GDescripcion: group } } : {}),
     ...(country !== "All" ? { origenPais: { nombre: country } } : {}),
   };
 
   const lotWhereBase = {
     KLOrganizationId: organizationId,
-    ...(dateRange !== "Custom" ? { KLFechaUltimaEntrada: { gte: cutoff } } : {}),
+    KLMes: mes,
+    KLAno: ano,
     kardex: {
       invcaruni: invcaruniWhere,
     },
@@ -360,13 +370,36 @@ export const getInventoryDashboard = async (
     orderBy: [{ KLFechaUltimaEntrada: "desc" }, { KLId: "desc" }],
   });
 
+  // Product summaries from Kardex directly — one row per product/warehouse/period.
+  // Avoids the semantic mismatch of KardexLote where KLValorCostoUltimo = entries × lastCost,
+  // not ending stock × lastCost. With Kardex we compute: KExistenciaFin × KCostoUltimo.
+  const kardexRows = await prisma.kardex.findMany({
+    where: {
+      KOrganizationId: organizationId,
+      KMes: mes,
+      KAno: ano,
+      invcaruni: invcaruniWhere,
+    },
+    include: {
+      invcaruni: {
+        select: {
+          CKCodigo: true,
+          CKDescripcion: true,
+          grupo: { select: { GDescripcion: true } },
+          origenPais: { select: { nombre: true } },
+          unidadDeMedida: { select: { UMNombre: true, UMDescripcion: true } },
+        },
+      },
+    },
+  });
+
   const filterOptions = {
     countries: Array.from(
-      new Set(lotes.map((l) => l.kardex.invcaruni.origenPais.nombre)),
+      new Set(kardexRows.map((k) => k.invcaruni.origenPais.nombre)),
     ).sort(),
-    products: Array.from(new Set(lotes.map((l) => l.kardex.invcaruni.CKDescripcion))).sort(),
+    products: Array.from(new Set(kardexRows.map((k) => k.invcaruni.CKDescripcion))).sort(),
     groups: Array.from(
-      new Set(lotes.map((l) => l.kardex.invcaruni.grupo.GDescripcion)),
+      new Set(kardexRows.map((k) => k.invcaruni.grupo.GDescripcion)),
     ).sort(),
   };
 
@@ -471,6 +504,10 @@ export const getInventoryDashboard = async (
     };
   });
 
+  // Aggregate Kardex rows by product (sums across multiple warehouses for the same product).
+  // stockValue and totalValueLastCost are computed as KExistenciaFin × cost — the correct
+  // ending inventory value — not from the pre-stored KLValorCosto* fields which represent
+  // entry costs and lose their meaning on opening-balance rows created by month-close.
   const productSummaryMap = new Map<
     string,
     {
@@ -496,20 +533,21 @@ export const getInventoryDashboard = async (
     }
   >();
 
-  for (const lote of lotes) {
-    const code = String(lote.kardex.invcaruni.CKCodigo);
-    const product = lote.kardex.invcaruni.CKDescripcion;
-    const productKey = `${code}|${product}`;
-    const stock = Number(lote.KLExistenciaFin);
+  for (const kardex of kardexRows) {
+    const code = String(kardex.invcaruni.CKCodigo);
+    const productName = kardex.invcaruni.CKDescripcion;
+    const productKey = `${code}|${productName}`;
+    const invEnd = Number(kardex.KExistenciaFin);
+
     const existing = productSummaryMap.get(productKey) ?? {
       id: productKey,
-      invcaruniId: lote.kardex.KInvcaruniId,
+      invcaruniId: kardex.KInvcaruniId,
       code,
-      product,
-      group: lote.kardex.invcaruni.grupo.GDescripcion,
+      product: productName,
+      group: kardex.invcaruni.grupo.GDescripcion,
       unit:
-        lote.kardex.invcaruni.unidadDeMedida.UMNombre ||
-        lote.kardex.invcaruni.unidadDeMedida.UMDescripcion ||
+        kardex.invcaruni.unidadDeMedida.UMNombre ||
+        kardex.invcaruni.unidadDeMedida.UMDescripcion ||
         "UN",
       invIni: 0,
       inputs: 0,
@@ -526,19 +564,19 @@ export const getInventoryDashboard = async (
       lastCostWeight: 0,
     };
 
-    existing.invIni += Number(lote.KLExistenciaInicial);
-    existing.inputs += Number(lote.KLEntradas);
-    existing.inputsUSD += Number(lote.KLValorEntradas);
-    existing.outputs += Number(lote.KLSalidas);
-    existing.outputsUSD += Number(lote.KLValorSalidas);
-    existing.invEnd += stock;
-    existing.stockValue += Number(lote.KLValorCostoPromedio);
-    existing.totalValueLastCost += Number(lote.KLValorCostoUltimo);
-    existing.minStock += Number(lote.kardex.KExistenciaMin);
-    existing.avgCostWeightedSum += Number(lote.kardex.KCostoPromedio) * stock;
-    existing.avgCostWeight += stock;
-    existing.lastCostWeightedSum += Number(lote.kardex.KCostoUltimo) * stock;
-    existing.lastCostWeight += stock;
+    existing.invIni += Number(kardex.KExistenciaInicial);
+    existing.inputs += Number(kardex.KEntradas);
+    existing.inputsUSD += Number(kardex.KValorEntradas);
+    existing.outputs += Number(kardex.KSalidas);
+    existing.outputsUSD += Number(kardex.KValorSalidas);
+    existing.invEnd += invEnd;
+    existing.stockValue += Number(kardex.KLValorCostoPromedio);
+    existing.totalValueLastCost += Number(kardex.KLValorCostoUltimo);
+    existing.minStock = Math.max(existing.minStock, kardex.KExistenciaMin);
+    existing.avgCostWeightedSum += Number(kardex.KLValorCostoPromedio);
+    existing.avgCostWeight += invEnd;
+    existing.lastCostWeightedSum += Number(kardex.KLValorCostoUltimo);
+    existing.lastCostWeight += invEnd;
     productSummaryMap.set(productKey, existing);
   }
 
@@ -580,12 +618,12 @@ export const getInventoryDashboard = async (
     mapProductSummary,
   );
 
-  const stockUnits = roundTo(allRows.reduce((acc, row) => acc + row.stock, 0), 2);
+  // KPIs sourced from Kardex-based product summaries for consistency
+  const stockUnits = roundTo(allProductSummaries.reduce((acc, p) => acc + p.invEnd, 0), 2);
   const totalValueAtAvgCostUsd = roundTo(
-    lotes.reduce((acc, lote) => acc + Number(lote.KLValorCostoPromedio), 0),
+    allProductSummaries.reduce((acc, p) => acc + p.stockValue, 0),
     2,
   );
-  // Match Kardex $Inputs footer: sum per-product inputsUSD (rounded per product), not raw lot sum
   const totalValueAtEntryCostUsd = roundTo(
     allProductSummaries.reduce((acc, p) => acc + p.inputsUSD, 0),
     2,

@@ -978,6 +978,8 @@ export const emitInvoice = async (
   sequence: number,
   organizationId: string,
   data: EmitirDispatchOrderDto,
+  mes: number,
+  ano: number,
 ) => {
   const { dispatchOrderEmitida, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -1185,6 +1187,8 @@ export const emitInvoice = async (
             almacenId: almacen.ALId,
             organizationId: organizationId,
             ciudadId: dispatchOrderEmitida.DOGCiudadId,
+            mes,
+            ano,
           },
           dispatchOrderEmitida.usuario,
           false,
@@ -3046,6 +3050,8 @@ export const crearDevoluciones = async (
   }>,
   organizationId: string,
   usuario: string,
+  mes: number,
+  ano: number,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
@@ -3317,6 +3323,8 @@ export const crearDevoluciones = async (
           almacenId: almacen.ALId,
           organizationId: organizationId,
           ciudadId: kardexLote.KLCiudadId,
+          mes,
+          ano,
         },
         usuario,
         true, // Activar opcion de devolucion
@@ -3430,6 +3438,8 @@ export const anularDispatchOrder = async (
   organizationId: string,
   usuario: string,
   razonAnulacion?: string,
+  mes?: number,
+  ano?: number,
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Validar dispatch order
@@ -3707,6 +3717,11 @@ export const anularDispatchOrder = async (
       // Esto evita recalcular el costo promedio
       const costoSalidaOriginal = Number(movimientoSalida.MVCostoSalida);
 
+      // Determinar período activo (usar el pasado por el controller, o fallback a mes actual)
+      const _now = new Date();
+      const _mes = mes ?? (_now.getMonth() + 1);
+      const _ano = ano ?? (_now.getFullYear() % 100);
+
       // Crear movimiento de ENTRADA usando el mismo costo de salida
       await crearMovimientoConTx(
         tx,
@@ -3728,6 +3743,8 @@ export const anularDispatchOrder = async (
           almacenId: almacen.ALId,
           organizationId: organizationId,
           ciudadId: kardexLote.KLCiudadId,
+          mes: _mes,
+          ano: _ano,
         },
         usuario,
         true, // devolucionDeCliente = true para usar DISPATCH_ORDER_DEVOLUCION

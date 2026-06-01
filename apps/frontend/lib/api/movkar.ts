@@ -57,6 +57,8 @@ export interface MovkarListQuery {
   invcaruniId?: number;
   fechaInicio?: string;
   fechaFin?: string;
+  group?: string;
+  country?: string;
 }
 
 export const movkarApi = {
@@ -82,6 +84,12 @@ export const movkarApi = {
     }
     if (params?.fechaFin) {
       searchParams.set("fechaFin", params.fechaFin);
+    }
+    if (params?.group && params.group !== "All") {
+      searchParams.set("group", params.group);
+    }
+    if (params?.country && params.country !== "All") {
+      searchParams.set("country", params.country);
     }
 
     const response = await apiFetch(

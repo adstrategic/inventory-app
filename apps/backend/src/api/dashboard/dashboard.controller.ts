@@ -12,12 +12,14 @@ export const getInventoryDashboardHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId } = getContext(req);
+    const { organizationId, mes, ano } = getContext(req);
     const query = dashboardQuerySchema.parse(req.query);
 
     const data = await getInventoryDashboard({
       ...query,
       organizationId,
+      mes,
+      ano,
     });
 
     res.status(200).json(data);

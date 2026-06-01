@@ -34,19 +34,7 @@ export const crearMovimientoSchema = z
       )
       .optional(),
 
-    MVFecha: z.coerce.date({ required_error: "Date is required." }).refine(
-      (fecha) => {
-        const hoy = new Date();
-        const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-
-        // Validar que la fecha esté entre el inicio del mes actual y hoy
-        return fecha >= inicioMes && fecha <= hoy;
-      },
-      {
-        message:
-          "Date must be between the start of the current month and today.",
-      },
-    ),
+    MVFecha: z.coerce.date({ required_error: "Date is required." }),
 
     MVNroDocumento: z
       .string({ required_error: "Document number is required." })
@@ -174,6 +162,8 @@ export const buscarMovimientosSchema = z.object({
       val === "" || val === undefined || val === null ? undefined : val,
     z.string().trim().max(100).optional(),
   ),
+  group: z.string().optional(),
+  country: z.string().optional(),
 });
 
 export const validarExistenciasSchema = z.object({

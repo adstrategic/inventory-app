@@ -1,10 +1,11 @@
 "use client";
 
 import React, { useState, useMemo, useEffect } from "react";
-import { KardexFilters, KardexProduct } from "./kardexTypes";
+import { KardexFilters, KardexProduct, type KardexDataFilters } from "./kardexTypes";
 import { ProductSummaryTable } from "./ProductSummaryTable";
 import { LotDetailTable } from "./LotDetailTable";
 import { TransactionLogTable } from "./TransactionLogTable";
+import { DashboardFilterBar } from "@/components/shared/DashboardFilterBar";
 import {
   useInventoryDashboard,
   useMovkarMovimientos,
@@ -16,17 +17,6 @@ import {
 } from "./kardexAdapters";
 
 const PAGE_LIMIT = 10;
-const DATE_RANGE = "6m" as const;
-
-function getSixMonthDateRange(): { fechaInicio: string; fechaFin: string } {
-  const fechaFin = new Date();
-  const fechaInicio = new Date(fechaFin);
-  fechaInicio.setMonth(fechaInicio.getMonth() - 6);
-  return {
-    fechaInicio: fechaInicio.toISOString(),
-    fechaFin: fechaFin.toISOString(),
-  };
-}
 
 function parseProductId(productId: string): { code: string; name: string } {
   const sep = productId.indexOf("|");
@@ -78,6 +68,13 @@ export default function KardexDashboard() {
     transac: "All",
   });
 
+  const [dataFilters, setDataFilters] = useState<KardexDataFilters>({
+    product: "All",
+    invcaruniId: null,
+    group: "All",
+    country: "All",
+  });
+
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
@@ -88,6 +85,13 @@ export default function KardexDashboard() {
   const [productPage, setProductPage] = useState(1);
   const [lotPage, setLotPage] = useState(1);
   const [movPage, setMovPage] = useState(1);
+
+  const resetDataFilters = () => {
+    setDataFilters({ product: "All", invcaruniId: null, group: "All", country: "All" });
+    setProductPage(1);
+    setLotPage(1);
+    setMovPage(1);
+  };
   const [movSearchInput, setMovSearchInput] = useState("");
   const [movSearch, setMovSearch] = useState("");
   const [loadingTable, setLoadingTable] = useState<
@@ -101,20 +105,24 @@ export default function KardexDashboard() {
 
   const productListFilters = useMemo(
     () => ({
-      dateRange: DATE_RANGE,
-      country: "All" as const,
-      product: filters.product !== "All" ? filters.product : "All",
-      group: filters.group !== "All" ? filters.group : "All",
+      dateRange: "6m" as const,
+      country: dataFilters.country,
+      product: dataFilters.product !== "All" ? dataFilters.product : "All",
+      invcaruniId: dataFilters.invcaruniId ?? undefined,
+      group: dataFilters.group !== "All" ? dataFilters.group : "All",
     }),
-    [filters.product, filters.group],
+    [dataFilters],
   );
 
   const lotScopedFilters = useMemo(
     () => ({
       ...productListFilters,
       product: drillDownProductName ?? productListFilters.product,
+      // Prefer the table-selected product ID over the filter-bar ID so lots
+      // are scoped to exactly one product even when names are duplicated.
+      invcaruniId: selectedInvcaruniId ?? productListFilters.invcaruniId,
     }),
-    [productListFilters, drillDownProductName],
+    [productListFilters, drillDownProductName, selectedInvcaruniId],
   );
 
   const productInventoryQuery = useMemo(
@@ -213,20 +221,20 @@ export default function KardexDashboard() {
   }, [selectedLotRow]);
 
   const movkarQuery = useMemo(() => {
-    const { fechaInicio, fechaFin } = getSixMonthDateRange();
+    const effectiveInvcaruniId = selectedInvcaruniId ?? dataFilters.invcaruniId;
     return {
       page: movPage,
       limit: PAGE_LIMIT,
       search: movSearch.trim() || undefined,
-      fechaInicio,
-      fechaFin,
+      group: dataFilters.group !== "All" ? dataFilters.group : undefined,
+      country: dataFilters.country !== "All" ? dataFilters.country : undefined,
       ...(selectedLotRow
         ? { kardexLoteId: Number(selectedLotRow.id) }
-        : selectedInvcaruniId != null
-          ? { invcaruniId: selectedInvcaruniId }
+        : effectiveInvcaruniId != null
+          ? { invcaruniId: effectiveInvcaruniId }
           : {}),
     };
-  }, [movPage, movSearch, selectedLotRow, selectedInvcaruniId]);
+  }, [movPage, movSearch, selectedLotRow, selectedInvcaruniId, dataFilters.invcaruniId, dataFilters.group, dataFilters.country]);
 
   const {
     data: movimientosData,
@@ -276,7 +284,7 @@ export default function KardexDashboard() {
     setLotPage(1);
     setMovPage(1);
     setLoadingTable(null);
-  }, [filters.product, filters.group, filters.code]);
+  }, [filters.product, filters.group, filters.code, dataFilters.product, dataFilters.group, dataFilters.country]);
 
   useEffect(() => {
     setLotPage(1);
@@ -339,6 +347,11 @@ export default function KardexDashboard() {
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFA] font-sans">
       <main className="flex-1 w-full max-w-[1600px] mx-auto p-6 flex flex-col gap-6">
+        <DashboardFilterBar
+          filters={dataFilters}
+          onFiltersChange={setDataFilters}
+          onReset={resetDataFilters}
+        />
         <div className="flex flex-col gap-8">
           <ProductSummaryTable
             products={filteredProducts}

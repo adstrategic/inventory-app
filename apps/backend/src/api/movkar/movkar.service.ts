@@ -6,6 +6,7 @@ import type {
   ValidarExistenciasDto,
 } from "./movkar.validator.js";
 import { getReservedQuantityByLote } from "../reservations/reservations.service.js";
+import { esPeriodoAbierto } from "../periodo/periodo.service.js";
 
 // ===============================================
 // SERVICIOS DE CONSULTA
@@ -35,13 +36,19 @@ export const obtenerCostoPromedioProducto = async (
 };
 
 export const listarMovimientos = async (
-  options: BuscarMovimientosOptions & { organizationId: string },
+  options: BuscarMovimientosOptions & {
+    organizationId: string;
+    mes: number;
+    ano: number;
+  },
 ) => {
   const {
     page,
     limit,
     search,
     organizationId,
+    mes,
+    ano,
     tipoMovimiento,
     fechaInicio,
     fechaFin,
@@ -50,6 +57,8 @@ export const listarMovimientos = async (
     proveedorId,
     clienteId,
     nroDocumento,
+    group,
+    country,
   } = options;
 
   const skip = (page - 1) * limit;
@@ -64,9 +73,17 @@ export const listarMovimientos = async (
   }
 
   if (fechaInicio && fechaFin) {
+    // Explicit date range takes priority
     where.MVFecha = {
       gte: fechaInicio,
       lte: fechaFin,
+    };
+  } else {
+    // Default: scope to the active period month
+    const year = 2000 + ano;
+    where.MVFecha = {
+      gte: new Date(year, mes - 1, 1, 0, 0, 0, 0),
+      lte: new Date(year, mes, 0, 23, 59, 59, 999),
     };
   }
 
@@ -88,6 +105,17 @@ export const listarMovimientos = async (
 
   if (invcaruniId) {
     where.MVInvcaruniId = invcaruniId;
+  }
+
+  if ((group && group !== "All") || (country && country !== "All")) {
+    where.invcaruni = {
+      ...(group && group !== "All"
+        ? { grupo: { GDescripcion: group } }
+        : {}),
+      ...(country && country !== "All"
+        ? { origenPais: { nombre: country } }
+        : {}),
+    };
   }
 
   if (search && search.trim()) {
@@ -376,15 +404,22 @@ export const obtenerUltimoLoteDisponible = async (
   return ultimoMovimiento?.MVLote ?? "";
 };
 
+/**
+ * Validates that the given period (mes, ano) is open (not closed).
+ * Returns true if the period is open and movements can be created.
+ * Throws an error if the period is closed.
+ */
 export const validarMesCerrado = async (
-  fecha: Date,
+  mes: number,
+  ano: number,
   organizationId: string,
-) => {
-  // Validación del mes cerrado similar a líneas 314-318 del COBOL
-  const mes = fecha.getMonth() + 1;
-  const ano = fecha.getFullYear() % 100;
-
-  // Por ahora retorna true, implementar lógica de CONTMS cuando esté disponible
+): Promise<boolean> => {
+  const abierto = await esPeriodoAbierto(organizationId, mes, ano);
+  if (!abierto) {
+    throw new Error(
+      `El período ${mes}/${2000 + ano} está cerrado. No se pueden registrar movimientos en períodos cerrados.`,
+    );
+  }
   return true;
 };
 
@@ -445,11 +480,13 @@ export const crearMovimientoConTx = async (
   data: CrearMovimientoDto & {
     MVLoteNroDocumento?: string;
     organizationId: string;
+    mes: number;
+    ano: number;
   },
   usuario: string,
   devolucionDeCliente: boolean,
 ) => {
-  const { organizationId, invcaruniId, almacenId, ciudadId } = data;
+  const { organizationId, invcaruniId, almacenId, ciudadId, mes, ano } = data;
 
   // 1. Validar tipo de movimiento (líneas 348-356 del COBOL)
   const tipoMovimiento = await validarTipoMovimiento(
@@ -461,7 +498,7 @@ export const crearMovimientoConTx = async (
   const calcularCostoPromedio = tipoMovimiento.TRecalcular;
 
   // 2. Validar mes cerrado (líneas 314-318 del COBOL)
-  await validarMesCerrado(data.MVFecha, organizationId);
+  await validarMesCerrado(mes, ano, organizationId);
 
   // 3. Obtener o crear kardex padre (producto-almacén)
   const kardex = await obtenerOCrearKardex(
@@ -470,6 +507,8 @@ export const crearMovimientoConTx = async (
     invcaruniId,
     almacenId,
     usuario,
+    mes,
+    ano,
   );
 
   // 4. Validar proveedor/cliente según tipo
@@ -498,6 +537,8 @@ export const crearMovimientoConTx = async (
       usuario,
       calcularCostoPromedio,
       devolucionDeCliente,
+      mes,
+      ano,
     );
   } else {
     // ============ SALIDA ============
@@ -526,6 +567,8 @@ export const crearMovimientoConTx = async (
       calcularCostoPromedio,
       costoPromedio,
       costoUltimo,
+      mes,
+      ano,
     );
   }
 };
@@ -533,6 +576,8 @@ export const crearMovimientoConTx = async (
 export const crearMovimiento = async (
   data: CrearMovimientoDto & {
     organizationId: string;
+    mes: number;
+    ano: number;
   },
   usuario: string,
   devolucionDeCliente: boolean,
@@ -551,13 +596,15 @@ export const crearMovimientosBulk = async (
   organizationId: string,
   usuario: string,
   devolucionDeCliente: boolean = false,
+  mes: number,
+  ano: number,
 ) => {
   const created = await prisma.$transaction(async (tx) => {
     const results: Awaited<ReturnType<typeof crearMovimientoConTx>>[] = [];
     for (const linea of payload.lineas) {
       const movimiento = await crearMovimientoConTx(
         tx,
-        { ...linea, organizationId },
+        { ...linea, organizationId, mes, ano },
         usuario,
         devolucionDeCliente,
       );
@@ -624,11 +671,9 @@ async function obtenerOCrearKardex(
   invcaruniId: number,
   almacenId: number,
   usuario: string,
+  mes: number,
+  ano: number,
 ) {
-  const hoy = new Date();
-  const mes = hoy.getMonth() + 1;
-  const ano = hoy.getFullYear() % 100;
-
   // Buscar kardex padre existente
   let kardex = await tx.kardex.findFirst({
     where: {
@@ -678,10 +723,9 @@ async function obtenerOCrearKardexLote(
   almacenId: number,
   usuario: string,
   fecha: Date,
+  mes: number,
+  ano: number,
 ) {
-  const hoy = new Date();
-  const mes = hoy.getMonth() + 1;
-  const ano = hoy.getFullYear() % 100;
   // Buscar kardex lote existente
   let kardexLote = await tx.kardexLote.findFirst({
     where: {
@@ -727,11 +771,10 @@ async function obtenerOCrearKardexDet(
   lote: string,
   fecha: Date,
   usuario: string,
+  mes: number,
+  ano: number,
 ) {
   // Buscar kardex detallado existente para la fecha (optimizado con nuevo constraint)
-  const hoy = new Date();
-  const mes = hoy.getMonth() + 1;
-  const ano = hoy.getFullYear() % 100;
   // TODO: use unique constraint instead of findFirst
   let kardexDet = await tx.kardexDet.findFirst({
     where: {
@@ -881,16 +924,22 @@ async function actualizarKardexLote({
   }
 }
 
-// Calcular el nuevo costo promedio después de una entrada (usar una sola vez, propagar el resultado)
+/** Pure formula: (total entries value - total exits value) / units, rounded to 2dp. */
+const calcularCostoPromedio = (
+  valorEntradas: number,
+  valorSalidas: number,
+  existencia: number,
+): number =>
+  existencia > 0 ? Math.round(((valorEntradas - valorSalidas) / existencia) * 100) / 100 : 0;
+
+// Fetches current Kardex state and computes the new avg cost after adding a new entry.
+// IMPORTANT: Only call when nuevoCostoPorUnidad > 0 — zero-cost entries use 0 directly.
 async function calcularNuevoCostoPromedioEntrada(
   tx: Prisma.TransactionClient,
   kardexId: number,
   nuevaCantidad: number,
   nuevoCostoPorUnidad: number,
 ): Promise<number> {
-  // IMPORTANT: This function should only be called when nuevoCostoPorUnidad > 0
-  // Zero-cost entries should skip this and use 0 directly
-
   const kardex = await tx.kardex.findUnique({
     where: { KId: kardexId },
     select: {
@@ -907,60 +956,9 @@ async function calcularNuevoCostoPromedioEntrada(
   const valorSalidasActual = Number(kardex.KValorSalidas);
 
   const nuevaExistencia = existenciaActual + nuevaCantidad;
-  const nuevoValorEntradas =
-    valorEntradasActual + nuevaCantidad * nuevoCostoPorUnidad;
+  const nuevoValorEntradas = valorEntradasActual + nuevaCantidad * nuevoCostoPorUnidad;
 
-  const valorInventario = nuevoValorEntradas - valorSalidasActual;
-
-  return nuevaExistencia > 0 ? valorInventario / nuevaExistencia : 0;
-}
-
-// Función única para calcular el costo promedio ponderado del inventario
-async function calcularCostoPromedioPonderado(
-  tx: Prisma.TransactionClient,
-  organizationId: string,
-  invcaruniId: number,
-  almacenId: number,
-): Promise<number> {
-  // Obtener todos los lotes disponibles con sus existencias y costos
-  const lotesDisponibles = await tx.kardexLote.findMany({
-    where: {
-      kardex: {
-        KOrganizationId: organizationId,
-        KInvcaruniId: invcaruniId,
-        KAlmacenId: almacenId,
-      },
-      KLExistenciaFin: {
-        gt: 0, // Solo lotes con existencia
-      },
-    },
-    select: {
-      KLExistenciaFin: true,
-      KLValorEntradas: true,
-      KLValorSalidas: true,
-      KLCostoPromedio: true,
-    },
-  });
-
-  if (lotesDisponibles.length === 0) {
-    return 0;
-  }
-
-  // Calcular el costo promedio ponderado
-  let valorTotalEntradas = 0;
-  let valorTotalSalidas = 0;
-  let existenciasFinales = 0;
-
-  for (const lote of lotesDisponibles) {
-    valorTotalEntradas += Number(lote.KLValorEntradas);
-    valorTotalSalidas += Number(lote.KLValorSalidas);
-    existenciasFinales += Number(lote.KLExistenciaFin);
-  }
-
-  const valorTotalInventario = valorTotalEntradas - valorTotalSalidas;
-
-  // Costo promedio ponderado = (Entradas × precio - Salidas × costo) / Existencias finales
-  return existenciasFinales > 0 ? valorTotalInventario / existenciasFinales : 0;
+  return calcularCostoPromedio(nuevoValorEntradas, valorSalidasActual, nuevaExistencia);
 }
 
 async function actualizarKardexPadre(
@@ -969,18 +967,30 @@ async function actualizarKardexPadre(
   costoUltimo?: number,
   costoPromedioCalculado?: number,
 ) {
-  const totales = await tx.kardexLote.aggregate({
-    where: { KLKardexId: kardexId },
-    _sum: {
-      KLExistenciaFin: true,
-      KLEntradas: true,
-      KLSalidas: true,
-      KLValorEntradas: true,
-      KLValorSalidas: true,
-    },
-  });
+  const [totales, kardexActual] = await Promise.all([
+    tx.kardexLote.aggregate({
+      where: { KLKardexId: kardexId },
+      _sum: {
+        KLExistenciaFin: true,
+        KLEntradas: true,
+        KLSalidas: true,
+        KLValorEntradas: true,
+        KLValorSalidas: true,
+      },
+    }),
+    // Read current per-unit costs so we can always recompute the aggregated value fields,
+    // even when costs are not being updated (e.g. exits, zero-cost entries)
+    tx.kardex.findUnique({
+      where: { KId: kardexId },
+      select: { KCostoPromedio: true, KCostoUltimo: true },
+    }),
+  ]);
 
   const existenciaFinal = Number(totales._sum.KLExistenciaFin || 0);
+  const costoPromedioEfectivo =
+    costoPromedioCalculado ?? Number(kardexActual?.KCostoPromedio || 0);
+  const costoUltimoEfectivo =
+    costoUltimo ?? Number(kardexActual?.KCostoUltimo || 0);
 
   await tx.kardex.update({
     where: { KId: kardexId },
@@ -990,14 +1000,14 @@ async function actualizarKardexPadre(
       KSalidas: totales._sum.KLSalidas || 0,
       KValorEntradas: totales._sum.KLValorEntradas || 0,
       KValorSalidas: totales._sum.KLValorSalidas || 0,
+      // Only update per-unit costs when explicitly provided (entries only)
       ...(costoPromedioCalculado !== undefined && {
         KCostoPromedio: costoPromedioCalculado,
-        KLValorCostoPromedio: costoPromedioCalculado * existenciaFinal,
       }),
-      ...(costoUltimo !== undefined && {
-        KCostoUltimo: costoUltimo,
-        KLValorCostoUltimo: costoUltimo * existenciaFinal,
-      }),
+      ...(costoUltimo !== undefined && { KCostoUltimo: costoUltimo }),
+      // Always recompute aggregated value fields = KExistenciaFin × per-unit cost
+      KLValorCostoPromedio: costoPromedioEfectivo * existenciaFinal,
+      KLValorCostoUltimo: costoUltimoEfectivo * existenciaFinal,
     },
   });
 }
@@ -1076,6 +1086,8 @@ async function procesarEntrada(
   usuario: string,
   calcularCostoPromedio: boolean,
   isReturn: boolean,
+  mes: number,
+  ano: number,
 ): Promise<any> {
   // Validar que el lote esté presente para entradas
   if (!data.MVLote?.trim()) {
@@ -1094,6 +1106,8 @@ async function procesarEntrada(
     almacenId,
     usuario,
     data.MVFecha,
+    mes,
+    ano,
   );
 
   // 2. Obtener o crear KardexDet (por fecha)
@@ -1107,6 +1121,8 @@ async function procesarEntrada(
     data.MVLote,
     data.MVFecha,
     usuario,
+    mes,
+    ano,
   );
 
   // 3. Costos de entrada:
@@ -1225,6 +1241,8 @@ async function procesarSalida(
   calcularCostoPromedio: boolean,
   costoPromedioKardex: number,
   costoUltimoKardex: number,
+  mes: number,
+  ano: number,
 ): Promise<any[]> {
   // 1. Decidir entre salida automática (FIFO) o manual
   if (tipoMovimiento.TAfecta) {
@@ -1269,6 +1287,8 @@ async function procesarSalida(
         usuario,
         costoPromedioKardex,
         costoUltimoKardex,
+        mes,
+        ano,
       );
     } else {
       const existenciaTotal = Number(kardex.KExistenciaFin);
@@ -1301,6 +1321,8 @@ async function procesarSalida(
         usuario,
         costoPromedioKardex,
         costoUltimoKardex,
+        mes,
+        ano,
       );
     }
 
@@ -1322,6 +1344,8 @@ async function procesarSalida(
       almacenId,
       ciudadId,
       usuario,
+      mes,
+      ano,
     ),
   ];
 }
@@ -1336,6 +1360,8 @@ async function crearMovimientoSinAfectarInventario(
   almacenId: number,
   ciudadId: number,
   usuario: string,
+  mes: number,
+  ano: number,
 ): Promise<any> {
   // Validar que el lote esté presente para movimientos que no afectan inventario
   if (!data.MVLote?.trim()) {
@@ -1355,6 +1381,8 @@ async function crearMovimientoSinAfectarInventario(
     almacenId,
     usuario,
     data.MVFecha,
+    mes,
+    ano,
   );
 
   let kardexDet = await obtenerOCrearKardexDet(
@@ -1367,6 +1395,8 @@ async function crearMovimientoSinAfectarInventario(
     data.MVLote,
     data.MVFecha,
     usuario,
+    mes,
+    ano,
   );
 
   const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
@@ -1585,6 +1615,8 @@ async function procesarSalidaManual(
   usuario: string,
   costoPromedioKardex: number,
   costoUltimoKardex: number,
+  mes: number,
+  ano: number,
 ): Promise<any[]> {
   const movimientosCreados = [];
 
@@ -1660,6 +1692,8 @@ async function procesarSalidaFIFO(
   usuario: string,
   costoPromedioKardex: number,
   costoUltimoKardex: number,
+  mes: number,
+  ano: number,
 ): Promise<any[]> {
   const lotesDisponibles = await buscarLotesConInventario(tx, kardexId);
 
@@ -1788,6 +1822,8 @@ async function crearMovimientoPorLote(
     kardexLote.KLLote,
     fecha,
     usuario,
+    kardexLote.KLMes,
+    kardexLote.KLAno,
   );
 
   const siguienteOrgSecuencia = await obtenerSiguienteOrgSecuencia(
@@ -1965,9 +2001,11 @@ export async function actualizarCostoEntradaCero(
     // PASO 6: CALCULAR NUEVO COSTO PROMEDIO PONDERADO
     // ========================================
 
-    const nuevoCostoPromedioPonderado =
-      (valorEntradasConNuevoCosto - valorSalidasHastaEntrada) /
-      existenciasConEntrada;
+    const nuevoCostoPromedioPonderado = calcularCostoPromedio(
+      valorEntradasConNuevoCosto,
+      valorSalidasHastaEntrada,
+      existenciasConEntrada,
+    );
 
     // ========================================
     // PASO 7: ACTUALIZAR EL MOVIMIENTO DE ENTRADA
@@ -2086,11 +2124,11 @@ export async function actualizarCostoEntradaCero(
     for (const salida of salidasPosteriores) {
       const cantidadSalida = Number(salida.MVCantidad);
       const costoAnterior = Number(salida.MVCostoSalida);
-      const costoPromedioParaEstaSalida =
-        existenciaRestante > 0
-          ? (valorEntradasConNuevoCosto - valorSalidasAcumulado) /
-            existenciaRestante
-          : 0;
+      const costoPromedioParaEstaSalida = calcularCostoPromedio(
+        valorEntradasConNuevoCosto,
+        valorSalidasAcumulado,
+        existenciaRestante,
+      );
       const ajusteValorSalida =
         cantidadSalida * (costoPromedioParaEstaSalida - costoAnterior);
 
@@ -2173,8 +2211,11 @@ export async function actualizarCostoEntradaCero(
     const valorEntradasFinal = valorEntradasConNuevoCosto;
     const valorSalidasFinal = valorSalidasActual + ajusteTotalValorSalidas;
     const existenciaFinal = existenciaActual;
-    const costoPromedioFinal =
-      (valorEntradasFinal - valorSalidasFinal) / existenciaFinal;
+    const costoPromedioFinal = calcularCostoPromedio(
+      valorEntradasFinal,
+      valorSalidasFinal,
+      existenciaFinal,
+    );
 
     await tx.kardex.update({
       where: { KId: kardexPadre.KId },

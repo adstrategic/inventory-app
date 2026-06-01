@@ -31,6 +31,7 @@ import {
 import { Loader2, Plus } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
+import { usePeriodo } from "@/lib/context/periodo-context";
 import { useAlmacenes } from "../hooks/useMovements";
 import type { TipoMovimiento } from "@/features/movement-types";
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
@@ -92,6 +93,8 @@ export function MovementForm({
   );
   const [origenPaisNombre, setOrigenPaisNombre] = useState<string>("N/A");
   const [selectedGroup, setSelectedGroup] = useState<Grupo | null>(null);
+  // Período activo del usuario
+  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
   // Hooks para obtener datos
   const { data: almacenes } = useAlmacenes();
 
@@ -353,12 +356,22 @@ export function MovementForm({
                 control={form.control}
                 name="MVFecha"
                 render={({ field }) => {
+                  // Use the user's active period instead of today's calendar month
                   const hoy = new Date();
-                  const mesActual = format(hoy, "MMMM yyyy", { locale: es });
-                  const diasDelMes = Array.from(
-                    { length: hoy.getDate() },
-                    (_, i) => i + 1,
-                  );
+                  const periodoYear = 2000 + periodoAno;
+                  const periodoMonthIdx = periodoMes - 1; // 0-based
+                  const periodoFecha = new Date(periodoYear, periodoMonthIdx, 1);
+                  const mesActual = format(periodoFecha, "MMMM yyyy", { locale: es });
+
+                  // For the current month, limit to today; for past months show all days
+                  const isCurrentMonth =
+                    periodoMes === hoy.getMonth() + 1 &&
+                    periodoYear === hoy.getFullYear();
+                  const lastDay = isCurrentMonth
+                    ? hoy.getDate()
+                    : new Date(periodoYear, periodoMes, 0).getDate();
+                  const diasDelMes = Array.from({ length: lastDay }, (_, i) => i + 1);
+
                   return (
                     <FormItem>
                       <FormLabel>Date *</FormLabel>
@@ -370,16 +383,16 @@ export function MovementForm({
                           onValueChange={(value) => {
                             const dia = parseInt(value);
                             const fechaSeleccionada = new Date(
-                              hoy.getFullYear(),
-                              hoy.getMonth(),
+                              periodoYear,
+                              periodoMonthIdx,
                               dia,
                             );
                             field.onChange(fechaSeleccionada);
                           }}
                           value={
                             field.value &&
-                            field.value.getMonth() === hoy.getMonth() &&
-                            field.value.getFullYear() === hoy.getFullYear()
+                            field.value.getMonth() === periodoMonthIdx &&
+                            field.value.getFullYear() === periodoYear
                               ? field.value.getDate().toString()
                               : ""
                           }

@@ -41,6 +41,7 @@ import {
   TicketPercent,
   UserPlus,
   UserCog,
+  CalendarDays,
 } from "lucide-react";
 import {
   Collapsible,
@@ -128,6 +129,7 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/catalog", label: "Catalog", icon: NotepadText },
       { path: "/movement-types", label: "Movement types", icon: Truck },
       { path: "/movements", label: "Movements", icon: TrendingUp },
+      { path: "/period/select", label: "Period", icon: CalendarDays },
       { path: "/suppliers", label: "Suppliers", icon: FileUser },
       { path: "/kardex", label: "Kardex", icon: Forklift },
       { path: "/inventory", label: "Inventory", icon: Package },

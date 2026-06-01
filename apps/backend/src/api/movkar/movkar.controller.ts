@@ -16,7 +16,7 @@ export const listarMovimientosHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
 
     // Validar parámetros de consulta
     const validatedQuery = buscarMovimientosSchema.parse(req.query);
@@ -24,6 +24,8 @@ export const listarMovimientosHandler = async (
     const { movimientos, total } = await service.listarMovimientos({
       ...validatedQuery,
       organizationId,
+      mes,
+      ano,
     });
 
     res.status(200).json({
@@ -85,7 +87,7 @@ export const crearMovimientoHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const data = req.body;
 
     // Los datos ya están validados y transformados por el middleware validate
@@ -93,6 +95,8 @@ export const crearMovimientoHandler = async (
       {
         ...data,
         organizationId,
+        mes,
+        ano,
       },
       usuario,
       false,
@@ -123,7 +127,7 @@ export const crearMovimientosBulkHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { lineas } = req.body;
 
     const { data: created, count } = await service.crearMovimientosBulk(
@@ -131,6 +135,8 @@ export const crearMovimientosBulkHandler = async (
       organizationId,
       usuario,
       false,
+      mes,
+      ano,
     );
 
     res.status(201).json({

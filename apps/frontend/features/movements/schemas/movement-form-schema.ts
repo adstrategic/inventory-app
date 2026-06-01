@@ -32,7 +32,7 @@ export const lineaSchema = z.object({
 export type LineaFormData = z.infer<typeof lineaSchema>;
 
 // Factory function para crear el schema con validaciones condicionales
-export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
+export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], periodoMes: number, periodoAno: number) => {
   return z
     .object({
       grupoNro: z.coerce.number().int().positive().optional(),
@@ -66,12 +66,18 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[]) => {
         .refine(
           (fecha) => {
             const hoy = new Date();
-            const inicioMes = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
-            return fecha >= inicioMes && fecha <= hoy;
+            const periodoYear = 2000 + periodoAno;
+            const isCurrentPeriod =
+              periodoMes === hoy.getMonth() + 1 &&
+              periodoYear === hoy.getFullYear();
+            const inicio = new Date(periodoYear, periodoMes - 1, 1);
+            const fin = isCurrentPeriod
+              ? hoy
+              : new Date(periodoYear, periodoMes, 0);
+            return fecha >= inicio && fecha <= fin;
           },
           {
-            message:
-              "Date must be between the start of the current month and today",
+            message: "Date must be within the active period",
           },
         ),
       MVEsCostoTemporalCero: z.boolean().default(false),

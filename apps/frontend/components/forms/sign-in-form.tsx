@@ -62,7 +62,11 @@ export function SignInForm({
           email: data.email,
           password: data.password,
           rememberMe: data.rememberMe,
-          callbackURL,
+          // If an onSuccess handler is provided the caller owns navigation
+          // (e.g. the period step-machine in sign-in.tsx). Don't pass
+          // callbackURL here or Better Auth will redirect before our handler
+          // gets a chance to run.
+          ...(onSuccess ? {} : { callbackURL }),
         },
         {
           onSuccess() {

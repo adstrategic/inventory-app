@@ -5,6 +5,7 @@ import {
   toDateStringInTimezone,
 } from "../../utils/business-dates.js";
 import {
+  getClienteIdsWithOutstandingBalance,
   getClienteIdsWithOutstandingBalanceAndOverdue,
   getStatementData,
 } from "./factura.service.js";
@@ -25,6 +26,45 @@ export function statementCycleScopeKey(
 export function parseStatementScheduledDryRun(): boolean {
   const v = (process.env.STATEMENT_SCHEDULED_DRY_RUN ?? "").trim().toLowerCase();
   return ["true", "1", "yes"].includes(v);
+}
+
+export interface StatementScheduledRunOptions {
+  /**
+   * Which clients to target:
+   * - "overdue" (default): old behavior, only clients with at least one overdue invoice with balance.
+   * - "balance": clients with any outstanding balance (active or overdue).
+   * - "all": all clients in the organization.
+   */
+  clientScope?: "overdue" | "balance" | "all";
+  /** When true, bypasses the Mon/Thu calendar gate. */
+  forceSend?: boolean;
+  /** Client CIds that must not receive scheduled statement reminders. */
+  excludedClientIds?: number[];
+}
+
+async function getClienteIdsForStatementScheduledReminders(
+  organizationId: string,
+  clientScope: "overdue" | "balance" | "all" = "overdue",
+  excludedClientIds: number[] = [],
+): Promise<number[]> {
+  let clienteIds: number[] = [];
+  if (clientScope === "all") {
+    const rows = await prisma.cltemae.findMany({
+      where: { COrganizationId: organizationId },
+      select: { CId: true },
+    });
+    clienteIds = rows.map((r) => r.CId);
+  } else if (clientScope === "balance") {
+    clienteIds = await getClienteIdsWithOutstandingBalance(organizationId);
+  } else {
+    clienteIds = await getClienteIdsWithOutstandingBalanceAndOverdue(
+      organizationId,
+    );
+  }
+
+  if (excludedClientIds.length === 0) return clienteIds;
+  const excluded = new Set(excludedClientIds);
+  return clienteIds.filter((id) => !excluded.has(id));
 }
 
 export interface StatementScheduledRunStats {
@@ -54,7 +94,12 @@ function clienteDisplayName(row: {
   );
 }
 
-export async function runStatementScheduledReminders(): Promise<StatementScheduledRunStats> {
+export async function runStatementScheduledReminders(
+  options: StatementScheduledRunOptions = {},
+): Promise<StatementScheduledRunStats> {
+  const clientScope = options.clientScope ?? "overdue";
+  const forceSend = options.forceSend ?? false;
+  const excludedClientIds = options.excludedClientIds ?? [];
   const dryRun = parseStatementScheduledDryRun();
   const now = new Date();
 
@@ -68,7 +113,7 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
     errors: 0,
   };
 
-  if (!isMondayOrThursdayInBogota(now)) {
+  if (!forceSend && !isMondayOrThursdayInBogota(now)) {
     stats.skippedNotMonThu = true;
     console.log(
       `[statement-scheduled] skip: not Monday or Thursday in ${BUSINESS_TZ} (today=${toDateStringInTimezone(now, BUSINESS_TZ)})`,
@@ -91,8 +136,11 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
       continue;
     }
 
-    const clienteIds =
-      await getClienteIdsWithOutstandingBalanceAndOverdue(organizationId);
+    const clienteIds = await getClienteIdsForStatementScheduledReminders(
+      organizationId,
+      clientScope,
+      excludedClientIds,
+    );
 
     for (const clienteId of clienteIds) {
       const scopeKey = statementCycleScopeKey(clienteId, todayStr);
@@ -176,10 +224,13 @@ export async function runStatementScheduledReminders(): Promise<StatementSchedul
   return stats;
 }
 
-/** Test-only run: all outstanding-balance statements go to `testEmail` only (never client emails). */
+/** Test-only run: statements (per configured client scope) go to `testEmail` only (never client emails). */
 export async function runStatementScheduledRemindersForTestEmail(
   testEmail: string,
+  options: StatementScheduledRunOptions = {},
 ): Promise<StatementScheduledTestRunStats> {
+  const clientScope = options.clientScope ?? "overdue";
+  const excludedClientIds = options.excludedClientIds ?? [];
   const dryRun = parseStatementScheduledDryRun();
   const now = new Date();
   const redirectTo = testEmail.trim();
@@ -211,8 +262,11 @@ export async function runStatementScheduledRemindersForTestEmail(
       continue;
     }
 
-    const clienteIds =
-      await getClienteIdsWithOutstandingBalanceAndOverdue(organizationId);
+    const clienteIds = await getClienteIdsForStatementScheduledReminders(
+      organizationId,
+      clientScope,
+      excludedClientIds,
+    );
 
     for (const clienteId of clienteIds) {
       const cltemae = await prisma.cltemae.findFirst({

@@ -4,7 +4,7 @@ import { getContext } from "../../middleware/context.middleware.js";
 
 export const listKardexHandler = async (req: Request, res: Response) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
 
     const { page = 1, search, almacenId, productoId } = req.query;
     const limit = 10;
@@ -16,6 +16,8 @@ export const listKardexHandler = async (req: Request, res: Response) => {
       almacenId: almacenId ? Number(almacenId) : undefined,
       productoId: productoId ? Number(productoId) : undefined,
       organizationId,
+      mes,
+      ano,
     });
 
     res.status(200).json({
@@ -102,13 +104,15 @@ export const getLotesDisponiblesHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { productoId, almacenId } = req.query;
 
     const { lotes } = await service.getLotesDisponiblesByProductoAlmacen({
       productoId: Number(productoId),
       almacenId: Number(almacenId),
       organizationId,
+      mes,
+      ano,
     });
 
     res.status(200).json({

@@ -370,14 +370,14 @@ export const sendStatementHandler = async (
   const { organizationId } = getContext(req);
   const { clienteId, email } = req.body;
 
-  const hasOverdue = await service.clientHasOverdueOutstandingInvoices(
+  const hasOutstandingBalance = await service.clientHasOutstandingBalanceInvoices(
     clienteId,
     organizationId,
   );
-  if (!hasOverdue) {
+  if (!hasOutstandingBalance) {
     return res.status(400).json({
       message:
-        "Statement cannot be sent: this customer has no invoices in OVERDUE status with an outstanding balance.",
+        "Statement cannot be sent: this customer has no invoices with outstanding balance.",
     });
   }
 

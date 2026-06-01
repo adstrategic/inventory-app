@@ -20,7 +20,9 @@ export const mapDashboardRowsToProducts = (
     outputsUSD: summary.outputsUSD,
     invEnd: summary.invEnd,
     avgCost: Number(summary.avgCost ?? 0),
+    lastCost: Number(summary.lastCost ?? 0),
     stockValue: summary.stockValue,
+    totalValueLastCost: summary.totalValueLastCost,
     minStock: summary.minStock,
   }));
 };

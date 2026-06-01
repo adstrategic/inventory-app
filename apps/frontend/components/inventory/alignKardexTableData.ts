@@ -23,9 +23,3 @@ export function alignKardexTableData(response: InventoryDashboardResponse): {
   return { rows };
 }
 
-/** Global $Inputs total from API KPIs (all products, not current page). */
-export function computeTotalInputsUsd(
-  response: InventoryDashboardResponse,
-): number {
-  return response.kpis.totalValueAtEntryCostUsd ?? 0;
-}

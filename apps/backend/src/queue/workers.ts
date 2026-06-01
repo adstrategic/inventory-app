@@ -2,7 +2,7 @@ import { Worker } from "bullmq";
 
 import { processSingleOutboxEvent } from "../workers/outbox-worker.js";
 import {
-  clientHasOverdueOutstandingInvoices,
+  clientHasOutstandingBalanceInvoices,
   getStatementData,
 } from "../api/factura/factura.service.js";
 import { generateStatementPDF } from "../api/factura/pdf/statement-pdf.service.js";
@@ -48,13 +48,13 @@ export function startStatementEmailWorker(): Worker<EmailStatementJobData> {
     async (job) => {
       const { clienteId, organizationId, email } = job.data;
 
-      const hasOverdue = await clientHasOverdueOutstandingInvoices(
+      const hasOutstandingBalance = await clientHasOutstandingBalanceInvoices(
         clienteId,
         organizationId,
       );
-      if (!hasOverdue) {
+      if (!hasOutstandingBalance) {
         throw new Error(
-          `Statement skipped: clienteId=${clienteId} has no OVERDUE invoices with outstanding balance`,
+          `Statement skipped: clienteId=${clienteId} has no invoices with outstanding balance`,
         );
       }
 
