@@ -91,6 +91,18 @@ export const crearClienteSchema = z.object({
 
   CAbonos: z.coerce.number().int().nonnegative().default(0),
 
+  // Extended registration fields (from Customer Registration PDF)
+  CFacturaDireccion: z.string().max(50).optional().nullable(),
+  CCuentasPagaNombre: z.string().max(50).optional().nullable(),
+  CAgenteNombre: z.string().max(50).optional().nullable(),
+  CAgenteTelefono: nullableOptional(
+    z.string().regex(/^\+[1-9]\d{1,14}$/, "Invalid international phone format"),
+  ),
+  CAgenteCorreo: nullableOptional(z.string().email("Invalid email")),
+  CPacaLicencia: z.string().max(30).optional().nullable(),
+  CAnosEnNegocio: z.coerce.number().int().min(0).max(200).optional().nullable(),
+  CVentasEstimadasMes: z.coerce.number().nonnegative().optional().nullable(),
+
   CFechaIngreso: z.coerce.date({
     required_error: "Registration date is required",
   }),

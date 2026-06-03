@@ -90,6 +90,8 @@ model Organization {
   kardex    Kardex[]
   mproved   Mproved[]
   cltemae   Cltemae[]
+  clienteBankRefs  ClienteBankRef[]
+  clienteTradeRefs ClienteTradeRef[]
   pclteg    Pclteg[]
   facturag  Facturag[]
 

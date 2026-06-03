@@ -31,6 +31,12 @@ export const joinSupplierFormSchema = z.object({
   MPCorreo2: nullableOptional(z.string().email("The email format is invalid")),
   MPNro: z.string().regex(/^\d+$/, "Must be a number").min(6).max(13),
   MPRetencion: z.string().max(2).optional().default(""),
+
+  // Extended registration fields (from New Vendor Form & Supplier Agreement PDFs)
+  MPDunsNumber: z.string().max(20).optional().nullable(),
+  MPFax: z.string().optional().nullable(),
+  MPCodigoPostal: z.string().max(10).optional().nullable(),
+  MPNotas: z.string().optional().nullable(),
 });
 
 export type JoinSupplierFormData = z.infer<typeof joinSupplierFormSchema>;

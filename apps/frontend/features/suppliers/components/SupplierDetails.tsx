@@ -15,6 +15,8 @@ import {
   Mail,
   FileText,
   ArrowLeft,
+  Hash,
+  StickyNote,
 } from "lucide-react";
 import { SupplierFormModal } from "../forms/SupplierFormModal";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
@@ -118,6 +120,9 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
               value: supplier.ciudad?.nombre,
               icon: <MapPin className="h-4 w-4 text-muted-foreground" />,
             },
+            ...(supplier.MPCodigoPostal
+              ? [{ label: "Postal Code", value: supplier.MPCodigoPostal, icon: <MapPin className="h-4 w-4 text-muted-foreground" /> }]
+              : []),
             {
               label: "State/Province",
               value: supplier.ciudad?.estado?.nombre,
@@ -130,6 +135,25 @@ export function SupplierDetails({ supplierSequence }: SupplierDetailsProps) {
             },
           ],
         },
+        ...((supplier.MPDunsNumber || supplier.MPFax || supplier.MPNotas)
+          ? [
+              {
+                title: "Additional Information",
+                icon: <FileText className="h-5 w-5" />,
+                fields: [
+                  ...(supplier.MPDunsNumber
+                    ? [{ label: "DUNS Number", value: supplier.MPDunsNumber, icon: <Hash className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(supplier.MPFax
+                    ? [{ label: "Fax", value: supplier.MPFax, icon: <Phone className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(supplier.MPNotas
+                    ? [{ label: "Notes", value: supplier.MPNotas, icon: <StickyNote className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
       ]
     : [];
 

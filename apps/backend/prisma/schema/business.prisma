@@ -719,6 +719,12 @@ model Mproved {
   MPFechaCreado  DateTime @default(now()) @db.Date
   MPOrgSecuencia Int
 
+  // Extended registration fields (from New Vendor Form & Supplier Agreement PDFs)
+  MPDunsNumber   String? @db.VarChar(20)
+  MPFax          String?
+  MPCodigoPostal String? @db.VarChar(10)
+  MPNotas        String? @db.Text
+
   // Auditoria
   creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
@@ -951,6 +957,17 @@ model Cltemae {
   CRecordatorioPostVencido Decimal  @db.Decimal(2, 0)
   CCupoAutorizado          Int      @default(0)
   CAbonos                  Int      @default(0)
+
+  // Extended registration fields (from Customer Registration PDF)
+  CFacturaDireccion   String?  @db.VarChar(50)
+  CCuentasPagaNombre  String?  @db.VarChar(50)
+  CAgenteNombre       String?  @db.VarChar(50)
+  CAgenteTelefono     String?
+  CAgenteCorreo       String?
+  CPacaLicencia       String?  @db.VarChar(30)
+  CAnosEnNegocio      Int?
+  CVentasEstimadasMes Decimal? @db.Decimal(12, 2)
+
   CFechaIngreso            DateTime
   COrgSecuencia            Int
 
@@ -968,6 +985,9 @@ model Cltemae {
   vendedor        Vendedor?        @relation(fields: [CVendedorVId], references: [VId])
   dispatchOrderGs DispatchOrderG[]
 
+  clienteBankRef   ClienteBankRef?
+  clienteTradeRefs ClienteTradeRef[]
+
   // @@index([CVendedor, CRazonSocial])
   // @@index([CActividad])
   // @@index([CDistrito, CRazonSocial])
@@ -975,6 +995,50 @@ model Cltemae {
   @@unique([COrganizationId, COrgSecuencia])
   @@index([CRazonSocial])
   @@map("cltemae")
+  @@schema("business")
+}
+
+// Client bank reference — credit due-diligence data supplied by the client, NOT org payment methods
+model ClienteBankRef {
+  CBRId             Int    @id @default(autoincrement())
+  CBRClienteId      Int    @unique
+  CBROrganizationId String
+
+  CBRBancoNombre    String  @db.VarChar(100)
+  CBRContactoNombre String? @db.VarChar(100)
+  CBRTelefono       String?
+  CBRNumeroCuenta   String? @db.VarChar(50)
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  cltemae      Cltemae      @relation(fields: [CBRClienteId], references: [CId], onDelete: Cascade)
+  organization Organization @relation(fields: [CBROrganizationId], references: [id])
+
+  @@map("cliente_bank_refs")
+  @@schema("business")
+}
+
+// Up to 3 trade references per client for credit verification
+model ClienteTradeRef {
+  CTRId             Int    @id @default(autoincrement())
+  CTRClienteId      Int
+  CTROrganizationId String
+  CTROrden          Int    @db.SmallInt // 1, 2, or 3
+
+  CTREmpresa  String  @db.VarChar(100)
+  CTRContacto String? @db.VarChar(100)
+  CTRTelefono String?
+  CTRCorreo   String?
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  cltemae      Cltemae      @relation(fields: [CTRClienteId], references: [CId], onDelete: Cascade)
+  organization Organization @relation(fields: [CTROrganizationId], references: [id])
+
+  @@unique([CTRClienteId, CTROrden])
+  @@map("cliente_trade_refs")
   @@schema("business")
 }
 

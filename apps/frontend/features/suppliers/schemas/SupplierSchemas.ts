@@ -69,6 +69,10 @@ export const supplierResponseSchema = supplierFormSchema.extend({
   MPId: z.number().int().positive(),
   MPOrgSecuencia: z.number().int().positive(),
   MPOrganizationId: z.string(),
+  MPDunsNumber: z.string().nullable().optional(),
+  MPFax: z.string().nullable().optional(),
+  MPCodigoPostal: z.string().nullable().optional(),
+  MPNotas: z.string().nullable().optional(),
   ciudad: z.object({
     id: z.number().int().positive(),
     nombre: z.string(),

@@ -204,6 +204,15 @@ export async function submitClienteInviteRegistration(
       CCupoAutorizado: body.CCupoAutorizado,
       CAbonos: defaults.defaultCAbonos,
       CFechaIngreso: new Date(),
+      // Extended optional fields
+      CFacturaDireccion: body.CFacturaDireccion ?? null,
+      CCuentasPagaNombre: body.CCuentasPagaNombre ?? null,
+      CAgenteNombre: body.CAgenteNombre ?? null,
+      CAgenteTelefono: body.CAgenteTelefono ?? null,
+      CAgenteCorreo: body.CAgenteCorreo ?? null,
+      CPacaLicencia: body.CPacaLicencia ?? null,
+      CAnosEnNegocio: body.CAnosEnNegocio ?? null,
+      CVentasEstimadasMes: body.CVentasEstimadasMes ?? null,
     };
 
     const cliente = await createClienteWithinTransaction(
@@ -212,6 +221,37 @@ export async function submitClienteInviteRegistration(
       invite.organizationId,
       USUARIO_SELF_REG,
     );
+
+    // Persist bank reference if provided
+    if (body.bankRef?.CBRBancoNombre) {
+      await tx.clienteBankRef.create({
+        data: {
+          CBRClienteId: cliente.CId,
+          CBROrganizationId: invite.organizationId,
+          CBRBancoNombre: body.bankRef.CBRBancoNombre,
+          CBRContactoNombre: body.bankRef.CBRContactoNombre ?? null,
+          CBRTelefono: body.bankRef.CBRTelefono ?? null,
+          CBRNumeroCuenta: body.bankRef.CBRNumeroCuenta ?? null,
+          usuario: USUARIO_SELF_REG,
+        },
+      });
+    }
+
+    // Persist trade references if provided (CTROrden = array index + 1)
+    if (body.tradeRefs?.length) {
+      await tx.clienteTradeRef.createMany({
+        data: body.tradeRefs.map((ref, i) => ({
+          CTRClienteId: cliente.CId,
+          CTROrganizationId: invite.organizationId,
+          CTROrden: i + 1,
+          CTREmpresa: ref.CTREmpresa,
+          CTRContacto: ref.CTRContacto ?? null,
+          CTRTelefono: ref.CTRTelefono ?? null,
+          CTRCorreo: ref.CTRCorreo ?? null,
+          usuario: USUARIO_SELF_REG,
+        })),
+      });
+    }
 
     await tx.registroInvitacion.update({
       where: { id: invite.id },

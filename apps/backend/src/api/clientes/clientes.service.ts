@@ -92,6 +92,10 @@ export const getClienteBySecuencia = async (
         },
       },
       vendedor: true,
+      clienteBankRef: true,
+      clienteTradeRefs: {
+        orderBy: { CTROrden: "asc" },
+      },
     },
   });
 };

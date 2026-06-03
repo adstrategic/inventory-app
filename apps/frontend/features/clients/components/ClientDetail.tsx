@@ -20,6 +20,8 @@ import {
   Calendar,
   DollarSign,
   CreditCard,
+  Landmark,
+  Briefcase,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 
@@ -185,6 +187,109 @@ export function ClientDetails({ clientSequence }: ClientDetailsProps) {
                     icon: <User className="h-4 w-4 text-muted-foreground" />,
                   },
                 ],
+              },
+            ]
+          : []),
+        ...((client.CFacturaDireccion ||
+          client.CCuentasPagaNombre ||
+          client.CAgenteNombre ||
+          client.CPacaLicencia ||
+          client.CAnosEnNegocio != null ||
+          client.CVentasEstimadasMes != null)
+          ? [
+              {
+                title: "Registration Details",
+                icon: <Briefcase className="h-5 w-5" />,
+                fields: [
+                  ...(client.CFacturaDireccion
+                    ? [{ label: "Billing Address", value: client.CFacturaDireccion, icon: <MapPin className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CCuentasPagaNombre
+                    ? [{ label: "AP Contact", value: client.CCuentasPagaNombre, icon: <User className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CAgenteNombre
+                    ? [{ label: "Agent Name", value: client.CAgenteNombre, icon: <User className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CAgenteTelefono
+                    ? [{ label: "Agent Phone", value: client.CAgenteTelefono, icon: <Phone className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CAgenteCorreo
+                    ? [{ label: "Agent Email", value: client.CAgenteCorreo, icon: <Mail className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CPacaLicencia
+                    ? [{ label: "PACA License", value: client.CPacaLicencia, icon: <FileText className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CAnosEnNegocio != null
+                    ? [{ label: "Years in Business", value: `${client.CAnosEnNegocio} yrs`, icon: <Calendar className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.CVentasEstimadasMes != null
+                    ? [{
+                        label: "Est. Monthly Sales",
+                        value: new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2 }).format(Number(client.CVentasEstimadasMes)),
+                        icon: <DollarSign className="h-4 w-4 text-muted-foreground" />,
+                      }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+        ...(client.clienteBankRef
+          ? [
+              {
+                title: "Bank Reference",
+                icon: <Landmark className="h-5 w-5" />,
+                fields: [
+                  { label: "Bank", value: client.clienteBankRef.CBRBancoNombre, icon: <Landmark className="h-4 w-4 text-muted-foreground" /> },
+                  ...(client.clienteBankRef.CBRContactoNombre
+                    ? [{ label: "Contact", value: client.clienteBankRef.CBRContactoNombre, icon: <User className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.clienteBankRef.CBRTelefono
+                    ? [{ label: "Phone", value: client.clienteBankRef.CBRTelefono, icon: <Phone className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                  ...(client.clienteBankRef.CBRNumeroCuenta
+                    ? [{ label: "Account #", value: client.clienteBankRef.CBRNumeroCuenta, icon: <CreditCard className="h-4 w-4 text-muted-foreground" /> }]
+                    : []),
+                ],
+              },
+            ]
+          : []),
+        ...(client.clienteTradeRefs?.length
+          ? [
+              {
+                title: "Trade References",
+                icon: <Briefcase className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <div className="space-y-3">
+                    {client.clienteTradeRefs.map((ref) => (
+                      <div key={ref.CTRId} className="rounded-md border border-border p-3 space-y-2 text-sm">
+                        <p className="font-semibold text-foreground">Reference {ref.CTROrden}</p>
+                        <div className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+                          <span className="text-muted-foreground font-medium">Company</span>
+                          <span>{ref.CTREmpresa}</span>
+                          {ref.CTRContacto && (
+                            <>
+                              <span className="text-muted-foreground font-medium">Contact</span>
+                              <span>{ref.CTRContacto}</span>
+                            </>
+                          )}
+                          {ref.CTRTelefono && (
+                            <>
+                              <span className="text-muted-foreground font-medium">Phone</span>
+                              <span>{ref.CTRTelefono}</span>
+                            </>
+                          )}
+                          {ref.CTRCorreo && (
+                            <>
+                              <span className="text-muted-foreground font-medium">Email</span>
+                              <span>{ref.CTRCorreo}</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ),
               },
             ]
           : []),

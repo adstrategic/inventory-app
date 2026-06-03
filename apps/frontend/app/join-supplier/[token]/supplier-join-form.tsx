@@ -24,13 +24,12 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Separator } from "@/components/ui/separator";
 import { PhoneInputField } from "@/components/phone-input/phone-input";
 import { PhoneHelp } from "@/components/phone-input/phone-help";
-import { Loader2, Info } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import {
   joinSupplierFormSchema,
   type JoinSupplierFormData,
 } from "@/features/suppliers";
-import { NumericFormat } from "react-number-format";
 
 function publicApiBase(): string {
   return (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4000").replace(
@@ -79,6 +78,10 @@ export function SupplierJoinForm({ token }: { token: string }) {
       MPCorreo1: "",
       MPCorreo2: null,
       MPRetencion: "NO",
+      MPDunsNumber: null,
+      MPFax: null,
+      MPCodigoPostal: null,
+      MPNotas: null,
     },
     mode: "onTouched",
   });
@@ -133,6 +136,10 @@ export function SupplierJoinForm({ token }: { token: string }) {
         MPCorreo2: data.MPCorreo2 ?? null,
         MPRetencion: data.MPRetencion,
       };
+      if (data.MPDunsNumber) payload.MPDunsNumber = data.MPDunsNumber;
+      if (data.MPFax) payload.MPFax = data.MPFax;
+      if (data.MPCodigoPostal) payload.MPCodigoPostal = data.MPCodigoPostal;
+      if (data.MPNotas) payload.MPNotas = data.MPNotas;
 
       const res = await fetch(
         `${publicApiBase()}/api/public/supplier-invites/${encodeURIComponent(token)}/submit`,
@@ -306,6 +313,24 @@ export function SupplierJoinForm({ token }: { token: string }) {
               />
               <FormField
                 control={form.control}
+                name="MPCodigoPostal"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>ZIP / Postal code (optional)</FormLabel>
+                    <FormControl>
+                      <Input
+                        placeholder="e.g. 33027"
+                        maxLength={10}
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={form.control}
                 name="MPCiudadId"
                 render={({ field, fieldState }) => (
                   <CiudadSelector
@@ -399,18 +424,66 @@ export function SupplierJoinForm({ token }: { token: string }) {
 
             <Separator />
 
-            {/* <section className="space-y-2 rounded-lg border border-dashed border-muted-foreground/40 bg-muted/30 p-4">
-              <h3 className="text-sm font-semibold text-muted-foreground">
-                Additional information (not saved yet)
+            <section className="space-y-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wide text-primary">
+                Additional information (optional)
               </h3>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                ZIP codes, billing address, separate accounts payable name,
-                commercial agent contacts, PACA license, years in business,
-                estimated monthly sales, banking details, and trade references
-                will be available in a future update. If you were asked for
-                these on a paper form, you may disregard them here for now.
-              </p>
-            </section> */}
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField
+                  control={form.control}
+                  name="MPDunsNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>DUNS Number (optional)</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="e.g. 041467388"
+                          maxLength={20}
+                          {...field}
+                          value={field.value ?? ""}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
+                  name="MPFax"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Fax (optional)</FormLabel>
+                      <FormControl>
+                        <PhoneInputField
+                          value={field.value ?? ""}
+                          onChange={field.onChange}
+                          placeholder="Optional"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+              <FormField
+                control={form.control}
+                name="MPNotas"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Additional notes (optional)</FormLabel>
+                    <FormControl>
+                      <textarea
+                        className="flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                        placeholder="Any additional information"
+                        {...field}
+                        value={field.value ?? ""}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </section>
 
             {submitError && (
               <Alert variant="destructive">

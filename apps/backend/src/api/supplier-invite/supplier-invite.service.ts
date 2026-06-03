@@ -125,6 +125,11 @@ export async function submitSupplierInviteRegistration(
       MPCorreo2: body.MPCorreo2,
       MPNro: body.MPNro,
       MPRetencion: body.MPRetencion,
+      // Extended optional fields
+      MPDunsNumber: body.MPDunsNumber ?? null,
+      MPFax: body.MPFax ?? null,
+      MPCodigoPostal: body.MPCodigoPostal ?? null,
+      MPNotas: body.MPNotas ?? null,
     };
 
     const proveedor = await createProveedorWithinTransaction(

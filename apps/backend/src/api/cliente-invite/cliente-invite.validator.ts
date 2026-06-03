@@ -61,6 +61,48 @@ export const publicRegistrarClienteBodySchema = z.object({
   CCorreo2: nullableOptional(z.string().email("Email must be valid")),
 
   CCupoAutorizado: z.coerce.number().int().nonnegative().default(0),
+
+  // Extended optional fields from Customer Registration PDF
+  CFacturaDireccion: z.string().max(50).optional().nullable(),
+  CCuentasPagaNombre: z.string().max(50).optional().nullable(),
+  CAgenteNombre: z.string().max(50).optional().nullable(),
+  CAgenteTelefono: nullableOptional(
+    z
+      .string()
+      .regex(
+        /^\+[1-9]\d{1,14}$/,
+        "The phone must have a valid international format (e.g. +573011234567)",
+      ),
+  ),
+  CAgenteCorreo: nullableOptional(z.string().email("Email must be valid")),
+  CPacaLicencia: z.string().max(30).optional().nullable(),
+  CAnosEnNegocio: z.coerce.number().int().min(0).max(200).optional().nullable(),
+  CVentasEstimadasMes: z.coerce.number().nonnegative().optional().nullable(),
+
+  // Client bank reference (optional — only persisted when CBRBancoNombre is provided)
+  bankRef: z
+    .object({
+      CBRBancoNombre: z.string().min(1).max(100),
+      CBRContactoNombre: z.string().max(100).optional().nullable(),
+      CBRTelefono: z.string().optional().nullable(),
+      CBRNumeroCuenta: z.string().max(50).optional().nullable(),
+    })
+    .optional()
+    .nullable(),
+
+  // Trade references (optional, max 3)
+  tradeRefs: z
+    .array(
+      z.object({
+        CTREmpresa: z.string().min(1).max(100),
+        CTRContacto: z.string().max(100).optional().nullable(),
+        CTRTelefono: z.string().optional().nullable(),
+        CTRCorreo: z.string().email().optional().nullable(),
+      }),
+    )
+    .max(3)
+    .optional()
+    .nullable(),
 });
 
 export type PublicRegistrarClienteBody = z.infer<
