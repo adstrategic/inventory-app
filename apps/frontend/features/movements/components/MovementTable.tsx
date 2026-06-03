@@ -176,8 +176,7 @@ export const MovementTable = ({
 
                   {/* Lot Document */}
                   <TableCell className="font-mono text-sm">
-                    {" "}
-                    {movimiento.MVNroDocumento || "N/A"}
+                    {movimiento.MVLoteNroDocumento || "N/A"}
                   </TableCell>
 
                   {/* Fecha */}

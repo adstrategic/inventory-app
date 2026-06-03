@@ -32,13 +32,12 @@ export interface KardexLot {
   invEnd: number;
 }
 
-export type TransactionType = "Importación" | "Venta" | "Ajuste" | "Devolución";
 export type TransactionClass = 1 | 2 | 3;
 
 export interface KardexTransaction {
   id: string;
   type: TransactionClass;
-  transac: TransactionType;
+  transac: string;
   typeLabel?: "Entry" | "Exit";
   lote?: string;
   documentNumber?: string;

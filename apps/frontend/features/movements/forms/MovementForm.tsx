@@ -37,6 +37,7 @@ import type { TipoMovimiento } from "@/features/movement-types";
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import { ClienteSelector } from "@/components/shared/selectors/cliente-selector";
 import { ProveedorSelector } from "@/components/shared/selectors/proveedor-selector";
+import { TipoMovimientoSelector } from "@/components/shared/selectors/tipo-movimiento-selector";
 import { GroupSelector } from "@/features/products/selectors/GroupSelector";
 import {
   type MovementFormData,
@@ -78,7 +79,6 @@ interface MovementFormProps {
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
   isLoading?: boolean;
-  tiposMovimiento?: TipoMovimiento[];
 }
 
 export function MovementForm({
@@ -86,13 +86,14 @@ export function MovementForm({
   onSubmit,
   onCancel,
   isLoading = false,
-  tiposMovimiento,
 }: MovementFormProps) {
   const [origenPaisId, setOrigenPaisId] = useState<number | undefined>(
     undefined,
   );
   const [origenPaisNombre, setOrigenPaisNombre] = useState<string>("N/A");
   const [selectedGroup, setSelectedGroup] = useState<Grupo | null>(null);
+  const [selectedTipoMovimiento, setSelectedTipoMovimiento] =
+    useState<TipoMovimiento | null>(null);
   // Período activo del usuario
   const { mes: periodoMes, ano: periodoAno } = usePeriodo();
   // Hooks para obtener datos
@@ -105,9 +106,12 @@ export function MovementForm({
   const esCostoTemporalCero = form.watch("MVEsCostoTemporalCero");
   const ciudadId = form.watch("ciudadId");
 
-  const tipoMovimientoSeleccionado = tiposMovimiento?.find(
-    (tipo) => tipo.TId === tipoMovimientoId,
-  );
+  // Keep selectedTipoMovimiento in sync when the form is reset
+  useEffect(() => {
+    if (!tipoMovimientoId || tipoMovimientoId <= 0) {
+      setSelectedTipoMovimiento(null);
+    }
+  }, [tipoMovimientoId]);
 
   const ciudadDefaultDesdeAlmacen = useMemo((): Ciudad | null => {
     if (!almacenId || almacenId <= 0 || !almacenes?.length) return null;
@@ -174,8 +178,8 @@ export function MovementForm({
   }, [tipoMovimientoId, form]);
 
   // Lógica condicional para campos de proveedor/cliente
-  const mostrarProveedor = tipoMovimientoSeleccionado?.TProv === true;
-  const mostrarCliente = tipoMovimientoSeleccionado?.TTipo === 2;
+  const mostrarProveedor = selectedTipoMovimiento?.TProv === true;
+  const mostrarCliente = selectedTipoMovimiento?.TTipo === 2;
 
   useEffect(() => {
     if (!mostrarProveedor) {
@@ -191,8 +195,8 @@ export function MovementForm({
   };
 
   // Determinar si es una salida
-  const esSalida = tipoMovimientoSeleccionado?.TTipo === 2;
-  const esEntrada = tipoMovimientoSeleccionado?.TTipo === 1;
+  const esSalida = selectedTipoMovimiento?.TTipo === 2;
+  const esEntrada = selectedTipoMovimiento?.TTipo === 1;
 
   useEffect(() => {
     if (!esEntrada) {
@@ -267,34 +271,12 @@ export function MovementForm({
                 control={form.control}
                 name="MVTipoMovimientoId"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Movement Type *</FormLabel>
-                    <Select
-                      onValueChange={(value) => field.onChange(parseInt(value))}
-                      value={
-                        field.value && field.value > 0
-                          ? field.value.toString()
-                          : undefined
-                      }
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select type..." />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {tiposMovimiento?.map((tipo) => (
-                          <SelectItem
-                            key={tipo.TId}
-                            value={tipo.TId.toString()}
-                          >
-                            {tipo.TTipo === 1 ? "📈" : "📉"} {tipo.TAbreviatura}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
+                  <TipoMovimientoSelector
+                    field={field}
+                    initialTipo={null}
+                    onTipoMovimientoSelect={setSelectedTipoMovimiento}
+                    disabled={isLoading}
+                  />
                 )}
               />
               <FormField

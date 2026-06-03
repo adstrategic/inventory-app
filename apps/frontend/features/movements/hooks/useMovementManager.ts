@@ -159,6 +159,5 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     isLoadingTiposMovimiento,
     hasTiposMovimiento:
       tiposMovimiento?.data && tiposMovimiento.data.length > 0,
-    tiposMovimiento: tiposMovimiento?.data,
   };
 }

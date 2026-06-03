@@ -49,31 +49,14 @@ export const mapDashboardRowsToLots = (
     };
   });
 
-const mapMovkarDescriptionToTransaction = (
-  description: string,
-  tipo: number,
-): KardexTransaction["transac"] => {
-  const value = description.toLowerCase();
-  if (value.includes("venta")) return "Venta";
-  if (value.includes("devol")) return "Devolución";
-  if (value.includes("ajust")) return "Ajuste";
-  if (tipo === 1) return "Importación";
-  return "Ajuste";
-};
-
 export const mapMovkarToTransactions = (
   movimientos: MovkarItem[],
 ): KardexTransaction[] =>
   movimientos.map((mov) => {
-    const transac = mapMovkarDescriptionToTransaction(
-      mov.dashboardTransac,
-      mov.dashboardType,
-    );
-
     return {
       id: String(mov.MVId),
       type: mov.dashboardType === 1 ? 1 : mov.dashboardType === 2 ? 2 : 3,
-      transac,
+      transac: mov.tmovkar.TDescripcion,
       typeLabel: mov.dashboardType === 1 ? "Entry" : "Exit",
       lote: String(mov.MVLote),
       documentNumber: mov.MVLoteNroDocumento || mov.dashboardPurchaseOrInvoiceRef || "-",
