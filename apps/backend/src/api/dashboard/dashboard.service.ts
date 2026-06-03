@@ -309,6 +309,7 @@ export const getInventoryDashboard = async (
     invcaruniId,
     group,
     search: searchParam,
+    lotSearch,
     dateRange,
     productPage,
     productLimit,
@@ -674,17 +675,22 @@ export const getInventoryDashboard = async (
     productStart + productLimit,
   );
 
-  const totalLotItems = allRows.length;
+  const lotSearchQuery = (lotSearch ?? "").trim().toLowerCase();
+  const filteredLotRows = lotSearchQuery
+    ? allRows.filter((r) => r.lot.toLowerCase().includes(lotSearchQuery))
+    : allRows;
+
+  const totalLotItems = filteredLotRows.length;
   const totalLotPages = Math.max(1, Math.ceil(totalLotItems / lotLimit));
   const safeLotPage = Math.min(Math.max(1, lotPage), totalLotPages);
   const lotStart = (safeLotPage - 1) * lotLimit;
-  const rows = allRows.slice(lotStart, lotStart + lotLimit);
+  const rows = filteredLotRows.slice(lotStart, lotStart + lotLimit);
 
   // Footer totals: full filtered dataset (not the current page slice)
   const productSummariesTotals = sumProductSummariesTotals(
     filteredProductSummaries,
   );
-  const lotBreakdownTotals = sumLotBreakdownTotals(allRows);
+  const lotBreakdownTotals = sumLotBreakdownTotals(filteredLotRows);
 
   // Product-scoped kardex table (inventory UI); independent of lot page
   const kardexTableRows: InventoryKardexTableRow[] = productSummaries.map(

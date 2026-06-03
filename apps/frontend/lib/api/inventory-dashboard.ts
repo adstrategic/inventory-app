@@ -106,6 +106,7 @@ export interface InventoryDashboardQuery {
   productLimit?: number;
   lotPage?: number;
   lotLimit?: number;
+  lotSearch?: string;
 }
 
 export const inventoryDashboardApi = {
@@ -123,6 +124,7 @@ export const inventoryDashboardApi = {
     if (query.productLimit) params.set("productLimit", String(query.productLimit));
     if (query.lotPage) params.set("lotPage", String(query.lotPage));
     if (query.lotLimit) params.set("lotLimit", String(query.lotLimit));
+    if (query.lotSearch?.trim()) params.set("lotSearch", query.lotSearch.trim());
 
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dashboard?${params.toString()}`,

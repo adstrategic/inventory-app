@@ -14,6 +14,7 @@ export const dashboardQuerySchema = z.object({
   productLimit: z.coerce.number().int().min(1).max(100).optional().default(10),
   lotPage: z.coerce.number().int().min(1).optional().default(1),
   lotLimit: z.coerce.number().int().min(1).max(100).optional().default(10),
+  lotSearch: z.string().optional().default(""),
 });
 
 export type DashboardQueryDto = z.infer<typeof dashboardQuerySchema>;

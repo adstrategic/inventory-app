@@ -3,7 +3,7 @@
 import React, { useState, useMemo } from "react";
 import { KardexLot, KardexProduct } from "./kardexTypes";
 import type { KardexTableServerPagination } from "./kardexTablePagination";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 
@@ -16,6 +16,8 @@ interface LotDetailProps {
   onSelectLot: (id: string | null) => void;
   serverPagination: KardexTableServerPagination;
   isFetching?: boolean;
+  searchQuery: string;
+  onSearchChange: (q: string) => void;
 }
 
 export function LotDetailTable({
@@ -25,6 +27,8 @@ export function LotDetailTable({
   onSelectLot,
   serverPagination,
   isFetching = false,
+  searchQuery,
+  onSearchChange,
 }: LotDetailProps) {
   const { page, totalPages, totalItems, onPageChange } = serverPagination;
   const [sortKey, setSortKey] = useState<SortKey>("invEnd");
@@ -79,13 +83,28 @@ export function LotDetailTable({
 
   return (
     <div className="bg-white border border-[#D1EDE0] border-l-[4px] border-l-[#1B5E3C] rounded-xl shadow-sm overflow-hidden flex flex-col transition-all duration-300">
-      <div className="p-4 border-b border-[#D1EDE0] bg-[#F8FAFA] flex items-center gap-3">
-        <div className="bg-[#0A2E1E] text-white text-[12px] font-medium px-3 py-1 rounded">
-          {selectedProductData?.name ?? "All Products"}
+      <div className="p-4 border-b border-[#D1EDE0] bg-[#F8FAFA] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <div className="bg-[#0A2E1E] text-white text-[12px] font-medium px-3 py-1 rounded">
+            {selectedProductData?.name ?? "All Products"}
+          </div>
+          <span className="text-[13px] text-gray-600 font-medium">
+            Lot breakdown
+          </span>
         </div>
-        <span className="text-[13px] text-gray-600 font-medium">
-          Lot breakdown
-        </span>
+        <div className="relative w-full sm:w-[260px]">
+          <Search
+            size={14}
+            className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+          />
+          <input
+            type="text"
+            placeholder="Search by lot or document #..."
+            className="pl-8 pr-3 py-1.5 text-[12px] border border-[#D1EDE0] bg-white rounded-md focus:outline-none focus:ring-1 focus:ring-[#4CAF80] w-full"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+          />
+        </div>
       </div>
 
       <div className="overflow-x-auto relative">

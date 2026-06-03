@@ -135,6 +135,8 @@ export const listarMovimientos = async (
           CNombreCliente: { contains: search, mode: "insensitive" },
         },
       },
+      { MVLote: { contains: search, mode: "insensitive" } },
+      { MVLoteNroDocumento: { contains: search, mode: "insensitive" } },
     ];
   }
 

@@ -92,6 +92,8 @@ export default function KardexDashboard() {
     setLotPage(1);
     setMovPage(1);
   };
+  const [lotSearchInput, setLotSearchInput] = useState("");
+  const [lotSearch, setLotSearch] = useState("");
   const [movSearchInput, setMovSearchInput] = useState("");
   const [movSearch, setMovSearch] = useState("");
   const [loadingTable, setLoadingTable] = useState<
@@ -143,8 +145,9 @@ export default function KardexDashboard() {
       productLimit: 1,
       lotPage,
       lotLimit: PAGE_LIMIT,
+      lotSearch: lotSearch || undefined,
     }),
-    [lotScopedFilters, lotPage],
+    [lotScopedFilters, lotPage, lotSearch],
   );
 
   const {
@@ -255,6 +258,11 @@ export default function KardexDashboard() {
   }, [filters.transac, movimientosData]);
 
   useEffect(() => {
+    const timer = setTimeout(() => setLotSearch(lotSearchInput), 300);
+    return () => clearTimeout(timer);
+  }, [lotSearchInput]);
+
+  useEffect(() => {
     const timer = setTimeout(() => setMovSearch(movSearchInput), 300);
     return () => clearTimeout(timer);
   }, [movSearchInput]);
@@ -283,12 +291,16 @@ export default function KardexDashboard() {
     setProductPage(1);
     setLotPage(1);
     setMovPage(1);
+    setLotSearchInput("");
+    setLotSearch("");
     setLoadingTable(null);
   }, [filters.product, filters.group, filters.code, dataFilters.product, dataFilters.group, dataFilters.country]);
 
   useEffect(() => {
     setLotPage(1);
     setMovPage(1);
+    setLotSearchInput("");
+    setLotSearch("");
   }, [selectedProductId]);
 
   useEffect(() => {
@@ -375,6 +387,12 @@ export default function KardexDashboard() {
             selectedLot={selectedLotId}
             onSelectLot={handleSelectLot}
             isFetching={loadingTable === "lots" && isFetchingLots}
+            searchQuery={lotSearchInput}
+            onSearchChange={(q) => {
+              setLotSearchInput(q);
+              setLotPage(1);
+              setLoadingTable("lots");
+            }}
             serverPagination={{
               page: lotInventoryData.pagination.lots.page,
               totalPages: lotInventoryData.pagination.lots.totalPages,
