@@ -128,27 +128,7 @@ export function MovementDetail({ secuencia }: MovementDetailProps) {
               value: movimiento.tmovkar.TDescripcion,
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
-            {
-              label: "Direction",
-              value: (
-                <Badge
-                  variant="secondary"
-                  className={movementsUtils.obtenerColorTipo(
-                    movimiento.tmovkar.TTipo,
-                  )}
-                >
-                  <span className="mr-1">
-                    {esEntrada ? (
-                      <ArrowUpRight className="w-3 h-3" />
-                    ) : (
-                      <ArrowDownLeft className="w-3 h-3" />
-                    )}
-                  </span>
-                  {esEntrada ? "Entry" : "Exit"}
-                </Badge>
-              ),
-              icon: <FileText className="h-4 w-4 text-muted-foreground" />,
-            },
+
             {
               label: "Lot",
               value: movimiento.MVLote,
@@ -243,40 +223,6 @@ export function MovementDetail({ secuencia }: MovementDetailProps) {
               },
             ]
           : []),
-        {
-          title: "Kardex",
-          icon: <BarChart3 className="h-5 w-5" />,
-          fields: [
-            {
-              label: "Ending inventory",
-              value: movementsUtils.formatearCantidad(
-                movimiento.kardexDet.KDExistenciaFin,
-              ),
-              icon: <BarChart3 className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Kardex date",
-              value: formatearFecha(movimiento.kardexDet.KDFecha),
-              icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
-            },
-          ],
-        },
-        {
-          title: "Audit",
-          icon: <FileText className="h-5 w-5" />,
-          fields: [
-            {
-              label: "Created or modified",
-              value: formatearFecha(movimiento.creadoOModificado),
-              icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "User",
-              value: movimiento.usuario,
-              icon: <User className="h-4 w-4 text-muted-foreground" />,
-            },
-          ],
-        },
       ]
     : [];
 

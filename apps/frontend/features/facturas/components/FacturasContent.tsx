@@ -40,42 +40,58 @@ export function FacturasContent() {
     },
   );
 
+  type ReminderConfig = {
+    statementRemindersEnabled: boolean;
+    statementClientScope: "overdue" | "balance";
+  };
+
   const updateReminderConfigMutation = useMutation({
-    mutationFn: (next: boolean) => facturaApi.updateReminderConfig(next),
-    onMutate: async (next) => {
+    mutationFn: (patch: Partial<ReminderConfig>) =>
+      facturaApi.updateReminderConfig(patch),
+    onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: reminderConfigKey });
-      const previous = queryClient.getQueryData<{
-        statementRemindersEnabled: boolean;
-      }>(reminderConfigKey);
+      const previous = queryClient.getQueryData<ReminderConfig>(reminderConfigKey);
       queryClient.setQueryData(reminderConfigKey, {
-        statementRemindersEnabled: next,
+        ...previous,
+        ...patch,
       });
       return { previous };
     },
-    onError: (err, _next, context) => {
+    onError: (err, _patch, context) => {
       if (context?.previous) {
         queryClient.setQueryData(reminderConfigKey, context.previous);
       }
       const message =
         err instanceof Error
           ? err.message
-          : "Failed to update auto reminders setting.";
+          : "Failed to update reminder settings.";
       toast({
         title: "Error",
         description: message,
         variant: "destructive",
       });
     },
-    onSuccess: (data) => {
+    onSuccess: (data, patch) => {
       queryClient.setQueryData(reminderConfigKey, data);
-      toast({
-        title: data.statementRemindersEnabled
-          ? "Auto reminders enabled"
-          : "Auto reminders disabled",
-        description: data.statementRemindersEnabled
-          ? "Scheduled statement reminders will be sent automatically."
-          : "Scheduled statement reminders will not be sent.",
-      });
+      if (patch.statementRemindersEnabled !== undefined) {
+        toast({
+          title: data.statementRemindersEnabled
+            ? "Auto reminders enabled"
+            : "Auto reminders disabled",
+          description: data.statementRemindersEnabled
+            ? "Scheduled statement reminders will be sent automatically."
+            : "Scheduled statement reminders will not be sent.",
+        });
+      }
+      if (patch.statementClientScope !== undefined) {
+        toast({
+          title: "Statement recipients updated",
+          description:
+            data.statementClientScope === "balance"
+              ? "Statements will be sent to all clients with an outstanding balance."
+              : "Statements will be sent only to clients with at least one overdue invoice.",
+        });
+      }
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: reminderConfigKey });
@@ -226,13 +242,40 @@ export function FacturasContent() {
               id="auto-reminders-switch"
               checked={reminderConfig?.statementRemindersEnabled ?? false}
               onCheckedChange={(checked) =>
-                updateReminderConfigMutation.mutate(checked)
+                updateReminderConfigMutation.mutate({
+                  statementRemindersEnabled: checked,
+                })
               }
               disabled={
                 isReminderConfigLoading ||
                 updateReminderConfigMutation.isPending
               }
               aria-label="Toggle automatic statement reminders"
+            />
+          </div>
+          <div className="flex items-center gap-2 mr-2">
+            <Label
+              htmlFor="client-scope-switch"
+              className="text-sm cursor-pointer"
+            >
+              {reminderConfig?.statementClientScope === "balance"
+                ? "All with balance"
+                : "Overdue only"}
+            </Label>
+            <Switch
+              id="client-scope-switch"
+              className="data-[state=checked]:bg-blue-500"
+              checked={(reminderConfig?.statementClientScope ?? "overdue") === "balance"}
+              onCheckedChange={(checked) =>
+                updateReminderConfigMutation.mutate({
+                  statementClientScope: checked ? "balance" : "overdue",
+                })
+              }
+              disabled={
+                isReminderConfigLoading ||
+                updateReminderConfigMutation.isPending
+              }
+              aria-label="Toggle statement recipient scope"
             />
           </div>
           <Button

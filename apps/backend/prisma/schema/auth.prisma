@@ -83,6 +83,7 @@ model Organization {
   invitations Invitation[]
 
   statementRemindersEnabled Boolean @default(true)
+  statementClientScope      String  @default("overdue")
 
   // Business relations (models defined in business.prisma)
   invcaruni Invcaruni[]

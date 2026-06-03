@@ -12,7 +12,7 @@ export const getReminderConfigHandler = async (
 
   const organization = await prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { statementRemindersEnabled: true },
+    select: { statementRemindersEnabled: true, statementClientScope: true },
   });
 
   if (!organization) {
@@ -21,6 +21,7 @@ export const getReminderConfigHandler = async (
 
   res.status(200).json({
     statementRemindersEnabled: organization.statementRemindersEnabled,
+    statementClientScope: organization.statementClientScope as "overdue" | "balance",
   });
 };
 
@@ -29,15 +30,24 @@ export const updateReminderConfigHandler = async (
   res: Response,
 ) => {
   const { organizationId } = getContext(req);
-  const { statementRemindersEnabled } = req.body;
+  const { statementRemindersEnabled, statementClientScope } = req.body;
+
+  const data: Record<string, unknown> = {};
+  if (statementRemindersEnabled !== undefined) {
+    data.statementRemindersEnabled = statementRemindersEnabled;
+  }
+  if (statementClientScope !== undefined) {
+    data.statementClientScope = statementClientScope;
+  }
 
   const updated = await prisma.organization.update({
     where: { id: organizationId },
-    data: { statementRemindersEnabled },
-    select: { statementRemindersEnabled: true },
+    data,
+    select: { statementRemindersEnabled: true, statementClientScope: true },
   });
 
   res.status(200).json({
     statementRemindersEnabled: updated.statementRemindersEnabled,
+    statementClientScope: updated.statementClientScope as "overdue" | "balance",
   });
 };

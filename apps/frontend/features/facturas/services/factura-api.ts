@@ -288,28 +288,41 @@ export const facturaApi = {
   },
 
   // Get per-organization reminder config (currently: statement scheduled reminders)
-  async getReminderConfig(): Promise<{ statementRemindersEnabled: boolean }> {
+  async getReminderConfig(): Promise<{
+    statementRemindersEnabled: boolean;
+    statementClientScope: "overdue" | "balance";
+  }> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/reminder-config`,
       {
         method: "GET",
       },
     );
-    return handleApiResponse<{ statementRemindersEnabled: boolean }>(response);
+    return handleApiResponse<{
+      statementRemindersEnabled: boolean;
+      statementClientScope: "overdue" | "balance";
+    }>(response);
   },
 
   // Update per-organization reminder config
-  async updateReminderConfig(
-    statementRemindersEnabled: boolean,
-  ): Promise<{ statementRemindersEnabled: boolean }> {
+  async updateReminderConfig(patch: {
+    statementRemindersEnabled?: boolean;
+    statementClientScope?: "overdue" | "balance";
+  }): Promise<{
+    statementRemindersEnabled: boolean;
+    statementClientScope: "overdue" | "balance";
+  }> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/reminder-config`,
       {
         method: "PATCH",
-        body: JSON.stringify({ statementRemindersEnabled }),
+        body: JSON.stringify(patch),
       },
     );
-    return handleApiResponse<{ statementRemindersEnabled: boolean }>(response);
+    return handleApiResponse<{
+      statementRemindersEnabled: boolean;
+      statementClientScope: "overdue" | "balance";
+    }>(response);
   },
 };
 

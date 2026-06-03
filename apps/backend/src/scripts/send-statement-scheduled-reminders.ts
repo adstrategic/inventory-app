@@ -8,17 +8,18 @@ import {
 const DEFAULT_TEST_EMAIL = "adstrategicbusiness@gmail.com";
 
 /**
- * Scheduled reminder target scope.
- * - "overdue" (default): old behavior, only clients with at least one overdue invoice.
+ * Env-var override for client scope. Returns undefined when not set so that
+ * each org's own DB setting (`statementClientScope`) takes effect instead.
+ * - "overdue": only clients with at least one overdue invoice.
  * - "balance": any client with outstanding balance.
  * - "all": all clients (use with caution; clients without balance will fail statement generation).
  */
-function parseClientScope(): "overdue" | "balance" | "all" {
+function parseClientScope(): "overdue" | "balance" | "all" | undefined {
   const raw = (process.env.STATEMENT_SCHEDULED_CLIENT_SCOPE ?? "")
     .trim()
     .toLowerCase();
   if (raw === "balance" || raw === "all" || raw === "overdue") return raw;
-  return "overdue";
+  return undefined;
 }
 
 const CLIENT_SCOPE = parseClientScope();

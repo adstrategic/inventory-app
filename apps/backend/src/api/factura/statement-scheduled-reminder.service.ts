@@ -30,8 +30,9 @@ export function parseStatementScheduledDryRun(): boolean {
 
 export interface StatementScheduledRunOptions {
   /**
-   * Which clients to target:
-   * - "overdue" (default): old behavior, only clients with at least one overdue invoice with balance.
+   * Global override for client scope (e.g. from env var for manual runs).
+   * When omitted, each org's own `statementClientScope` DB field is used.
+   * - "overdue": only clients with at least one overdue invoice with balance.
    * - "balance": clients with any outstanding balance (active or overdue).
    * - "all": all clients in the organization.
    */
@@ -97,7 +98,7 @@ function clienteDisplayName(row: {
 export async function runStatementScheduledReminders(
   options: StatementScheduledRunOptions = {},
 ): Promise<StatementScheduledRunStats> {
-  const clientScope = options.clientScope ?? "overdue";
+  const clientScope = options.clientScope; // undefined = use per-org DB setting
   const forceSend = options.forceSend ?? false;
   const excludedClientIds = options.excludedClientIds ?? [];
   const dryRun = parseStatementScheduledDryRun();
@@ -124,10 +125,10 @@ export async function runStatementScheduledReminders(
   const todayStr = toDateStringInTimezone(now, BUSINESS_TZ);
 
   const orgs = await prisma.organization.findMany({
-    select: { id: true, statementRemindersEnabled: true },
+    select: { id: true, statementRemindersEnabled: true, statementClientScope: true },
   });
 
-  for (const { id: organizationId, statementRemindersEnabled } of orgs) {
+  for (const { id: organizationId, statementRemindersEnabled, statementClientScope: orgScope } of orgs) {
     if (!statementRemindersEnabled) {
       stats.skippedDisabled += 1;
       console.log(
@@ -136,10 +137,18 @@ export async function runStatementScheduledReminders(
       continue;
     }
 
+    const resolvedScope = clientScope ?? (orgScope as "overdue" | "balance" | "all") ?? "overdue";
+    console.log(
+      `[statement-scheduled] org=${organizationId} scopeOverride=${clientScope ?? "(none)"} orgScope=${orgScope} resolvedScope=${resolvedScope}`,
+    );
+
     const clienteIds = await getClienteIdsForStatementScheduledReminders(
       organizationId,
-      clientScope,
+      resolvedScope,
       excludedClientIds,
+    );
+    console.log(
+      `[statement-scheduled] org=${organizationId} resolvedScope=${resolvedScope} clientCount=${clienteIds.length} clientIds=[${clienteIds.join(",")}]`,
     );
 
     for (const clienteId of clienteIds) {
@@ -229,7 +238,7 @@ export async function runStatementScheduledRemindersForTestEmail(
   testEmail: string,
   options: StatementScheduledRunOptions = {},
 ): Promise<StatementScheduledTestRunStats> {
-  const clientScope = options.clientScope ?? "overdue";
+  const clientScope = options.clientScope; // undefined = use per-org DB setting
   const excludedClientIds = options.excludedClientIds ?? [];
   const dryRun = parseStatementScheduledDryRun();
   const now = new Date();
@@ -250,10 +259,10 @@ export async function runStatementScheduledRemindersForTestEmail(
   );
 
   const orgs = await prisma.organization.findMany({
-    select: { id: true, statementRemindersEnabled: true },
+    select: { id: true, statementRemindersEnabled: true, statementClientScope: true },
   });
 
-  for (const { id: organizationId, statementRemindersEnabled } of orgs) {
+  for (const { id: organizationId, statementRemindersEnabled, statementClientScope: orgScope } of orgs) {
     if (!statementRemindersEnabled) {
       stats.skippedDisabled += 1;
       console.log(
@@ -262,10 +271,18 @@ export async function runStatementScheduledRemindersForTestEmail(
       continue;
     }
 
+    const resolvedScope = clientScope ?? (orgScope as "overdue" | "balance" | "all") ?? "overdue";
+    console.log(
+      `[statement-scheduled] TEST org=${organizationId} scopeOverride=${clientScope ?? "(none)"} orgScope=${orgScope} resolvedScope=${resolvedScope}`,
+    );
+
     const clienteIds = await getClienteIdsForStatementScheduledReminders(
       organizationId,
-      clientScope,
+      resolvedScope,
       excludedClientIds,
+    );
+    console.log(
+      `[statement-scheduled] TEST org=${organizationId} resolvedScope=${resolvedScope} clientCount=${clienteIds.length} clientIds=[${clienteIds.join(",")}]`,
     );
 
     for (const clienteId of clienteIds) {
