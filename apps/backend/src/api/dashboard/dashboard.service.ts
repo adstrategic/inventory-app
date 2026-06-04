@@ -518,6 +518,7 @@ export const getInventoryDashboard = async (
       product: string;
       group: string;
       unit: string;
+      country: string;
       invIni: number;
       inputs: number;
       inputsUSD: number;
@@ -527,10 +528,8 @@ export const getInventoryDashboard = async (
       stockValue: number;
       totalValueLastCost: number;
       minStock: number;
-      avgCostWeightedSum: number;
-      avgCostWeight: number;
-      lastCostWeightedSum: number;
-      lastCostWeight: number;
+      unitAvgCost: number;
+      unitLastCost: number;
     }
   >();
 
@@ -550,6 +549,7 @@ export const getInventoryDashboard = async (
         kardex.invcaruni.unidadDeMedida.UMNombre ||
         kardex.invcaruni.unidadDeMedida.UMDescripcion ||
         "UN",
+      country: kardex.invcaruni.origenPais.nombre,
       invIni: 0,
       inputs: 0,
       inputsUSD: 0,
@@ -559,12 +559,8 @@ export const getInventoryDashboard = async (
       stockValue: 0,
       totalValueLastCost: 0,
       minStock: 0,
-      avgCostWeightedSum: 0,
-      avgCostWeight: 0,
-      lastCostWeightedSum: 0,
-      lastCostWeight: 0,
-      fallbackAvgCost: 0,
-      fallbackLastCost: 0,
+      unitAvgCost: 0,
+      unitLastCost: 0,
     };
 
     existing.invIni += Number(kardex.KExistenciaInicial);
@@ -576,12 +572,8 @@ export const getInventoryDashboard = async (
     existing.stockValue += Number(kardex.KLValorCostoPromedio);
     existing.totalValueLastCost += Number(kardex.KLValorCostoUltimo);
     existing.minStock = Math.max(existing.minStock, kardex.KExistenciaMin);
-    existing.avgCostWeightedSum += Number(kardex.KLValorCostoPromedio);
-    existing.avgCostWeight += invEnd;
-    existing.lastCostWeightedSum += Number(kardex.KLValorCostoUltimo);
-    existing.lastCostWeight += invEnd;
-    if (Number(kardex.KCostoPromedio) > 0) existing.fallbackAvgCost = Number(kardex.KCostoPromedio);
-    if (Number(kardex.KCostoUltimo) > 0) existing.fallbackLastCost = Number(kardex.KCostoUltimo);
+    existing.unitAvgCost = Number(kardex.KCostoPromedio);
+    existing.unitLastCost = Number(kardex.KCostoUltimo);
     productSummaryMap.set(productKey, existing);
   }
 
@@ -596,6 +588,7 @@ export const getInventoryDashboard = async (
       product: item.product,
       group: item.group,
       unit: item.unit,
+      country: item.country,
       invIni: roundTo(item.invIni, 2),
       inputs,
       inputsUSD,
@@ -604,14 +597,8 @@ export const getInventoryDashboard = async (
       invEnd,
       entryUnitCost:
         inputs > 0 ? roundTo(inputsUSD / inputs, 2) : 0,
-      avgCost:
-        item.avgCostWeight > 0
-          ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
-          : roundTo(item.fallbackAvgCost, 2),
-      lastCost:
-        item.lastCostWeight > 0
-          ? roundTo(item.lastCostWeightedSum / item.lastCostWeight, 2)
-          : roundTo(item.fallbackLastCost, 2),
+      avgCost: roundTo(item.unitAvgCost, 2),
+      lastCost: roundTo(item.unitLastCost, 2),
       totalValueEntryCost: inputsUSD,
       stockValue: roundTo(item.stockValue, 2),
       totalValueLastCost: roundTo(item.totalValueLastCost, 2),
