@@ -46,6 +46,7 @@ export interface InventoryDashboardResponse {
     product: string;
     group: string;
     unit: string;
+    country: string;
     invIni: number;
     inputs: number;
     inputsUSD: number;

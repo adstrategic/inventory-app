@@ -46,6 +46,7 @@ function productFromId(
     name,
     group: partial?.group ?? "",
     unit: partial?.unit ?? "UN",
+    country: partial?.country ?? "",
     salesPrice: partial?.salesPrice ?? 0,
     invIni: partial?.invIni ?? 0,
     inputs: partial?.inputs ?? 0,

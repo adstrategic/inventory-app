@@ -5,6 +5,7 @@ export interface KardexProduct {
   code: string;
   name: string;
   unit: string;
+  country: string;
   salesPrice: number;
   invIni: number;
   inputs: number;

@@ -12,6 +12,7 @@ export const mapDashboardRowsToProducts = (
     code: summary.code,
     name: summary.product,
     unit: summary.unit,
+    country: summary.country,
     salesPrice: 0,
     invIni: summary.invIni,
     inputs: summary.inputs,

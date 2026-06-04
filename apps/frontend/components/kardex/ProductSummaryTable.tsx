@@ -24,6 +24,7 @@ interface ProductSummaryProps {
 
 type SortKey =
   | "name"
+  | "country"
   | "invIni"
   | "inputs"
   | "outputs"
@@ -121,6 +122,14 @@ export function ProductSummaryTable({
               >
                 <div className="flex items-center">
                   Product <SortIcon columnKey="name" />
+                </div>
+              </th>
+              <th
+                className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider cursor-pointer hover:bg-gray-50"
+                onClick={() => handleSort("country")}
+              >
+                <div className="flex items-center">
+                  Origin <SortIcon columnKey="country" />
                 </div>
               </th>
               <th
@@ -234,6 +243,9 @@ export function ProductSummaryTable({
                       )}
                     </div>
                   </td>
+                  <td className="py-3 px-4 text-[12px] text-gray-700">
+                    {p.country || "—"}
+                  </td>
                   <td className="py-3 px-4 text-right font-mono text-[12px] text-gray-700">
                     {p.invIni.toLocaleString()}
                   </td>
@@ -321,6 +333,7 @@ export function ProductSummaryTable({
               >
                 Total
               </td>
+              <td className="py-3 px-4 text-[12px] text-gray-500">—</td>
               <td className="py-3 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
                 {totals.invIni.toLocaleString()}
               </td>
