@@ -394,7 +394,7 @@ export function MovementForm({
                   );
                 }}
               />
-              {!esAjuste && (
+              {!esAjuste && esEntrada && (
                 <FormField
                   control={form.control}
                   name="MVEsCostoTemporalCero"
