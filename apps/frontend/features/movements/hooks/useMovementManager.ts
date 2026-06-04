@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { DefaultValues, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -12,6 +12,7 @@ import { useMovementActions } from "./useMovementActions";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { useMovementTypes } from "@/features/movement-types";
+import type { TipoMovimiento } from "@/features/movement-types";
 import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 import { usePeriodo } from "@/lib/context/periodo-context";
 
@@ -22,6 +23,8 @@ interface UseMovementManagerOptions {
 export function useMovementManager(options?: UseMovementManagerOptions) {
   // === ESTADO UI ===
   const [isOpen, setIsOpen] = useState(false);
+  const [selectedTipoMovimiento, setSelectedTipoMovimiento] =
+    useState<TipoMovimiento | null>(null);
 
   // === ACCIONES ===
   const actions = useMovementActions();
@@ -50,13 +53,13 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     ],
   };
 
-  // Crear schema dinámicamente con validaciones condicionales
-  const schema = tiposMovimiento?.data
-    ? createMovementFormSchema(tiposMovimiento.data, periodoMes, periodoAno)
-    : undefined;
+  const schema = useMemo(
+    () => createMovementFormSchema(selectedTipoMovimiento, periodoMes, periodoAno),
+    [selectedTipoMovimiento, periodoMes, periodoAno],
+  );
 
   const form = useForm<MovementFormData>({
-    resolver: schema ? zodResolver(schema) : undefined,
+    resolver: zodResolver(schema),
     mode: "onSubmit",
     reValidateMode: "onChange",
     defaultValues,
@@ -82,6 +85,7 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
       ? today
       : new Date(periodoYear, periodoMes, 0); // last day of period month
     form.reset({ ...defaultValues, MVFecha: defaultFecha });
+    setSelectedTipoMovimiento(null);
     setIsOpen(true);
   };
 
@@ -94,10 +98,6 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     async (data) => {
       try {
         const lineasForm = data.lineas ?? [];
-        const tipoMovimientoSeleccionado = tiposMovimiento?.data?.find(
-          (tipo) => tipo.TId === data.MVTipoMovimientoId,
-        );
-        const esEntrada = tipoMovimientoSeleccionado?.TTipo === 1;
         const lineas: MovementFormDataSingle[] = lineasForm.map((linea) => {
           const isManualExit = data.modoSalida === "manual";
           const useSingleLot =
@@ -120,8 +120,8 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
             invcaruniId: linea.invcaruniId,
             MVCantidad: linea.MVCantidad,
             MVCostoPrecio: linea.MVCostoPrecio,
-            MVLote: esEntrada ? data.MVLote : linea.MVLote,
-            MVLoteNroDocumento: esEntrada
+            MVLote: data.MVLote ?? linea.MVLote,
+            MVLoteNroDocumento: data.MVLote
               ? data.MVNroDocumento
               : linea.MVLoteNroDocumento,
             lotesManual: useSingleLot ? undefined : linea.lotesManual,
@@ -154,6 +154,10 @@ export function useMovementManager(options?: UseMovementManagerOptions) {
     form,
     onSubmit,
     isMutating: actions.isCreating,
+
+    // Tipo de movimiento seleccionado (single source of truth)
+    selectedTipoMovimiento,
+    onTipoMovimientoSelect: setSelectedTipoMovimiento,
 
     // Estados de tipos de movimiento
     isLoadingTiposMovimiento,

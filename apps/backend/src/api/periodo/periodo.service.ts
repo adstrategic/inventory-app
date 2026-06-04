@@ -257,6 +257,7 @@ export async function validarPreCierre(
       },
       tmovkar: {
         TTipo: 1, // Entry movements only
+        TAjusteInventario: false, // Inventory adjustments intentionally have 0 cost
       },
       OR: [
         { MVEsCostoTemporalCero: true },

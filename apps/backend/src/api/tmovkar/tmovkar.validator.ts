@@ -43,6 +43,9 @@ export const tipoMovimientoSchema = z.object({
   TRecalcular: z.boolean({
     required_error: "You must indicate if it requires a recalculation.",
   }),
+  TAjusteInventario: z.boolean({
+    required_error: "You must indicate if it is an inventory adjustment.",
+  }).default(false),
   TProposito: z.nativeEnum(TipoPropositoMovkar).nullable().optional(),
 });
 

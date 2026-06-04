@@ -32,7 +32,7 @@ export const lineaSchema = z.object({
 export type LineaFormData = z.infer<typeof lineaSchema>;
 
 // Factory function para crear el schema con validaciones condicionales
-export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], periodoMes: number, periodoAno: number) => {
+export const createMovementFormSchema = (selectedTipoMovimiento: TipoMovimiento | null, periodoMes: number, periodoAno: number) => {
   return z
     .object({
       grupoNro: z.coerce.number().int().positive().optional(),
@@ -104,11 +104,9 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], peri
         return;
       }
 
-      const tipo = tiposMovimiento.find(
-        (t) => t.TId === data.MVTipoMovimientoId,
-      );
-      const esSalida = tipo?.TTipo === 2;
-      const esEntrada = tipo?.TTipo === 1;
+      const esSalida = selectedTipoMovimiento?.TTipo === 2;
+      const esEntrada = selectedTipoMovimiento?.TTipo === 1;
+      const esAjuste = selectedTipoMovimiento?.TAjusteInventario === true;
       const entryWithoutCost = data.MVEsCostoTemporalCero === true;
 
       if (!data.lineas || data.lineas.length === 0) {
@@ -150,14 +148,14 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], peri
             path: ["lineas", index, "MVCostoPrecio"],
           });
         }
-        if (!esSalida && entryWithoutCost && linea.MVCostoPrecio !== 0) {
+        if (!esSalida && !esAjuste && entryWithoutCost && linea.MVCostoPrecio !== 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: "Cost must be 0 when entry without cost is checked",
             path: ["lineas", index, "MVCostoPrecio"],
           });
         }
-        if (!esSalida && !entryWithoutCost && linea.MVCostoPrecio === 0) {
+        if (!esSalida && !esAjuste && !entryWithoutCost && linea.MVCostoPrecio === 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message:
@@ -194,7 +192,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], peri
         }
       });
 
-      if (tipo?.TProv === true) {
+      if (selectedTipoMovimiento?.TProv === true) {
         if (data.MVProveedorId === undefined || data.MVProveedorId <= 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
@@ -204,7 +202,7 @@ export const createMovementFormSchema = (tiposMovimiento: TipoMovimiento[], peri
         }
       }
 
-      if (tipo?.TTipo === 2) {
+      if (esSalida && !esAjuste) {
         if (data.MVClienteId === undefined || data.MVClienteId <= 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

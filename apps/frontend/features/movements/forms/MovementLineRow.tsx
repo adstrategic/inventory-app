@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { Control, UseFormSetValue, useWatch } from "react-hook-form";
 import {
   FormField,
@@ -27,6 +27,7 @@ interface MovementLineRowProps {
   esSalida: boolean;
   modoSalida: "automatico" | "manual";
   paisId?: number;
+  esAjusteInventario?: boolean;
   onRemove: () => void;
   isLoading?: boolean;
 }
@@ -40,6 +41,7 @@ export function MovementLineRow({
   esSalida,
   modoSalida,
   paisId,
+  esAjusteInventario = false,
   onRemove,
   isLoading = false,
 }: MovementLineRowProps) {
@@ -73,6 +75,13 @@ export function MovementLineRow({
         nroDocumento: l.MVLoteNroDocumento!.trim(),
       }));
   }, [lineas, index, productoId]);
+
+  // Inventory adjustments always have cost = 0
+  useEffect(() => {
+    if (esAjusteInventario) {
+      setValue(`lineas.${index}.MVCostoPrecio`, 0);
+    }
+  }, [esAjusteInventario, index, setValue]);
 
   const showManualLotSelector = esSalida && modoSalida === "manual";
 
@@ -124,37 +133,39 @@ export function MovementLineRow({
           )}
         />
       </TableCell>
-      <TableCell>
-        <FormField
-          control={control}
-          name={`lineas.${index}.MVCostoPrecio`}
-          render={({ field }) => (
-            <FormItem>
-              <FormControl>
-                <NumericFormat
-                  value={field.value ?? ""}
-                  onValueChange={(values) => {
-                    if (!esCostoTemporalCero) {
-                      field.onChange(values.floatValue);
-                    }
-                  }}
-                  readOnly={!esSalida && esCostoTemporalCero}
-                  disabled={(!esSalida && esCostoTemporalCero) || isLoading}
-                  placeholder="0,00"
-                  thousandSeparator="."
-                  decimalSeparator=","
-                  decimalScale={2}
-                  prefix="$"
-                  customInput={Input}
-                  className="w-32"
-                  {...numericFormatSelectAllIfZero(field.value)}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-      </TableCell>
+      {!esAjusteInventario && (
+        <TableCell>
+          <FormField
+            control={control}
+            name={`lineas.${index}.MVCostoPrecio`}
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <NumericFormat
+                    value={field.value ?? ""}
+                    onValueChange={(values) => {
+                      if (!esCostoTemporalCero) {
+                        field.onChange(values.floatValue);
+                      }
+                    }}
+                    readOnly={!esSalida && esCostoTemporalCero}
+                    disabled={(!esSalida && esCostoTemporalCero) || isLoading}
+                    placeholder="0,00"
+                    thousandSeparator="."
+                    decimalSeparator=","
+                    decimalScale={2}
+                    prefix="$"
+                    customInput={Input}
+                    className="w-32"
+                    {...numericFormatSelectAllIfZero(field.value)}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        </TableCell>
+      )}
       {showManualLotSelector && (
         <TableCell colSpan={2}>
           <SharedLotSelector

@@ -39,6 +39,7 @@ export const movementTypeFormSchema = z.object({
   TProv: z.boolean().default(false),
   TRequiere: z.boolean().default(false),
   TRecalcular: z.boolean().default(false),
+  TAjusteInventario: z.boolean().default(false),
 });
 
 // Infer the type from the schema
@@ -60,6 +61,7 @@ export function transformFromApiFormat(
     TProv: apiData.TProv,
     TRequiere: apiData.TRequiere,
     TRecalcular: apiData.TRecalcular,
+    TAjusteInventario: apiData.TAjusteInventario,
     // Include TProposito only if it's null/undefined (can be assigned)
     // Otherwise exclude it (immutable once assigned)
     TProposito:

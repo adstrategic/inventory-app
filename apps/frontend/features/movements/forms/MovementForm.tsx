@@ -79,6 +79,8 @@ interface MovementFormProps {
   onSubmit: (e?: React.BaseSyntheticEvent) => Promise<void>;
   onCancel?: () => void;
   isLoading?: boolean;
+  selectedTipoMovimiento: TipoMovimiento | null;
+  onTipoMovimientoSelect: (tipo: TipoMovimiento) => void;
 }
 
 export function MovementForm({
@@ -86,14 +88,14 @@ export function MovementForm({
   onSubmit,
   onCancel,
   isLoading = false,
+  selectedTipoMovimiento,
+  onTipoMovimientoSelect,
 }: MovementFormProps) {
   const [origenPaisId, setOrigenPaisId] = useState<number | undefined>(
     undefined,
   );
   const [origenPaisNombre, setOrigenPaisNombre] = useState<string>("N/A");
   const [selectedGroup, setSelectedGroup] = useState<Grupo | null>(null);
-  const [selectedTipoMovimiento, setSelectedTipoMovimiento] =
-    useState<TipoMovimiento | null>(null);
   // Período activo del usuario
   const { mes: periodoMes, ano: periodoAno } = usePeriodo();
   // Hooks para obtener datos
@@ -105,13 +107,6 @@ export function MovementForm({
   const modoSalida = form.watch("modoSalida");
   const esCostoTemporalCero = form.watch("MVEsCostoTemporalCero");
   const ciudadId = form.watch("ciudadId");
-
-  // Keep selectedTipoMovimiento in sync when the form is reset
-  useEffect(() => {
-    if (!tipoMovimientoId || tipoMovimientoId <= 0) {
-      setSelectedTipoMovimiento(null);
-    }
-  }, [tipoMovimientoId]);
 
   const ciudadDefaultDesdeAlmacen = useMemo((): Ciudad | null => {
     if (!almacenId || almacenId <= 0 || !almacenes?.length) return null;
@@ -178,8 +173,9 @@ export function MovementForm({
   }, [tipoMovimientoId, form]);
 
   // Lógica condicional para campos de proveedor/cliente
+  const esAjuste = selectedTipoMovimiento?.TAjusteInventario === true;
   const mostrarProveedor = selectedTipoMovimiento?.TProv === true;
-  const mostrarCliente = selectedTipoMovimiento?.TTipo === 2;
+  const mostrarCliente = selectedTipoMovimiento?.TTipo === 2 && !esAjuste;
 
   useEffect(() => {
     if (!mostrarProveedor) {
@@ -274,7 +270,7 @@ export function MovementForm({
                   <TipoMovimientoSelector
                     field={field}
                     initialTipo={null}
-                    onTipoMovimientoSelect={setSelectedTipoMovimiento}
+                    onTipoMovimientoSelect={onTipoMovimientoSelect}
                     disabled={isLoading}
                   />
                 )}
@@ -398,29 +394,31 @@ export function MovementForm({
                   );
                 }}
               />
-              <FormField
-                control={form.control}
-                name="MVEsCostoTemporalCero"
-                render={({ field }) => (
-                  <FormItem className="flex flex-row items-start space-x-3 space-y-0">
-                    <FormControl>
-                      <Checkbox
-                        checked={field.value}
-                        onCheckedChange={field.onChange}
-                      />
-                    </FormControl>
-                    <div className="space-y-1 leading-none">
-                      <FormLabel className="text-sm font-normal cursor-pointer">
-                        Entry without cost (temporary)
-                      </FormLabel>
-                      <p className="text-xs text-gray-500">
-                        Check if you don&apos;t have the supplier&apos;s invoice
-                        yet
-                      </p>
-                    </div>
-                  </FormItem>
-                )}
-              />
+              {!esAjuste && (
+                <FormField
+                  control={form.control}
+                  name="MVEsCostoTemporalCero"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-row items-start space-x-3 space-y-0">
+                      <FormControl>
+                        <Checkbox
+                          checked={field.value}
+                          onCheckedChange={field.onChange}
+                        />
+                      </FormControl>
+                      <div className="space-y-1 leading-none">
+                        <FormLabel className="text-sm font-normal cursor-pointer">
+                          Entry without cost (temporary)
+                        </FormLabel>
+                        <p className="text-xs text-gray-500">
+                          Check if you don&apos;t have the supplier&apos;s invoice
+                          yet
+                        </p>
+                      </div>
+                    </FormItem>
+                  )}
+                />
+              )}
               {esSalida && (
                 <FormField
                   control={form.control}
@@ -538,9 +536,11 @@ export function MovementForm({
                         <TableRow>
                           <TableHead>Product</TableHead>
                           <TableHead>Quantity</TableHead>
-                          <TableHead>
-                            {esSalida ? "Sale price" : "Inventory cost"}
-                          </TableHead>
+                          {!esAjuste && (
+                            <TableHead>
+                              {esSalida ? "Sale price" : "Inventory cost"}
+                            </TableHead>
+                          )}
                           {esSalida && modoSalida === "manual" && (
                             <TableHead colSpan={2}>Lots</TableHead>
                           )}
@@ -559,6 +559,7 @@ export function MovementForm({
                             esSalida={esSalida}
                             modoSalida={modoSalida ?? "automatico"}
                             paisId={origenPaisId}
+                            esAjusteInventario={esAjuste}
                             onRemove={() => removeLinea(index)}
                             isLoading={isLoading}
                           />

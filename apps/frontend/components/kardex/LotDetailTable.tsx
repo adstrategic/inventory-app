@@ -185,7 +185,6 @@ export function LotDetailTable({
           <tbody>
             {displayData.map((lot) => {
               const isSelected = selectedLot === lot.id;
-              const isClosed = lot.invEnd === 0;
 
               return (
                 <tr
@@ -221,24 +220,8 @@ export function LotDetailTable({
                   <td className="py-2.5 px-4 text-right font-mono text-[12px] text-gray-700">
                     {lot.outputs.toLocaleString()}
                   </td>
-                  <td className="py-2.5 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
-                      {isClosed && (
-                        <span className="bg-gray-200 text-gray-500 text-[10px] px-1.5 py-0.5 rounded font-bold tracking-wider">
-                          CLOSED
-                        </span>
-                      )}
-                      <span
-                        className={cn(
-                          "font-mono text-[12px]",
-                          isClosed
-                            ? "text-gray-400"
-                            : "text-[#0A2E1E] font-bold",
-                        )}
-                      >
-                        {lot.invEnd.toLocaleString()}
-                      </span>
-                    </div>
+                  <td className="py-2.5 px-4 text-right font-mono text-[12px] text-[#0A2E1E] font-bold">
+                    {lot.invEnd.toLocaleString()}
                   </td>
                 </tr>
               );

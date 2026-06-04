@@ -589,13 +589,14 @@ model Tmovkar {
   TDescripcion  String               @db.VarChar(30)
   TAbreviatura  String               @db.VarChar(10)
   TValor        Int
-  TAfecta       Boolean              @default(true)
-  TRequiere     Boolean              @default(false)
-  TPedido       Boolean              @default(false)
-  TFactura      Boolean              @default(false)
-  TProv         Boolean              @default(false)
-  TRecalcular   Boolean              @default(false)
-  TOrgSecuencia Int
+  TAfecta           Boolean              @default(true)
+  TRequiere         Boolean              @default(false)
+  TPedido           Boolean              @default(false)
+  TFactura          Boolean              @default(false)
+  TProv             Boolean              @default(false)
+  TRecalcular       Boolean              @default(false)
+  TAjusteInventario Boolean              @default(false)
+  TOrgSecuencia     Int
 
   // Auditoria
   creadoOModificado DateTime @default(now())

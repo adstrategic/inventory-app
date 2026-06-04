@@ -513,14 +513,26 @@ export const crearMovimientoConTx = async (
     ano,
   );
 
-  // 4. Validar proveedor/cliente según tipo
-  if (!devolucionDeCliente) {
+  // 4. Validar proveedor/cliente según tipo (omitir para ajustes de inventario)
+  if (!devolucionDeCliente && !tipoMovimiento.TAjusteInventario) {
     await validarProveedorCliente(
       tipoMovimiento,
       data.MVProveedorId || null,
       data.MVClienteId || null,
       organizationId,
       tx,
+    );
+  }
+
+  // 4b. Para entradas normales (no ajuste), el costo debe ser > 0 o marcar como costo temporal cero
+  if (
+    tipoMovimiento.TTipo === 1 &&
+    !tipoMovimiento.TAjusteInventario &&
+    !data.MVEsCostoTemporalCero &&
+    (data.MVCostoPrecio ?? 0) === 0
+  ) {
+    throw new Error(
+      "Cost/price must be greater than 0 or check the temporary zero cost option.",
     );
   }
 

@@ -226,7 +226,7 @@ export default function InventoryDashboard() {
         value: formatUsdKpi(kpiState.totalValueAtEntryCostUsd),
         delta: kpiState.deltas.totalValueAtEntryCostUsd,
         tooltip:
-          "Total dollar value of inbound purchases for the filtered products and period.",
+          "Inventory valued at last purchase cost — ending stock × last unit cost per product.",
         icon: Coins,
         iconColor: "text-emerald-700",
         cardBg: "bg-[#EBF5F0]",

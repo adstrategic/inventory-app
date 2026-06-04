@@ -24,6 +24,7 @@ export interface TipoMovimiento {
   TProv: boolean;
   TRequiere: boolean;
   TRecalcular: boolean;
+  TAjusteInventario: boolean;
   TProposito?: TipoPropositoMovkar | null;
 }
 
@@ -38,6 +39,7 @@ export interface CrearTipoMovimientoData {
   TProv: boolean;
   TRequiere: boolean;
   TRecalcular: boolean;
+  TAjusteInventario: boolean;
   TProposito?: TipoPropositoMovkar | null;
 }
 

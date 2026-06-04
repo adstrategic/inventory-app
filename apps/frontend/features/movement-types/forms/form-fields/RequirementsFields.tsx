@@ -110,6 +110,30 @@ export function RequirementsFields({
             </FormItem>
           )}
         />
+
+        {/* Inventory Adjustment */}
+        <FormField
+          control={control}
+          name="TAjusteInventario"
+          render={({ field }) => (
+            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4 col-span-full">
+              <FormControl>
+                <Checkbox
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  disabled={isLoading}
+                />
+              </FormControl>
+              <div className="space-y-1 leading-none">
+                <FormLabel>Inventory Adjustment</FormLabel>
+                <p className="text-sm text-muted-foreground">
+                  Stock correction movement — no cost required; will not block month-end closing.
+                </p>
+              </div>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
       </div>
     </div>
   );

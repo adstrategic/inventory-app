@@ -563,6 +563,8 @@ export const getInventoryDashboard = async (
       avgCostWeight: 0,
       lastCostWeightedSum: 0,
       lastCostWeight: 0,
+      fallbackAvgCost: 0,
+      fallbackLastCost: 0,
     };
 
     existing.invIni += Number(kardex.KExistenciaInicial);
@@ -578,6 +580,8 @@ export const getInventoryDashboard = async (
     existing.avgCostWeight += invEnd;
     existing.lastCostWeightedSum += Number(kardex.KLValorCostoUltimo);
     existing.lastCostWeight += invEnd;
+    if (Number(kardex.KCostoPromedio) > 0) existing.fallbackAvgCost = Number(kardex.KCostoPromedio);
+    if (Number(kardex.KCostoUltimo) > 0) existing.fallbackLastCost = Number(kardex.KCostoUltimo);
     productSummaryMap.set(productKey, existing);
   }
 
@@ -603,11 +607,11 @@ export const getInventoryDashboard = async (
       avgCost:
         item.avgCostWeight > 0
           ? roundTo(item.avgCostWeightedSum / item.avgCostWeight, 2)
-          : 0,
+          : roundTo(item.fallbackAvgCost, 2),
       lastCost:
         item.lastCostWeight > 0
           ? roundTo(item.lastCostWeightedSum / item.lastCostWeight, 2)
-          : 0,
+          : roundTo(item.fallbackLastCost, 2),
       totalValueEntryCost: inputsUSD,
       stockValue: roundTo(item.stockValue, 2),
       totalValueLastCost: roundTo(item.totalValueLastCost, 2),

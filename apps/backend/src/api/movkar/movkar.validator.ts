@@ -131,21 +131,7 @@ export const crearMovimientoSchema = z
       path: ["MVCostoPrecio"],
     },
   )
-  .refine(
-    (data) => {
-      // Validación: Si MVEsCostoTemporalCero = false y el costo es 0, debe fallar
-      // (solo para entradas, ya que las salidas pueden tener costo 0)
-      if (data.MVEsCostoTemporalCero === false && data.MVCostoPrecio === 0) {
-        return false;
-      }
-      return true;
-    },
-    {
-      message:
-        "Cost/price must be greater than 0 or you must check the temporary zero cost option.",
-      path: ["MVCostoPrecio"],
-    },
-  );
+  ;
 export const buscarMovimientosSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   limit: z.coerce.number().int().min(1).max(100).optional().default(10),
