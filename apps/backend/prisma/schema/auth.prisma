@@ -86,15 +86,15 @@ model Organization {
   statementClientScope      String  @default("overdue")
 
   // Business relations (models defined in business.prisma)
-  invcaruni Invcaruni[]
-  invgrupos Invgrupos[]
-  kardex    Kardex[]
-  mproved   Mproved[]
-  cltemae   Cltemae[]
+  invcaruni        Invcaruni[]
+  invgrupos        Invgrupos[]
+  kardex           Kardex[]
+  mproved          Mproved[]
+  cltemae          Cltemae[]
   clienteBankRefs  ClienteBankRef[]
   clienteTradeRefs ClienteTradeRef[]
-  pclteg    Pclteg[]
-  facturag  Facturag[]
+  pclteg           Pclteg[]
+  facturag         Facturag[]
 
   karrev          Karrev[]
   tmovkar         Tmovkar[]
@@ -136,10 +136,10 @@ model Organization {
   checkPayments         CheckPayment[]
   banks                 Bank[]
 
-  registroInvitaciones RegistroInvitacion[]
+  registroInvitaciones  RegistroInvitacion[]
   businessEmailSendLogs BusinessEmailSendLog[]
 
-  periodoCierres PeriodoCierre[]
+  periodoCierres  PeriodoCierre[]
   periodosActivos PeriodoActivo[]
 
   @@unique([slug])

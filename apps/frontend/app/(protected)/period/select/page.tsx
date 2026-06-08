@@ -3,7 +3,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2 } from "lucide-react";
-import { periodoApi, type PeriodoItem, type PeriodoStatus } from "@/lib/api/periodo";
+import {
+  periodoApi,
+  type PeriodoItem,
+  type PeriodoStatus,
+} from "@/lib/api/periodo";
 import { PeriodSelector } from "@/components/periodo/period-selector";
 import { ClosingModal } from "@/components/periodo/closing-modal";
 import { authClient } from "@/lib/auth-client";
@@ -21,14 +25,34 @@ export default function PeriodSelectPage() {
   const [step, setStep] = useState<Step>("loading");
   const [periodos, setPeriodos] = useState<PeriodoItem[]>([]);
   const [status, setStatus] = useState<PeriodoStatus | null>(null);
-  const [pendingPeriodo, setPendingPeriodo] = useState<{ mes: number; ano: number } | null>(null);
+  const [pendingPeriodo, setPendingPeriodo] = useState<{
+    mes: number;
+    ano: number;
+  } | null>(null);
 
   const { data: activeOrg } = authClient.useActiveOrganization();
   const { data: session } = authClient.useSession();
-  const currentMember = activeOrg?.members?.find((m) => m.userId === session?.user?.id);
+  const currentMember = activeOrg?.members?.find(
+    (m) => m.userId === session?.user?.id,
+  );
   const isAdmin = currentMember?.role === "admin";
 
   const fetchData = useCallback(async () => {
+    // ── TESTING SHORTCUT ────────────────────────────────────────────────────
+    // Uncomment to skip the API and force the closing modal for May 2026.
+
+    // const hardcodedStatus: PeriodoStatus = {
+    //   necesitaCierre: true,
+    //   periodoACerrar: { mes: 6, ano: 26 },
+    //   ultimoPeriodoCerrado: { mes: 5, ano: 26 },
+    // };
+    // setStatus(hardcodedStatus);
+    // setPeriodos([{ mes: 6, ano: 26, label: "Junio 2026", cerrado: false }]);
+    // setPendingPeriodo({ mes: 6, ano: 26 });
+    // setStep("closing-inline");
+    // return;
+    // ── END TESTING SHORTCUT ────────────────────────────────────────────────
+
     try {
       const [statusRes, disponiblesRes] = await Promise.all([
         periodoApi.getStatus(),

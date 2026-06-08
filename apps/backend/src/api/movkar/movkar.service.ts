@@ -539,10 +539,17 @@ export const crearMovimientoConTx = async (
   // 5. NUEVA LÓGICA: Separar flujo por tipo de movimiento
   if (tipoMovimiento.TTipo === 1) {
     // ============ ENTRADA ============
+    // For inventory adjustments with no cost provided, use the current kardex avg cost
+    // so value fields are calculated correctly without recalculating the avg cost.
+    let dataEntrada = data;
+    if (tipoMovimiento.TAjusteInventario && (data.MVCostoPrecio ?? 0) === 0) {
+      const costoPromedio = Number(kardex.KCostoPromedio || 0);
+      dataEntrada = { ...data, MVCostoPrecio: costoPromedio };
+    }
     return await procesarEntrada(
       tx,
       kardex,
-      data,
+      dataEntrada,
       tipoMovimiento,
       organizationId,
       invcaruniId,
@@ -1190,7 +1197,7 @@ async function procesarEntrada(
       MVCostoPrecio: 0,
       MVCostoSalida: calcularCostoPromedio
         ? nuevoCostoPromedioCalculado
-        : (data.MVCostoSalida ?? 0),
+        : (data.MVCostoSalida ?? costoInventarioEntrada),
       MVDescuento: data.MVDescuento || 0,
       MVImpuesto: data.MVImpuesto || 0,
       MVOrgSecuencia: siguienteOrgSecuencia,
@@ -1210,7 +1217,7 @@ async function procesarEntrada(
       data.MVCantidad,
       calcularCostoPromedio
         ? costoInventarioEntrada
-        : (data.MVCostoSalida ?? 0),
+        : (data.MVCostoSalida ?? costoInventarioEntrada),
       !calcularCostoPromedio,
     );
 
@@ -1221,7 +1228,7 @@ async function procesarEntrada(
       cantidad: data.MVCantidad,
       costoUltimo: calcularCostoPromedio
         ? costoInventarioEntrada
-        : (data.MVCostoSalida ?? 0),
+        : (data.MVCostoSalida ?? costoInventarioEntrada),
       costoPromedioCalculado: nuevoCostoPromedioCalculado,
       fechaMovimiento: data.MVFecha,
       preservarCostos: !calcularCostoPromedio,

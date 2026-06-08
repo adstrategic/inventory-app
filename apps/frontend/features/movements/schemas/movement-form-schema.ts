@@ -27,6 +27,7 @@ export const lineaSchema = z.object({
       }),
     )
     .optional(),
+  _hasAvgCost: z.boolean().optional().default(false),
 });
 
 export type LineaFormData = z.infer<typeof lineaSchema>;
@@ -145,6 +146,13 @@ export const createMovementFormSchema = (selectedTipoMovimiento: TipoMovimiento 
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             message: "Cost/price must be greater than or equal to 0",
+            path: ["lineas", index, "MVCostoPrecio"],
+          });
+        }
+        if (esAjuste && !esSalida && linea.invcaruniId > 0 && !linea._hasAvgCost && (linea.MVCostoPrecio ?? 0) <= 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Cost is required — this product has no average cost on record",
             path: ["lineas", index, "MVCostoPrecio"],
           });
         }

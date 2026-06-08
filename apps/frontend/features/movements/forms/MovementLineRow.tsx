@@ -11,7 +11,8 @@ import {
 import { TableCell, TableRow } from "@/components/ui/table";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Trash2 } from "lucide-react";
+import { Loader2, Trash2 } from "lucide-react";
+import { useCostoPromedio } from "../hooks/useCostoPromedio";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector as SharedLotSelector } from "@/components/shared/selectors/LotSelector";
 import { NumericFormat } from "react-number-format";
@@ -76,12 +77,35 @@ export function MovementLineRow({
       }));
   }, [lineas, index, productoId]);
 
-  // Inventory adjustments always have cost = 0
+  const shouldFetchAvgCost =
+    esAjusteInventario && productoId > 0 && (almacenId ?? 0) > 0;
+
+  const { costoPromedio, isLoading: isLoadingCosto } = useCostoPromedio({
+    productoId: shouldFetchAvgCost ? productoId : 0,
+    almacenId: shouldFetchAvgCost ? (almacenId ?? 0) : 0,
+  });
+
+  const showAdjustmentCostInput =
+    esAjusteInventario &&
+    productoId > 0 &&
+    (almacenId ?? 0) > 0 &&
+    !isLoadingCosto &&
+    costoPromedio === 0;
+
+  // For adjustments: sync _hasAvgCost and force MVCostoPrecio=0 only when avg cost exists
   useEffect(() => {
-    if (esAjusteInventario) {
+    if (!esAjusteInventario) return;
+    if (!productoId || productoId <= 0 || !almacenId || almacenId <= 0) {
+      setValue(`lineas.${index}.MVCostoPrecio`, 0);
+      setValue(`lineas.${index}._hasAvgCost`, false);
+      return;
+    }
+    if (isLoadingCosto) return;
+    setValue(`lineas.${index}._hasAvgCost`, costoPromedio > 0);
+    if (costoPromedio > 0) {
       setValue(`lineas.${index}.MVCostoPrecio`, 0);
     }
-  }, [esAjusteInventario, index, setValue]);
+  }, [esAjusteInventario, productoId, almacenId, costoPromedio, isLoadingCosto, index, setValue]);
 
   const showManualLotSelector = esSalida && modoSalida === "manual";
 
@@ -133,8 +157,10 @@ export function MovementLineRow({
           )}
         />
       </TableCell>
-      {!esAjusteInventario && (
-        <TableCell>
+      <TableCell>
+        {esAjusteInventario && productoId > 0 && (almacenId ?? 0) > 0 && isLoadingCosto ? (
+          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+        ) : (!esAjusteInventario || showAdjustmentCostInput) ? (
           <FormField
             control={control}
             name={`lineas.${index}.MVCostoPrecio`}
@@ -144,12 +170,12 @@ export function MovementLineRow({
                   <NumericFormat
                     value={field.value ?? ""}
                     onValueChange={(values) => {
-                      if (!esCostoTemporalCero) {
+                      if (esAjusteInventario || !esCostoTemporalCero) {
                         field.onChange(values.floatValue);
                       }
                     }}
-                    readOnly={!esSalida && esCostoTemporalCero}
-                    disabled={(!esSalida && esCostoTemporalCero) || isLoading}
+                    readOnly={!esAjusteInventario && !esSalida && esCostoTemporalCero}
+                    disabled={(!esAjusteInventario && !esSalida && esCostoTemporalCero) || isLoading}
                     placeholder="0,00"
                     thousandSeparator="."
                     decimalSeparator=","
@@ -164,8 +190,8 @@ export function MovementLineRow({
               </FormItem>
             )}
           />
-        </TableCell>
-      )}
+        ) : null}
+      </TableCell>
       {showManualLotSelector && (
         <TableCell colSpan={2}>
           <SharedLotSelector

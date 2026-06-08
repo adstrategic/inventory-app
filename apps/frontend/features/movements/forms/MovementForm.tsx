@@ -213,6 +213,7 @@ export function MovementForm({
     MVCostoPrecio: 0,
     MVLote: undefined,
     MVLoteNroDocumento: undefined,
+    _hasAvgCost: false,
   };
 
   return (
@@ -536,11 +537,9 @@ export function MovementForm({
                         <TableRow>
                           <TableHead>Product</TableHead>
                           <TableHead>Quantity</TableHead>
-                          {!esAjuste && (
-                            <TableHead>
-                              {esSalida ? "Sale price" : "Inventory cost"}
-                            </TableHead>
-                          )}
+                          <TableHead>
+                            {esSalida ? "Sale price" : esAjuste ? "Unit cost" : "Inventory cost"}
+                          </TableHead>
                           {esSalida && modoSalida === "manual" && (
                             <TableHead colSpan={2}>Lots</TableHead>
                           )}
