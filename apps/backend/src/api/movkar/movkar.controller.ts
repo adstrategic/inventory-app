@@ -163,7 +163,7 @@ export const obtenerCostoPromedioHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
 
     const { invcaruniId, almacenId } = req.query;
 
@@ -178,6 +178,8 @@ export const obtenerCostoPromedioHandler = async (
       organizationId,
       Number(invcaruniId),
       Number(almacenId),
+      mes,
+      ano,
     );
 
     res.status(200).json(resultado);

@@ -18,12 +18,15 @@ export const obtenerCostoPromedioProducto = async (
   organizationId: string,
   invcaruniId: number,
   almacenId: number,
+  mes?: number,
+  ano?: number,
 ) => {
   const kardex = await tx.kardex.findFirst({
     where: {
       KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
+      ...(mes !== undefined && ano !== undefined ? { KMes: mes, KAno: ano } : {}),
     },
     select: {
       KCostoPromedio: true,
