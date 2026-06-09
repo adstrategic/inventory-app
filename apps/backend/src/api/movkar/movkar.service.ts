@@ -546,6 +546,14 @@ export const crearMovimientoConTx = async (
       const costoPromedio = Number(kardex.KCostoPromedio || 0);
       dataEntrada = { ...data, MVCostoPrecio: costoPromedio };
     }
+
+    // First-time adjustment registration: user supplied a cost and the kardex has no avg cost yet.
+    // Treat as importation so avg cost and last cost are set on kardex, kardexLote, and kardexDet.
+    const esPrimerRegistroAjuste =
+      tipoMovimiento.TAjusteInventario &&
+      (dataEntrada.MVCostoPrecio ?? 0) > 0 &&
+      Number(kardex.KCostoPromedio || 0) === 0;
+
     return await procesarEntrada(
       tx,
       kardex,
@@ -556,7 +564,7 @@ export const crearMovimientoConTx = async (
       almacenId,
       ciudadId,
       usuario,
-      calcularCostoPromedio,
+      esPrimerRegistroAjuste ? true : calcularCostoPromedio,
       devolucionDeCliente,
       mes,
       ano,
@@ -1210,15 +1218,27 @@ async function procesarEntrada(
 
   // 6. Actualizar toda la jerarquía de kardex (solo si afecta inventario)
   if (tipoMovimiento.TAfecta) {
+    // Adjustments that don't recalculate avg cost still need cost fields written on
+    // kardexLote/kardexDet (they start at 0). Use costoInventarioEntrada (= current avg)
+    // as both costs so the lote/det records reflect the correct value.
+    const esAjusteSinRecalculo =
+      tipoMovimiento.TAjusteInventario && !calcularCostoPromedio;
+    const costoParaKardexLoteDet = calcularCostoPromedio
+      ? costoInventarioEntrada
+      : (data.MVCostoSalida ?? costoInventarioEntrada);
+    const costoPromedioParaLote = calcularCostoPromedio
+      ? nuevoCostoPromedioCalculado
+      : esAjusteSinRecalculo
+        ? costoInventarioEntrada
+        : 0;
+
     await actualizarKardexDet(
       tx,
       kardexDet.KDId,
       tipoMovimiento.TTipo,
       data.MVCantidad,
-      calcularCostoPromedio
-        ? costoInventarioEntrada
-        : (data.MVCostoSalida ?? costoInventarioEntrada),
-      !calcularCostoPromedio,
+      costoParaKardexLoteDet,
+      !calcularCostoPromedio && !esAjusteSinRecalculo,
     );
 
     await actualizarKardexLote({
@@ -1226,12 +1246,10 @@ async function procesarEntrada(
       kardexLoteId: kardexLote.KLId,
       tipoMovimiento: tipoMovimiento.TTipo,
       cantidad: data.MVCantidad,
-      costoUltimo: calcularCostoPromedio
-        ? costoInventarioEntrada
-        : (data.MVCostoSalida ?? costoInventarioEntrada),
-      costoPromedioCalculado: nuevoCostoPromedioCalculado,
+      costoUltimo: costoParaKardexLoteDet,
+      costoPromedioCalculado: costoPromedioParaLote,
       fechaMovimiento: data.MVFecha,
-      preservarCostos: !calcularCostoPromedio,
+      preservarCostos: !calcularCostoPromedio && !esAjusteSinRecalculo,
     });
 
     if (calcularCostoPromedio) {
