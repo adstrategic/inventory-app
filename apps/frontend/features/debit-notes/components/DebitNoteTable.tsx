@@ -14,6 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Badge } from "@/components/ui/badge";
+import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
+import { EstadoFactura } from "@/features/facturas/types/server-types";
 import { DebitNote } from "../types/server-types";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
@@ -67,7 +69,7 @@ export const DebitNoteTable = ({
       ACTIVE: "default",
       PAID: "secondary",
       OVERDUE: "destructive",
-      ANULATED: "outline",
+      VOIDED: "outline",
     };
     return variants[estado] || "outline";
   };
@@ -120,7 +122,9 @@ export const DebitNoteTable = ({
                 </TableCell>
                 <TableCell>
                   <Badge variant={getStatusBadge(note.facturag.FGEstado)}>
-                    {note.facturag.FGEstado}
+                    {getInvoiceStatusLabel(
+                      note.facturag.FGEstado as EstadoFactura,
+                    )}
                   </Badge>
                 </TableCell>
                 <TableCell>

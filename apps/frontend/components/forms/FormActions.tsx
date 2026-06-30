@@ -10,6 +10,8 @@ interface FormActionsProps {
   isDirty?: boolean;
   showDirtyIndicator?: boolean;
   dirtyIndicatorText?: string;
+  submitDisabled?: boolean;
+  submittingLabel?: string;
 }
 
 /**
@@ -25,6 +27,8 @@ export function FormActions({
   isDirty,
   showDirtyIndicator = false,
   dirtyIndicatorText = "* You have unsaved changes",
+  submitDisabled = false,
+  submittingLabel,
 }: FormActionsProps) {
   const handleCancel = () => {
     if (onCancel) {
@@ -39,6 +43,8 @@ export function FormActions({
     : onReset
     ? "Reset"
     : cancelLabel;
+
+  const showSubmittingState = isSubmitting || submitDisabled;
 
   return (
     <>
@@ -56,9 +62,17 @@ export function FormActions({
         >
           {cancelButtonLabel}
         </Button>
-        <Button type="submit" disabled={isSubmitting} className="min-w-[120px]">
-          {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          {submitLabel}
+        <Button
+          type="submit"
+          disabled={showSubmittingState}
+          className="min-w-[120px]"
+        >
+          {showSubmittingState && (
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+          )}
+          {showSubmittingState && submittingLabel
+            ? submittingLabel
+            : submitLabel}
         </Button>
       </div>
     </>

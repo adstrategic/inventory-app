@@ -6,6 +6,11 @@ import { DispatchOrder } from "../../types/server-types";
 import type { ServerDispatchOrderItem } from "../../types/server-types";
 import { useDispatchOrderActions } from "./useDispatchOrderActions";
 import { useEffect } from "react";
+import { useToast } from "@/hooks/use-toast";
+import {
+  DispatchOrderItemUpdateError,
+  getDispatchOrderItemFieldPath,
+} from "../errors/DispatchOrderItemUpdateError";
 
 function transformServerItemToFormItem(serverItem: ServerDispatchOrderItem) {
   return {
@@ -24,6 +29,7 @@ function transformServerItemToFormItem(serverItem: ServerDispatchOrderItem) {
 interface UseDispatchOrderFormLogicProps {
   initialData?: DispatchOrder;
   mode: "create" | "edit" | "emit";
+  flushPendingItemUpdates?: () => Promise<void>;
 }
 
 /**
@@ -38,7 +44,9 @@ interface UseDispatchOrderFormLogicProps {
 export function useDispatchOrderFormLogic({
   initialData,
   mode,
+  flushPendingItemUpdates,
 }: UseDispatchOrderFormLogicProps) {
+  const { toast } = useToast();
   const dispatchOrderActions = useDispatchOrderActions({
     mode,
     dispatchOrder: initialData,
@@ -115,13 +123,26 @@ export function useDispatchOrderFormLogic({
     // Success callback - called when validation passes
     async (data) => {
       try {
-        // processFormData removes items - only header fields are sent
+        if (flushPendingItemUpdates) {
+          await flushPendingItemUpdates();
+        }
+
         const apiData = processFormData(data);
         await dispatchOrderActions.handleSubmit(apiData);
       } catch (error) {
-        // Delegate error handling to error handler with toast
+        if (error instanceof DispatchOrderItemUpdateError) {
+          scrollToField(
+            getDispatchOrderItemFieldPath(error.index, error.fieldName),
+          );
+          toast({
+            title: "Fix item errors before saving",
+            description: error.message,
+            variant: "destructive",
+          });
+          return;
+        }
+
         handleErrorWithToast(error);
-        // Don't re-throw - let the error display in the form
       }
     },
     // Error callback - called when validation fails

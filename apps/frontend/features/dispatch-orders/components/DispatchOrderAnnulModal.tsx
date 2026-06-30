@@ -50,13 +50,13 @@ export function DispatchOrderAnnulModal({
         <DialogHeader>
           <DialogTitle className="flex items-center space-x-2">
             <XCircle className="h-5 w-5 text-red-600" />
-            <span>Annul Dispatch Order</span>
+            <span>Void Dispatch Order</span>
           </DialogTitle>
           <div>
-            Are you sure you want to annul dispatch order{" "}
+            Are you sure you want to void dispatch order{" "}
             <strong>#{dispatchOrder.DOGNro}</strong>? This will:
             <ul className="list-disc list-inside mt-2 space-y-1">
-              <li>Change the status to Annulled</li>
+              <li>Change the status to Voided</li>
               <li>Restore inventory quantities (create entry movements)</li>
               <li>
                 Use the same cost as the original exit (no average cost
@@ -75,11 +75,11 @@ export function DispatchOrderAnnulModal({
 
         <div className="space-y-2">
           <Label htmlFor="razonAnulacion" className="text-sm font-medium">
-            Reason for annulment (optional)
+            Reason for voiding (optional)
           </Label>
           <Textarea
             id="razonAnulacion"
-            placeholder="Enter reason for annulling this dispatch order..."
+            placeholder="Enter reason for voiding this dispatch order..."
             value={razonAnulacion}
             onChange={(e) => setRazonAnulacion(e.target.value)}
             disabled={isAnulling}
@@ -99,7 +99,7 @@ export function DispatchOrderAnnulModal({
             className="flex items-center space-x-2"
           >
             <XCircle className="h-4 w-4" />
-            {isAnulling ? "Annulling..." : "Annul Dispatch Order"}
+            {isAnulling ? "Voiding..." : "Void Dispatch Order"}
           </Button>
         </DialogFooter>
       </DialogContent>

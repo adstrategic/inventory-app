@@ -150,6 +150,18 @@ export const facturaApi = {
     return handleApiResponse<void>(response);
   },
 
+  async voidFactura(id: number, razonVoid?: string): Promise<ServerFactura> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/facturas/${id}/void`,
+      {
+        method: "PATCH",
+        body: JSON.stringify({ razonVoid }),
+      },
+    );
+
+    return handleApiResponse<ServerFactura>(response);
+  },
+
   // Add item to factura
   // For manual invoices: only accepts 1 item from group 999, quantity is always 1
   async agregarFacturaItem(

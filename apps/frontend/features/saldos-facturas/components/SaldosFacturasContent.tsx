@@ -14,7 +14,6 @@ import { useFacturaModal } from "../hooks/useSaldosFacturasModal";
 import { EstadoFactura } from "../types/server-types";
 
 export function SaldosFacturasContent() {
-  // URL parameter management hooks
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
 
@@ -23,14 +22,12 @@ export function SaldosFacturasContent() {
     resetPaginationOnChange: true,
   });
 
-  // Dispatch order modal hook - handles delete and emit logic
   const facturaModal = useFacturaModal();
 
-  // Lazy loading: Only execute query for the active tab
-  // When switching tabs, the new query runs and previous data stays in cache
   const isActiveTab = selectedTab === "active";
   const isPaidTab = selectedTab === "paid";
   const isOverdueTab = selectedTab === "overdue";
+  const isVoidedTab = selectedTab === "voided";
 
   const {
     data: unissuedData,
@@ -38,9 +35,8 @@ export function SaldosFacturasContent() {
     isFetching: isFetchingUnissued,
   } = useSaldosFacturas({
     page: currentPage,
-    // estado: EstadoFactura.ACTIVE,
     search: debouncedSearch || undefined,
-    enabled: isActiveTab, // Only fetch when this tab is active
+    enabled: isActiveTab,
   });
 
   const {
@@ -51,7 +47,7 @@ export function SaldosFacturasContent() {
     page: currentPage,
     estado: EstadoFactura.PAID,
     search: debouncedSearch || undefined,
-    enabled: isPaidTab, // Only fetch when this tab is active
+    enabled: isPaidTab,
   });
 
   const {
@@ -62,34 +58,48 @@ export function SaldosFacturasContent() {
     page: currentPage,
     estado: EstadoFactura.OVERDUE,
     search: debouncedSearch || undefined,
-    enabled: isOverdueTab, // Only fetch when this tab is active
+    enabled: isOverdueTab,
   });
 
-  // Select active tab data
+  const {
+    data: voidedData,
+    error: voidedError,
+    isFetching: isFetchingVoided,
+  } = useSaldosFacturas({
+    page: currentPage,
+    estado: EstadoFactura.VOIDED,
+    search: debouncedSearch || undefined,
+    enabled: isVoidedTab,
+  });
+
   const activeData = isActiveTab
     ? unissuedData
     : isPaidTab
-    ? issuedData
-    : dispatchedData;
+      ? issuedData
+      : isOverdueTab
+        ? dispatchedData
+        : voidedData;
   const activeIsFetching = isActiveTab
     ? isFetchingUnissued
     : isPaidTab
-    ? isFetchingIssued
-    : isFetchingDispatched;
+      ? isFetchingIssued
+      : isOverdueTab
+        ? isFetchingDispatched
+        : isFetchingVoided;
   const activeError = isActiveTab
     ? unissuedError
     : isPaidTab
-    ? issuedError
-    : dispatchedError;
+      ? issuedError
+      : isOverdueTab
+        ? dispatchedError
+        : voidedError;
 
-  // Error handling
   if (activeError) {
-    return <ErrorBoundary error={activeError} entityName="Dispatch Orders" />;
+    return <ErrorBoundary error={activeError} entityName="Balance Invoices" />;
   }
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8">
-      {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold">Balance Invoices</h1>
@@ -101,7 +111,6 @@ export function SaldosFacturasContent() {
         <SaldosFacturasActions />
       </div>
 
-      {/* Main Content */}
       <Card>
         <CardHeader className="p-4">
           <SaldosFacturasFilter
@@ -133,15 +142,15 @@ export function SaldosFacturasContent() {
                   Overdue
                 </TabsTrigger>
                 <TabsTrigger
-                  value="anulated"
+                  value="voided"
                   className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none"
                 >
-                  Anulated
+                  Voided
                 </TabsTrigger>
               </TabsList>
             </div>
 
-            {["active", "paid", "overdue", "anulated"].map((status) => (
+            {["active", "paid", "overdue", "voided"].map((status) => (
               <TabsContent value={status} className="p-0" key={status}>
                 <SaldosFacturasTable
                   facturas={activeData?.data || []}
@@ -154,37 +163,10 @@ export function SaldosFacturasContent() {
                 />
               </TabsContent>
             ))}
-
-            {/* <TabsContent value="issued" className="p-0">
-              <DispatchOrdersTable
-                dispatchOrders={activeData?.data || []}
-                isLoading={activeIsFetching}
-                onDispatch={() => {
-                  // Refetch issued and dispatched tabs
-                  window.location.reload();
-                }}
-                currentPage={currentPage}
-                totalPages={activeData?.pagination.totalPages || 1}
-                totalItems={activeData?.pagination.totalItems || 0}
-                onPageChange={setPage}
-              />
-            </TabsContent>
-
-            <TabsContent value="dispatched" className="p-0">
-              <DispatchOrdersTable
-                dispatchOrders={activeData?.data || []}
-                isLoading={activeIsFetching}
-                currentPage={currentPage}
-                totalPages={activeData?.pagination.totalPages || 1}
-                totalItems={activeData?.pagination.totalItems || 0}
-                onPageChange={setPage}
-              />
-            </TabsContent> */}
           </Tabs>
         </CardContent>
       </Card>
 
-      {/* Delete Confirmation Modal */}
       <EntityDeleteModal
         isOpen={facturaModal.isDeleteModalOpen}
         onClose={facturaModal.closeDeleteModal}
@@ -193,15 +175,6 @@ export function SaldosFacturasContent() {
         entityName={`Factura #${facturaModal.facturaAEliminar?.number}`}
         isDeleting={facturaModal.isDeleting}
       />
-
-      {/* Emit Confirmation Modal */}
-      {/* <FacturasEmitModal
-        isOpen={facturaModal.isEmitModalOpen}
-        onClose={facturaModal.closeEmitModal}
-        onConfirm={facturaModal.handleEmitWithConfirmation}
-        dispatchOrder={facturaModal.dispatchOrderAEmitir}
-        isEmitting={facturaModal.isEmitting}
-      /> */}
     </div>
   );
 }

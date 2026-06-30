@@ -11,6 +11,7 @@ interface UseDebouncedFieldUpdateOptions<T = any> {
   serverValue: T | undefined;
   itemExistsInDb: boolean;
   onUpdate: (fieldName: FieldName, value: T) => Promise<void>;
+  onFlushUpdate?: (fieldName: FieldName, value: T) => Promise<void>;
   delayMs?: number;
 }
 
@@ -25,75 +26,112 @@ export function useDebouncedFieldUpdate<T = any>({
   serverValue,
   itemExistsInDb,
   onUpdate,
+  onFlushUpdate,
   delayMs = 600,
 }: UseDebouncedFieldUpdateOptions<T>) {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const pendingValueRef = useRef<T | null>(null);
   const lastServerValueRef = useRef<T | undefined>(serverValue);
   const isFirstRenderRef = useRef(true);
-  // Store onUpdate in a ref to avoid re-triggering effect when callback reference changes
   const onUpdateRef = useRef(onUpdate);
   onUpdateRef.current = onUpdate;
+  const onFlushUpdateRef = useRef(onFlushUpdate ?? onUpdate);
+  onFlushUpdateRef.current = onFlushUpdate ?? onUpdate;
 
-  // Watch the specific field value
   const currentValue = useWatch({
     control,
     name: `dispatchOrderU.${index}.${fieldName}` as const,
   });
 
-  // Update server value ref when it changes (from successful mutation)
   useEffect(() => {
     lastServerValueRef.current = serverValue;
+    if (
+      pendingValueRef.current !== null &&
+      Number(pendingValueRef.current) === Number(serverValue)
+    ) {
+      pendingValueRef.current = null;
+    }
   }, [serverValue]);
 
-  // Debounced update effect
   useEffect(() => {
-    // Skip on first render
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
       return;
     }
 
-    // Skip if item doesn't exist in DB yet
     if (!itemExistsInDb) {
       return;
     }
 
-    // Parse current value as number
-    // Use current value directly without forced parsing
     const valueToUpdate = currentValue as T;
 
-    // Skip if value is same as last known server value
     if (Number(valueToUpdate) === Number(lastServerValueRef.current)) {
+      pendingValueRef.current = null;
       return;
     }
 
-    // Clear any pending timeout
+    pendingValueRef.current = valueToUpdate;
+
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
     }
 
-    // Set new timeout for debounced update
     timeoutRef.current = setTimeout(() => {
-      onUpdateRef.current(fieldName, valueToUpdate);
-      // Update ref to prevent re-triggering
-      lastServerValueRef.current = valueToUpdate;
+      timeoutRef.current = null;
+      pendingValueRef.current = null;
+      void onUpdateRef.current(fieldName, valueToUpdate).then(() => {
+        lastServerValueRef.current = valueToUpdate;
+      });
     }, delayMs);
 
-    // Cleanup on unmount or value change
     return () => {
       if (timeoutRef.current) {
         clearTimeout(timeoutRef.current);
+        timeoutRef.current = null;
       }
     };
   }, [currentValue, itemExistsInDb, fieldName, delayMs]);
 
-  // Function to cancel pending update (useful when component unmounts or user navigates away)
+  const hasPendingUpdate = useCallback(() => {
+    return (
+      timeoutRef.current !== null ||
+      (pendingValueRef.current !== null &&
+        Number(pendingValueRef.current) !==
+          Number(lastServerValueRef.current))
+    );
+  }, []);
+
+  const flushPendingUpdate = useCallback(async () => {
+    if (timeoutRef.current) {
+      clearTimeout(timeoutRef.current);
+      timeoutRef.current = null;
+    }
+
+    if (pendingValueRef.current === null) {
+      return;
+    }
+
+    if (
+      Number(pendingValueRef.current) === Number(lastServerValueRef.current)
+    ) {
+      pendingValueRef.current = null;
+      return;
+    }
+
+    const valueToUpdate = pendingValueRef.current;
+    pendingValueRef.current = null;
+
+    await onFlushUpdateRef.current(fieldName, valueToUpdate);
+    lastServerValueRef.current = valueToUpdate;
+  }, [fieldName]);
+
   const cancelPendingUpdate = useCallback(() => {
     if (timeoutRef.current) {
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
     }
+    pendingValueRef.current = null;
   }, []);
 
-  return { cancelPendingUpdate };
+  return { cancelPendingUpdate, flushPendingUpdate, hasPendingUpdate };
 }

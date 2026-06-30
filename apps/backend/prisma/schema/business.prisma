@@ -1106,7 +1106,7 @@ enum EstadoDispatchOrder {
   EMITTED // Emitido (inventario descargado, mercancía en tránsito)
   INVOICED // Facturado (se convirtió en factura, ya no es dispatch order)
   DISPATCHED
-  ANULATED // Anulado (was CANCELLED)
+  VOIDED // Voided (was ANULATED)
 
   @@schema("business")
 }
@@ -1404,7 +1404,7 @@ enum EstadoFactura {
   ACTIVE // Activa
   PAID // Pagada
   OVERDUE // Vencida
-  ANULATED // Anulada
+  VOIDED // Voided (was ANULATED)
 
   @@schema("business")
 }

@@ -29,8 +29,10 @@ import {
   DollarSign,
   FileText,
   Download,
+  XCircle,
 } from "lucide-react";
 import facturaApi, { facturaUtils } from "../services/factura-api";
+import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
 import { useState } from "react";
@@ -49,6 +51,8 @@ import {
   CreditNoteFormModal,
   CreditNoteWithReturnDialog,
 } from "../mov-cxc";
+import { useInvoiceVoid } from "../hooks/useInvoiceVoid";
+import { InvoiceVoidModal } from "./InvoiceVoidModal";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 interface DispatchOrdersTableProps {
@@ -81,6 +85,7 @@ export const FacturasTable = ({
   const debitNoteManager = useDebitNoteManager();
   const creditNoteManager = useCreditNoteManager();
   const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
+  const invoiceVoid = useInvoiceVoid();
 
   if (isLoading) {
     return (
@@ -133,7 +138,7 @@ export const FacturasTable = ({
               const isActive = factura.FGEstado === EstadoFactura.ACTIVE;
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;
-              const isAnulated = factura.FGEstado === EstadoFactura.ANULATED;
+              const isVoided = factura.FGEstado === EstadoFactura.VOIDED;
               const { days: daysFromDue, isOverdue30 } = getDaysFromDueDate(
                 factura.FGFechaVencimiento,
               );
@@ -143,7 +148,7 @@ export const FacturasTable = ({
                 if (isActive) return "outline";
                 if (isPaid) return "default";
                 if (isOverdue) return "default";
-                if (isAnulated) return "destructive";
+                if (isVoided) return "destructive";
                 return "default";
               };
 
@@ -151,7 +156,7 @@ export const FacturasTable = ({
                 if (isActive) return "border-yellow-500 text-yellow-700";
                 if (isPaid) return "bg-blue-600 text-white";
                 if (isOverdue) return "bg-red-600 text-white";
-                if (isAnulated) return "bg-gray-600 text-white";
+                if (isVoided) return "bg-gray-600 text-white";
               };
 
               return (
@@ -227,7 +232,7 @@ export const FacturasTable = ({
                       variant={getStatusBadgeVariant()}
                       className={getStatusBadgeClassName()}
                     >
-                      {factura.FGEstado}
+                      {getInvoiceStatusLabel(factura.FGEstado)}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -274,8 +279,22 @@ export const FacturasTable = ({
                             Download invoice PDF (test)
                           </DropdownMenuItem>
                         )}
-                        {/* Only show transaction menu items if invoice is not PAID */}
-                        {!isPaid && (
+                        {!isVoided && !isPaid && (
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() =>
+                              invoiceVoid.openModal({
+                                id: factura.FGId,
+                                number: factura.FGNro,
+                              })
+                            }
+                          >
+                            <XCircle className="h-4 w-4 mr-2" />
+                            Void
+                          </DropdownMenuItem>
+                        )}
+                        {/* Only show transaction menu items if invoice is not PAID or voided */}
+                        {!isPaid && !isVoided && (
                           <>
                             <DropdownMenuItem
                               className="text-green-600"
@@ -413,6 +432,14 @@ export const FacturasTable = ({
           invoiceCreatedAt={creditNoteWithReturnManager.invoiceCreatedAt}
         />
       )}
+
+      <InvoiceVoidModal
+        isOpen={invoiceVoid.isModalOpen}
+        onClose={invoiceVoid.closeModal}
+        onConfirm={invoiceVoid.handleConfirm}
+        invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
+        isVoiding={invoiceVoid.isVoiding}
+      />
     </div>
   );
 };

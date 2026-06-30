@@ -68,7 +68,7 @@ export interface ServerDispatchOrder
   DOGPesoTotalKg: number;
 
   // Estados y aprobaciones
-  DOGEstado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED";
+  DOGEstado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "VOIDED";
   DOGModoSalida: "MANUAL" | "AUTOMATICO";
   DOGAprobado: string;
   DOGDespachado: string;

@@ -145,7 +145,7 @@ export const DispatchOrdersTable = ({
               const isDraft = dispatchOrder.DOGEstado === "DRAFT";
               const isEmitted = dispatchOrder.DOGEstado === "EMITTED";
               const isDispatched = dispatchOrder.DOGEstado === "DISPATCHED";
-              const isAnulated = dispatchOrder.DOGEstado === "ANULATED";
+              const isVoided = dispatchOrder.DOGEstado === "VOIDED";
 
               const getStatusBadgeVariant = () => {
                 if (isDraft) return "outline";
@@ -156,7 +156,7 @@ export const DispatchOrdersTable = ({
               const getStatusBadgeClassName = () => {
                 if (isDraft) return "border-yellow-500 text-yellow-700";
                 if (isDispatched) return "bg-blue-600 text-white";
-                if (isAnulated) return "bg-gray-600 text-white";
+                if (isVoided) return "bg-gray-600 text-white";
                 if (isEmitted) return "bg-purple-600 text-white";
                 return "bg-green-600 text-white";
               };
@@ -238,7 +238,7 @@ export const DispatchOrdersTable = ({
                             Download PDF (test)
                           </DropdownMenuItem>
                         )}
-                        {!isAnulated && (
+                        {!isVoided && (
                           <>
                             {isDraft && (
                               <DropdownMenuItem asChild>
@@ -367,7 +367,7 @@ export const DispatchOrdersTable = ({
                                 }}
                               >
                                 <XCircle className="h-4 w-4 mr-2" />
-                                Annul
+                                Void
                               </DropdownMenuItem>
                             )}
                             {isDraft && onDelete && (

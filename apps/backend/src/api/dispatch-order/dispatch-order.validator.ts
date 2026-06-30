@@ -39,7 +39,7 @@ export const listDispatchOrdersSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
   estado: z
-    .enum(["DRAFT", "EMITTED", "DISPATCHED", "INVOICED", "ANULATED"])
+    .enum(["DRAFT", "EMITTED", "DISPATCHED", "INVOICED", "VOIDED"])
     .optional(),
   clienteId: z.coerce.number().int().positive().optional(),
   vendedorId: z.coerce.number().int().positive().optional(),

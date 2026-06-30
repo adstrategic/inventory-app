@@ -78,7 +78,7 @@ export function SaldosFacturaItemRow({
     serverValue: dbItem?.FUVrUnitario,
     itemExistsInDb,
     onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
+    delayMs: 1500,
     fieldPath: `items.${index}.FUVrUnitario`,
   });
 

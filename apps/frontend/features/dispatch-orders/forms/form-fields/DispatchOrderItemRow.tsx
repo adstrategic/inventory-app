@@ -31,6 +31,8 @@ import type {
 } from "../../types/server-types";
 import { useCostoPromedio } from "@/features/movements/hooks/useCostoPromedio";
 import { useDebouncedFieldUpdate } from "../hooks/useDebouncedFieldUpdate";
+import { DispatchOrderItemUpdateError } from "../errors/DispatchOrderItemUpdateError";
+import { useDispatchOrderItemsFlush } from "../context/DispatchOrderItemsFlushContext";
 import {
   useAddDispatchOrderItem,
   useUpdateDispatchOrderItem,
@@ -72,6 +74,8 @@ export function DispatchOrderItemRow({
   const queryClient = useQueryClient();
   const queries = useDispatchOrderQueries();
   const form = useFormContext<DispatchOrderFormData>();
+  const { registerRowFlush, unregisterRowFlush } = useDispatchOrderItemsFlush();
+  const inFlightUpdateRef = useRef<Promise<void> | null>(null);
 
   // Use existingItem from parent (resolved by DOUId); fallback to details?.[index] for backward compatibility
   const existingItem = existingItemProp ?? details?.[index];
@@ -344,8 +348,19 @@ export function DispatchOrderItemRow({
     ],
   );
 
-  // Unified update handler
-  const handleFieldUpdate = useCallback(
+  const throwFieldUpdateError = useCallback(
+    (fieldName: string, message: string) => {
+      form.setError(`dispatchOrderU.${index}.${fieldName}` as any, {
+        type: "validation",
+        message,
+      });
+
+      throw new DispatchOrderItemUpdateError(index, fieldName, message);
+    },
+    [form, index],
+  );
+
+  const executeFieldUpdate = useCallback(
     async (
       fieldName:
         | "DOUCantidad"
@@ -357,64 +372,49 @@ export function DispatchOrderItemRow({
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
 
-      // 0. Check for empty value explicitly (to prevent Zod coercing "" to 0)
-      if (newValue === "" || newValue === null || newValue === undefined)
-        return;
+      if (newValue === "" || newValue === null || newValue === undefined) {
+        throwFieldUpdateError(fieldName, "Value is required");
+      }
 
-      // 1. Zod Validation & Parsing
       const validation = validateField(fieldName, newValue);
       if (!validation.success) {
-        // Extract error message from Zod error
         const errorMessage =
           validation.error instanceof z.ZodError
             ? validation.error.errors[0]?.message || "Invalid value"
             : "Invalid value";
 
-        // Set error on the specific field
-        form.setError(`dispatchOrderU.${index}.${fieldName}` as any, {
-          type: "validation",
-          message: errorMessage,
-        });
-
-        // If invalid, just return (don't mutate).
-        // The form already has the invalid value, so user sees what they typed.
-        return;
+        throwFieldUpdateError(fieldName, errorMessage);
       }
 
-      // Clear any previous validation errors if validation passes
       form.clearErrors(`dispatchOrderU.${index}.${fieldName}` as any);
 
       const parsedValue = validation.data;
 
-      // 2. Business Logic Checks
       if (fieldName === "DOUCantidad") {
-        // If quantity is 0 or undefined, DO NOT mutate
-        if (!parsedValue || parsedValue <= 0) return;
+        if (!parsedValue || parsedValue <= 0) {
+          throwFieldUpdateError(fieldName, "Quantity must be greater than 0");
+        }
       }
 
-      // For other numeric fields, if they are undefined/NaN (empty string input), DO NOT mutate
-      // But 0 IS allowed for Price/Discount
       if (fieldName === "DOUVrUnitario" || fieldName === "DOUDescuento") {
         if (
           parsedValue === undefined ||
           parsedValue === null ||
           isNaN(parsedValue)
-        )
-          return;
+        ) {
+          throwFieldUpdateError(fieldName, "Invalid value");
+        }
       }
 
-      // 3. Check if value actually changed from server
       const serverValue = existingItem[fieldName as keyof typeof existingItem];
-      // Simple equality check (works for primitives)
       if (serverValue === parsedValue) return;
 
       setUpdatingFields((prev) => new Set(prev).add(fieldName));
 
       try {
-        const updateData: any = {};
+        const updateData: Record<string, unknown> = {};
         updateData[fieldName] = parsedValue;
 
-        // Clear warning when starting update
         if (fieldName === "DOUVrUnitario") {
           setPriceWarning(null);
         }
@@ -425,7 +425,6 @@ export function DispatchOrderItemRow({
           updateData,
         });
 
-        // Check for warnings
         if (result.warnings) {
           const priceWarningItem = result.warnings.find(
             (w) => w.field === "DOUVrUnitario",
@@ -445,10 +444,6 @@ export function DispatchOrderItemRow({
           queryKey: queries.keys.detail(orderId),
         });
       } catch (error: any) {
-        // Revert logic could go here, but since we are using form state,
-        // we might just want to show the error.
-        // If we want to revert, we'd need the previous value.
-
         const errorMessage = error.message || "Failed to update field";
         const isCumulativeLotQuantityError =
           fieldName === "DOUCantidad" &&
@@ -470,6 +465,12 @@ export function DispatchOrderItemRow({
           description: errorMessage,
           variant: "destructive",
         });
+
+        throw new DispatchOrderItemUpdateError(
+          index,
+          targetField,
+          errorMessage,
+        );
       } finally {
         setUpdatingFields((prev) => {
           const next = new Set(prev);
@@ -489,50 +490,154 @@ export function DispatchOrderItemRow({
       form,
       index,
       toast,
+      throwFieldUpdateError,
     ],
   );
 
-  // Debounced update for numeric fields
+  const runFieldUpdate = useCallback(
+    async (
+      fieldName:
+        | "DOUCantidad"
+        | "DOUVrUnitario"
+        | "DOUDescuento"
+        | "DOUTieneImpuesto"
+        | "DOUReservar",
+      newValue: any,
+      options?: { suppressError?: boolean },
+    ) => {
+      const updatePromise = executeFieldUpdate(fieldName, newValue);
+      inFlightUpdateRef.current = updatePromise;
+
+      try {
+        await updatePromise;
+      } catch (error) {
+        if (!options?.suppressError) {
+          throw error;
+        }
+      } finally {
+        if (inFlightUpdateRef.current === updatePromise) {
+          inFlightUpdateRef.current = null;
+        }
+      }
+    },
+    [executeFieldUpdate],
+  );
+
+  const handleFieldUpdate = useCallback(
+    async (
+      fieldName:
+        | "DOUCantidad"
+        | "DOUVrUnitario"
+        | "DOUDescuento"
+        | "DOUTieneImpuesto"
+        | "DOUReservar",
+      newValue: any,
+    ) => {
+      await runFieldUpdate(fieldName, newValue, { suppressError: true });
+    },
+    [runFieldUpdate],
+  );
+
   const handleDebouncedUpdate = useCallback(
     async (
       fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
       value: any,
     ) => {
-      await handleFieldUpdate(fieldName, value);
+      await runFieldUpdate(fieldName, value, { suppressError: true });
     },
-    [handleFieldUpdate],
+    [runFieldUpdate],
   );
 
-  // Setup debounced updates
-  useDebouncedFieldUpdate({
+  const handleFlushUpdate = useCallback(
+    async (
+      fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
+      value: any,
+    ) => {
+      await runFieldUpdate(fieldName, value);
+    },
+    [runFieldUpdate],
+  );
+
+  const cantidadDebounce = useDebouncedFieldUpdate({
     control,
     index,
     fieldName: "DOUCantidad",
     serverValue: existingItem?.DOUCantidad,
     itemExistsInDb,
     onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
+    onFlushUpdate: handleFlushUpdate,
+    delayMs: 1500,
   });
 
-  useDebouncedFieldUpdate({
+  const precioDebounce = useDebouncedFieldUpdate({
     control,
     index,
     fieldName: "DOUVrUnitario",
     serverValue: existingItem?.DOUVrUnitario,
     itemExistsInDb,
     onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
+    onFlushUpdate: handleFlushUpdate,
+    delayMs: 1500,
   });
 
-  useDebouncedFieldUpdate({
+  const descuentoDebounce = useDebouncedFieldUpdate({
     control,
     index,
     fieldName: "DOUDescuento",
     serverValue: existingItem?.DOUDescuento,
     itemExistsInDb,
     onUpdate: handleDebouncedUpdate,
-    delayMs: 600,
+    onFlushUpdate: handleFlushUpdate,
+    delayMs: 1500,
   });
+
+  const flushRow = useCallback(async () => {
+    if (inFlightUpdateRef.current) {
+      await inFlightUpdateRef.current;
+    }
+
+    await Promise.all([
+      cantidadDebounce.flushPendingUpdate(),
+      precioDebounce.flushPendingUpdate(),
+      descuentoDebounce.flushPendingUpdate(),
+    ]);
+  }, [cantidadDebounce, precioDebounce, descuentoDebounce]);
+
+  const hasPendingRowUpdates = useCallback(() => {
+    return (
+      cantidadDebounce.hasPendingUpdate() ||
+      precioDebounce.hasPendingUpdate() ||
+      descuentoDebounce.hasPendingUpdate() ||
+      inFlightUpdateRef.current !== null
+    );
+  }, [cantidadDebounce, precioDebounce, descuentoDebounce]);
+
+  useEffect(() => {
+    if (!itemExistsInDb) {
+      return;
+    }
+
+    const rowKey = existingItem?.DOUId
+      ? `item-${existingItem.DOUId}`
+      : `row-${field.id}`;
+
+    registerRowFlush(rowKey, {
+      flush: flushRow,
+      hasPending: hasPendingRowUpdates,
+    });
+
+    return () => {
+      unregisterRowFlush(rowKey);
+    };
+  }, [
+    itemExistsInDb,
+    existingItem?.DOUId,
+    field.id,
+    flushRow,
+    hasPendingRowUpdates,
+    registerRowFlush,
+    unregisterRowFlush,
+  ]);
 
   // Handle item deletion
   const handleDelete = useCallback(async () => {

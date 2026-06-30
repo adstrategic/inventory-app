@@ -38,6 +38,10 @@ import {
 } from "@/components/ui/table";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { EstadoFactura } from "../types/server-types";
+import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
+import { useInvoiceVoid } from "@/features/facturas/hooks/useInvoiceVoid";
+import { InvoiceVoidModal } from "@/features/facturas/components/InvoiceVoidModal";
+import { XCircle } from "lucide-react";
 
 interface SaldosFacturasDetailsProps {
   facturaSequence: string;
@@ -54,9 +58,13 @@ export function SaldosFacturasDetails({
 
   // Hook for page actions
   const facturaModal = useFacturaModal();
+  const invoiceVoid = useInvoiceVoid();
   const router = useRouter();
-  const isActive = factura?.FGEstado === EstadoFactura.ACTIVE;
   const isPaid = factura?.FGEstado === EstadoFactura.PAID;
+  const isVoided = factura?.FGEstado === EstadoFactura.VOIDED;
+  const hasCXC = (factura?.movCXC?.length ?? 0) > 0;
+  const canDelete = !isVoided && !isPaid && !hasCXC;
+  const canVoid = !isVoided && !isPaid;
 
   // State for return dialog
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
@@ -87,7 +95,7 @@ export function SaldosFacturasDetails({
             },
             {
               label: "Status",
-              value: factura.FGEstado,
+              value: getInvoiceStatusLabel(factura.FGEstado),
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
             {
@@ -320,6 +328,39 @@ export function SaldosFacturasDetails({
       ]
     : [];
 
+  const quickActions: EntityAction[] = factura
+    ? [
+        ...(canDelete
+          ? [
+              {
+                label: "Delete",
+                icon: <Trash2 className="h-6 w-6" />,
+                onClick: () =>
+                  facturaModal.openDeleteModal({
+                    sequence: factura.FGOrgSecuencia,
+                    number: factura.FGNro,
+                  }),
+                variant: "destructive" as const,
+              },
+            ]
+          : []),
+        ...(canVoid
+          ? [
+              {
+                label: "Void Invoice",
+                icon: <XCircle className="h-6 w-6" />,
+                onClick: () =>
+                  invoiceVoid.openModal({
+                    id: factura.FGId,
+                    number: factura.FGNro,
+                  }),
+                variant: "destructive" as const,
+              },
+            ]
+          : []),
+      ]
+    : [];
+
   return (
     <>
       <EntityDetails
@@ -334,6 +375,7 @@ export function SaldosFacturasDetails({
         sections={sections}
         isLoading={isLoading}
         error={error}
+        quickActions={quickActions}
         notFoundMessage="The invoice you are looking for does not exist or has been deleted."
         notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
         onBack={() => router.push("/balance-invoices")}
@@ -358,7 +400,7 @@ export function SaldosFacturasDetails({
       )} */}
 
       {/* Delete Confirmation Modal */}
-      {factura?.FGFacturaDeSaldo && (
+      {factura?.FGFacturaDeSaldo && canDelete && (
         <EntityDeleteModal
           isOpen={facturaModal.isDeleteModalOpen}
           onClose={facturaModal.closeDeleteModal}
@@ -375,6 +417,17 @@ export function SaldosFacturasDetails({
           isDeleting={facturaModal.isDeleting}
         />
       )}
+
+      <InvoiceVoidModal
+        isOpen={invoiceVoid.isModalOpen}
+        onClose={invoiceVoid.closeModal}
+        onConfirm={async (razonVoid) => {
+          await invoiceVoid.handleConfirm(razonVoid);
+          router.push("/balance-invoices");
+        }}
+        invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
+        isVoiding={invoiceVoid.isVoiding}
+      />
     </>
   );
 }

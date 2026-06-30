@@ -11,6 +11,7 @@ import {
   registrarNotaCreditoSchema,
   registrarNotaCreditoConDevolucionSchema,
   getFacturaByIdSchema,
+  voidFacturaSchema,
 } from "./factura.validator.js";
 import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 import { processRequest } from "zod-express-middleware";
@@ -100,6 +101,17 @@ router.post(
     body: registrarNotaCreditoConDevolucionSchema,
   }),
   asyncHandler(controller.registrarNotaCreditoConDevolucionHandler),
+);
+
+// PATCH /api/inventario/facturas/:id/void - Void an invoice
+router.patch(
+  "/:id/void",
+  requirePermission({ invoice: ["void"] }) as any,
+  processRequest({
+    params: getFacturaByIdSchema,
+    body: voidFacturaSchema,
+  }),
+  asyncHandler(controller.voidFacturaHandler),
 );
 
 // GET /api/inventario/facturas/:secuencia/movimientos-cxc - Obtener movimientos CXC

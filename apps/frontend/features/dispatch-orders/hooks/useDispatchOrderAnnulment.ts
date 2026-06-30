@@ -51,19 +51,19 @@ export function useDispatchOrderAnnulment() {
       });
 
       toast({
-        title: "Dispatch order annulled successfully",
+        title: "Dispatch order voided successfully",
         description:
-          "The dispatch order has been annulled and inventory has been restored",
+          "The dispatch order has been voided and inventory has been restored",
       });
 
       return { success: true };
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error annulling dispatch order",
+        title: "Error voiding dispatch order",
         description:
           error.message ||
-          "An error occurred while annulling the dispatch order",
+          "An error occurred while voiding the dispatch order",
       });
       return { success: false };
     }

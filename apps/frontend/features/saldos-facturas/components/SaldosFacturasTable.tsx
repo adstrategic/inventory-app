@@ -23,15 +23,14 @@ import {
   MoreHorizontal,
   Edit,
   Trash2,
-  Send,
-  Truck,
-  RotateCcw,
+  XCircle,
 } from "lucide-react";
 import { facturaUtils } from "../services/saldos-factura-api";
+import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
-// import { FacturaDialog } from "./FacturaDialog";
-import { useState } from "react";
+import { useInvoiceVoid } from "@/features/facturas/hooks/useInvoiceVoid";
+import { InvoiceVoidModal } from "@/features/facturas/components/InvoiceVoidModal";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import LoadingComponent from "@/components/loading-component";
 
@@ -54,6 +53,8 @@ export const SaldosFacturasTable = ({
   totalItems,
   onPageChange,
 }: SaldosFacturasTableProps) => {
+  const invoiceVoid = useInvoiceVoid();
+
   if (isLoading) {
     return (
       <div className="space-y-4">
@@ -102,15 +103,17 @@ export const SaldosFacturasTable = ({
               const isActive = factura.FGEstado === EstadoFactura.ACTIVE;
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;
-              const isAnulated = factura.FGEstado === EstadoFactura.ANULATED;
-
-              const isEditable = factura.movCXC?.length === 0;
+              const isVoided = factura.FGEstado === EstadoFactura.VOIDED;
+              const hasCXC = (factura.movCXC?.length ?? 0) > 0;
+              const canDelete = !isVoided && !isPaid && !hasCXC;
+              const canVoid = !isVoided && !isPaid;
+              const isEditable = !isVoided && !hasCXC;
 
               const getStatusBadgeVariant = () => {
                 if (isActive) return "outline";
                 if (isPaid) return "default";
                 if (isOverdue) return "default";
-                if (isAnulated) return "destructive";
+                if (isVoided) return "destructive";
                 return "default";
               };
 
@@ -118,7 +121,7 @@ export const SaldosFacturasTable = ({
                 if (isActive) return "border-yellow-500 text-yellow-700";
                 if (isPaid) return "bg-blue-600 text-white";
                 if (isOverdue) return "bg-red-600 text-white";
-                if (isAnulated) return "bg-gray-600 text-white";
+                if (isVoided) return "bg-gray-600 text-white";
               };
 
               return (
@@ -147,7 +150,7 @@ export const SaldosFacturasTable = ({
                       variant={getStatusBadgeVariant()}
                       className={getStatusBadgeClassName()}
                     >
-                      {factura.FGEstado}
+                      {getInvoiceStatusLabel(factura.FGEstado)}
                     </Badge>
                   </TableCell>
                   <TableCell>
@@ -178,7 +181,7 @@ export const SaldosFacturasTable = ({
                             </Link>
                           </DropdownMenuItem>
                         )}
-                        {isEditable && onDelete && (
+                        {canDelete && onDelete && (
                           <DropdownMenuItem
                             className="text-red-600"
                             onClick={() =>
@@ -190,6 +193,20 @@ export const SaldosFacturasTable = ({
                           >
                             <Trash2 className="h-4 w-4 mr-2" />
                             Delete
+                          </DropdownMenuItem>
+                        )}
+                        {canVoid && (
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() =>
+                              invoiceVoid.openModal({
+                                id: factura.FGId,
+                                number: factura.FGNro,
+                              })
+                            }
+                          >
+                            <XCircle className="h-4 w-4 mr-2" />
+                            Void
                           </DropdownMenuItem>
                         )}
                       </DropdownMenuContent>
@@ -228,6 +245,14 @@ export const SaldosFacturasTable = ({
           }}
         />
       )} */}
+
+      <InvoiceVoidModal
+        isOpen={invoiceVoid.isModalOpen}
+        onClose={invoiceVoid.closeModal}
+        onConfirm={invoiceVoid.handleConfirm}
+        invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
+        isVoiding={invoiceVoid.isVoiding}
+      />
     </div>
   );
 };

@@ -3399,7 +3399,7 @@ export const crearDevoluciones = async (
       await tx.dispatchOrderG.update({
         where: { DOGId: dispatchOrder.DOGId },
         data: {
-          DOGEstado: EstadoDispatchOrder.ANULATED,
+          DOGEstado: EstadoDispatchOrder.VOIDED,
           DOGEmittedPdfNeedsWarehouseRefresh: false,
         },
       });
@@ -3473,7 +3473,7 @@ export const anularDispatchOrder = async (
     if (
       dispatchOrder.DOGEstado !== EstadoDispatchOrder.EMITTED &&
       dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED &&
-      dispatchOrder.DOGEstado !== EstadoDispatchOrder.ANULATED
+      dispatchOrder.DOGEstado !== EstadoDispatchOrder.VOIDED
     ) {
       throw new Error(
         "Only EMITTED or DISPATCHED dispatch orders can be annulled",
@@ -3755,7 +3755,7 @@ export const anularDispatchOrder = async (
     await tx.dispatchOrderG.update({
       where: { DOGId: dispatchOrder.DOGId },
       data: {
-        DOGEstado: EstadoDispatchOrder.ANULATED,
+        DOGEstado: EstadoDispatchOrder.VOIDED,
         DOGEmittedPdfNeedsWarehouseRefresh: false,
         DOGValorTotalBruto: 0,
         DOGTotalDescuento: 0,

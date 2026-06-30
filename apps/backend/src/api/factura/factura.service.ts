@@ -133,7 +133,7 @@ export const listFacturas = async (options: ListFacturasOptions) => {
       EstadoFactura.ACTIVE,
       EstadoFactura.PAID,
       EstadoFactura.OVERDUE,
-      EstadoFactura.ANULATED,
+      EstadoFactura.VOIDED,
     ];
     if (statusValues.includes(searchUpper as EstadoFactura)) {
       orConditions.push({ FGEstado: searchUpper as EstadoFactura });
@@ -260,7 +260,7 @@ export const getFacturaBySecuencia = async (
 };
 
 /**
- * Obtiene los datos para el statement de un cliente: facturas con saldo > 0 (excluye anuladas).
+ * Obtiene los datos para el statement de un cliente: facturas con saldo > 0 (excluye voided).
  * Usado para generar el PDF de statement y enviarlo por email.
  */
 export const getStatementData = async (
@@ -272,7 +272,7 @@ export const getStatementData = async (
       FGOrganizationId: organizationId,
       FGClienteId: clienteId,
       FGSaldo: { gt: 0 },
-      FGEstado: { not: EstadoFactura.ANULATED },
+      FGEstado: { not: EstadoFactura.VOIDED },
     },
     orderBy: { FGFechaCreado: "asc" },
     include: { cltemae: true },
@@ -294,6 +294,88 @@ export const getStatementData = async (
   const total = rows.reduce((sum, r) => sum + r.amount, 0);
 
   return { rows, clientName, total };
+};
+
+function assertInvoiceAllowsCxc(factura: { FGEstado: EstadoFactura }) {
+  if (factura.FGEstado === EstadoFactura.VOIDED) {
+    throw new EntityValidationError(
+      "Cannot register CXC movements on a voided invoice.",
+    );
+  }
+}
+
+/**
+ * Voids an invoice: sets FGEstado to VOIDED without changing balance or CXC history.
+ */
+export const voidFactura = async (
+  FGId: number,
+  organizationId: string,
+  _usuario: string,
+) => {
+  const factura = await prisma.facturag.findUnique({
+    where: { FGId },
+  });
+
+  if (!factura || factura.FGOrganizationId !== organizationId) {
+    throw new EntityNotFoundError("Invoice not found");
+  }
+
+  if (factura.FGEstado === EstadoFactura.VOIDED) {
+    throw new EntityValidationError("Invoice is already voided.");
+  }
+
+  if (factura.FGEstado === EstadoFactura.PAID) {
+    throw new EntityValidationError("Paid invoices cannot be voided.");
+  }
+
+  const facturaActualizada = await prisma.facturag.update({
+    where: { FGId },
+    data: { FGEstado: EstadoFactura.VOIDED },
+    include: {
+      cltemae: true,
+      vendedor: true,
+      ciudad: {
+        include: {
+          estado: {
+            include: {
+              pais: true,
+            },
+          },
+        },
+      },
+      facturau: {
+        include: {
+          invcaruni: {
+            include: {
+              grupo: true,
+              unidadDeMedida: true,
+            },
+          },
+        },
+        orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
+      },
+      movCXC: {
+        include: {
+          tipoMovimiento: true,
+        },
+        orderBy: [{ MCSecuencia: "asc" }],
+      },
+    },
+  });
+
+  return {
+    ...facturaActualizada,
+    facturau: facturaActualizada.facturau.map((item) => ({
+      ...item,
+      FUVrNeto: Number(item.FUVrNeto),
+      FUVrBruto: Number(item.FUVrBruto),
+      FUDescuento: Number(item.FUDescuento),
+    })),
+    movCXC: facturaActualizada.movCXC.map((mov) => ({
+      ...mov,
+      MCValor: Number(mov.MCValor),
+    })),
+  };
 };
 
 /**
@@ -636,7 +718,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
 
     // 7. Determinar estado de la factura
     const estadoFactura = todosItemsDevueltos
-      ? EstadoFactura.ANULATED
+      ? EstadoFactura.VOIDED
       : EstadoFactura.ACTIVE;
 
     // 8. Calcular totales de la factura desde items ajustados (usando cantidadNeta)
@@ -1168,6 +1250,8 @@ export const registrarPago = async (
       throw new EntityNotFoundError("Invoice not found");
     }
 
+    assertInvoiceAllowsCxc(factura);
+
     // 2. Validar que la factura no está pagada
     if (factura.FGEstado === EstadoFactura.PAID) {
       throw new EntityValidationError(
@@ -1336,6 +1420,8 @@ export const registrarNotaDebito = async (
       throw new EntityNotFoundError("Invoice not found");
     }
 
+    assertInvoiceAllowsCxc(factura);
+
     // 2. Validar que la factura no está pagada
     if (factura.FGEstado === EstadoFactura.PAID) {
       throw new EntityValidationError(
@@ -1453,6 +1539,8 @@ export const registrarNotaCredito = async (
     if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
+
+    assertInvoiceAllowsCxc(factura);
 
     // 2. Validar que la factura no está pagada
     if (factura.FGEstado === EstadoFactura.PAID) {
@@ -1679,6 +1767,8 @@ export const registrarNotaCreditoConDevolucion = async (
     if (!factura || factura.FGOrganizationId !== organizationId) {
       throw new EntityNotFoundError("Invoice not found");
     }
+
+    assertInvoiceAllowsCxc(factura);
 
     // 2. Validar que la factura no está pagada
     if (factura.FGEstado === EstadoFactura.PAID) {

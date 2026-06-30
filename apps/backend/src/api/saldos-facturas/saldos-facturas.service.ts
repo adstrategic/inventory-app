@@ -160,6 +160,9 @@ export const getSaldosFacturaBySecuencia = async (
         },
         orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
       },
+      movCXC: {
+        take: 1,
+      },
     },
   });
 

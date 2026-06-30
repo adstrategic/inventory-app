@@ -77,7 +77,7 @@ export function DispatchOrderDetails({
   const isDraft = dispatchOrder?.DOGEstado === "DRAFT";
   const isEmitted = dispatchOrder?.DOGEstado === "EMITTED";
   const isDispatched = dispatchOrder?.DOGEstado === "DISPATCHED";
-  const isAnulated = dispatchOrder?.DOGEstado === "ANULATED";
+  const isVoided = dispatchOrder?.DOGEstado === "VOIDED";
   const needsPdfRefresh =
     Boolean(isEmitted) &&
     Boolean(dispatchOrder?.DOGEmittedPdfNeedsWarehouseRefresh);
@@ -512,8 +512,8 @@ export function DispatchOrderDetails({
     : [];
 
   // Prepare quick actions
-  const quickActions: EntityAction[] = isAnulated
-    ? [] // No actions available for anulated orders
+  const quickActions: EntityAction[] = isVoided
+    ? [] // No actions available for voided orders
     : [
         ...(isDraft
           ? [
@@ -615,7 +615,7 @@ export function DispatchOrderDetails({
                 },
               },
               {
-                label: "Annul",
+                label: "Void",
                 icon: <XCircle className="h-6 w-6" />,
                 onClick: () => {
                   dispatchOrder && annulment.openModal(dispatchOrder);

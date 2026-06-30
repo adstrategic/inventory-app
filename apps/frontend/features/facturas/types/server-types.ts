@@ -42,7 +42,7 @@ export enum EstadoFactura {
   ACTIVE = "ACTIVE",
   PAID = "PAID",
   OVERDUE = "OVERDUE",
-  ANULATED = "ANULATED",
+  VOIDED = "VOIDED",
 }
 
 /**

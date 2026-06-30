@@ -29,6 +29,7 @@ import {
   Trash2,
   Mail,
   RotateCcw,
+  XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -45,6 +46,7 @@ import {
   getDaysFromDueDate,
 } from "@/lib/utils";
 import { EstadoFactura } from "../types/server-types";
+import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import {
   usePaymentManager,
   useDebitNoteManager,
@@ -55,6 +57,8 @@ import {
   CreditNoteFormModal,
   CreditNoteWithReturnDialog,
 } from "../mov-cxc";
+import { useInvoiceVoid } from "../hooks/useInvoiceVoid";
+import { InvoiceVoidModal } from "./InvoiceVoidModal";
 import { TipoPropositoMovkar } from "@/features/movement-types";
 
 interface FacturasDetailsProps {
@@ -79,6 +83,9 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const debitNoteManager = useDebitNoteManager();
   const creditNoteManager = useCreditNoteManager();
   const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
+  const invoiceVoid = useInvoiceVoid();
+
+  const isVoided = factura?.FGEstado === EstadoFactura.VOIDED;
 
   // State for return dialog
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
@@ -115,7 +122,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             },
             {
               label: "Status",
-              value: factura.FGEstado,
+              value: getInvoiceStatusLabel(factura.FGEstado),
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
             {
@@ -825,7 +832,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const baseActions: EntityAction[] = factura ? [] : [];
 
   const transactionActions: EntityAction[] =
-    factura && !isPaid
+    factura && !isPaid && !isVoided
       ? [
           {
             label: "Add Payment",
@@ -880,7 +887,27 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         ]
       : [];
 
-  const quickActions: EntityAction[] = [...baseActions, ...transactionActions];
+  const voidActions: EntityAction[] =
+    factura && !isVoided && !isPaid
+      ? [
+          {
+            label: "Void Invoice",
+            icon: <XCircle className="h-6 w-6" />,
+            onClick: () =>
+              invoiceVoid.openModal({
+                id: factura.FGId,
+                number: factura.FGNro,
+              }),
+            variant: "destructive" as const,
+          },
+        ]
+      : [];
+
+  const quickActions: EntityAction[] = [
+    ...baseActions,
+    ...voidActions,
+    ...transactionActions,
+  ];
 
   return (
     <>
@@ -974,6 +1001,14 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         onSubmit={creditNoteWithReturnManager.onSubmit}
         isLoading={creditNoteWithReturnManager.isMutating}
         invoiceCreatedAt={creditNoteWithReturnManager.invoiceCreatedAt}
+      />
+
+      <InvoiceVoidModal
+        isOpen={invoiceVoid.isModalOpen}
+        onClose={invoiceVoid.closeModal}
+        onConfirm={invoiceVoid.handleConfirm}
+        invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
+        isVoiding={invoiceVoid.isVoiding}
       />
     </>
   );

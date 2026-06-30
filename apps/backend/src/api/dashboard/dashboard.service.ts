@@ -232,7 +232,7 @@ const buildBillingWhere = (
   const { organizationId, search, status, client, vendor, dateFrom, dateTo } = params;
   const where: Prisma.FacturagWhereInput = {
     FGOrganizationId: organizationId,
-    FGEstado: { not: EstadoFactura.ANULATED },
+    FGEstado: { not: EstadoFactura.VOIDED },
   };
   const getAndConditions = (): Prisma.FacturagWhereInput[] => {
     if (!where.AND) return [];

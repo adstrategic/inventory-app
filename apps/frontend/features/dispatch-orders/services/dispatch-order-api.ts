@@ -395,7 +395,7 @@ export const dispatchOrderApi = {
     return result.dispatchOrder;
   },
 
-  // Annul dispatch order (EMITTED or DISPATCHED -> ANULATED)
+  // Void dispatch order (EMITTED or DISPATCHED -> VOIDED)
   async anularDispatchOrder(
     secuencia: number,
     razonAnulacion?: string,
@@ -462,7 +462,7 @@ export const useDispatchOrderQueries = () => {
 export const dispatchOrderUtils = {
   // Get status label in English
   obtenerEstadoLabel: (
-    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "ANULATED",
+    estado: "DRAFT" | "EMITTED" | "DISPATCHED" | "INVOICED" | "VOIDED",
   ): string => {
     switch (estado) {
       case "DRAFT":
@@ -473,8 +473,8 @@ export const dispatchOrderUtils = {
         return "Dispatched";
       case "INVOICED":
         return "Invoiced";
-      case "ANULATED":
-        return "Anulated";
+      case "VOIDED":
+        return "Voided";
       default:
         return estado;
     }

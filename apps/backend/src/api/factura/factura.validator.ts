@@ -8,7 +8,7 @@ import { TipoPago } from "../../generated/prisma/client.js";
 export const listFacturasSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
-  estado: z.enum(["ACTIVE", "PAID", "OVERDUE", "ANULATED"]).optional(),
+  estado: z.enum(["ACTIVE", "PAID", "OVERDUE", "VOIDED"]).optional(),
   clienteId: z.coerce.number().int().positive().optional(),
   vendedorId: z.coerce.number().int().positive().optional(),
   dateFrom: z.coerce.date().optional(),
@@ -306,6 +306,10 @@ export const registrarNotaCreditoConDevolucionSchema = z.object({
     .min(1, "At least one item is required"),
 });
 
+export const voidFacturaSchema = z.object({
+  razonVoid: z.string().optional(),
+});
+
 // Tipos para usar en el resto de la aplicación
 export type ListFacturasQuery = z.infer<typeof listFacturasSchema>;
 export type CrearFacturaDto = z.infer<typeof crearFacturaSchema>;
@@ -320,3 +324,4 @@ export type RegistrarNotaCreditoDto = z.infer<
 export type RegistrarNotaCreditoConDevolucionDto = z.infer<
   typeof registrarNotaCreditoConDevolucionSchema
 >;
+export type VoidFacturaDto = z.infer<typeof voidFacturaSchema>;

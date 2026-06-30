@@ -56,16 +56,16 @@ export function useFacturaModal() {
       await deleteMutation.mutateAsync(sequence);
 
       toast({
-        title: "Dispatch order deleted successfully",
-        description: "The dispatch order has been deleted successfully",
+        title: "Balance invoice deleted successfully",
+        description: "The balance invoice has been deleted successfully",
       });
     } catch (error: any) {
       toast({
         variant: "destructive",
-        title: "Error deleting dispatch order",
+        title: "Error deleting balance invoice",
         description:
           error.message ||
-          "An error occurred while deleting the dispatch order",
+          "An error occurred while deleting the balance invoice",
       });
     }
   };

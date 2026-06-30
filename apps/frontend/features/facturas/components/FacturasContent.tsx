@@ -119,7 +119,7 @@ export function FacturasContent() {
   const isActiveTab = selectedTab === "active";
   const isPaidTab = selectedTab === "paid";
   const isOverdueTab = selectedTab === "overdue";
-  const isAnulatedTab = selectedTab === "anulated";
+  const isVoidedTab = selectedTab === "voided";
 
   const {
     data: allData,
@@ -173,16 +173,16 @@ export function FacturasContent() {
   });
 
   const {
-    data: anulatedInvoiceData,
-    error: anulatedInvoiceError,
-    isFetching: isFetchingAnulatedInvoice,
+    data: voidedInvoiceData,
+    error: voidedInvoiceError,
+    isFetching: isFetchingVoidedInvoice,
   } = useFacturas({
     page: currentPage,
-    estado: EstadoFactura.ANULATED,
+    estado: EstadoFactura.VOIDED,
     search: debouncedSearch || undefined,
     dateFrom: dateFrom || undefined,
     dateTo: dateTo || undefined,
-    enabled: isAnulatedTab, // Only fetch when this tab is active
+    enabled: isVoidedTab,
   });
 
   // Select active tab data
@@ -194,7 +194,7 @@ export function FacturasContent() {
         ? paidInvoiceData
         : isOverdueTab
           ? overdueInvoiceData
-          : anulatedInvoiceData;
+          : voidedInvoiceData;
 
   const activeIsFetching = isAllTab
     ? isFetchingAll
@@ -204,7 +204,7 @@ export function FacturasContent() {
         ? isFetchingPaidInvoice
         : isOverdueTab
           ? isFetchingOverdueInvoice
-          : isFetchingAnulatedInvoice;
+          : isFetchingVoidedInvoice;
 
   const activeError = isAllTab
     ? allError
@@ -214,7 +214,7 @@ export function FacturasContent() {
         ? paidInvoiceError
         : isOverdueTab
           ? overdueInvoiceError
-          : anulatedInvoiceError;
+          : voidedInvoiceError;
 
   // Error handling
   if (activeError) {
@@ -346,15 +346,15 @@ export function FacturasContent() {
                   Overdue
                 </TabsTrigger>
                 <TabsTrigger
-                  value="anulated"
+                  value="voided"
                   className="data-[state=active]:bg-transparent data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none"
                 >
-                  Anulated
+                  Voided
                 </TabsTrigger>
               </TabsList>
             </div>
 
-            {["all", "active", "paid", "overdue", "anulated"].map((status) => (
+            {["all", "active", "paid", "overdue", "voided"].map((status) => (
               <TabsContent value={status} className="p-0" key={status}>
                 {/* TODO(test): remove showTestInvoicePdfDownload before shipping */}
                 <FacturasTable

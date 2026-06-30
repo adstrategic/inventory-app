@@ -156,7 +156,6 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/vendors", label: "Vendors", icon: Users },
       { path: "/clients", label: "Clients", icon: BookUser },
       { path: "/banks", label: "Banks", icon: Building2 },
-      { path: "/geographic-zones", label: "Geographic Zones", icon: Earth },
       { path: "/credit-note", label: "Credit Note", icon: NotebookPen },
       { path: "/debit-note", label: "Debit Note", icon: NotebookText },
       { path: "/dispatch-orders", label: "Dispatch Orders", icon: PackageOpen },
