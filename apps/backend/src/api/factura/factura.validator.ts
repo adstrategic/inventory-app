@@ -310,6 +310,10 @@ export const voidFacturaSchema = z.object({
   razonVoid: z.string().optional(),
 });
 
+export const unvoidFacturaSchema = z.object({
+  razonUnvoid: z.string().optional(),
+});
+
 // Tipos para usar en el resto de la aplicación
 export type ListFacturasQuery = z.infer<typeof listFacturasSchema>;
 export type CrearFacturaDto = z.infer<typeof crearFacturaSchema>;
@@ -325,3 +329,4 @@ export type RegistrarNotaCreditoConDevolucionDto = z.infer<
   typeof registrarNotaCreditoConDevolucionSchema
 >;
 export type VoidFacturaDto = z.infer<typeof voidFacturaSchema>;
+export type UnvoidFacturaDto = z.infer<typeof unvoidFacturaSchema>;

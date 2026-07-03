@@ -20,13 +20,15 @@ export const listClientesHandler = async (
   try {
     const { organizationId, usuario } = getContext(req);
 
-    const { page = 1, search } = req.query;
+    const { page = 1, search, sortBy, sortOrder } = req.query;
     const limit = 10;
 
     const { clientes, total } = await service.listClientes({
       page,
       limit,
       search,
+      sortBy,
+      sortOrder,
       organizationId,
     });
 

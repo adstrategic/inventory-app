@@ -24,21 +24,38 @@ import {
 } from "@/components/ui/pagination";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
-import { Eye, MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "lucide-react";
 import { getPageNumbers } from "@/lib/utils";
+import {
+  SortableTableHead,
+  type SortOrder,
+} from "@/components/shared/SortableTableHead";
 import { SupplierResponse } from "../schemas/SupplierSchemas";
+
+export type SupplierSortKey =
+  | "MPFechaCreado"
+  | "MPResponsable"
+  | "MPDescripcion"
+  | "country"
+  | "MPTelefono1"
+  | "MPCorreo1";
 
 interface SupplierTableProps {
   proveedores: SupplierResponse[];
   isLoading: boolean;
   onEdit: (sequence: number) => void;
   onDelete: (supplier: SupplierResponse) => void;
-  // Pagination props
   currentPage: number;
   totalPages: number;
   totalItems: number;
   onPageChange: (page: number) => void;
+  sortBy: SupplierSortKey;
+  sortOrder: SortOrder;
+  onSort: (key: SupplierSortKey, order?: SortOrder) => void;
 }
+
+const formatRegistrationDate = (value: string) =>
+  new Date(value).toLocaleDateString();
 
 export const SupplierTable = ({
   proveedores,
@@ -49,6 +66,9 @@ export const SupplierTable = ({
   totalPages,
   totalItems,
   onPageChange,
+  sortBy,
+  sortOrder,
+  onSort,
 }: SupplierTableProps) => {
   if (isLoading) {
     return (
@@ -82,17 +102,57 @@ export const SupplierTable = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Responsible</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead>Country</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
+              <SortableTableHead
+                label="Registration date"
+                columnKey="MPFechaCreado"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Responsible"
+                columnKey="MPResponsable"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Description"
+                columnKey="MPDescripcion"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Country"
+                columnKey="country"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Phone"
+                columnKey="MPTelefono1"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Email"
+                columnKey="MPCorreo1"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {proveedores.map((proveedor) => (
               <TableRow key={proveedor.MPId}>
+                <TableCell>
+                  {formatRegistrationDate(proveedor.MPFechaCreado)}
+                </TableCell>
                 <TableCell className="font-medium">
                   {proveedor.MPResponsable}
                 </TableCell>
@@ -137,7 +197,6 @@ export const SupplierTable = ({
         </Table>
       </div>
 
-      {/* Pagination Controls */}
       <div className="flex flex-col-reverse gap-4 items-center justify-center px-4">
         <div className="text-sm text-muted-foreground">
           {totalItems === 0 ? (

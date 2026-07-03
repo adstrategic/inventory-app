@@ -413,8 +413,7 @@ export const createSaldosFacturaHeader = async (
     });
     const siguienteSecuencia = (ultimoSecuencia?.FGOrgSecuencia || 0) + 1;
 
-    const valorNetoBruto =
-      options?.facturaValorNetoBruto ?? data.FGValorTotal;
+    const valorNetoBruto = options?.facturaValorNetoBruto ?? data.FGValorTotal;
     const saldoHeader = options?.facturaSaldo ?? data.FGValorTotal;
     const montoLinea = options?.facturauMonto ?? data.FGValorTotal;
 

@@ -244,6 +244,20 @@ export function MovementForm({
                   </FormItem>
                 )}
               />
+
+              <FormField
+                control={form.control}
+                name="MVTipoMovimientoId"
+                render={({ field }) => (
+                  <TipoMovimientoSelector
+                    field={field}
+                    initialTipo={null}
+                    onTipoMovimientoSelect={onTipoMovimientoSelect}
+                    disabled={isLoading}
+                  />
+                )}
+              />
+
               {esEntrada && (
                 <FormField
                   control={form.control}
@@ -264,18 +278,6 @@ export function MovementForm({
                   )}
                 />
               )}
-              <FormField
-                control={form.control}
-                name="MVTipoMovimientoId"
-                render={({ field }) => (
-                  <TipoMovimientoSelector
-                    field={field}
-                    initialTipo={null}
-                    onTipoMovimientoSelect={onTipoMovimientoSelect}
-                    disabled={isLoading}
-                  />
-                )}
-              />
               <FormField
                 control={form.control}
                 name="almacenId"
@@ -319,6 +321,7 @@ export function MovementForm({
                   </FormItem>
                 )}
               />
+
               <FormField
                 control={form.control}
                 name="ciudadId"
@@ -339,8 +342,14 @@ export function MovementForm({
                   const hoy = new Date();
                   const periodoYear = 2000 + periodoAno;
                   const periodoMonthIdx = periodoMes - 1; // 0-based
-                  const periodoFecha = new Date(periodoYear, periodoMonthIdx, 1);
-                  const mesActual = format(periodoFecha, "MMMM yyyy", { locale: es });
+                  const periodoFecha = new Date(
+                    periodoYear,
+                    periodoMonthIdx,
+                    1,
+                  );
+                  const mesActual = format(periodoFecha, "MMMM yyyy", {
+                    locale: es,
+                  });
 
                   // For the current month, limit to today; for past months show all days
                   const isCurrentMonth =
@@ -349,7 +358,10 @@ export function MovementForm({
                   const lastDay = isCurrentMonth
                     ? hoy.getDate()
                     : new Date(periodoYear, periodoMes, 0).getDate();
-                  const diasDelMes = Array.from({ length: lastDay }, (_, i) => i + 1);
+                  const diasDelMes = Array.from(
+                    { length: lastDay },
+                    (_, i) => i + 1,
+                  );
 
                   return (
                     <FormItem>
@@ -412,8 +424,8 @@ export function MovementForm({
                           Entry without cost (temporary)
                         </FormLabel>
                         <p className="text-xs text-gray-500">
-                          Check if you don&apos;t have the supplier&apos;s invoice
-                          yet
+                          Check if you don&apos;t have the supplier&apos;s
+                          invoice yet
                         </p>
                       </div>
                     </FormItem>
@@ -538,7 +550,11 @@ export function MovementForm({
                           <TableHead>Product</TableHead>
                           <TableHead>Quantity</TableHead>
                           <TableHead>
-                            {esSalida ? "Sale price" : esAjuste ? "Unit cost" : "Inventory cost"}
+                            {esSalida
+                              ? "Sale price"
+                              : esAjuste
+                                ? "Unit cost"
+                                : "Inventory cost"}
                           </TableHead>
                           {esSalida && modoSalida === "manual" && (
                             <TableHead colSpan={2}>Lots</TableHead>

@@ -23,8 +23,10 @@ import {
 export function useVendedores(params?: {
   page?: number;
   search?: string;
+  sortBy?: "VNombre" | "VNitCedula" | "VTelefono" | "VCorreo";
+  sortOrder?: "asc" | "desc";
   enabled?: boolean;
-  initialData?: VendedoresResponse; // Opcional: datos iniciales para React Query
+  initialData?: VendedoresResponse;
 }) {
   const queries = useVendedoresQueries();
   const { enabled = true, initialData, ...queryParams } = params || {};

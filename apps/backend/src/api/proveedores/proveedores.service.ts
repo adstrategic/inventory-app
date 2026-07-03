@@ -20,6 +20,37 @@ const proveedorCiudadInclude = {
   },
 } satisfies Prisma.MprovedInclude;
 
+type ProveedorSortBy =
+  | "MPFechaCreado"
+  | "MPResponsable"
+  | "MPDescripcion"
+  | "country"
+  | "MPTelefono1"
+  | "MPCorreo1";
+
+const buildProveedorOrderBy = (
+  sortBy: ProveedorSortBy = "MPFechaCreado",
+  sortOrder: Prisma.SortOrder = "desc",
+): Prisma.MprovedOrderByWithRelationInput[] => {
+  const tiebreaker: Prisma.MprovedOrderByWithRelationInput = { MPId: "desc" };
+
+  switch (sortBy) {
+    case "country":
+      return [
+        { ciudad: { estado: { pais: { nombre: sortOrder } } } },
+        tiebreaker,
+      ];
+    case "MPFechaCreado":
+    case "MPResponsable":
+    case "MPDescripcion":
+    case "MPTelefono1":
+    case "MPCorreo1":
+      return [{ [sortBy]: sortOrder }, tiebreaker];
+    default:
+      return [{ MPFechaCreado: "desc" }, tiebreaker];
+  }
+};
+
 /**
  * Obtiene una lista paginada y filtrada de proveedores.
  * Lógica extraída de tu endpoint GET /.
@@ -28,9 +59,11 @@ export const listProveedores = async (options: {
   page: number;
   limit: number;
   search?: string;
+  sortBy?: ProveedorSortBy;
+  sortOrder?: Prisma.SortOrder;
   organizationId: string;
 }) => {
-  const { page, limit, organizationId, search } = options;
+  const { page, limit, organizationId, search, sortBy, sortOrder } = options;
 
   const skip = (page - 1) * limit;
   const where: Prisma.MprovedWhereInput = search
@@ -49,6 +82,7 @@ export const listProveedores = async (options: {
       include: proveedorCiudadInclude,
       skip,
       take: limit,
+      orderBy: buildProveedorOrderBy(sortBy, sortOrder),
     }),
     prisma.mproved.count({ where }),
   ]);

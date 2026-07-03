@@ -7,9 +7,6 @@ import { Edit, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 // Types
 import type { Vendedor } from "../types/server-types";
 
-// Utils
-import { getPageNumbers } from "@/lib/utils";
-
 // UI Components
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,27 +24,26 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination";
 import { TablePagination } from "@/components/shared/TablePagination";
+import {
+  SortableTableHead,
+  type SortOrder,
+} from "@/components/shared/SortableTableHead";
+
+export type VendedorSortKey = "VNombre" | "VNitCedula" | "VTelefono" | "VCorreo";
 
 interface VendedorTableProps {
   vendedores: Vendedor[];
   isLoading: boolean;
   onEdit: (vendedor: Vendedor) => void;
   onDelete: (id: number, descripcion: string) => void;
-  // Pagination props
   currentPage: number;
   totalPages: number;
   totalItems: number;
   onPageChange: (page: number) => void;
+  sortBy?: VendedorSortKey;
+  sortOrder: SortOrder;
+  onSort: (key: VendedorSortKey, order?: SortOrder) => void;
 }
 
 export const VendedorTable = ({
@@ -59,6 +55,9 @@ export const VendedorTable = ({
   totalPages,
   totalItems,
   onPageChange,
+  sortBy,
+  sortOrder,
+  onSort,
 }: VendedorTableProps) => {
   if (isLoading) {
     return (
@@ -92,10 +91,34 @@ export const VendedorTable = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>NIT/Cedula</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
+              <SortableTableHead
+                label="Name"
+                columnKey="VNombre"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="NIT/Cedula"
+                columnKey="VNitCedula"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Phone"
+                columnKey="VTelefono"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Email"
+                columnKey="VCorreo"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
@@ -146,7 +169,6 @@ export const VendedorTable = ({
         </Table>
       </div>
 
-      {/* Pagination Controls */}
       <TablePagination
         currentPage={currentPage}
         totalPages={totalPages}

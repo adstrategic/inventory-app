@@ -58,7 +58,9 @@ import {
   CreditNoteWithReturnDialog,
 } from "../mov-cxc";
 import { useInvoiceVoid } from "../hooks/useInvoiceVoid";
+import { useInvoiceUnvoid } from "../hooks/useInvoiceUnvoid";
 import { InvoiceVoidModal } from "./InvoiceVoidModal";
+import { InvoiceUnvoidModal } from "./InvoiceUnvoidModal";
 import { TipoPropositoMovkar } from "@/features/movement-types";
 
 interface FacturasDetailsProps {
@@ -84,6 +86,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const creditNoteManager = useCreditNoteManager();
   const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
   const invoiceVoid = useInvoiceVoid();
+  const invoiceUnvoid = useInvoiceUnvoid();
 
   const isVoided = factura?.FGEstado === EstadoFactura.VOIDED;
 
@@ -903,9 +906,26 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         ]
       : [];
 
+  const unvoidActions: EntityAction[] =
+    factura && isVoided
+      ? [
+          {
+            label: "Unvoid Invoice",
+            icon: <RotateCcw className="h-6 w-6" />,
+            onClick: () =>
+              invoiceUnvoid.openModal({
+                id: factura.FGId,
+                number: factura.FGNro,
+              }),
+            variant: "outline" as const,
+          },
+        ]
+      : [];
+
   const quickActions: EntityAction[] = [
     ...baseActions,
     ...voidActions,
+    ...unvoidActions,
     ...transactionActions,
   ];
 
@@ -1009,6 +1029,14 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         onConfirm={invoiceVoid.handleConfirm}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
         isVoiding={invoiceVoid.isVoiding}
+      />
+
+      <InvoiceUnvoidModal
+        isOpen={invoiceUnvoid.isModalOpen}
+        onClose={invoiceUnvoid.closeModal}
+        onConfirm={invoiceUnvoid.handleConfirm}
+        invoiceNumber={invoiceUnvoid.selectedInvoice?.number ?? null}
+        isUnvoiding={invoiceUnvoid.isUnvoiding}
       />
     </>
   );

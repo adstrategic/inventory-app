@@ -8,6 +8,19 @@ import { nitCedulaSchema } from "../../utils/nit-cedula.js";
 export const listClientesSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
+  sortBy: z
+    .enum([
+      "CFechaIngreso",
+      "CRazonSocial",
+      "CNombreCliente",
+      "CNitCedula",
+      "city",
+      "CTelefono1",
+      "CCorreo1",
+    ])
+    .optional()
+    .default("CFechaIngreso"),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 // Esquema para obtener cliente por secuencia

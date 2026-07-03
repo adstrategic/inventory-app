@@ -24,11 +24,16 @@ import { VendedorActions } from "./vendedores-actions";
 import { VendedorFormModal } from "../forms/VendedorFormModal";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { useTableSort } from "@/hooks/useTableSort";
 import { VendedorInviteDialog } from "./vendedores-invite-dialog";
 
 export function VendedoresContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
+
+  const { sortBy, sortOrder, handleSort } = useTableSort<
+    "VNombre" | "VNitCedula" | "VTelefono" | "VCorreo"
+  >(undefined, "desc", () => setPage(1));
 
   const { selectedTab, setTab } = useTabState({
     defaultValue: "todos",
@@ -47,6 +52,8 @@ export function VendedoresContent() {
   const { data, isLoading, error, isFetching } = useVendedores({
     page: currentPage,
     search: debouncedSearch || undefined,
+    sortBy,
+    sortOrder: sortBy ? sortOrder : undefined,
   });
 
   // Manejo de errores
@@ -111,6 +118,9 @@ export function VendedoresContent() {
                 totalPages={data?.pagination.totalPages || 1}
                 totalItems={data?.pagination.totalItems || 0}
                 onPageChange={setPage}
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={handleSort}
               />
             </TabsContent>
           </Tabs>

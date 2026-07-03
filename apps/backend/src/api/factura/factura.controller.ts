@@ -15,6 +15,7 @@ import {
   registrarNotaCreditoConDevolucionSchema,
   getFacturaByIdSchema,
   voidFacturaSchema,
+  unvoidFacturaSchema,
 } from "./factura.validator.js";
 import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 import { generateFacturaPDF } from "./pdf/factura-pdf.service.js";
@@ -171,6 +172,25 @@ export const voidFacturaHandler = async (
   const { id } = req.params;
 
   const factura = await service.voidFactura(id, organizationId, usuario);
+
+  res.status(200).json(factura);
+};
+
+/**
+ * Handler para unvoid una factura
+ */
+export const unvoidFacturaHandler = async (
+  req: TypedRequest<
+    typeof getFacturaByIdSchema,
+    any,
+    typeof unvoidFacturaSchema
+  >,
+  res: Response,
+) => {
+  const { organizationId, usuario } = getContext(req);
+  const { id } = req.params;
+
+  const factura = await service.unvoidFactura(id, organizationId, usuario);
 
   res.status(200).json(factura);
 };

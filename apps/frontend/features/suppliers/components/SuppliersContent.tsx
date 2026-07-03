@@ -12,13 +12,19 @@ import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { SupplierFormModal } from "../forms/SupplierFormModal";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { useTableSort } from "@/hooks/useTableSort";
 import { useTabState } from "@/hooks/useTabState";
 import { useState } from "react";
 import { SupplierInviteDialog } from "./SupplierInviteDialog";
+import type { ListSuppliersParams } from "../hooks/useSuppliers";
 
 export function SuppliersContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
+
+  const { sortBy, sortOrder, handleSort } = useTableSort<
+    NonNullable<ListSuppliersParams["sortBy"]>
+  >("MPFechaCreado", "desc", () => setPage(1));
 
   const { setTab } = useTabState({
     defaultValue: "todos",
@@ -35,6 +41,8 @@ export function SuppliersContent() {
   } = useSuppliers({
     page: currentPage,
     search: debouncedSearch || undefined,
+    sortBy,
+    sortOrder,
   });
 
   if (error) {
@@ -90,6 +98,9 @@ export function SuppliersContent() {
                 totalPages={suppliersData?.pagination.totalPages || 1}
                 totalItems={suppliersData?.pagination.totalItems || 0}
                 onPageChange={setPage}
+                sortBy={sortBy!}
+                sortOrder={sortOrder}
+                onSort={handleSort}
               />
             </TabsContent>
           </Tabs>

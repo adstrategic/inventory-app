@@ -14,6 +14,14 @@ export type ListSuppliersParams = {
   page?: number;
   search?: string;
   limit?: number;
+  sortBy?:
+    | "MPFechaCreado"
+    | "MPResponsable"
+    | "MPDescripcion"
+    | "country"
+    | "MPTelefono1"
+    | "MPCorreo1";
+  sortOrder?: "asc" | "desc";
   enabled?: boolean;
   initialData?: SupplierResponseList;
 };

@@ -12,13 +12,43 @@ interface ListClientesOptions extends ListClientesQuery {
   limit: number;
 }
 
+type ClienteSortBy =
+  | "CFechaIngreso"
+  | "CRazonSocial"
+  | "CNombreCliente"
+  | "CNitCedula"
+  | "city"
+  | "CTelefono1"
+  | "CCorreo1";
+
+const buildClienteOrderBy = (
+  sortBy: ClienteSortBy = "CFechaIngreso",
+  sortOrder: Prisma.SortOrder = "desc",
+): Prisma.CltemaeOrderByWithRelationInput[] => {
+  const tiebreaker: Prisma.CltemaeOrderByWithRelationInput = { CId: "desc" };
+
+  switch (sortBy) {
+    case "city":
+      return [{ ciudad: { nombre: sortOrder } }, tiebreaker];
+    case "CFechaIngreso":
+    case "CRazonSocial":
+    case "CNombreCliente":
+    case "CNitCedula":
+    case "CTelefono1":
+    case "CCorreo1":
+      return [{ [sortBy]: sortOrder }, tiebreaker];
+    default:
+      return [{ CFechaIngreso: "desc" }, tiebreaker];
+  }
+};
+
 // ===== SERVICIOS DE LISTADO Y CONSULTA =====
 
 /**
  * Lista todos los clientes con paginación y búsqueda
  */
 export const listClientes = async (options: ListClientesOptions) => {
-  const { page, limit, search, organizationId } = options;
+  const { page, limit, search, organizationId, sortBy, sortOrder } = options;
 
   const skip = (page - 1) * limit;
 
@@ -38,7 +68,7 @@ export const listClientes = async (options: ListClientesOptions) => {
       where,
       skip,
       take: limit,
-      orderBy: { COrgSecuencia: "asc" },
+      orderBy: buildClienteOrderBy(sortBy, sortOrder),
       include: {
         ciudad: {
           include: {

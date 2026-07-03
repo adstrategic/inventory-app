@@ -15,12 +15,23 @@ export const clientesApi = {
     page?: number;
     limit?: number;
     search?: string;
+    sortBy?:
+      | "CFechaIngreso"
+      | "CRazonSocial"
+      | "CNombreCliente"
+      | "CNitCedula"
+      | "city"
+      | "CTelefono1"
+      | "CCorreo1";
+    sortOrder?: "asc" | "desc";
   }): Promise<ClientesResponse> {
     const searchParams = new URLSearchParams();
 
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.limit) searchParams.set("limit", params.limit.toString());
     if (params?.search) searchParams.set("search", params.search);
+    if (params?.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params?.sortOrder) searchParams.set("sortOrder", params.sortOrder);
 
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/clientes?${searchParams}`,
@@ -91,8 +102,13 @@ export const useClientesQueries = () => {
     keys: {
       all: ["clientes"] as const,
       lists: () => [...useClientesQueries().keys.all, "list"] as const,
-      list: (params: { page?: number; limit?: number; search?: string }) =>
-        [...useClientesQueries().keys.lists(), params] as const,
+      list: (params: {
+        page?: number;
+        limit?: number;
+        search?: string;
+        sortBy?: string;
+        sortOrder?: "asc" | "desc";
+      }) => [...useClientesQueries().keys.lists(), params] as const,
       details: () => [...useClientesQueries().keys.all, "detail"] as const,
       detail: (secuencia: number) =>
         [...useClientesQueries().keys.details(), secuencia] as const,

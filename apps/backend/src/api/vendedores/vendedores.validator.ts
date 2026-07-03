@@ -6,6 +6,10 @@ import { z } from "zod";
 export const listVendedoresSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
+  sortBy: z
+    .enum(["VNombre", "VNitCedula", "VTelefono", "VCorreo"])
+    .optional(),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 // Esquema para obtener vendedor por secuencia

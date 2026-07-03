@@ -1,3 +1,5 @@
+import { EstadoFactura } from "../generated/prisma/client.js";
+
 /** Business timezone for date-only comparisons (avoids UTC vs local mismatches). */
 export const BUSINESS_TZ = "America/Bogota";
 
@@ -71,6 +73,22 @@ export function isInvoicePastDue(
   const dueStr = toDateStringInTimezone(due, timeZone);
   const asOfStr = toDateStringInTimezone(asOf, timeZone);
   return dueStr < asOfStr;
+}
+
+/**
+ * Resolves invoice status when unvoiding: PAID if balance is zero, otherwise
+ * ACTIVE or OVERDUE based on due date vs `asOf` (Bogota calendar days).
+ */
+export function resolveInvoiceStatusOnUnvoid(
+  factura: { FGSaldo: number | unknown; FGFechaVencimiento: Date },
+  asOf: Date = new Date(),
+): EstadoFactura {
+  if (Number(factura.FGSaldo) <= 0) {
+    return EstadoFactura.PAID;
+  }
+  return isInvoicePastDue(factura.FGFechaVencimiento, asOf)
+    ? EstadoFactura.OVERDUE
+    : EstadoFactura.ACTIVE;
 }
 
 /** Calendar date as dd-mm-yyyy in the given timezone. */

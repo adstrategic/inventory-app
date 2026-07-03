@@ -10,8 +10,17 @@ import { ActualizarClienteData } from "../schemas/client-form-schema";
 export function useClientes(params?: {
   page?: number;
   search?: string;
+  sortBy?:
+    | "CFechaIngreso"
+    | "CRazonSocial"
+    | "CNombreCliente"
+    | "CNitCedula"
+    | "city"
+    | "CTelefono1"
+    | "CCorreo1";
+  sortOrder?: "asc" | "desc";
   enabled?: boolean;
-  initialData?: ClientesResponse; // Opcional: datos iniciales para React Query
+  initialData?: ClientesResponse;
 }) {
   const queries = useClientesQueries();
   const { enabled = true, initialData, ...queryParams } = params || {};

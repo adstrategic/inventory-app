@@ -26,6 +26,7 @@ import {
   Package,
   Mail,
   RotateCcw,
+  XCircle,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
@@ -40,8 +41,9 @@ import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { EstadoFactura } from "../types/server-types";
 import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import { useInvoiceVoid } from "@/features/facturas/hooks/useInvoiceVoid";
+import { useInvoiceUnvoid } from "@/features/facturas/hooks/useInvoiceUnvoid";
 import { InvoiceVoidModal } from "@/features/facturas/components/InvoiceVoidModal";
-import { XCircle } from "lucide-react";
+import { InvoiceUnvoidModal } from "@/features/facturas/components/InvoiceUnvoidModal";
 
 interface SaldosFacturasDetailsProps {
   facturaSequence: string;
@@ -59,6 +61,7 @@ export function SaldosFacturasDetails({
   // Hook for page actions
   const facturaModal = useFacturaModal();
   const invoiceVoid = useInvoiceVoid();
+  const invoiceUnvoid = useInvoiceUnvoid();
   const router = useRouter();
   const isPaid = factura?.FGEstado === EstadoFactura.PAID;
   const isVoided = factura?.FGEstado === EstadoFactura.VOIDED;
@@ -358,6 +361,20 @@ export function SaldosFacturasDetails({
               },
             ]
           : []),
+        ...(isVoided
+          ? [
+              {
+                label: "Unvoid Invoice",
+                icon: <RotateCcw className="h-6 w-6" />,
+                onClick: () =>
+                  invoiceUnvoid.openModal({
+                    id: factura.FGId,
+                    number: factura.FGNro,
+                  }),
+                variant: "outline" as const,
+              },
+            ]
+          : []),
       ]
     : [];
 
@@ -427,6 +444,14 @@ export function SaldosFacturasDetails({
         }}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
         isVoiding={invoiceVoid.isVoiding}
+      />
+
+      <InvoiceUnvoidModal
+        isOpen={invoiceUnvoid.isModalOpen}
+        onClose={invoiceUnvoid.closeModal}
+        onConfirm={invoiceUnvoid.handleConfirm}
+        invoiceNumber={invoiceUnvoid.selectedInvoice?.number ?? null}
+        isUnvoiding={invoiceUnvoid.isUnvoiding}
       />
     </>
   );

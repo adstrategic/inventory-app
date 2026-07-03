@@ -12,13 +12,28 @@ interface ListVendedoresOptions extends ListVendedoresQuery {
   limit: number;
 }
 
+type VendedorSortBy = "VNombre" | "VNitCedula" | "VTelefono" | "VCorreo";
+
+const buildVendedorOrderBy = (
+  sortBy?: VendedorSortBy,
+  sortOrder: Prisma.SortOrder = "desc",
+): Prisma.VendedorOrderByWithRelationInput[] => {
+  const tiebreaker: Prisma.VendedorOrderByWithRelationInput = { VId: "desc" };
+
+  if (!sortBy) {
+    return [{ creadoOModificado: "desc" }, tiebreaker];
+  }
+
+  return [{ [sortBy]: sortOrder }, tiebreaker];
+};
+
 // ===== SERVICIOS DE LISTADO Y CONSULTA =====
 
 /**
  * Lista todos los clientes con paginación y búsqueda
  */
 export const listVendedores = async (options: ListVendedoresOptions) => {
-  const { page, limit, search, organizationId } = options;
+  const { page, limit, search, organizationId, sortBy, sortOrder } = options;
 
   const skip = (page - 1) * limit;
 
@@ -38,7 +53,7 @@ export const listVendedores = async (options: ListVendedoresOptions) => {
       where,
       skip,
       take: limit,
-      orderBy: { VOrgSecuencia: "asc" },
+      orderBy: buildVendedorOrderBy(sortBy, sortOrder),
     }),
     prisma.vendedor.count({ where }),
   ]);

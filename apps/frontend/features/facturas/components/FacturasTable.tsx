@@ -52,7 +52,9 @@ import {
   CreditNoteWithReturnDialog,
 } from "../mov-cxc";
 import { useInvoiceVoid } from "../hooks/useInvoiceVoid";
+import { useInvoiceUnvoid } from "../hooks/useInvoiceUnvoid";
 import { InvoiceVoidModal } from "./InvoiceVoidModal";
+import { InvoiceUnvoidModal } from "./InvoiceUnvoidModal";
 import { ScrollArea, ScrollBar } from "@/components/ui/scroll-area";
 
 interface DispatchOrdersTableProps {
@@ -86,6 +88,7 @@ export const FacturasTable = ({
   const creditNoteManager = useCreditNoteManager();
   const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
   const invoiceVoid = useInvoiceVoid();
+  const invoiceUnvoid = useInvoiceUnvoid();
 
   if (isLoading) {
     return (
@@ -293,6 +296,19 @@ export const FacturasTable = ({
                             Void
                           </DropdownMenuItem>
                         )}
+                        {isVoided && (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              invoiceUnvoid.openModal({
+                                id: factura.FGId,
+                                number: factura.FGNro,
+                              })
+                            }
+                          >
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Unvoid
+                          </DropdownMenuItem>
+                        )}
                         {/* Only show transaction menu items if invoice is not PAID or voided */}
                         {!isPaid && !isVoided && (
                           <>
@@ -439,6 +455,14 @@ export const FacturasTable = ({
         onConfirm={invoiceVoid.handleConfirm}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
         isVoiding={invoiceVoid.isVoiding}
+      />
+
+      <InvoiceUnvoidModal
+        isOpen={invoiceUnvoid.isModalOpen}
+        onClose={invoiceUnvoid.closeModal}
+        onConfirm={invoiceUnvoid.handleConfirm}
+        invoiceNumber={invoiceUnvoid.selectedInvoice?.number ?? null}
+        isUnvoiding={invoiceUnvoid.isUnvoiding}
       />
     </div>
   );

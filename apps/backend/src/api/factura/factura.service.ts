@@ -25,7 +25,10 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
-import { toDateStringInTimezone } from "../../utils/business-dates.js";
+import {
+  resolveInvoiceStatusOnUnvoid,
+  toDateStringInTimezone,
+} from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
 
@@ -304,6 +307,62 @@ function assertInvoiceAllowsCxc(factura: { FGEstado: EstadoFactura }) {
   }
 }
 
+const facturaDetailInclude = {
+  cltemae: true,
+  vendedor: true,
+  ciudad: {
+    include: {
+      estado: {
+        include: {
+          pais: true,
+        },
+      },
+    },
+  },
+  facturau: {
+    include: {
+      invcaruni: {
+        include: {
+          grupo: true,
+          unidadDeMedida: true,
+        },
+      },
+    },
+    orderBy: [{ invcaruni: { CKDescripcion: "asc" as const } }, { FULote: "asc" as const }],
+  },
+  movCXC: {
+    include: {
+      tipoMovimiento: true,
+    },
+    orderBy: [{ MCSecuencia: "asc" as const }],
+  },
+};
+
+function mapFacturaWithNumbers<
+  T extends {
+    facturau: Array<{
+      FUVrNeto: unknown;
+      FUVrBruto: unknown;
+      FUDescuento: unknown;
+    }>;
+    movCXC: Array<{ MCValor: unknown }>;
+  },
+>(factura: T) {
+  return {
+    ...factura,
+    facturau: factura.facturau.map((item) => ({
+      ...item,
+      FUVrNeto: Number(item.FUVrNeto),
+      FUVrBruto: Number(item.FUVrBruto),
+      FUDescuento: Number(item.FUDescuento),
+    })),
+    movCXC: factura.movCXC.map((mov) => ({
+      ...mov,
+      MCValor: Number(mov.MCValor),
+    })),
+  };
+}
+
 /**
  * Voids an invoice: sets FGEstado to VOIDED without changing balance or CXC history.
  */
@@ -331,51 +390,42 @@ export const voidFactura = async (
   const facturaActualizada = await prisma.facturag.update({
     where: { FGId },
     data: { FGEstado: EstadoFactura.VOIDED },
-    include: {
-      cltemae: true,
-      vendedor: true,
-      ciudad: {
-        include: {
-          estado: {
-            include: {
-              pais: true,
-            },
-          },
-        },
-      },
-      facturau: {
-        include: {
-          invcaruni: {
-            include: {
-              grupo: true,
-              unidadDeMedida: true,
-            },
-          },
-        },
-        orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
-      },
-      movCXC: {
-        include: {
-          tipoMovimiento: true,
-        },
-        orderBy: [{ MCSecuencia: "asc" }],
-      },
-    },
+    include: facturaDetailInclude,
   });
 
-  return {
-    ...facturaActualizada,
-    facturau: facturaActualizada.facturau.map((item) => ({
-      ...item,
-      FUVrNeto: Number(item.FUVrNeto),
-      FUVrBruto: Number(item.FUVrBruto),
-      FUDescuento: Number(item.FUDescuento),
-    })),
-    movCXC: facturaActualizada.movCXC.map((mov) => ({
-      ...mov,
-      MCValor: Number(mov.MCValor),
-    })),
-  };
+  return mapFacturaWithNumbers(facturaActualizada);
+};
+
+/**
+ * Unvoids an invoice: restores FGEstado to PAID, ACTIVE, or OVERDUE without
+ * changing balance or CXC history.
+ */
+export const unvoidFactura = async (
+  FGId: number,
+  organizationId: string,
+  _usuario: string,
+) => {
+  const factura = await prisma.facturag.findUnique({
+    where: { FGId },
+  });
+
+  if (!factura || factura.FGOrganizationId !== organizationId) {
+    throw new EntityNotFoundError("Invoice not found");
+  }
+
+  if (factura.FGEstado !== EstadoFactura.VOIDED) {
+    throw new EntityValidationError("Invoice is not voided.");
+  }
+
+  const nextStatus = resolveInvoiceStatusOnUnvoid(factura);
+
+  const facturaActualizada = await prisma.facturag.update({
+    where: { FGId },
+    data: { FGEstado: nextStatus },
+    include: facturaDetailInclude,
+  });
+
+  return mapFacturaWithNumbers(facturaActualizada);
 };
 
 /**

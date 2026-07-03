@@ -15,12 +15,16 @@ export const vendedoresApi = {
     page?: number;
     limit?: number;
     search?: string;
+    sortBy?: "VNombre" | "VNitCedula" | "VTelefono" | "VCorreo";
+    sortOrder?: "asc" | "desc";
   }): Promise<VendedoresResponse> {
     const searchParams = new URLSearchParams();
 
     if (params?.page) searchParams.set("page", params.page.toString());
     if (params?.limit) searchParams.set("limit", params.limit.toString());
     if (params?.search) searchParams.set("search", params.search);
+    if (params?.sortBy) searchParams.set("sortBy", params.sortBy);
+    if (params?.sortOrder) searchParams.set("sortOrder", params.sortOrder);
 
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/vendedores?${searchParams}`,
@@ -91,8 +95,13 @@ export const useVendedoresQueries = () => {
     keys: {
       all: ["vendedores"] as const,
       lists: () => [...useVendedoresQueries().keys.all, "list"] as const,
-      list: (params: { page?: number; limit?: number; search?: string }) =>
-        [...useVendedoresQueries().keys.lists(), params] as const,
+      list: (params: {
+        page?: number;
+        limit?: number;
+        search?: string;
+        sortBy?: string;
+        sortOrder?: "asc" | "desc";
+      }) => [...useVendedoresQueries().keys.lists(), params] as const,
       details: () => [...useVendedoresQueries().keys.all, "detail"] as const,
       detail: (secuencia: number) =>
         [...useVendedoresQueries().keys.details(), secuencia] as const,

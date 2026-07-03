@@ -6,6 +6,17 @@ export const listSuppliersSchema = z.object({
   page: z.coerce.number().int().optional(),
   limit: z.coerce.number().int().max(30).optional(),
   search: z.string().optional(),
+  sortBy: z
+    .enum([
+      "MPFechaCreado",
+      "MPResponsable",
+      "MPDescripcion",
+      "country",
+      "MPTelefono1",
+      "MPCorreo1",
+    ])
+    .optional(),
+  sortOrder: z.enum(["asc", "desc"]).optional(),
 });
 
 // Supplier form validation schema (create)
@@ -69,6 +80,7 @@ export const supplierResponseSchema = supplierFormSchema.extend({
   MPId: z.number().int().positive(),
   MPOrgSecuencia: z.number().int().positive(),
   MPOrganizationId: z.string(),
+  MPFechaCreado: z.string(),
   MPDunsNumber: z.string().nullable().optional(),
   MPFax: z.string().nullable().optional(),
   MPCodigoPostal: z.string().nullable().optional(),

@@ -24,13 +24,16 @@ import {
   Edit,
   Trash2,
   XCircle,
+  RotateCcw,
 } from "lucide-react";
 import { facturaUtils } from "../services/saldos-factura-api";
 import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
 import { useInvoiceVoid } from "@/features/facturas/hooks/useInvoiceVoid";
+import { useInvoiceUnvoid } from "@/features/facturas/hooks/useInvoiceUnvoid";
 import { InvoiceVoidModal } from "@/features/facturas/components/InvoiceVoidModal";
+import { InvoiceUnvoidModal } from "@/features/facturas/components/InvoiceUnvoidModal";
 import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import LoadingComponent from "@/components/loading-component";
 
@@ -54,6 +57,7 @@ export const SaldosFacturasTable = ({
   onPageChange,
 }: SaldosFacturasTableProps) => {
   const invoiceVoid = useInvoiceVoid();
+  const invoiceUnvoid = useInvoiceUnvoid();
 
   if (isLoading) {
     return (
@@ -209,6 +213,19 @@ export const SaldosFacturasTable = ({
                             Void
                           </DropdownMenuItem>
                         )}
+                        {isVoided && (
+                          <DropdownMenuItem
+                            onClick={() =>
+                              invoiceUnvoid.openModal({
+                                id: factura.FGId,
+                                number: factura.FGNro,
+                              })
+                            }
+                          >
+                            <RotateCcw className="h-4 w-4 mr-2" />
+                            Unvoid
+                          </DropdownMenuItem>
+                        )}
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>
@@ -252,6 +269,14 @@ export const SaldosFacturasTable = ({
         onConfirm={invoiceVoid.handleConfirm}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}
         isVoiding={invoiceVoid.isVoiding}
+      />
+
+      <InvoiceUnvoidModal
+        isOpen={invoiceUnvoid.isModalOpen}
+        onClose={invoiceUnvoid.closeModal}
+        onConfirm={invoiceUnvoid.handleConfirm}
+        invoiceNumber={invoiceUnvoid.selectedInvoice?.number ?? null}
+        isUnvoiding={invoiceUnvoid.isUnvoiding}
       />
     </div>
   );

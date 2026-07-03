@@ -13,6 +13,18 @@ const nullableOptional = <T extends z.ZodTypeAny>(schema: T) =>
 export const listProveedoresSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
+  sortBy: z
+    .enum([
+      "MPFechaCreado",
+      "MPResponsable",
+      "MPDescripcion",
+      "country",
+      "MPTelefono1",
+      "MPCorreo1",
+    ])
+    .optional()
+    .default("MPFechaCreado"),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 // Esquema para obtener proveedor por secuencia

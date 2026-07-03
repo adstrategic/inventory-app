@@ -583,12 +583,12 @@ model Tmovkar {
   TId             Int    @id @default(autoincrement())
   TOrganizationId String
 
-  TProposito    TipoPropositoMovkar?
-  TTipo         Int
-  TClase        Int
-  TDescripcion  String               @db.VarChar(30)
-  TAbreviatura  String               @db.VarChar(10)
-  TValor        Int
+  TProposito        TipoPropositoMovkar?
+  TTipo             Int
+  TClase            Int
+  TDescripcion      String               @db.VarChar(30)
+  TAbreviatura      String               @db.VarChar(10)
+  TValor            Int
   TAfecta           Boolean              @default(true)
   TRequiere         Boolean              @default(false)
   TPedido           Boolean              @default(false)
@@ -947,17 +947,17 @@ model Cltemae {
   // CAbonos                  Decimal  @db.Decimal(7, 2)
 
   CNitCedula               String
-  CRazonSocial             String   @db.VarChar(30)
+  CRazonSocial             String  @db.VarChar(30)
   CNombreCliente           String
-  CDireccion               String   @db.VarChar(30)
+  CDireccion               String  @db.VarChar(30)
   CTelefono1               String
   CTelefono2               String?
   CCorreo1                 String
   CCorreo2                 String?
-  CDiasParaVencerFactura   Decimal  @db.Decimal(2, 0)
-  CRecordatorioPostVencido Decimal  @db.Decimal(2, 0)
-  CCupoAutorizado          Int      @default(0)
-  CAbonos                  Int      @default(0)
+  CDiasParaVencerFactura   Decimal @db.Decimal(2, 0)
+  CRecordatorioPostVencido Decimal @db.Decimal(2, 0)
+  CCupoAutorizado          Int     @default(0)
+  CAbonos                  Int     @default(0)
 
   // Extended registration fields (from Customer Registration PDF)
   CFacturaDireccion   String?  @db.VarChar(50)
@@ -969,8 +969,8 @@ model Cltemae {
   CAnosEnNegocio      Int?
   CVentasEstimadasMes Decimal? @db.Decimal(12, 2)
 
-  CFechaIngreso            DateTime
-  COrgSecuencia            Int
+  CFechaIngreso DateTime
+  COrgSecuencia Int
 
   // Auditoria
   creadoOModificado DateTime @default(now())

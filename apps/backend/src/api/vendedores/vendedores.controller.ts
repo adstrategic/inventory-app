@@ -20,13 +20,15 @@ export const listVendedoresHandler = async (
   try {
     const { organizationId, usuario } = getContext(req);
 
-    const { page = 1, search } = req.query;
+    const { page = 1, search, sortBy, sortOrder } = req.query;
     const limit = 10;
 
     const { vendedores, total } = await service.listVendedores({
       page,
       limit,
       search,
+      sortBy,
+      sortOrder,
       organizationId,
     });
 

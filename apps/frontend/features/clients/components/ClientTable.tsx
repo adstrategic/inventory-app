@@ -18,18 +18,36 @@ import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { Edit, Eye, MoreHorizontal, Trash2 } from "lucide-react";
 import { TablePagination } from "../../../components/shared/TablePagination";
+import {
+  SortableTableHead,
+  type SortOrder,
+} from "@/components/shared/SortableTableHead";
+
+export type ClientSortKey =
+  | "CFechaIngreso"
+  | "CRazonSocial"
+  | "CNombreCliente"
+  | "CNitCedula"
+  | "city"
+  | "CTelefono1"
+  | "CCorreo1";
 
 interface ClientTableProps {
   clientes: Cliente[];
   isLoading: boolean;
   onEdit: (sequence: number) => void;
   onDelete: (id: number, descripcion: string, sequence: number) => void;
-  // Pagination props
   currentPage: number;
   totalPages: number;
   totalItems: number;
   onPageChange: (page: number) => void;
+  sortBy: ClientSortKey;
+  sortOrder: SortOrder;
+  onSort: (key: ClientSortKey, order?: SortOrder) => void;
 }
+
+const formatRegistrationDate = (value: string) =>
+  new Date(value).toLocaleDateString();
 
 export const ClientTable = ({
   clientes,
@@ -40,6 +58,9 @@ export const ClientTable = ({
   totalPages,
   totalItems,
   onPageChange,
+  sortBy,
+  sortOrder,
+  onSort,
 }: ClientTableProps) => {
   if (isLoading) {
     return (
@@ -73,18 +94,64 @@ export const ClientTable = ({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Business Name</TableHead>
-              <TableHead>Contact Name</TableHead>
-              <TableHead>NIT/ID</TableHead>
-              <TableHead>City</TableHead>
-              <TableHead>Phone</TableHead>
-              <TableHead>Email</TableHead>
+              <SortableTableHead
+                label="Registration date"
+                columnKey="CFechaIngreso"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Business Name"
+                columnKey="CRazonSocial"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Contact Name"
+                columnKey="CNombreCliente"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="NIT/ID"
+                columnKey="CNitCedula"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="City"
+                columnKey="city"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Phone"
+                columnKey="CTelefono1"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
+              <SortableTableHead
+                label="Email"
+                columnKey="CCorreo1"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+              />
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {clientes.map((cliente) => (
               <TableRow key={cliente.CId}>
+                <TableCell>
+                  {formatRegistrationDate(cliente.CFechaIngreso)}
+                </TableCell>
                 <TableCell className="font-medium">
                   {cliente.CRazonSocial}
                 </TableCell>
@@ -123,7 +190,7 @@ export const ClientTable = ({
                           onDelete(
                             cliente.CId,
                             cliente.CRazonSocial,
-                            cliente.COrgSecuencia
+                            cliente.COrgSecuencia,
                           )
                         }
                       >
@@ -139,7 +206,6 @@ export const ClientTable = ({
         </Table>
       </div>
 
-      {/* Pagination Controls */}
       <TablePagination
         currentPage={currentPage}
         totalPages={totalPages}
