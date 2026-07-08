@@ -111,6 +111,11 @@ const sidebarConfig: SidebarGroupConfig[] = [
     color: "text-blue-400",
     items: [
       {
+        path: "/purchase-orders",
+        label: "Purchase Orders",
+        icon: ShoppingCart,
+      },
+      {
         path: "/accounts-payable",
         label: "Accounts Payable",
         icon: CreditCard,

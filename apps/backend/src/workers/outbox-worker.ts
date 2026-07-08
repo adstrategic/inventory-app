@@ -1,10 +1,12 @@
 import { prisma } from "../core/db.js";
 import { generateFacturaPDF } from "../api/factura/pdf/factura-pdf.service.js";
 import { generateDispatchOrderPDF } from "../api/dispatch-order/pdf/dispatch-order-pdf.service.js";
+import { generatePurchaseOrderPDF } from "../api/purchase-order/pdf/purchase-order-pdf.service.js";
 import { uploadDocumentBuffer } from "../api/documents/documents.service.js";
 import {
   sendInvoiceEmailBatch,
   sendDispatchOrderEmailBatch,
+  sendPurchaseOrderEmailBatch,
   sendAdminInvoiceFailureNotification,
   type BatchEmailResult,
 } from "../utils/email.service.js";
@@ -129,6 +131,9 @@ async function handleEvent(event: Prisma.OutboxEventModel) {
         break;
       case "DISPATCH_ORDER_EMITTED":
         await processDispatchOrderEmitted(event);
+        break;
+      case "PURCHASE_ORDER_ISSUED":
+        await processPurchaseOrderIssued(event);
         break;
       default:
         throw new Error(`Unknown event type: ${event.eventType}`);
@@ -410,6 +415,103 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
         data: {
           emailSent: (existingResults.sent?.length || 0) > 0,
           emailSkipped: hasNoWarehouseManagers || allPermanentlyFailed,
+          emailResults: {
+            ...existingResults,
+            adminNotified: existingResults.adminNotified || false,
+          },
+        },
+      });
+    }
+  }
+}
+
+async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
+  const { secuencia, nro } = event.payload as {
+    secuencia: number;
+    nro: number;
+    usuario: string;
+    organizationId: string;
+  };
+
+  // Step 1: Generate PDF (reuses the dispatch order design for now).
+  const pdfBuffer: Buffer = await generatePurchaseOrderPDF(
+    secuencia,
+    event.organizationId,
+  );
+
+  // Step 2: Email the supplier (if not already done).
+  if (!event.emailSent && !event.emailSkipped) {
+    const purchaseOrder = await prisma.purchaseOrderG.findUnique({
+      where: { POGId: event.aggregateId },
+      select: { POGCorreo1: true, POGCorreo2: true },
+    });
+
+    const supplierEmails = normalizeDispatchRecipientEmails([
+      purchaseOrder?.POGCorreo1,
+      purchaseOrder?.POGCorreo2,
+    ]);
+
+    const organization = await prisma.organization.findUnique({
+      where: { id: event.organizationId },
+      select: { name: true },
+    });
+
+    const existingResults: EmailResults =
+      (event.emailResults as EmailResults) || {};
+    const emails = filterPendingEmails(supplierEmails, existingResults);
+
+    if (emails.length > 0) {
+      const result: BatchEmailResult = await sendPurchaseOrderEmailBatch(
+        emails,
+        nro,
+        organization?.name,
+        pdfBuffer,
+      );
+
+      const mergedSent = [...(existingResults.sent || []), ...result.success];
+      const mergedPermanentFailed = [
+        ...(existingResults.permanentFailed || []),
+        ...result.permanentFailures,
+      ];
+
+      if (result.transientFailures.length > 0) {
+        await prisma.outboxEvent.update({
+          where: { id: event.id },
+          data: {
+            emailResults: {
+              sent: mergedSent,
+              permanentFailed: mergedPermanentFailed,
+              adminNotified: existingResults.adminNotified || false,
+            },
+          },
+        });
+        throw new Error(
+          `Transient email failures: ${result.transientFailures
+            .map((f) => `${f.email} (${f.error})`)
+            .join(", ")}`,
+        );
+      }
+
+      await prisma.outboxEvent.update({
+        where: { id: event.id },
+        data: {
+          emailSent: mergedSent.length > 0,
+          emailSkipped:
+            mergedSent.length === 0 && mergedPermanentFailed.length > 0,
+          emailResults: {
+            sent: mergedSent,
+            permanentFailed: mergedPermanentFailed,
+            adminNotified: existingResults.adminNotified || false,
+          },
+        },
+      });
+    } else {
+      const hasNoRecipients = supplierEmails.length === 0;
+      await prisma.outboxEvent.update({
+        where: { id: event.id },
+        data: {
+          emailSent: (existingResults.sent?.length || 0) > 0,
+          emailSkipped: hasNoRecipients,
           emailResults: {
             ...existingResults,
             adminNotified: existingResults.adminNotified || false,

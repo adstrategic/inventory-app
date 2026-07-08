@@ -1,0 +1,145 @@
+import { z } from "zod";
+import { nullableOptional } from "../../utils/fns.js";
+import {
+  EstadoPurchaseOrder,
+  TipoPurchaseOrder,
+} from "../../generated/prisma/enums.js";
+
+// ===== ESQUEMAS DE VALIDACIÓN (para middleware) =====
+
+// Listado de purchase orders
+export const listPurchaseOrdersSchema = z.object({
+  page: z.coerce.number().int().min(1).optional().default(1),
+  search: z.string().optional(),
+  estado: z.nativeEnum(EstadoPurchaseOrder).optional(),
+  tipo: z.nativeEnum(TipoPurchaseOrder).optional(),
+  proveedorId: z.coerce.number().int().positive().optional(),
+  fechaDesde: z.coerce.date().optional(),
+  fechaHasta: z.coerce.date().optional(),
+});
+
+export const getPurchaseOrderByIdSchema = z.object({
+  id: z.coerce.number().int().positive("The ID must be a positive number"),
+});
+
+export const getPurchaseOrderBySecuenciaSchema = z.object({
+  secuencia: z.coerce
+    .number()
+    .int()
+    .positive("The sequence must be a positive number"),
+});
+
+export const getPurchaseOrderItemByIdSchema = z.object({
+  itemId: z.coerce
+    .number()
+    .int()
+    .positive("The item ID must be a positive number"),
+});
+
+// ===== HEADER =====
+
+const purchaseOrderHeaderBaseSchema = z.object({
+  POGProveedorId: z.coerce
+    .number({ required_error: "Supplier is required" })
+    .int()
+    .positive("Supplier must be a positive number"),
+
+  POGTipo: z.nativeEnum(TipoPurchaseOrder, {
+    required_error: "Purchase order type is required",
+  }),
+
+  // Required when POGTipo = SECONDARY: the related MAIN purchase order.
+  POGParentPurchaseOrderId: nullableOptional(
+    z.coerce.number().int().positive(),
+  ),
+
+  POGNroReferencia: z
+    .string()
+    .max(50, "Reference must be 50 characters or less")
+    .nullish(),
+
+  POGCorreo1: z
+    .string({ required_error: "Email 1 is required" })
+    .email("Email 1 must be a valid email"),
+  POGCorreo2: nullableOptional(
+    z.string().email("Email 2 must be a valid email"),
+  ),
+  POGTelefono1: nullableOptional(
+    z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
+  ),
+  POGCiudadId: nullableOptional(z.coerce.number().int().positive()),
+  POGObservaciones: z
+    .string()
+    .max(255, "Notes must be 255 characters or less")
+    .nullish(),
+  POGFechaCreado: z.coerce.date({ required_error: "Created date is required" }),
+});
+
+// A SECONDARY purchase order must reference a parent MAIN purchase order.
+const requireParentForSecondary = (
+  data: z.infer<typeof purchaseOrderHeaderBaseSchema>,
+) => data.POGTipo !== "SECONDARY" || Boolean(data.POGParentPurchaseOrderId);
+
+export const crearPurchaseOrderHeaderSchema =
+  purchaseOrderHeaderBaseSchema.refine(requireParentForSecondary, {
+    message: "A secondary purchase order requires a main purchase order",
+    path: ["POGParentPurchaseOrderId"],
+  });
+
+export const actualizarPurchaseOrderSchema =
+  purchaseOrderHeaderBaseSchema.partial();
+
+// ===== ITEMS =====
+
+// MAIN items require a catalog product + quantity; SECONDARY items only a description.
+export const agregarPurchaseOrderItemSchema = z
+  .object({
+    POUInvcaruniId: nullableOptional(z.coerce.number().int().positive()),
+    POUDescripcion: z
+      .string()
+      .max(100, "Description must be 100 characters or less")
+      .default(""),
+    POUCantidad: nullableOptional(
+      z
+        .number()
+        .positive("Quantity must be greater than 0")
+        .max(999999, "Quantity cannot exceed 999999"),
+    ),
+  })
+  .refine((data) => Boolean(data.POUInvcaruniId) || data.POUDescripcion.trim(), {
+    message: "A product or a description is required",
+    path: ["POUDescripcion"],
+  });
+
+export const actualizarPurchaseOrderItemSchema = z.object({
+  POUInvcaruniId: nullableOptional(z.coerce.number().int().positive()),
+  POUDescripcion: z
+    .string()
+    .max(100, "Description must be 100 characters or less")
+    .optional(),
+  POUCantidad: nullableOptional(
+    z
+      .number()
+      .positive("Quantity must be greater than 0")
+      .max(999999, "Quantity cannot exceed 999999"),
+  ),
+});
+
+// Issue (DRAFT -> ISSUED). No body needed beyond optional header overrides.
+export const issuePurchaseOrderSchema = z.object({}).passthrough();
+
+// ===== TIPOS =====
+
+export type ListPurchaseOrdersQuery = z.infer<typeof listPurchaseOrdersSchema>;
+export type CrearPurchaseOrderHeaderDto = z.infer<
+  typeof crearPurchaseOrderHeaderSchema
+>;
+export type ActualizarPurchaseOrderDto = z.infer<
+  typeof actualizarPurchaseOrderSchema
+>;
+export type AgregarPurchaseOrderItemDto = z.infer<
+  typeof agregarPurchaseOrderItemSchema
+>;
+export type ActualizarPurchaseOrderItemDto = z.infer<
+  typeof actualizarPurchaseOrderItemSchema
+>;

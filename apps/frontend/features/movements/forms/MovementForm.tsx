@@ -175,7 +175,7 @@ export function MovementForm({
   // Lógica condicional para campos de proveedor/cliente
   const esAjuste = selectedTipoMovimiento?.TAjusteInventario === true;
   const mostrarProveedor = selectedTipoMovimiento?.TProv === true;
-  const mostrarCliente = selectedTipoMovimiento?.TTipo === 2 && !esAjuste;
+  const mostrarCliente = selectedTipoMovimiento?.TCliente === true && !esAjuste;
 
   useEffect(() => {
     if (!mostrarProveedor) {

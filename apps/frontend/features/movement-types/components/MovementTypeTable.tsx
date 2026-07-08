@@ -92,9 +92,8 @@ export const MovementTypeTable = ({
               <TableHead>Description</TableHead>
               <TableHead>Abbreviation</TableHead>
               <TableHead>Affects</TableHead>
-              <TableHead>Order</TableHead>
-              <TableHead>Invoice</TableHead>
               <TableHead>Provider</TableHead>
+              <TableHead>Client</TableHead>
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
@@ -116,23 +115,16 @@ export const MovementTypeTable = ({
                 </TableCell>
                 <TableCell>
                   <Badge
-                    variant={getBooleanBadgeVariant(tipoMovimiento.TPedido)}
-                  >
-                    {getBooleanDisplayText(tipoMovimiento.TPedido)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant={getBooleanBadgeVariant(tipoMovimiento.TFactura)}
-                  >
-                    {getBooleanDisplayText(tipoMovimiento.TFactura)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  <Badge
                     variant={getBooleanBadgeVariant(tipoMovimiento.TProv)}
                   >
                     {getBooleanDisplayText(tipoMovimiento.TProv)}
+                  </Badge>
+                </TableCell>
+                <TableCell>
+                  <Badge
+                    variant={getBooleanBadgeVariant(tipoMovimiento.TCliente)}
+                  >
+                    {getBooleanDisplayText(tipoMovimiento.TCliente)}
                   </Badge>
                 </TableCell>
                 <TableCell>

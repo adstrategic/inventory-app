@@ -228,7 +228,7 @@ export const actualizarCostoCeroHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, mes, ano } = getContext(req);
     const movimientoId = Number(req.params.id);
 
     if (isNaN(movimientoId) || movimientoId <= 0) {
@@ -244,7 +244,8 @@ export const actualizarCostoCeroHandler = async (
       organizationId,
       movimientoId,
       nuevoCosto,
-      // usuario
+      mes,
+      ano,
     );
 
     res.status(200).json({

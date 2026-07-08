@@ -1157,6 +1157,138 @@ export async function sendDispatchOrderEmailBatch(
 }
 
 /**
+ * Sends an issued purchase order (with PDF) to the supplier email(s).
+ * Mirrors sendDispatchOrderEmailBatch but for the buy side.
+ */
+export async function sendPurchaseOrderEmailBatch(
+  emails: string[],
+  purchaseOrderNumber: number,
+  organizationName: string | undefined,
+  pdfBuffer: Buffer,
+): Promise<BatchEmailResult> {
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    console.warn(
+      "Email service not configured. Purchase order emails not sent.",
+    );
+    return {
+      success: [],
+      permanentFailures: emails.map((email) => ({
+        email,
+        error: "Email service not configured",
+      })),
+      transientFailures: [],
+    };
+  }
+
+  const validEmails = emails.filter((email) => email && email !== "N/A");
+  if (validEmails.length === 0) {
+    return { success: [], permanentFailures: [], transientFailures: [] };
+  }
+
+  const fromEmail = process.env.RESEND_FROM_EMAIL;
+  const subject = `New Purchase Order Issued - #${purchaseOrderNumber}`;
+  const orgLine = organizationName ? ` from ${organizationName}` : "";
+  const htmlContent = `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      <h2>New Purchase Order #${purchaseOrderNumber}</h2>
+      <p>Hello,</p>
+      <p>A new purchase order${orgLine} has been issued. The details are attached as a PDF.</p>
+      <p>Thank you.</p>
+    </div>`;
+  const textContent = `New Purchase Order #${purchaseOrderNumber}\n\nA new purchase order${orgLine} has been issued. The details are attached as a PDF.`;
+  const attachment = {
+    content: pdfBuffer.toString("base64"),
+    filename: `purchase-order-${purchaseOrderNumber}.pdf`,
+  };
+
+  const emailPayloads = validEmails.map((email) => ({
+    from: fromEmail,
+    to: email,
+    subject,
+    html: htmlContent,
+    text: textContent,
+    attachments: [attachment],
+  }));
+
+  try {
+    const emailPromises = emailPayloads.map((payload, index) =>
+      resend.emails
+        .send(payload)
+        .then(() => ({ email: validEmails[index], success: true }))
+        .catch((error: any) => ({
+          email: validEmails[index],
+          success: false,
+          error,
+        })),
+    );
+
+    const results = await Promise.allSettled(emailPromises);
+
+    const success: string[] = [];
+    const permanentFailures: Array<{ email: string; error: string }> = [];
+    const transientFailures: Array<{ email: string; error: string }> = [];
+
+    for (const result of results) {
+      if (result.status === "fulfilled") {
+        const emailResult = result.value;
+        if (emailResult.success) {
+          success.push(emailResult.email!);
+        } else {
+          const errorResult = emailResult as {
+            email: string;
+            success: false;
+            error: any;
+          };
+          if (isTransientError(errorResult.error)) {
+            transientFailures.push({
+              email: errorResult.email,
+              error:
+                errorResult.error?.message ||
+                errorResult.error?.name ||
+                "Transient error",
+            });
+          } else {
+            permanentFailures.push({
+              email: errorResult.email,
+              error:
+                errorResult.error?.message ||
+                errorResult.error?.name ||
+                "Permanent error",
+            });
+          }
+        }
+      } else {
+        transientFailures.push({
+          email: "unknown",
+          error: result.reason?.message || "Promise rejection",
+        });
+      }
+    }
+
+    return { success, permanentFailures, transientFailures };
+  } catch (error: any) {
+    if (isTransientError(error)) {
+      return {
+        success: [],
+        permanentFailures: [],
+        transientFailures: validEmails.map((email) => ({
+          email,
+          error: error.message || "Network error",
+        })),
+      };
+    }
+    return {
+      success: [],
+      permanentFailures: validEmails.map((email) => ({
+        email,
+        error: error.message || "Unknown error",
+      })),
+      transientFailures: [],
+    };
+  }
+}
+
+/**
  * Sends admin notification when invoice email delivery fails permanently
  */
 export async function sendAdminInvoiceFailureNotification(

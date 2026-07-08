@@ -29,14 +29,17 @@ import {
   DollarSign,
   FileText,
   Download,
+  ChevronUp,
+  ChevronDown,
   XCircle,
 } from "lucide-react";
 import facturaApi, { facturaUtils } from "../services/factura-api";
 import { getInvoiceStatusLabel } from "@/lib/invoice-status-labels";
 import { TablePagination } from "@/components/shared/TablePagination";
 import { EstadoFactura, Factura } from "../types/server-types";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  cn,
   formatearFecha,
   formatearMoneda,
   getDaysFromDueDate,
@@ -69,6 +72,70 @@ interface DispatchOrdersTableProps {
   onPageChange: (page: number) => void;
 }
 
+type SortKey =
+  | "invoiceNumber"
+  | "originalLoad"
+  | "purchaseOrder"
+  | "client"
+  | "vendor"
+  | "issuedDate"
+  | "dueDate"
+  | "due"
+  | "totalAmount"
+  | "balance"
+  | "status";
+
+function getFacturaSortValue(factura: Factura, key: SortKey): string | number {
+  switch (key) {
+    case "invoiceNumber":
+      return factura.FGNro;
+    case "originalLoad":
+      return factura.FGFacturaDeSaldo ? 1 : 0;
+    case "purchaseOrder":
+      return factura.FGPurchaseOrder ?? "";
+    case "client":
+      return factura.cltemae?.CRazonSocial ?? "";
+    case "vendor":
+      return factura.vendedor?.VNombre ?? "";
+    case "issuedDate":
+      return Date.parse(factura.FGFechaCreado);
+    case "dueDate":
+      return Date.parse(factura.FGFechaVencimiento);
+    case "due": {
+      if (factura.FGEstado === EstadoFactura.PAID) {
+        return Number.NEGATIVE_INFINITY;
+      }
+      const { days } = getDaysFromDueDate(factura.FGFechaVencimiento);
+      return days ?? Number.POSITIVE_INFINITY;
+    }
+    case "totalAmount":
+      return factura.FGValorTotalNeto;
+    case "balance":
+      return factura.FGSaldo;
+    case "status":
+      return factura.FGEstado;
+  }
+}
+
+function sortFacturas(
+  items: Factura[],
+  sortKey: SortKey,
+  sortAsc: boolean,
+): Factura[] {
+  return [...items].sort((a, b) => {
+    const aVal = getFacturaSortValue(a, sortKey);
+    const bVal = getFacturaSortValue(b, sortKey);
+
+    if (typeof aVal === "string" && typeof bVal === "string") {
+      return sortAsc ? aVal.localeCompare(bVal) : bVal.localeCompare(aVal);
+    }
+
+    return sortAsc
+      ? (aVal as number) - (bVal as number)
+      : (bVal as number) - (aVal as number);
+  });
+}
+
 export const FacturasTable = ({
   facturas,
   isLoading,
@@ -81,6 +148,8 @@ export const FacturasTable = ({
 }: DispatchOrdersTableProps) => {
   const [invoicePdfDownloadingSecuencia, setInvoicePdfDownloadingSecuencia] =
     useState<number | null>(null);
+  const [sortKey, setSortKey] = useState<SortKey>("issuedDate");
+  const [sortAsc, setSortAsc] = useState(false);
 
   // Payment and Debit Note managers
   const paymentManager = usePaymentManager();
@@ -89,6 +158,53 @@ export const FacturasTable = ({
   const creditNoteWithReturnManager = useCreditNoteWithReturnManager();
   const invoiceVoid = useInvoiceVoid();
   const invoiceUnvoid = useInvoiceUnvoid();
+
+  const handleSort = (key: SortKey) => {
+    if (sortKey === key) {
+      setSortAsc(!sortAsc);
+    } else {
+      setSortKey(key);
+      setSortAsc(true);
+    }
+  };
+
+  const displayData = useMemo(
+    () => sortFacturas(facturas, sortKey, sortAsc),
+    [facturas, sortKey, sortAsc],
+  );
+
+  const SortIcon = ({ columnKey }: { columnKey: SortKey }) => (
+    <div className="flex flex-col ml-1">
+      <ChevronUp
+        size={10}
+        className={cn(
+          "-mb-1 cursor-pointer",
+          sortKey === columnKey && sortAsc
+            ? "text-[#1B5E3C]"
+            : "text-gray-400 hover:text-gray-600",
+        )}
+        onClick={(e) => {
+          e.stopPropagation();
+          setSortKey(columnKey);
+          setSortAsc(true);
+        }}
+      />
+      <ChevronDown
+        size={10}
+        className={cn(
+          "cursor-pointer",
+          sortKey === columnKey && !sortAsc
+            ? "text-[#1B5E3C]"
+            : "text-gray-400 hover:text-gray-600",
+        )}
+        onClick={(e) => {
+          e.stopPropagation();
+          setSortKey(columnKey);
+          setSortAsc(false);
+        }}
+      />
+    </div>
+  );
 
   if (isLoading) {
     return (
@@ -122,22 +238,99 @@ export const FacturasTable = ({
         <Table className="w-max">
           <TableHeader>
             <TableRow>
-              <TableHead>Invoice Number</TableHead>
-              <TableHead>Original Load</TableHead>
-              <TableHead>Purchase Order</TableHead>
-              <TableHead>Client</TableHead>
-              <TableHead>Vendor</TableHead>
-              <TableHead>Issued Date</TableHead>
-              <TableHead>Due Date</TableHead>
-              <TableHead>Due</TableHead>
-              <TableHead>Total Amount</TableHead>
-              <TableHead>Balance</TableHead>
-              <TableHead>Status</TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("invoiceNumber")}
+              >
+                <div className="flex items-center">
+                  Invoice Number <SortIcon columnKey="invoiceNumber" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("originalLoad")}
+              >
+                <div className="flex items-center">
+                  Original Load <SortIcon columnKey="originalLoad" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("purchaseOrder")}
+              >
+                <div className="flex items-center">
+                  Purchase Order <SortIcon columnKey="purchaseOrder" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("client")}
+              >
+                <div className="flex items-center">
+                  Client <SortIcon columnKey="client" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("vendor")}
+              >
+                <div className="flex items-center">
+                  Vendor <SortIcon columnKey="vendor" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("issuedDate")}
+              >
+                <div className="flex items-center">
+                  Issued Date <SortIcon columnKey="issuedDate" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("dueDate")}
+              >
+                <div className="flex items-center">
+                  Due Date <SortIcon columnKey="dueDate" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("due")}
+              >
+                <div className="flex items-center">
+                  Due <SortIcon columnKey="due" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("totalAmount")}
+              >
+                <div className="flex items-center">
+                  Total Amount <SortIcon columnKey="totalAmount" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("balance")}
+              >
+                <div className="flex items-center">
+                  Balance <SortIcon columnKey="balance" />
+                </div>
+              </TableHead>
+              <TableHead
+                className="cursor-pointer hover:bg-muted/50"
+                onClick={() => handleSort("status")}
+              >
+                <div className="flex items-center">
+                  Status <SortIcon columnKey="status" />
+                </div>
+              </TableHead>
               <TableHead className="w-[80px]"></TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {facturas.map((factura) => {
+            {displayData.map((factura) => {
               const isActive = factura.FGEstado === EstadoFactura.ACTIVE;
               const isPaid = factura.FGEstado === EstadoFactura.PAID;
               const isOverdue = factura.FGEstado === EstadoFactura.OVERDUE;

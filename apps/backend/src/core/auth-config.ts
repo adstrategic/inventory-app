@@ -26,6 +26,8 @@ export const statement = {
     "void",
   ],
   invoice: ["create", "read", "update", "delete", "emit", "void"],
+  purchaseOrder: ["create", "read", "update", "delete", "issue", "void"],
+  payableInvoice: ["create", "read", "update", "delete", "void"],
 } as const;
 
 export const ac = createAccessControl(statement);
@@ -56,6 +58,8 @@ export const admin = ac.newRole({
     "void",
   ],
   invoice: ["create", "read", "update", "delete", "emit", "void"],
+  purchaseOrder: ["create", "read", "update", "delete", "issue", "void"],
+  payableInvoice: ["create", "read", "update", "delete", "void"],
 });
 
 export const warehouse_manager = ac.newRole({
@@ -64,6 +68,8 @@ export const warehouse_manager = ac.newRole({
   invitation: ["read"],
   dispatchOrder: ["create", "read", "dispatch"],
   invoice: [],
+  purchaseOrder: ["read"],
+  payableInvoice: ["read"],
 });
 
 export const roles = {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Control } from "react-hook-form";
+import { Control, useWatch } from "react-hook-form";
 import {
   FormControl,
   FormField,
@@ -46,6 +46,8 @@ export function ConfigurationFields({
     existingPurpose === null ||
     existingPurpose === undefined;
 
+  const tAjusteInventario = useWatch({ control, name: "TAjusteInventario" });
+
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -80,7 +82,7 @@ export function ConfigurationFields({
                 <Checkbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  disabled={isLoading}
+                  disabled={isLoading || tAjusteInventario}
                 />
               </FormControl>
               <div className="space-y-1 leading-none">
@@ -103,7 +105,11 @@ export function ConfigurationFields({
               {mode === "edit" && !canEditPurpose ? (
                 <FormControl>
                   <div className="flex items-center h-10 px-3 py-2 text-sm border rounded-md bg-muted">
-                    {existingPurpose ? (
+                    {tAjusteInventario ? (
+                      <span className="text-muted-foreground italic">
+                        None (optional)
+                      </span>
+                    ) : existingPurpose ? (
                       <span className="text-muted-foreground">
                         {formatPurpose(existingPurpose)}
                       </span>
@@ -117,7 +123,9 @@ export function ConfigurationFields({
               ) : (
                 <FormControl>
                   <Select
-                    value={field.value || undefined}
+                    value={
+                      tAjusteInventario ? "__NONE__" : field.value || undefined
+                    }
                     onValueChange={(value) =>
                       field.onChange(
                         value === "__NONE__"
@@ -125,7 +133,9 @@ export function ConfigurationFields({
                           : (value as TipoPropositoMovkar),
                       )
                     }
-                    disabled={isLoading || isLoadingPurposes}
+                    disabled={
+                      isLoading || isLoadingPurposes || tAjusteInventario
+                    }
                   >
                     <SelectTrigger>
                       <SelectValue placeholder="Select purpose (optional)" />

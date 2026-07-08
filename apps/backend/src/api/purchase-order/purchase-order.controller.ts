@@ -1,0 +1,241 @@
+import type { Request, Response } from "express";
+import * as service from "./purchase-order.service.js";
+import { generatePurchaseOrderPDF } from "./pdf/purchase-order-pdf.service.js";
+import { getContext } from "../../middleware/context.middleware.js";
+import { type TypedRequest } from "zod-express-middleware";
+import {
+  listPurchaseOrdersSchema,
+  getPurchaseOrderBySecuenciaSchema,
+  getPurchaseOrderItemByIdSchema,
+  crearPurchaseOrderHeaderSchema,
+  actualizarPurchaseOrderSchema,
+  agregarPurchaseOrderItemSchema,
+  actualizarPurchaseOrderItemSchema,
+} from "./purchase-order.validator.js";
+
+export const listPurchaseOrdersHandler = async (
+  req: TypedRequest<any, typeof listPurchaseOrdersSchema, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const {
+    page = 1,
+    search,
+    estado,
+    tipo,
+    proveedorId,
+    fechaDesde,
+    fechaHasta,
+  } = req.query;
+  const limit = 10;
+
+  const { purchaseOrders, total } = await service.listPurchaseOrders({
+    page,
+    limit,
+    search,
+    estado,
+    tipo,
+    proveedorId,
+    fechaDesde,
+    fechaHasta,
+    organizationId,
+  });
+
+  res.status(200).json({
+    data: purchaseOrders,
+    pagination: {
+      page,
+      limit,
+      totalItems: total,
+      totalPages: Math.ceil(total / limit),
+    },
+  });
+};
+
+export const getPurchaseOrderBySecuenciaHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+
+  const purchaseOrder = await service.getPurchaseOrderBySecuencia(
+    secuencia,
+    organizationId,
+  );
+  res.status(200).json(purchaseOrder);
+};
+
+export const getSiguienteNumeroHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const siguienteNumero =
+    await service.getSiguienteNumeroPurchaseOrder(organizationId);
+  res.status(200).json({ siguienteNumero });
+};
+
+export const listMainPurchaseOrdersHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const search =
+    typeof req.query.search === "string" ? req.query.search : undefined;
+  const purchaseOrders = await service.listMainPurchaseOrders(
+    organizationId,
+    search,
+  );
+  res.status(200).json({ data: purchaseOrders });
+};
+
+export const createPurchaseOrderHeaderHandler = async (
+  req: TypedRequest<any, any, typeof crearPurchaseOrderHeaderSchema>,
+  res: Response,
+) => {
+  const { organizationId, usuario } = getContext(req);
+  const purchaseOrder = await service.crearPurchaseOrderHeader(
+    req.body,
+    organizationId,
+    usuario,
+  );
+  res.status(201).json({
+    message: "Purchase order header created successfully",
+    purchaseOrder,
+  });
+};
+
+export const updatePurchaseOrderHandler = async (
+  req: TypedRequest<
+    typeof getPurchaseOrderBySecuenciaSchema,
+    any,
+    typeof actualizarPurchaseOrderSchema
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const purchaseOrder = await service.updatePurchaseOrder(
+    secuencia,
+    req.body,
+    organizationId,
+  );
+  res
+    .status(200)
+    .json({ message: "Purchase order updated successfully", purchaseOrder });
+};
+
+export const deletePurchaseOrderHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  await service.deletePurchaseOrder(secuencia, organizationId);
+  res.status(204).send();
+};
+
+export const addPurchaseOrderItemHandler = async (
+  req: TypedRequest<
+    typeof getPurchaseOrderBySecuenciaSchema,
+    any,
+    typeof agregarPurchaseOrderItemSchema
+  >,
+  res: Response,
+) => {
+  const { organizationId, usuario } = getContext(req);
+  const { secuencia } = req.params;
+  const items = await service.agregarPurchaseOrderItem(
+    secuencia,
+    req.body,
+    organizationId,
+    usuario,
+  );
+  res.status(201).json({ message: "Item added successfully", items });
+};
+
+export const updatePurchaseOrderItemHandler = async (
+  req: TypedRequest<
+    typeof getPurchaseOrderBySecuenciaSchema & typeof getPurchaseOrderItemByIdSchema,
+    any,
+    typeof actualizarPurchaseOrderItemSchema
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia, itemId } = req.params;
+  const items = await service.actualizarPurchaseOrderItem(
+    secuencia,
+    itemId,
+    req.body,
+    organizationId,
+  );
+  res.status(200).json({ message: "Item updated successfully", items });
+};
+
+export const deletePurchaseOrderItemHandler = async (
+  req: TypedRequest<
+    typeof getPurchaseOrderBySecuenciaSchema & typeof getPurchaseOrderItemByIdSchema,
+    any,
+    any
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia, itemId } = req.params;
+  const items = await service.eliminarPurchaseOrderItem(
+    secuencia,
+    itemId,
+    organizationId,
+  );
+  res.status(200).json({ message: "Item deleted successfully", items });
+};
+
+export const issuePurchaseOrderHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const purchaseOrder = await service.issuePurchaseOrder(
+    secuencia,
+    organizationId,
+    req.body ?? {},
+  );
+  res
+    .status(200)
+    .json({ message: "Purchase order issued successfully", purchaseOrder });
+};
+
+export const reissuePurchaseOrderHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const purchaseOrder = await service.reissuePurchaseOrder(
+    secuencia,
+    organizationId,
+  );
+  res.status(200).json({
+    message: "Purchase order re-issued and re-sent to the supplier",
+    purchaseOrder,
+  });
+};
+
+export const generatePDFHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const pdfBuffer = await generatePurchaseOrderPDF(secuencia, organizationId);
+
+  res.setHeader("Content-Type", "application/pdf");
+  res.setHeader(
+    "Content-Disposition",
+    `inline; filename="purchase-order-${secuencia}.pdf"`,
+  );
+  res.status(200).send(pdfBuffer);
+};

@@ -5,6 +5,7 @@ import type {
   ListTiposMovimientoOptions,
   TipoMovimientoDto,
 } from "./tmovkar.validator.js";
+import { normalizeInventoryAdjustmentData } from "./tmovkar.validator.js";
 import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
 import {
   EntityNotFoundError,
@@ -100,10 +101,12 @@ export const createTipoMovimiento = async (
     });
     const siguienteSecuencial = (ultimo?.TOrgSecuencia || 0) + 1;
 
+    const normalizedData = normalizeInventoryAdjustmentData(data);
+
     // Crear
     const created = await tx.tmovkar.create({
       data: {
-        ...data,
+        ...normalizedData,
         TValor: 1,
         TOrganizationId: organizationId,
         TOrgSecuencia: siguienteSecuencial,
@@ -165,7 +168,24 @@ export const updateTipoMovimiento = async (
     );
   }
 
-  return prisma.tmovkar.update({ where: { TId: id }, data });
+  const mergedData = { ...actual, ...data };
+  const normalizedData = normalizeInventoryAdjustmentData(mergedData);
+  const updateData: ActualizarTipoMovimientoDto = {
+    ...data,
+    ...(normalizedData.TAjusteInventario
+      ? {
+          TPedido: false,
+          TFactura: false,
+          TProv: false,
+          TCliente: false,
+          TRequiere: false,
+          TRecalcular: false,
+          TProposito: null,
+        }
+      : {}),
+  };
+
+  return prisma.tmovkar.update({ where: { TId: id }, data: updateData });
 };
 
 export const deleteTipoMovimiento = async (

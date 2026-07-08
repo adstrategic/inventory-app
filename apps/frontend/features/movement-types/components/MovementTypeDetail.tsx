@@ -74,23 +74,13 @@ export function MovementTypeDetail({ sequence }: MovementTypeDetailProps) {
               icon: <Settings className="h-4 w-4 text-muted-foreground" />,
             },
             {
-              label: "Requires Client Purchase Order",
-              value: tipoMovimiento.TPedido ? "Yes" : "No",
-              icon: <Settings className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Requires Supplier Purchase Order",
-              value: tipoMovimiento.TRequiere ? "Yes" : "No",
-              icon: <Settings className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
-              label: "Requires Invoice",
-              value: tipoMovimiento.TFactura ? "Yes" : "No",
-              icon: <Settings className="h-4 w-4 text-muted-foreground" />,
-            },
-            {
               label: "Requires Supplier",
               value: tipoMovimiento.TProv ? "Yes" : "No",
+              icon: <Settings className="h-4 w-4 text-muted-foreground" />,
+            },
+            {
+              label: "Requires Client",
+              value: tipoMovimiento.TCliente ? "Yes" : "No",
               icon: <Settings className="h-4 w-4 text-muted-foreground" />,
             },
           ],

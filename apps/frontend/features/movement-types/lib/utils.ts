@@ -15,6 +15,10 @@ const PURPOSE_LABELS: Record<TipoPropositoMovkar, string> = {
   [TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION]: "Credit Note with Return",
   [TipoPropositoMovkar.NOTA_DEBITO]: "Debit Note",
   [TipoPropositoMovkar.ABONO]: "Payment",
+  [TipoPropositoMovkar.PURCHASE_ORDER]: "Purchase Order",
+  [TipoPropositoMovkar.ABONO_CXP]: "Payment (Payable)",
+  [TipoPropositoMovkar.NOTA_CREDITO_CXP]: "Credit Note (Payable)",
+  [TipoPropositoMovkar.NOTA_DEBITO_CXP]: "Debit Note (Payable)",
 };
 
 /**

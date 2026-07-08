@@ -1,7 +1,76 @@
 import { z } from "zod";
 import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
 
-export const tipoMovimientoSchema = z.object({
+const inventoryAdjustmentIncompatibleFields = [
+  "TPedido",
+  "TFactura",
+  "TProv",
+  "TCliente",
+  "TRequiere",
+  "TRecalcular",
+] as const;
+
+export function normalizeInventoryAdjustmentData<
+  T extends {
+    TAjusteInventario?: boolean;
+    TPedido?: boolean;
+    TFactura?: boolean;
+    TProv?: boolean;
+    TCliente?: boolean;
+    TRequiere?: boolean;
+    TRecalcular?: boolean;
+    TProposito?: TipoPropositoMovkar | null;
+  },
+>(data: T): T {
+  if (!data.TAjusteInventario) return data;
+
+  return {
+    ...data,
+    TPedido: false,
+    TFactura: false,
+    TProv: false,
+    TCliente: false,
+    TRequiere: false,
+    TRecalcular: false,
+    TProposito: null,
+  };
+}
+
+const inventoryAdjustmentRefinement = (
+  data: {
+    TAjusteInventario?: boolean;
+    TPedido?: boolean;
+    TFactura?: boolean;
+    TProv?: boolean;
+    TCliente?: boolean;
+    TRequiere?: boolean;
+    TRecalcular?: boolean;
+    TProposito?: TipoPropositoMovkar | null;
+  },
+  ctx: z.RefinementCtx,
+) => {
+  if (!data.TAjusteInventario) return;
+
+  if (data.TProposito) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Purpose must be none for inventory adjustment movement types.",
+      path: ["TProposito"],
+    });
+  }
+
+  for (const field of inventoryAdjustmentIncompatibleFields) {
+    if (data[field]) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${field} cannot be enabled for inventory adjustment movement types.`,
+        path: [field],
+      });
+    }
+  }
+};
+
+export const tipoMovimientoBaseSchema = z.object({
   TTipo: z
     .number({ required_error: "The type is required." })
     .refine((val) => val === 1 || val === 2, {
@@ -40,6 +109,9 @@ export const tipoMovimientoSchema = z.object({
   TProv: z.boolean({
     required_error: "You must indicate if it requires a provider.",
   }),
+  TCliente: z.boolean({
+    required_error: "You must indicate if it requires a client.",
+  }),
   TRecalcular: z.boolean({
     required_error: "You must indicate if it requires a recalculation.",
   }),
@@ -49,7 +121,13 @@ export const tipoMovimientoSchema = z.object({
   TProposito: z.nativeEnum(TipoPropositoMovkar).nullable().optional(),
 });
 
-export const actualizarTipoMovimientoSchema = tipoMovimientoSchema.partial();
+export const tipoMovimientoSchema = tipoMovimientoBaseSchema
+  .superRefine(inventoryAdjustmentRefinement)
+  .transform(normalizeInventoryAdjustmentData);
+
+export const actualizarTipoMovimientoSchema = tipoMovimientoBaseSchema
+  .partial()
+  .superRefine(inventoryAdjustmentRefinement);
 
 export type TipoMovimientoDto = z.infer<typeof tipoMovimientoSchema>;
 export type ActualizarTipoMovimientoDto = z.infer<

@@ -210,7 +210,7 @@ export const createMovementFormSchema = (selectedTipoMovimiento: TipoMovimiento 
         }
       }
 
-      if (esSalida && !esAjuste) {
+      if (selectedTipoMovimiento?.TCliente === true && !esAjuste) {
         if (data.MVClienteId === undefined || data.MVClienteId <= 0) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

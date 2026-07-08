@@ -50,8 +50,10 @@ export function useMovementTypeManager(options?: UseMovementTypeManagerOptions) 
     TPedido: false,
     TFactura: false,
     TProv: false,
+    TCliente: false,
     TRequiere: false,
     TRecalcular: false,
+    TAjusteInventario: false,
     TProposito: undefined,
   };
 

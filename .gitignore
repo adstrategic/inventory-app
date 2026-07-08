@@ -151,3 +151,5 @@ dist
 .turbo
 .pnpm-store
 extracted_data.sql
+
+*.dump

@@ -436,13 +436,21 @@ export const validarProveedorCliente = async (
   tx?: Prisma.TransactionClient,
 ) => {
   const client = tx || prisma;
-  // Validación según TRequiere y TTipo (líneas 615-629 del COBOL)
-  if (tipoMovimiento.TTipo === 1) {
-    // Es entrada, requiere proveedor
-    if (!proveedorId) {
-      throw new Error("Supplier required for this type of movement");
-    }
+  const shouldRequireProveedor =
+    tipoMovimiento.TTipo === 1 && tipoMovimiento.TProv === true;
+  const shouldRequireCliente =
+    tipoMovimiento.TTipo === 2 && tipoMovimiento.TCliente === true;
 
+  if (shouldRequireProveedor && !proveedorId) {
+    throw new Error("Supplier required for this type of movement");
+  }
+
+  if (shouldRequireCliente && !clienteId) {
+    throw new Error("Client required for this type of movement");
+  }
+
+  // If IDs are present, validate they exist in the organization (even when not required).
+  if (proveedorId) {
     const proveedor = await client.mproved.findFirst({
       where: {
         MPId: proveedorId,
@@ -453,12 +461,9 @@ export const validarProveedorCliente = async (
     if (!proveedor) {
       throw new Error("Supplier not registered");
     }
-  } else {
-    // Es salida, requiere cliente
-    if (!clienteId) {
-      throw new Error("Client required for this type of movement");
-    }
+  }
 
+  if (clienteId) {
     const cliente = await client.cltemae.findFirst({
       where: {
         CId: clienteId,
@@ -1922,11 +1927,38 @@ export async function actualizarCostoEntradaCero(
   organizationId: string,
   movimientoId: number,
   nuevoCosto: number,
+  mes: number,
+  ano: number,
 ) {
-  return prisma.$transaction(async (tx) => {
+  return prisma.$transaction(async (tx) =>
+    actualizarCostoEntradaCeroConTx(
+      tx,
+      organizationId,
+      movimientoId,
+      nuevoCosto,
+      mes,
+      ano,
+    ),
+  );
+}
+
+// Núcleo del recosteo de entradas con costo temporal cero, ejecutable dentro de
+// una transacción existente (p. ej. el registro de una factura por pagar que
+// recostea las entradas de sus package lists en la misma transacción).
+export async function actualizarCostoEntradaCeroConTx(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  movimientoId: number,
+  nuevoCosto: number,
+  mes: number,
+  ano: number,
+) {
+  {
     // ========================================
     // PASO 1: VALIDACIONES
     // ========================================
+
+    await validarMesCerrado(mes, ano, organizationId);
 
     const movimiento = await tx.movkar.findUnique({
       where: { MVId: movimientoId },
@@ -2269,12 +2301,11 @@ export async function actualizarCostoEntradaCero(
       },
     });
 
-    // ⬇️ AGREGAR ESTE RETURN
     return {
       movimientoActualizado: movimiento.MVOrgSecuencia,
       nuevoCosto,
       nuevoCostoPromedioPonderado: costoPromedioFinal,
       salidasActualizadas: salidasPosteriores.length,
     };
-  });
+  }
 }

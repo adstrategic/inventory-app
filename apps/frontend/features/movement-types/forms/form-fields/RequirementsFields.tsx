@@ -1,6 +1,6 @@
 "use client";
 
-import { Control, useWatch } from "react-hook-form";
+import { Control, useFormContext, useWatch } from "react-hook-form";
 import {
   FormControl,
   FormField,
@@ -20,55 +20,25 @@ export function RequirementsFields({
   control,
   isLoading = false,
 }: RequirementsFieldsProps) {
-  // Watch TPedido and TRequiere to implement mutual exclusion
-  const tPedido = useWatch({ control, name: "TPedido" });
-  const tRequiere = useWatch({ control, name: "TRequiere" });
+  const form = useFormContext<MovementTypeFormData>();
+
+  const tAjusteInventario = useWatch({ control, name: "TAjusteInventario" });
+
+  const applyInventoryAdjustmentConstraints = (checked: boolean) => {
+    if (!checked) return;
+
+    form.setValue("TPedido", false);
+    form.setValue("TFactura", false);
+    form.setValue("TProv", false);
+    form.setValue("TCliente", false);
+    form.setValue("TRequiere", false);
+    form.setValue("TRecalcular", false);
+    form.setValue("TProposito", undefined);
+  };
 
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Requires Client Purchase Order */}
-        <FormField
-          control={control}
-          name="TPedido"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={isLoading || tRequiere}
-                />
-              </FormControl>
-              <div className="space-y-1 leading-none">
-                <FormLabel>Requires Client Purchase Order</FormLabel>
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
-        {/* Requires Invoice */}
-        <FormField
-          control={control}
-          name="TFactura"
-          render={({ field }) => (
-            <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
-              <FormControl>
-                <Checkbox
-                  checked={field.value}
-                  onCheckedChange={field.onChange}
-                  disabled={isLoading}
-                />
-              </FormControl>
-              <div className="space-y-1 leading-none">
-                <FormLabel>Requires Invoice</FormLabel>
-              </div>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-
         {/* Requires Supplier */}
         <FormField
           control={control}
@@ -79,7 +49,7 @@ export function RequirementsFields({
                 <Checkbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  disabled={isLoading}
+                  disabled={isLoading || tAjusteInventario}
                 />
               </FormControl>
               <div className="space-y-1 leading-none">
@@ -90,21 +60,21 @@ export function RequirementsFields({
           )}
         />
 
-        {/* Requires Supplier Purchase Order */}
+        {/* Requires Client */}
         <FormField
           control={control}
-          name="TRequiere"
+          name="TCliente"
           render={({ field }) => (
             <FormItem className="flex flex-row items-start space-x-3 space-y-0 rounded-md border p-4">
               <FormControl>
                 <Checkbox
                   checked={field.value}
                   onCheckedChange={field.onChange}
-                  disabled={isLoading || tPedido}
+                  disabled={isLoading || tAjusteInventario}
                 />
               </FormControl>
               <div className="space-y-1 leading-none">
-                <FormLabel>Requires Supplier Purchase Order</FormLabel>
+                <FormLabel>Requires Client</FormLabel>
               </div>
               <FormMessage />
             </FormItem>
@@ -120,7 +90,11 @@ export function RequirementsFields({
               <FormControl>
                 <Checkbox
                   checked={field.value}
-                  onCheckedChange={field.onChange}
+                  onCheckedChange={(checked) => {
+                    const value = checked === true;
+                    field.onChange(value);
+                    applyInventoryAdjustmentConstraints(value);
+                  }}
                   disabled={isLoading}
                 />
               </FormControl>

@@ -1,0 +1,666 @@
+import {
+  Prisma,
+  EstadoPurchaseOrder,
+  TipoPurchaseOrder,
+} from "../../generated/prisma/client.js";
+import { prisma } from "../../core/db.js";
+import type {
+  ListPurchaseOrdersQuery,
+  CrearPurchaseOrderHeaderDto,
+  ActualizarPurchaseOrderDto,
+  AgregarPurchaseOrderItemDto,
+  ActualizarPurchaseOrderItemDto,
+} from "./purchase-order.validator.js";
+import {
+  EntityNotFoundError,
+  EntityValidationError,
+} from "../../errors/EntityErrors.js";
+import { outboxProcessQueue } from "../../queue/queues.js";
+
+interface ListPurchaseOrdersOptions extends ListPurchaseOrdersQuery {
+  organizationId: string;
+  limit: number;
+}
+
+const headerInclude = {
+  mproved: {
+    include: { ciudad: { include: { estado: { include: { pais: true } } } } },
+  },
+  ciudad: {
+    include: { estado: { include: { pais: true } } },
+  },
+  parent: true,
+  purchaseOrderU: {
+    include: { invcaruni: { include: { unidadDeMedida: true } } },
+    orderBy: { POUNro: "asc" as const },
+  },
+  payableInvoices: true,
+  packageLists: {
+    include: {
+      packageListU: true,
+      payableInvoice: {
+        select: { PIGId: true, PIGNro: true, PIGOrgSecuencia: true },
+      },
+    },
+    orderBy: { PLGFechaRecepcion: "asc" as const },
+  },
+} satisfies Prisma.PurchaseOrderGInclude;
+
+// ===== LISTADO Y CONSULTA =====
+
+export const listPurchaseOrders = async (
+  options: ListPurchaseOrdersOptions,
+) => {
+  const {
+    page,
+    limit,
+    search,
+    estado,
+    tipo,
+    proveedorId,
+    fechaDesde,
+    fechaHasta,
+    organizationId,
+  } = options;
+
+  const skip = (page - 1) * limit;
+
+  const where: Prisma.PurchaseOrderGWhereInput = {
+    POGOrganizationId: organizationId,
+  };
+
+  if (estado) where.POGEstado = estado;
+  if (tipo) where.POGTipo = tipo;
+  if (proveedorId) where.POGProveedorId = proveedorId;
+
+  if (fechaDesde || fechaHasta) {
+    where.POGFechaCreado = {};
+    if (fechaDesde) where.POGFechaCreado.gte = fechaDesde;
+    if (fechaHasta) where.POGFechaCreado.lte = fechaHasta;
+  }
+
+  if (search) {
+    const searchNumber = parseInt(search);
+    const isNumber = !isNaN(searchNumber);
+    where.OR = [
+      { POGNroReferencia: { contains: search, mode: "insensitive" } },
+      { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
+      ...(isNumber ? [{ POGNro: searchNumber }] : []),
+    ];
+  }
+
+  const [purchaseOrders, total] = await prisma.$transaction([
+    prisma.purchaseOrderG.findMany({
+      where,
+      skip,
+      take: limit,
+      orderBy: { POGFechaCreado: "desc" },
+      include: {
+        mproved: true,
+        parent: true,
+        purchaseOrderU: true,
+        payableInvoices: true,
+        packageLists: {
+          select: { PLGId: true, PLGEstado: true },
+        },
+      },
+    }),
+    prisma.purchaseOrderG.count({ where }),
+  ]);
+
+  return { purchaseOrders, total };
+};
+
+export const getPurchaseOrderBySecuencia = async (
+  orgSecuencia: number,
+  organizationId: string,
+) => {
+  const purchaseOrder = await prisma.purchaseOrderG.findUnique({
+    where: {
+      POGOrganizationId_POGOrgSecuencia: {
+        POGOrganizationId: organizationId,
+        POGOrgSecuencia: orgSecuencia,
+      },
+    },
+    include: headerInclude,
+  });
+
+  if (!purchaseOrder) {
+    throw new EntityNotFoundError("Purchase order not found");
+  }
+
+  return purchaseOrder;
+};
+
+export const getSiguienteNumeroPurchaseOrder = async (
+  organizationId: string,
+) => {
+  const ultimo = await prisma.purchaseOrderG.findFirst({
+    where: { POGOrganizationId: organizationId },
+    orderBy: { POGNro: "desc" },
+  });
+  return (ultimo?.POGNro || 0) + 1;
+};
+
+/**
+ * Lists issued MAIN purchase orders, used to populate the parent selector
+ * when creating a SECONDARY purchase order.
+ */
+export const listMainPurchaseOrders = async (
+  organizationId: string,
+  search?: string,
+) => {
+  const where: Prisma.PurchaseOrderGWhereInput = {
+    POGOrganizationId: organizationId,
+    POGTipo: TipoPurchaseOrder.MAIN,
+  };
+
+  if (search) {
+    const searchNumber = parseInt(search);
+    const isNumber = !isNaN(searchNumber);
+    where.OR = [
+      { POGNroReferencia: { contains: search, mode: "insensitive" } },
+      { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
+      ...(isNumber ? [{ POGNro: searchNumber }] : []),
+    ];
+  }
+
+  return prisma.purchaseOrderG.findMany({
+    where,
+    orderBy: { POGNro: "desc" },
+    take: 20,
+    include: { mproved: true },
+  });
+};
+
+// ===== CREACIÓN DE HEADER =====
+
+export const crearPurchaseOrderHeader = async (
+  data: CrearPurchaseOrderHeaderDto,
+  organizationId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Validar proveedor
+    const proveedor = await tx.mproved.findUnique({
+      where: { MPId: data.POGProveedorId },
+    });
+    if (!proveedor || proveedor.MPOrganizationId !== organizationId) {
+      throw new EntityNotFoundError(
+        "Supplier not found or does not belong to organization",
+      );
+    }
+
+    // 2. Validar parent (solo para SECONDARY) — debe ser una MAIN existente
+    if (data.POGTipo === TipoPurchaseOrder.SECONDARY) {
+      if (!data.POGParentPurchaseOrderId) {
+        throw new EntityValidationError(
+          "A secondary purchase order requires a main purchase order",
+        );
+      }
+      const parent = await tx.purchaseOrderG.findUnique({
+        where: { POGId: data.POGParentPurchaseOrderId },
+      });
+      if (
+        !parent ||
+        parent.POGOrganizationId !== organizationId ||
+        parent.POGTipo !== TipoPurchaseOrder.MAIN
+      ) {
+        throw new EntityValidationError(
+          "The selected main purchase order is invalid",
+        );
+      }
+    }
+
+    // 3. Siguiente secuencia / número
+    const ultimo = await tx.purchaseOrderG.findFirst({
+      where: { POGOrganizationId: organizationId },
+      orderBy: { POGOrgSecuencia: "desc" },
+    });
+    const siguienteSecuencia = (ultimo?.POGOrgSecuencia || 0) + 1;
+    const ultimoNro = await tx.purchaseOrderG.findFirst({
+      where: { POGOrganizationId: organizationId },
+      orderBy: { POGNro: "desc" },
+    });
+    const siguienteNro = (ultimoNro?.POGNro || 0) + 1;
+
+    const purchaseOrder = await tx.purchaseOrderG.create({
+      data: {
+        POGOrganizationId: organizationId,
+        POGProveedorId: data.POGProveedorId,
+        POGCiudadId: data.POGCiudadId ?? proveedor.MPCiudadId,
+        POGNro: siguienteNro,
+        POGOrgSecuencia: siguienteSecuencia,
+        POGNroReferencia: data.POGNroReferencia || null,
+        POGTipo: data.POGTipo,
+        POGParentPurchaseOrderId:
+          data.POGTipo === TipoPurchaseOrder.SECONDARY
+            ? data.POGParentPurchaseOrderId
+            : null,
+        POGEstado: EstadoPurchaseOrder.DRAFT,
+        POGFechaCreado: data.POGFechaCreado,
+        // Email por defecto del proveedor, editable por PO
+        POGCorreo1: data.POGCorreo1 || proveedor.MPCorreo1,
+        POGCorreo2: data.POGCorreo2 || proveedor.MPCorreo2 || null,
+        POGTelefono1: data.POGTelefono1 || proveedor.MPTelefono1 || null,
+        POGObservaciones: data.POGObservaciones || null,
+        usuario,
+      },
+      include: headerInclude,
+    });
+
+    return purchaseOrder;
+  });
+};
+
+// ===== ACTUALIZACIÓN DE HEADER =====
+
+export const updatePurchaseOrder = async (
+  secuencia: number,
+  data: ActualizarPurchaseOrderDto,
+  organizationId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const purchaseOrder = await tx.purchaseOrderG.findUnique({
+      where: {
+        POGOrganizationId_POGOrgSecuencia: {
+          POGOrganizationId: organizationId,
+          POGOrgSecuencia: secuencia,
+        },
+      },
+    });
+    if (!purchaseOrder) {
+      throw new EntityNotFoundError("Purchase order not found");
+    }
+    if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.DRAFT) {
+      throw new EntityValidationError(
+        "Only draft purchase orders can be updated",
+      );
+    }
+
+    const { POGTipo, POGParentPurchaseOrderId, ...rest } = data;
+
+    return tx.purchaseOrderG.update({
+      where: { POGId: purchaseOrder.POGId },
+      data: {
+        ...rest,
+        ...(POGTipo ? { POGTipo } : {}),
+        ...(POGTipo
+          ? {
+              POGParentPurchaseOrderId:
+                POGTipo === TipoPurchaseOrder.SECONDARY
+                  ? (POGParentPurchaseOrderId ??
+                    purchaseOrder.POGParentPurchaseOrderId)
+                  : null,
+            }
+          : POGParentPurchaseOrderId !== undefined
+            ? { POGParentPurchaseOrderId }
+            : {}),
+      },
+      include: headerInclude,
+    });
+  });
+};
+
+export const deletePurchaseOrder = async (
+  secuencia: number,
+  organizationId: string,
+) => {
+  const purchaseOrder = await prisma.purchaseOrderG.findUnique({
+    where: {
+      POGOrganizationId_POGOrgSecuencia: {
+        POGOrganizationId: organizationId,
+        POGOrgSecuencia: secuencia,
+      },
+    },
+  });
+  if (!purchaseOrder) {
+    throw new EntityNotFoundError("Purchase order not found");
+  }
+  if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.DRAFT) {
+    throw new EntityValidationError(
+      "Only draft purchase orders can be deleted",
+    );
+  }
+  await prisma.purchaseOrderG.delete({ where: { POGId: purchaseOrder.POGId } });
+};
+
+// ===== ITEMS =====
+
+/**
+ * Loads a purchase order whose items may still be modified: DRAFT always, and
+ * ISSUED only while no package list has been registered (received goods
+ * reference PO lines, so items are locked after the first reception). Edits on
+ * an ISSUED order must be followed by a re-issue to notify the supplier.
+ */
+const loadEditablePurchaseOrder = async (
+  tx: Prisma.TransactionClient,
+  secuencia: number,
+  organizationId: string,
+) => {
+  const purchaseOrder = await tx.purchaseOrderG.findUnique({
+    where: {
+      POGOrganizationId_POGOrgSecuencia: {
+        POGOrganizationId: organizationId,
+        POGOrgSecuencia: secuencia,
+      },
+    },
+    include: { packageLists: { select: { PLGId: true } } },
+  });
+  if (!purchaseOrder) {
+    throw new EntityNotFoundError("Purchase order not found");
+  }
+  if (
+    purchaseOrder.POGEstado !== EstadoPurchaseOrder.DRAFT &&
+    purchaseOrder.POGEstado !== EstadoPurchaseOrder.ISSUED
+  ) {
+    throw new EntityValidationError(
+      "Items can only be modified on draft or issued purchase orders",
+    );
+  }
+  if (
+    purchaseOrder.POGEstado === EstadoPurchaseOrder.ISSUED &&
+    purchaseOrder.packageLists.length > 0
+  ) {
+    throw new EntityValidationError(
+      "Items cannot be modified after a package list has been registered",
+    );
+  }
+  return purchaseOrder;
+};
+
+export const agregarPurchaseOrderItem = async (
+  secuencia: number,
+  data: AgregarPurchaseOrderItemDto,
+  organizationId: string,
+  usuario: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const purchaseOrder = await loadEditablePurchaseOrder(
+      tx,
+      secuencia,
+      organizationId,
+    );
+
+    // MAIN orders only accept catalog products; SECONDARY only service lines.
+    if (purchaseOrder.POGTipo === TipoPurchaseOrder.MAIN) {
+      if (!data.POUInvcaruniId) {
+        throw new EntityValidationError(
+          "Main purchase orders require a catalog product",
+        );
+      }
+      const producto = await tx.invcaruni.findFirst({
+        where: { CKId: data.POUInvcaruniId, CKOrganizationId: organizationId },
+      });
+      if (!producto) {
+        throw new EntityNotFoundError("Product not found");
+      }
+    } else if (data.POUInvcaruniId) {
+      throw new EntityValidationError(
+        "Secondary purchase orders only accept service lines",
+      );
+    }
+
+    const lastItem = await tx.purchaseOrderU.findFirst({
+      where: { POUPurchaseOrderGId: purchaseOrder.POGId },
+      orderBy: { POUNro: "desc" },
+    });
+    const nro = (lastItem?.POUNro || 0) + 1;
+
+    await tx.purchaseOrderU.create({
+      data: {
+        POUOrganizationId: organizationId,
+        POUPurchaseOrderGId: purchaseOrder.POGId,
+        POUInvcaruniId: data.POUInvcaruniId ?? null,
+        POUNro: nro,
+        POUDescripcion: data.POUDescripcion || "",
+        POUCantidad: data.POUCantidad ?? null,
+        usuario,
+      },
+    });
+
+    return tx.purchaseOrderU.findMany({
+      where: { POUPurchaseOrderGId: purchaseOrder.POGId },
+      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      orderBy: { POUNro: "asc" },
+    });
+  });
+};
+
+export const actualizarPurchaseOrderItem = async (
+  secuencia: number,
+  itemId: number,
+  data: ActualizarPurchaseOrderItemDto,
+  organizationId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const purchaseOrder = await loadEditablePurchaseOrder(
+      tx,
+      secuencia,
+      organizationId,
+    );
+
+    const item = await tx.purchaseOrderU.findFirst({
+      where: {
+        POUId: itemId,
+        POUPurchaseOrderGId: purchaseOrder.POGId,
+      },
+    });
+    if (!item) {
+      throw new EntityNotFoundError("Item not found");
+    }
+
+    await tx.purchaseOrderU.update({
+      where: { POUId: itemId },
+      data: {
+        ...(data.POUInvcaruniId !== undefined
+          ? { POUInvcaruniId: data.POUInvcaruniId }
+          : {}),
+        ...(data.POUDescripcion !== undefined
+          ? { POUDescripcion: data.POUDescripcion }
+          : {}),
+        ...(data.POUCantidad !== undefined
+          ? { POUCantidad: data.POUCantidad }
+          : {}),
+      },
+    });
+
+    return tx.purchaseOrderU.findMany({
+      where: { POUPurchaseOrderGId: purchaseOrder.POGId },
+      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      orderBy: { POUNro: "asc" },
+    });
+  });
+};
+
+export const eliminarPurchaseOrderItem = async (
+  secuencia: number,
+  itemId: number,
+  organizationId: string,
+) => {
+  return prisma.$transaction(async (tx) => {
+    const purchaseOrder = await loadEditablePurchaseOrder(
+      tx,
+      secuencia,
+      organizationId,
+    );
+    const item = await tx.purchaseOrderU.findFirst({
+      where: { POUId: itemId, POUPurchaseOrderGId: purchaseOrder.POGId },
+    });
+    if (!item) {
+      throw new EntityNotFoundError("Item not found");
+    }
+    await tx.purchaseOrderU.delete({ where: { POUId: itemId } });
+
+    return tx.purchaseOrderU.findMany({
+      where: { POUPurchaseOrderGId: purchaseOrder.POGId },
+      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      orderBy: { POUNro: "asc" },
+    });
+  });
+};
+
+// ===== EMISIÓN (ISSUE) =====
+
+/**
+ * Issues a purchase order (DRAFT -> ISSUED) and queues PDF generation + supplier
+ * email via the transactional outbox. Issuing does NOT touch inventory — that
+ * happens later when the payable invoice is registered.
+ */
+export const issuePurchaseOrder = async (
+  secuencia: number,
+  organizationId: string,
+  data: ActualizarPurchaseOrderDto,
+) => {
+  const { purchaseOrderIssued, outboxEventId } = await prisma.$transaction(
+    async (tx) => {
+      const purchaseOrder = await tx.purchaseOrderG.findUnique({
+        where: {
+          POGOrganizationId_POGOrgSecuencia: {
+            POGOrganizationId: organizationId,
+            POGOrgSecuencia: secuencia,
+          },
+        },
+        include: { purchaseOrderU: true },
+      });
+
+      if (!purchaseOrder) {
+        throw new EntityNotFoundError("Purchase order not found");
+      }
+      if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.DRAFT) {
+        throw new EntityValidationError("Purchase order is already issued");
+      }
+      if (
+        !purchaseOrder.purchaseOrderU ||
+        purchaseOrder.purchaseOrderU.length === 0
+      ) {
+        throw new EntityValidationError("Purchase order has no items");
+      }
+      if (
+        purchaseOrder.POGTipo === TipoPurchaseOrder.SECONDARY &&
+        !purchaseOrder.POGParentPurchaseOrderId
+      ) {
+        throw new EntityValidationError(
+          "A secondary purchase order requires a main purchase order",
+        );
+      }
+
+      const { POGTipo, POGParentPurchaseOrderId, ...headerOverrides } = data;
+
+      const purchaseOrderIssued = await tx.purchaseOrderG.update({
+        where: { POGId: purchaseOrder.POGId },
+        data: {
+          ...headerOverrides,
+          POGEstado: EstadoPurchaseOrder.ISSUED,
+          POGFechaEmision: new Date(),
+        },
+        include: headerInclude,
+      });
+
+      const outboxEvent = await tx.outboxEvent.create({
+        data: {
+          organizationId,
+          eventType: "PURCHASE_ORDER_ISSUED",
+          aggregateType: "PURCHASE_ORDER",
+          aggregateId: purchaseOrderIssued.POGId,
+          payload: {
+            secuencia: purchaseOrderIssued.POGOrgSecuencia,
+            nro: purchaseOrderIssued.POGNro,
+            usuario: purchaseOrderIssued.usuario,
+            organizationId,
+          },
+          status: "PENDING",
+          maxAttempts: 3,
+        },
+      });
+
+      return { purchaseOrderIssued, outboxEventId: outboxEvent.id };
+    },
+  );
+
+  outboxProcessQueue
+    .add("process-purchase-order-issued", { eventId: outboxEventId })
+    .catch((err) =>
+      console.error(
+        "[queue] Failed to enqueue PURCHASE_ORDER_ISSUED outbox event, cron will retry:",
+        err,
+      ),
+    );
+
+  return purchaseOrderIssued;
+};
+
+/**
+ * Re-issues an already ISSUED purchase order: regenerates the PDF from the
+ * CURRENT items and re-sends it to the supplier through the same outbox path
+ * as the initial issue (a fresh PURCHASE_ORDER_ISSUED event — the worker's
+ * email guard is per-event, so it always re-sends). Used after editing the
+ * items of an issued order. POGFechaEmision is kept (it's a resend).
+ */
+export const reissuePurchaseOrder = async (
+  secuencia: number,
+  organizationId: string,
+) => {
+  const { purchaseOrder, outboxEventId } = await prisma.$transaction(
+    async (tx) => {
+      const purchaseOrder = await tx.purchaseOrderG.findUnique({
+        where: {
+          POGOrganizationId_POGOrgSecuencia: {
+            POGOrganizationId: organizationId,
+            POGOrgSecuencia: secuencia,
+          },
+        },
+        include: { purchaseOrderU: true },
+      });
+
+      if (!purchaseOrder) {
+        throw new EntityNotFoundError("Purchase order not found");
+      }
+      if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.ISSUED) {
+        throw new EntityValidationError(
+          "Only issued purchase orders can be re-issued",
+        );
+      }
+      if (
+        !purchaseOrder.purchaseOrderU ||
+        purchaseOrder.purchaseOrderU.length === 0
+      ) {
+        throw new EntityValidationError("Purchase order has no items");
+      }
+
+      const outboxEvent = await tx.outboxEvent.create({
+        data: {
+          organizationId,
+          eventType: "PURCHASE_ORDER_ISSUED",
+          aggregateType: "PURCHASE_ORDER",
+          aggregateId: purchaseOrder.POGId,
+          payload: {
+            secuencia: purchaseOrder.POGOrgSecuencia,
+            nro: purchaseOrder.POGNro,
+            usuario: purchaseOrder.usuario,
+            organizationId,
+            reissue: true,
+          },
+          status: "PENDING",
+          maxAttempts: 3,
+        },
+      });
+
+      return { purchaseOrder, outboxEventId: outboxEvent.id };
+    },
+  );
+
+  outboxProcessQueue
+    .add("process-purchase-order-issued", { eventId: outboxEventId })
+    .catch((err) =>
+      console.error(
+        "[queue] Failed to enqueue PURCHASE_ORDER_ISSUED (reissue) outbox event, cron will retry:",
+        err,
+      ),
+    );
+
+  return getPurchaseOrderBySecuencia(
+    purchaseOrder.POGOrgSecuencia,
+    organizationId,
+  );
+};

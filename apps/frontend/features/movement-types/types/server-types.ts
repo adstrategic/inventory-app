@@ -9,6 +9,10 @@ export enum TipoPropositoMovkar {
   NOTA_CREDITO_CON_DEVOLUCION = "NOTA_CREDITO_CON_DEVOLUCION",
   NOTA_DEBITO = "NOTA_DEBITO",
   ABONO = "ABONO",
+  PURCHASE_ORDER = "PURCHASE_ORDER",
+  ABONO_CXP = "ABONO_CXP",
+  NOTA_CREDITO_CXP = "NOTA_CREDITO_CXP",
+  NOTA_DEBITO_CXP = "NOTA_DEBITO_CXP",
 }
 
 export interface TipoMovimiento {
@@ -22,6 +26,7 @@ export interface TipoMovimiento {
   TPedido: boolean;
   TFactura: boolean;
   TProv: boolean;
+  TCliente: boolean;
   TRequiere: boolean;
   TRecalcular: boolean;
   TAjusteInventario: boolean;
@@ -37,6 +42,7 @@ export interface CrearTipoMovimientoData {
   TPedido: boolean;
   TFactura: boolean;
   TProv: boolean;
+  TCliente: boolean;
   TRequiere: boolean;
   TRecalcular: boolean;
   TAjusteInventario: boolean;

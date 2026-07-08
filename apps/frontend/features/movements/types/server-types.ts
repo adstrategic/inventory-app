@@ -27,8 +27,9 @@ export interface Movimiento {
     TTipo: number;
     TAfecta: boolean;
     TProv: boolean;
-    TPedido: string;
-    TFactura: string;
+    TCliente: boolean;
+    TPedido: boolean;
+    TFactura: boolean;
   };
 
   invcaruni: Producto;

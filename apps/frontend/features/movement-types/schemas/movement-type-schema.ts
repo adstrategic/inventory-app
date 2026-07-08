@@ -37,9 +37,42 @@ export const movementTypeFormSchema = z.object({
   TPedido: z.boolean().default(false),
   TFactura: z.boolean().default(false),
   TProv: z.boolean().default(false),
+  TCliente: z.boolean().default(false),
   TRequiere: z.boolean().default(false),
   TRecalcular: z.boolean().default(false),
   TAjusteInventario: z.boolean().default(false),
+}).superRefine((data, ctx) => {
+  if (!data.TAjusteInventario) return;
+
+  if (data.TProposito) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      message: "Purpose must be none for inventory adjustment movement types.",
+      path: ["TProposito"],
+    });
+  }
+
+  const incompatibleFlags: Array<{
+    field: keyof MovementTypeFormData;
+    label: string;
+  }> = [
+    { field: "TPedido", label: "Requires Client Purchase Order" },
+    { field: "TFactura", label: "Requires Invoice" },
+    { field: "TProv", label: "Requires Supplier" },
+    { field: "TCliente", label: "Requires Client" },
+    { field: "TRequiere", label: "Requires Supplier Purchase Order" },
+    { field: "TRecalcular", label: "Requires Recalculation of Average Cost" },
+  ];
+
+  for (const { field, label } of incompatibleFlags) {
+    if (data[field]) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: `${label} cannot be enabled for inventory adjustment movement types.`,
+        path: [field],
+      });
+    }
+  }
 });
 
 // Infer the type from the schema
@@ -59,6 +92,7 @@ export function transformFromApiFormat(
     TPedido: apiData.TPedido,
     TFactura: apiData.TFactura,
     TProv: apiData.TProv,
+    TCliente: apiData.TCliente ?? false,
     TRequiere: apiData.TRequiere,
     TRecalcular: apiData.TRecalcular,
     TAjusteInventario: apiData.TAjusteInventario,
