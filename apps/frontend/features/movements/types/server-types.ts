@@ -6,6 +6,8 @@ export interface Movimiento {
   MVOrgSecuencia: number;
   MVTipoMovimientoId: number;
   MVLote: string;
+  /** Document the lot came in on — distinct from MVNroDocumento (this movement's own document). */
+  MVLoteNroDocumento: string;
   MVProveedorId?: number | null;
   MVClienteId?: number | null;
   MVFecha: string;

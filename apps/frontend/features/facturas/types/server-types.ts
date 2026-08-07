@@ -5,10 +5,7 @@ import type { Vendedor } from "@/features/vendedores";
 import type { Ciudad } from "@/lib/api/geography";
 import type { Producto } from "@/features/products";
 import type { FacturaItem, CreateFacturaData } from "../schemas/factura-schema";
-import type {
-  TipoMovimiento,
-  TipoPropositoMovkar,
-} from "@/features/movement-types";
+import type { TipoMovimiento } from "@/features/movement-types";
 import { Bank } from "@/features/banks";
 
 /**
@@ -30,7 +27,7 @@ export interface ServerFacturaItem extends FacturaItem {
   FUDescuento: number;
   FUTieneImpuesto: boolean;
   FUDetalle: string;
-  FULote: number;
+  FULote: string;
   FULoteNroDocumento: string;
   creadoOModificado: string;
   usuario: string;
@@ -103,6 +100,14 @@ export type TipoPago =
   | "TRANSFER"
   | "CHECK";
 
+/** What a mov_cxc row represents. Mirrors the backend MovCXCType enum. */
+export enum MovCXCType {
+  PAYMENT = "PAYMENT",
+  DEBIT_NOTE = "DEBIT_NOTE",
+  CREDIT_NOTE = "CREDIT_NOTE",
+  CREDIT_NOTE_WITH_RETURN = "CREDIT_NOTE_WITH_RETURN",
+}
+
 export interface WalletPaymentDetails {
   WPId: number;
   WPNombreWallet: string;
@@ -139,7 +144,7 @@ export interface ServerMovCXC {
   MCId: number;
   MCOrganizacionId: string;
   MCFacturaId: number;
-  MCTipoMovimientoId: number;
+  MCMovementType: MovCXCType;
   MCNro: number;
   MCNroDocumento: string;
   MCDescripcion: string;
@@ -149,12 +154,6 @@ export interface ServerMovCXC {
   MCSecuencia: number;
   creadoOModificado: string;
   usuario: string;
-  // Relations
-  tipoMovimiento: {
-    TId: number;
-    TProposito: TipoPropositoMovkar | null;
-    TDescripcion: string;
-  };
   // Optional payment details
   walletPayment?: WalletPaymentDetails | null;
   creditCardPayment?: CreditCardPaymentDetails | null;

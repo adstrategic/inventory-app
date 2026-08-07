@@ -24,8 +24,10 @@ export const listPayableInvoicesHandler = async (
     search,
     estado,
     proveedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
+    sortBy,
+    sortOrder,
   } = req.query;
   const limit = 10;
 
@@ -35,8 +37,10 @@ export const listPayableInvoicesHandler = async (
     search,
     estado,
     proveedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
+    sortBy,
+    sortOrder,
     organizationId,
   });
 

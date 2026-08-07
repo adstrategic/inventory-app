@@ -426,20 +426,37 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
 }
 
 async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
-  const { secuencia, nro } = event.payload as {
+  const { secuencia, nro, usuario } = event.payload as {
     secuencia: number;
     nro: number;
     usuario: string;
     organizationId: string;
   };
 
-  // Step 1: Generate PDF (reuses the dispatch order design for now).
+  // Step 1: Generate PDF
   const pdfBuffer: Buffer = await generatePurchaseOrderPDF(
     secuencia,
     event.organizationId,
   );
 
-  // Step 2: Email the supplier (if not already done).
+  // Step 2: Upload to S3 (if not done). A re-issue creates a fresh event, so
+  // each re-issue archives a new version of the document.
+  if (!event.s3Uploaded) {
+    await uploadDocumentBuffer(
+      pdfBuffer,
+      `purchase-order-${nro}.pdf`,
+      DocumentType.PURCHASE_ORDER,
+      event.aggregateId,
+      event.organizationId,
+      usuario,
+    );
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: { s3Uploaded: true },
+    });
+  }
+
+  // Step 3: Email the supplier (if not already done).
   if (!event.emailSent && !event.emailSkipped) {
     const purchaseOrder = await prisma.purchaseOrderG.findUnique({
       where: { POGId: event.aggregateId },

@@ -16,47 +16,90 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
-import { purchaseOrderApi } from "../services/purchase-order-api";
+import { ExpenseCatalogSelector } from "@/components/shared/selectors/expense-catalog-selector";
+import type { ExpenseCatalog } from "@/features/catalogo-gastos";
+import { formatearMoneda } from "@/lib/utils";
+import {
+  useAddPurchaseOrderItem,
+  useUpdatePurchaseOrderItem,
+  useRemovePurchaseOrderItem,
+} from "../hooks/usePurchaseOrders";
+import { purchaseOrderUtils } from "../services/purchase-order-api";
 import type { ServerPurchaseOrderItem } from "../types/server-types";
+import { numericFormatSelectAllIfZero } from "@/lib/numeric-format";
+import { NumericFormat } from "react-number-format";
 
 interface Props {
   secuencia: number;
   tipo: "MAIN" | "SECONDARY";
   items: ServerPurchaseOrderItem[];
-  onItemsChange: (items: ServerPurchaseOrderItem[]) => void;
   /** Supplier's origin country — restricts the product list to matching origin. */
   paisId?: number;
 }
 
 interface AddItemForm {
   POUInvcaruniId: number | undefined;
+  POUCatalogoGastosId: number | undefined;
   POUDescripcion: string;
   POUCantidad: number | undefined;
+  POUValorUnitario: number | undefined;
 }
 
 export function PurchaseOrderItemsEditor({
   secuencia,
   tipo,
   items,
-  onItemsChange,
   paisId,
 }: Props) {
-  const [busy, setBusy] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editQty, setEditQty] = useState<string>("");
+  const [editPrice, setEditPrice] = useState<string>("");
   const [editDesc, setEditDesc] = useState<string>("");
+  const [editCatalogoGastosId, setEditCatalogoGastosId] = useState<
+    number | undefined
+  >(undefined);
+  const [editExpense, setEditExpense] = useState<ExpenseCatalog | null>(null);
   const isMain = tipo === "MAIN";
+  const total = purchaseOrderUtils.itemsTotal(items);
+
+  const addItem = useAddPurchaseOrderItem();
+  const updateItem = useUpdatePurchaseOrderItem();
+  const removeItem = useRemovePurchaseOrderItem();
+  // Item mutations invalidate the PO detail query, so the `items` prop refreshes
+  // from the cache without any local state to keep in sync.
+  const busy =
+    addItem.isPending || updateItem.isPending || removeItem.isPending;
 
   const startEdit = (item: ServerPurchaseOrderItem) => {
     setEditingId(item.POUId);
     setEditQty(item.POUCantidad != null ? String(item.POUCantidad) : "");
+    setEditPrice(
+      item.POUValorUnitario != null ? String(item.POUValorUnitario) : "",
+    );
     setEditDesc(item.POUDescripcion ?? "");
+    setEditCatalogoGastosId(item.POUCatalogoGastosId ?? undefined);
+    setEditExpense(
+      item.catalogoGastos
+        ? {
+            CGId: item.catalogoGastos.CGId,
+            CGOrganizationId: "",
+            CGOrgSecuencia: item.catalogoGastos.CGOrgSecuencia,
+            CGDescripcion: item.catalogoGastos.CGDescripcion,
+            CGPrecioPublico: Number(item.catalogoGastos.CGPrecioPublico),
+            creadoOModificado: "",
+            usuario: "",
+          }
+        : null,
+    );
   };
 
   const cancelEdit = () => {
     setEditingId(null);
     setEditQty("");
+    setEditPrice("");
     setEditDesc("");
+    setEditCatalogoGastosId(undefined);
+    setEditExpense(null);
   };
 
   const handleUpdate = async (item: ServerPurchaseOrderItem) => {
@@ -66,31 +109,40 @@ export function PurchaseOrderItemsEditor({
         toast.error("Enter a quantity greater than 0");
         return;
       }
-    } else if (!editDesc.trim()) {
-      toast.error("Enter a description");
+    } else if (!editCatalogoGastosId) {
+      toast.error("Select an expense");
       return;
     }
-    setBusy(true);
+    const price = editPrice === "" ? NaN : Number(editPrice);
+    if (editPrice !== "" && (!Number.isFinite(price) || price < 0)) {
+      toast.error("Enter a valid unit price");
+      return;
+    }
     try {
-      const updated = await purchaseOrderApi.updateItem(secuencia, item.POUId, {
-        POUInvcaruniId: item.POUInvcaruniId ?? null,
-        POUDescripcion: isMain ? item.POUDescripcion : editDesc,
-        POUCantidad: isMain ? Number(editQty) : null,
+      await updateItem.mutateAsync({
+        secuencia,
+        itemId: item.POUId,
+        data: {
+          POUInvcaruniId: item.POUInvcaruniId ?? null,
+          POUCatalogoGastosId: isMain ? null : (editCatalogoGastosId ?? null),
+          POUDescripcion: isMain ? item.POUDescripcion : editDesc,
+          POUCantidad: isMain ? Number(editQty) : null,
+          POUValorUnitario: editPrice === "" ? null : price,
+        },
       });
-      onItemsChange(updated);
       cancelEdit();
     } catch (err: any) {
       toast.error(err?.message || "Failed to update item");
-    } finally {
-      setBusy(false);
     }
   };
 
   const form = useForm<AddItemForm>({
     defaultValues: {
       POUInvcaruniId: undefined,
+      POUCatalogoGastosId: undefined,
       POUDescripcion: "",
       POUCantidad: undefined,
+      POUValorUnitario: undefined,
     },
   });
 
@@ -103,39 +155,42 @@ export function PurchaseOrderItemsEditor({
       toast.error("Enter a quantity");
       return;
     }
-    if (!isMain && !values.POUDescripcion.trim()) {
-      toast.error("Enter a description");
+    if (!isMain && !values.POUCatalogoGastosId) {
+      toast.error("Select an expense");
       return;
     }
-    setBusy(true);
+    if (values.POUValorUnitario != null && values.POUValorUnitario < 0) {
+      toast.error("Enter a valid unit price");
+      return;
+    }
     try {
-      const updated = await purchaseOrderApi.addItem(secuencia, {
-        POUInvcaruniId: isMain ? values.POUInvcaruniId : null,
-        POUDescripcion: values.POUDescripcion,
-        POUCantidad: isMain ? values.POUCantidad : null,
+      await addItem.mutateAsync({
+        secuencia,
+        data: {
+          POUInvcaruniId: isMain ? values.POUInvcaruniId : null,
+          POUCatalogoGastosId: isMain ? null : values.POUCatalogoGastosId,
+          POUDescripcion: values.POUDescripcion,
+          POUCantidad: isMain ? values.POUCantidad : null,
+          POUValorUnitario: values.POUValorUnitario ?? null,
+        },
       });
-      onItemsChange(updated);
       form.reset({
         POUInvcaruniId: undefined,
+        POUCatalogoGastosId: undefined,
         POUDescripcion: "",
         POUCantidad: undefined,
+        POUValorUnitario: undefined,
       });
     } catch (err: any) {
       toast.error(err?.message || "Failed to add item");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleRemove = async (itemId: number) => {
-    setBusy(true);
     try {
-      const updated = await purchaseOrderApi.removeItem(secuencia, itemId);
-      onItemsChange(updated);
+      await removeItem.mutateAsync({ secuencia, itemId });
     } catch (err: any) {
       toast.error(err?.message || "Failed to remove item");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -147,13 +202,15 @@ export function PurchaseOrderItemsEditor({
             <TableHead>#</TableHead>
             <TableHead>{isMain ? "Product" : "Service description"}</TableHead>
             {isMain && <TableHead className="text-right">Quantity</TableHead>}
+            <TableHead className="text-right">Unit price</TableHead>
+            <TableHead className="text-right">Amount</TableHead>
             <TableHead className="w-12" />
           </TableRow>
         </TableHeader>
         <TableBody>
           {items.length === 0 ? (
             <TableRow>
-              <TableCell colSpan={isMain ? 4 : 3} className="text-center py-6">
+              <TableCell colSpan={isMain ? 6 : 5} className="text-center py-6">
                 No items yet
               </TableCell>
             </TableRow>
@@ -167,10 +224,21 @@ export function PurchaseOrderItemsEditor({
                     {isMain ? (
                       item.invcaruni?.CKDescripcion || "—"
                     ) : isEditing ? (
-                      <Input
-                        value={editDesc}
-                        onChange={(e) => setEditDesc(e.target.value)}
-                        className="w-full"
+                      <ExpenseCatalogSelector
+                        field={{
+                          value: editCatalogoGastosId,
+                          onChange: (value) =>
+                            setEditCatalogoGastosId(value ?? undefined),
+                        }}
+                        initialExpense={editExpense}
+                        placeholder="Select expense..."
+                        onExpenseSelect={(expense) => {
+                          setEditDesc(expense.CGDescripcion);
+                          setEditExpense(expense);
+                          // Prefill the price ONCE on selection. Never re-apply
+                          // reactively, so clearing the input keeps it empty.
+                          setEditPrice(String(Number(expense.CGPrecioPublico)));
+                        }}
                       />
                     ) : (
                       item.POUDescripcion
@@ -179,19 +247,48 @@ export function PurchaseOrderItemsEditor({
                   {isMain && (
                     <TableCell className="text-right">
                       {isEditing ? (
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
+                        <NumericFormat
                           value={editQty}
-                          onChange={(e) => setEditQty(e.target.value)}
-                          className="w-24 ml-auto text-right"
+                          onValueChange={(values) => {
+                            setEditQty(values.value);
+                          }}
+                          placeholder="0,00"
+                          thousandSeparator="."
+                          decimalSeparator=","
+                          decimalScale={2}
+                          customInput={Input}
+                          {...numericFormatSelectAllIfZero(editQty)}
                         />
                       ) : (
                         (item.POUCantidad ?? "—")
                       )}
                     </TableCell>
                   )}
+                  <TableCell className="text-right">
+                    {isEditing ? (
+                      <NumericFormat
+                        value={editPrice}
+                        onValueChange={(values) => {
+                          setEditPrice(values.value);
+                        }}
+                        placeholder="0,00"
+                        thousandSeparator="."
+                        decimalSeparator=","
+                        decimalScale={2}
+                        customInput={Input}
+                        {...numericFormatSelectAllIfZero(editPrice)}
+                      />
+                    ) : item.POUValorUnitario != null ? (
+                      formatearMoneda(Number(item.POUValorUnitario))
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell className="text-right tabular-nums">
+                    {item.POUValorUnitario != null
+                      ? formatearMoneda(purchaseOrderUtils.lineAmount(item))
+                      : "—"}
+                  </TableCell>
                   <TableCell>
                     <div className="flex justify-end gap-1">
                       {isEditing ? (
@@ -239,6 +336,20 @@ export function PurchaseOrderItemsEditor({
               );
             })
           )}
+          {items.length > 0 && (
+            <TableRow className="bg-muted/50 hover:bg-muted/50">
+              <TableCell
+                colSpan={isMain ? 4 : 3}
+                className="text-right font-medium"
+              >
+                Negotiated total
+              </TableCell>
+              <TableCell className="text-right font-medium tabular-nums">
+                {formatearMoneda(total)}
+              </TableCell>
+              <TableCell />
+            </TableRow>
+          )}
         </TableBody>
       </Table>
 
@@ -266,7 +377,7 @@ export function PurchaseOrderItemsEditor({
               </div>
               <div className="w-32">
                 <label className="text-sm font-medium">Quantity</label>
-                <Input
+                {/* <Input
                   type="number"
                   step="0.01"
                   min="0"
@@ -279,21 +390,78 @@ export function PurchaseOrderItemsEditor({
                         : Number(e.target.value),
                     )
                   }
+                /> */}
+                <NumericFormat
+                  value={form.watch("POUCantidad") ?? ""}
+                  onValueChange={(values) => {
+                    form.setValue("POUCantidad", values.floatValue);
+                  }}
+                  placeholder="0,00"
+                  thousandSeparator="."
+                  decimalSeparator=","
+                  decimalScale={2}
+                  customInput={Input}
+                  {...numericFormatSelectAllIfZero(
+                    form.watch("POUCantidad") ?? "",
+                  )}
                 />
               </div>
             </>
           ) : (
             <div className="min-w-[280px] flex-1">
-              <label className="text-sm font-medium">Service description</label>
-              <Input
-                value={form.watch("POUDescripcion") ?? ""}
-                onChange={(e) =>
-                  form.setValue("POUDescripcion", e.target.value)
-                }
-                placeholder="e.g. Freight, customs, packaging..."
+              <label className="text-sm font-medium">Expense</label>
+              <FormField
+                control={form.control}
+                name="POUCatalogoGastosId"
+                render={({ field }) => (
+                  <ExpenseCatalogSelector
+                    field={field}
+                    initialExpense={null}
+                    placeholder="Select expense..."
+                    onExpenseSelect={(expense) => {
+                      form.setValue("POUDescripcion", expense.CGDescripcion);
+                      // Prefill the price ONCE on selection. Never re-apply
+                      // reactively, so clearing the input keeps it empty.
+                      form.setValue(
+                        "POUValorUnitario",
+                        Number(expense.CGPrecioPublico),
+                      );
+                    }}
+                  />
+                )}
               />
             </div>
           )}
+          <div className="w-36">
+            <label className="text-sm font-medium">Unit price</label>
+            {/* <Input
+              type="number"
+              step="0.01"
+              min="0"
+              placeholder="Negotiated"
+              value={form.watch("POUValorUnitario") ?? ""}
+              onChange={(e) =>
+                form.setValue(
+                  "POUValorUnitario",
+                  e.target.value === "" ? undefined : Number(e.target.value),
+                )
+              }
+            /> */}
+            <NumericFormat
+              value={form.watch("POUValorUnitario") ?? ""}
+              onValueChange={(values) => {
+                form.setValue("POUValorUnitario", values.floatValue);
+              }}
+              placeholder="0,00"
+              thousandSeparator="."
+              decimalSeparator=","
+              decimalScale={2}
+              customInput={Input}
+              {...numericFormatSelectAllIfZero(
+                form.watch("POUValorUnitario") ?? "",
+              )}
+            />
+          </div>
           <Button type="submit" disabled={busy}>
             <Plus className="mr-2 h-4 w-4" />
             Add item

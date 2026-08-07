@@ -52,6 +52,7 @@ export interface InventoryDashboardResponse {
     inputsUSD: number;
     outputs: number;
     outputsUSD: number;
+    adjustmentsUSD: number;
     invEnd: number;
     entryUnitCost: number;
     avgCost: number;
@@ -67,6 +68,7 @@ export interface InventoryDashboardResponse {
     inputsUSD: number;
     outputs: number;
     outputsUSD: number;
+    adjustmentsUSD: number;
     invEnd: number;
     stockValue: number;
     totalValueLastCost: number;

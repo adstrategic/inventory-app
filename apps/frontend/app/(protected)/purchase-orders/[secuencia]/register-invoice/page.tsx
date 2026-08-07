@@ -2,13 +2,14 @@ import { LayoutWrapper } from "@/components/layout-wrapper";
 import { RegisterPayableInvoiceForm } from "@/features/purchase-orders";
 
 interface Props {
-  params: { secuencia: string };
+  params: Promise<{ secuencia: string }>;
 }
 
-export default function RegisterInvoicePage({ params }: Props) {
+export default async function RegisterInvoicePage({ params }: Props) {
+  const resolvedParams = await params;
   return (
     <LayoutWrapper pageTitle="Register Invoice">
-      <RegisterPayableInvoiceForm secuencia={Number(params.secuencia)} />
+      <RegisterPayableInvoiceForm secuencia={Number(resolvedParams.secuencia)} />
     </LayoutWrapper>
   );
 }

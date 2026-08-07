@@ -58,14 +58,14 @@ async function generateDocumentFileName(
       break;
     }
     case "PURCHASE_ORDER": {
-      const purchaseOrder = await prisma.paprovee.findUnique({
-        where: { PPId: documentId },
+      const purchaseOrder = await prisma.purchaseOrderG.findUnique({
+        where: { POGId: documentId },
         include: { mproved: true },
       });
       if (!purchaseOrder) {
         throw new Error("Purchase order not found");
       }
-      documentNumber = purchaseOrder.PPNro;
+      documentNumber = purchaseOrder.POGNro;
       entityName = purchaseOrder.mproved.MPDescripcion || "unknown";
       break;
     }
@@ -521,16 +521,16 @@ export const listDocumentsGroupedByParent = async (
           };
         }
         case "PURCHASE_ORDER": {
-          const purchaseOrder = await prisma.paprovee.findUnique({
-            where: { PPId: group.documentId },
+          const purchaseOrder = await prisma.purchaseOrderG.findUnique({
+            where: { POGId: group.documentId },
             include: { mproved: true },
           });
           if (!purchaseOrder) return null;
           return {
-            sequence: purchaseOrder.PPOrgSecuencia,
-            number: purchaseOrder.PPNro,
+            sequence: purchaseOrder.POGOrgSecuencia,
+            number: purchaseOrder.POGNro,
             supplierName: purchaseOrder.mproved.MPDescripcion,
-            date: purchaseOrder.PPFechaPedido,
+            date: purchaseOrder.POGFechaCreado,
             documentCount: group.count,
           };
         }

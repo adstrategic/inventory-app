@@ -2,13 +2,14 @@ import { LayoutWrapper } from "@/components/layout-wrapper";
 import { PackageListForm } from "@/features/package-lists";
 
 interface Props {
-  params: { secuencia: string };
+  params: Promise<{ secuencia: string }>;
 }
 
-export default function RegisterPackageListPage({ params }: Props) {
+export default async function RegisterPackageListPage({ params }: Props) {
+  const resolvedParams = await params;
   return (
     <LayoutWrapper pageTitle="Register Package List">
-      <PackageListForm secuencia={Number(params.secuencia)} />
+      <PackageListForm secuencia={Number(resolvedParams.secuencia)} />
     </LayoutWrapper>
   );
 }

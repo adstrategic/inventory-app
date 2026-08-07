@@ -2,13 +2,14 @@ import { LayoutWrapper } from "@/components/layout-wrapper";
 import { PurchaseOrderDetails } from "@/features/purchase-orders";
 
 interface Props {
-  params: { secuencia: string };
+  params: Promise<{ secuencia: string }>;
 }
 
-export default function PurchaseOrderDetailPage({ params }: Props) {
+export default async function PurchaseOrderDetailPage({ params }: Props) {
+  const resolvedParams = await params;
   return (
     <LayoutWrapper pageTitle="Purchase Order Details">
-      <PurchaseOrderDetails secuencia={Number(params.secuencia)} />
+      <PurchaseOrderDetails secuencia={Number(resolvedParams.secuencia)} />
     </LayoutWrapper>
   );
 }

@@ -153,3 +153,4 @@ dist
 extracted_data.sql
 
 *.dump
+.claude/

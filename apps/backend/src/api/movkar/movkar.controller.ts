@@ -240,7 +240,7 @@ export const actualizarCostoCeroHandler = async (
     // El body ya está validado por el middleware
     const { nuevoCosto } = req.body;
 
-    const resultado = await service.actualizarCostoEntradaCero(
+    const resultado = await service.actualizarCostoEntrada(
       organizationId,
       movimientoId,
       nuevoCosto,

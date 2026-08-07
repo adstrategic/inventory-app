@@ -7,8 +7,21 @@ export const listPayableInvoicesSchema = z.object({
   search: z.string().optional(),
   estado: z.nativeEnum(EstadoPayableInvoice).optional(),
   proveedorId: z.coerce.number().int().positive().optional(),
-  fechaDesde: z.coerce.date().optional(),
-  fechaHasta: z.coerce.date().optional(),
+  dateFrom: z.coerce.date().optional(),
+  dateTo: z.coerce.date().optional(),
+  sortBy: z
+    .enum([
+      "PIGFechaCreado",
+      "PIGNro",
+      "PIGNroFactura",
+      "supplier",
+      "PIGSaldo",
+      "PIGFechaVencimiento",
+      "PIGEstado",
+    ])
+    .optional()
+    .default("PIGFechaCreado"),
+  sortOrder: z.enum(["asc", "desc"]).optional().default("desc"),
 });
 
 export const getPayableInvoiceBySecuenciaSchema = z.object({
@@ -22,6 +35,14 @@ export const listEligiblePurchaseOrdersSchema = z.object({
   search: z.string().optional(),
   limit: z.coerce.number().int().min(1).max(50).optional().default(20),
 });
+
+// The supplier's own invoice number identifies the document being registered,
+// so it is mandatory on both registration paths.
+const supplierInvoiceNumberSchema = z
+  .string({ required_error: "Supplier invoice number is required" })
+  .trim()
+  .min(1, "Supplier invoice number is required")
+  .max(50, "Invoice number must be 50 characters or less");
 
 // One invoice line for a SECONDARY purchase order: a service amount. MAIN
 // purchase orders are invoiced from their package lists (see the
@@ -39,10 +60,7 @@ const payableInvoiceLineSchema = z.object({
 });
 
 export const registrarPayableInvoiceSchema = z.object({
-  PIGNroFactura: z
-    .string()
-    .max(50, "Invoice number must be 50 characters or less")
-    .nullish(),
+  PIGNroFactura: supplierInvoiceNumberSchema,
   PIGFechaCreado: z.coerce.date({ required_error: "Invoice date is required" }),
   PIGFechaVencimiento: z.coerce.date().nullish(),
   lineas: z
@@ -69,10 +87,7 @@ const packageListPricingSchema = z.object({
 });
 
 export const registrarPayableInvoiceFromPackageListsSchema = z.object({
-  PIGNroFactura: z
-    .string()
-    .max(50, "Invoice number must be 50 characters or less")
-    .nullish(),
+  PIGNroFactura: supplierInvoiceNumberSchema,
   PIGFechaCreado: z.coerce.date({ required_error: "Invoice date is required" }),
   PIGFechaVencimiento: z.coerce.date().nullish(),
   packageLists: z

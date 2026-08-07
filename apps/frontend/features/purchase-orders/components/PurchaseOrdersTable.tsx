@@ -1,6 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { Edit, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -11,6 +12,15 @@ import {
 } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { TablePagination } from "@/components/shared/TablePagination";
+import { formatearFecha } from "@/lib/utils";
 import { purchaseOrderUtils } from "../services/purchase-order-api";
 import type { ServerPurchaseOrder } from "../types/server-types";
 
@@ -21,11 +31,7 @@ interface Props {
   totalPages: number;
   totalItems: number;
   onPageChange: (page: number) => void;
-}
-
-function formatDate(value: string): string {
-  const d = new Date(value);
-  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  onDelete?: (target: { sequence: number; number: number }) => void;
 }
 
 export function PurchaseOrdersTable({
@@ -35,9 +41,8 @@ export function PurchaseOrdersTable({
   totalPages,
   totalItems,
   onPageChange,
+  onDelete,
 }: Props) {
-  const router = useRouter();
-
   return (
     <div>
       <Table>
@@ -49,7 +54,7 @@ export function PurchaseOrdersTable({
             <TableHead>Created</TableHead>
             <TableHead>Status</TableHead>
             <TableHead>Invoice</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
+            <TableHead className="w-[80px]" />
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -66,88 +71,119 @@ export function PurchaseOrdersTable({
               </TableCell>
             </TableRow>
           ) : (
-            purchaseOrders.map((po) => (
-              <TableRow
-                key={po.POGId}
-                className="cursor-pointer"
-                onClick={() =>
-                  router.push(`/purchase-orders/${po.POGOrgSecuencia}`)
-                }
-              >
-                <TableCell className="font-medium">{po.POGNro}</TableCell>
-                <TableCell>
-                  <Badge variant="outline">
-                    {purchaseOrderUtils.tipoLabel(po.POGTipo)}
-                  </Badge>
-                </TableCell>
-                <TableCell>{po.mproved?.MPDescripcion ?? "—"}</TableCell>
-                <TableCell>{formatDate(po.POGFechaCreado)}</TableCell>
-                <TableCell>
-                  <Badge
-                    variant={po.POGEstado === "ISSUED" ? "default" : "secondary"}
-                  >
-                    {purchaseOrderUtils.estadoLabel(po.POGEstado)}
-                  </Badge>
-                </TableCell>
-                <TableCell>
-                  {po.payableInvoices && po.payableInvoices.length > 0 ? (
-                    <Badge variant="outline">Registered</Badge>
-                  ) : po.packageLists &&
-                    po.packageLists.some(
-                      (pl) => pl.PLGEstado === "PENDING_COST",
-                    ) ? (
-                    <Badge variant="secondary">Pending cost</Badge>
-                  ) : po.packageLists && po.packageLists.length > 0 ? (
-                    <Badge variant="outline">Registered</Badge>
-                  ) : (
-                    "—"
-                  )}
-                </TableCell>
-                <TableCell
-                  className="text-right"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      router.push(`/purchase-orders/${po.POGOrgSecuencia}`)
-                    }
-                  >
-                    View
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))
+            purchaseOrders.map((po) => {
+              const isDraft = po.POGEstado === "DRAFT";
+              const isIssued = po.POGEstado === "ISSUED";
+              const hasReceptions = (po.packageLists?.length ?? 0) > 0;
+              return (
+                <TableRow key={po.POGId}>
+                  <TableCell className="font-medium">{po.POGNro}</TableCell>
+                  <TableCell>
+                    <Badge variant="outline">
+                      {purchaseOrderUtils.tipoLabel(po.POGTipo)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>{po.mproved?.MPDescripcion ?? "—"}</TableCell>
+                  <TableCell>{formatearFecha(po.POGFechaCreado)}</TableCell>
+                  <TableCell>
+                    <Badge
+                      variant={
+                        po.POGEstado === "ISSUED" ? "default" : "secondary"
+                      }
+                    >
+                      {purchaseOrderUtils.estadoLabel(po.POGEstado)}
+                    </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {po.payableInvoices && po.payableInvoices.length > 0 ? (
+                      <Badge variant="outline">Registered</Badge>
+                    ) : po.packageLists &&
+                      po.packageLists.some(
+                        (pl) => pl.PLGEstado === "PENDING_INVOICE",
+                      ) ? (
+                      <Badge variant="secondary">Pending cost</Badge>
+                    ) : po.packageLists && po.packageLists.length > 0 ? (
+                      <Badge variant="outline">Registered</Badge>
+                    ) : (
+                      "—"
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <MoreHorizontal className="h-4 w-4" />
+                          <span className="sr-only">Open menu</span>
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem asChild>
+                          <Link
+                            href={`/purchase-orders/${po.POGOrgSecuencia}`}
+                          >
+                            <Eye className="mr-2 h-4 w-4" />
+                            View details
+                          </Link>
+                        </DropdownMenuItem>
+
+                        {isDraft && (
+                          <DropdownMenuItem asChild>
+                            <Link
+                              href={`/purchase-orders/${po.POGOrgSecuencia}/edit`}
+                            >
+                              <Edit className="mr-2 h-4 w-4" />
+                              Edit
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
+
+                        {isIssued && !hasReceptions && (
+                          <DropdownMenuItem asChild>
+                            <Link
+                              href={`/purchase-orders/${po.POGOrgSecuencia}/edit-items`}
+                            >
+                              <Pencil className="mr-2 h-4 w-4" />
+                              Edit items
+                            </Link>
+                          </DropdownMenuItem>
+                        )}
+
+                        {isDraft && onDelete && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() =>
+                                onDelete({
+                                  sequence: po.POGOrgSecuencia,
+                                  number: po.POGNro,
+                                })
+                              }
+                            >
+                              <Trash2 className="mr-2 h-4 w-4" />
+                              Delete
+                            </DropdownMenuItem>
+                          </>
+                        )}
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </TableCell>
+                </TableRow>
+              );
+            })
           )}
         </TableBody>
       </Table>
 
-      <div className="flex items-center justify-between p-4">
-        <span className="text-sm text-muted-foreground">
-          {totalItems} purchase order{totalItems === 1 ? "" : "s"}
-        </span>
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage <= 1}
-            onClick={() => onPageChange(currentPage - 1)}
-          >
-            Previous
-          </Button>
-          <span className="text-sm">
-            Page {currentPage} of {totalPages}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={currentPage >= totalPages}
-            onClick={() => onPageChange(currentPage + 1)}
-          >
-            Next
-          </Button>
-        </div>
+      <div className="p-4">
+        <TablePagination
+          currentPage={currentPage}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          onPageChange={onPageChange}
+          emptyMessage="No purchase orders found"
+          itemLabel="purchase orders"
+        />
       </div>
     </div>
   );

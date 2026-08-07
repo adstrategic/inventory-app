@@ -1,6 +1,7 @@
 import { nullableOptional } from "@/lib/utils";
 import { Producto } from "../types/server-types";
 import { z } from "zod";
+import { zodInputStringPipe } from "@/lib/schemas/numberParse";
 
 // Product form validation schema
 export const productFormSchema = z.object({
@@ -46,11 +47,13 @@ export const productFormSchema = z.object({
     })
     .nonnegative("Sale price 2 cannot be negative"),
 
-  CKPesoPromedioKg: z
-    .number({
-      required_error: "Average weight in KG is required",
-    })
-    .nonnegative("Average weight in KG cannot be negative"),
+  CKPesoPromedioKg: zodInputStringPipe(
+    z
+      .number({
+        required_error: "Average weight in KG is required",
+      })
+      .nonnegative("Average weight in KG cannot be negative"),
+  ),
 
   CKPorcenMargen: z
     .number({

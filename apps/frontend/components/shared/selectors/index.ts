@@ -15,3 +15,4 @@ export { useCiudadSelector } from "./hooks/useCiudadSelector";
 export { useLotSelector } from "./hooks/useLotSelector";
 export { useProveedorSelector } from "./hooks/useProveedorSelector";
 export { useTipoMovimientoSelector } from "./hooks/useTipoMovimientoSelector";
+export { SelectedLotLabel } from "./SelectedLotLabel";

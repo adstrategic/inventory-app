@@ -3,6 +3,7 @@
 import React from "react";
 import { BillingInvoice } from "./billingTypes";
 import { X, FileText, CheckCircle, AlertCircle, Clock } from "lucide-react";
+import { formatMoney } from "@/features/invoice-dashboard";
 
 interface InvoiceDetailSheetProps {
   invoice: BillingInvoice | null;
@@ -66,16 +67,12 @@ export function InvoiceDetailSheet({ invoice, onClose }: InvoiceDetailSheetProps
             <h3 className="text-[13px] font-semibold text-[#0A2E1E] mb-3 border-b border-[#D1EDE0] pb-2">Financial Breakdown</h3>
             <div className="space-y-3">
               <div className="flex justify-between items-center text-[13px]">
-                <span className="text-gray-600">Amount Before Tax</span>
-                <span className="font-mono text-gray-800">${invoice.amount.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
-              </div>
-              <div className="flex justify-between items-center text-[13px]">
-                <span className="text-gray-600">Tax</span>
-                <span className="font-mono text-gray-500">${invoice.tax.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                <span className="font-bold text-[#0A2E1E]">Total</span>
+                <span className="font-mono font-bold text-lg text-[#1B5E3C]">{formatMoney(invoice.total)}</span>
               </div>
               <div className="flex justify-between items-center pt-3 border-t border-dashed border-[#D1EDE0]">
-                <span className="font-bold text-[#0A2E1E]">Total amount</span>
-                <span className="font-mono font-bold text-lg text-[#1B5E3C]">${invoice.total.toLocaleString(undefined, {minimumFractionDigits: 2})}</span>
+                <span className="font-bold text-[#0A2E1E]">Balance</span>
+                <span className="font-mono font-bold text-lg text-[#0A2E1E]">{formatMoney(invoice.balance)}</span>
               </div>
             </div>
           </div>

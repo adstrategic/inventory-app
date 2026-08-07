@@ -2,17 +2,18 @@ import { LayoutWrapper } from "@/components/layout-wrapper";
 import { DispatchOrderDetails } from "@/features/dispatch-orders";
 
 interface DispatchOrderDetailPageProps {
-  params: {
+  params: Promise<{
     secuencia: string;
-  };
+  }>;
 }
 
-export default function DispatchOrderDetailPage({
+export default async function DispatchOrderDetailPage({
   params,
 }: DispatchOrderDetailPageProps) {
+  const resolvedParams = await params;
   return (
     <LayoutWrapper pageTitle="Dispatch Order Details">
-      <DispatchOrderDetails dispatchOrderSequence={params.secuencia} />
+      <DispatchOrderDetails dispatchOrderSequence={resolvedParams.secuencia} />
     </LayoutWrapper>
   );
 }

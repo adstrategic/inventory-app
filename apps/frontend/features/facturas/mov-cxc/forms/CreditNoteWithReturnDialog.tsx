@@ -55,7 +55,7 @@ interface ReturnItem {
     grupo?: any;
     unidadDeMedida?: any;
   };
-  lote: number;
+  lote: string;
   cantidadOriginal: number;
   cantidadYaDevuelta: number;
   cantidadDisponible: number;

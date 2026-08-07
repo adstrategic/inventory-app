@@ -34,6 +34,7 @@ import { es } from "date-fns/locale";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import { useAlmacenes } from "../hooks/useMovements";
 import type { TipoMovimiento } from "@/features/movement-types";
+import { TipoPropositoMovkar } from "@/features/movement-types";
 import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import { ClienteSelector } from "@/components/shared/selectors/cliente-selector";
 import { ProveedorSelector } from "@/components/shared/selectors/proveedor-selector";
@@ -193,6 +194,10 @@ export function MovementForm({
   // Determinar si es una salida
   const esSalida = selectedTipoMovimiento?.TTipo === 2;
   const esEntrada = selectedTipoMovimiento?.TTipo === 1;
+  // Pérdida de inventario por calidad: salida forzada a modo manual con un solo lote
+  // obligatorio, sin selector de modo ni precio (el costo es el promedio del catálogo).
+  const esPerdidaCalidad =
+    selectedTipoMovimiento?.TProposito === TipoPropositoMovkar.PERDIDA_CALIDAD;
 
   useEffect(() => {
     if (!esEntrada) {
@@ -201,6 +206,13 @@ export function MovementForm({
       form.setValue("MVLote", undefined, { shouldValidate: true });
     }
   }, [esEntrada, form]);
+
+  // Force manual exit mode for quality-loss so the user must pick a specific lot.
+  useEffect(() => {
+    if (esPerdidaCalidad) {
+      form.setValue("modoSalida", "manual", { shouldValidate: true });
+    }
+  }, [esPerdidaCalidad, form]);
 
   const handleGroupSelect = (group: Grupo) => {
     setSelectedGroup(group);
@@ -432,7 +444,7 @@ export function MovementForm({
                   )}
                 />
               )}
-              {esSalida && (
+              {esSalida && !esPerdidaCalidad && (
                 <FormField
                   control={form.control}
                   name="modoSalida"
@@ -548,16 +560,25 @@ export function MovementForm({
                       <TableHeader>
                         <TableRow>
                           <TableHead>Product</TableHead>
-                          <TableHead>Quantity</TableHead>
-                          <TableHead>
-                            {esSalida
-                              ? "Sale price"
-                              : esAjuste
-                                ? "Unit cost"
-                                : "Inventory cost"}
-                          </TableHead>
-                          {esSalida && modoSalida === "manual" && (
-                            <TableHead colSpan={2}>Lots</TableHead>
+                          {esPerdidaCalidad ? (
+                            <>
+                              <TableHead colSpan={2}>Lot</TableHead>
+                              <TableHead>Quantity</TableHead>
+                            </>
+                          ) : (
+                            <>
+                              <TableHead>Quantity</TableHead>
+                              <TableHead>
+                                {esSalida
+                                  ? "Sale price"
+                                  : esAjuste
+                                    ? "Unit cost"
+                                    : "Inventory cost"}
+                              </TableHead>
+                              {esSalida && modoSalida === "manual" && (
+                                <TableHead colSpan={2}>Lot</TableHead>
+                              )}
+                            </>
                           )}
                           <TableHead className="w-12" />
                         </TableRow>
@@ -575,6 +596,7 @@ export function MovementForm({
                             modoSalida={modoSalida ?? "automatico"}
                             paisId={origenPaisId}
                             esAjusteInventario={esAjuste}
+                            esPerdidaCalidad={esPerdidaCalidad}
                             onRemove={() => removeLinea(index)}
                             isLoading={isLoading}
                           />

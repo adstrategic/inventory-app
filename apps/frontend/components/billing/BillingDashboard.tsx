@@ -1,16 +1,26 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
-import { Download, BarChart2 } from "lucide-react";
+import {
+  Download,
+  BarChart2,
+  FileText,
+  DollarSign,
+  CheckCircle,
+  AlertCircle,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { billingDashboardApi } from "@/lib/api/billing-dashboard";
 import { BillingFilterState, BillingInvoice } from "./billingTypes";
+import {
+  AnalyticsPanel,
+  KPIStrip,
+  SummaryBar,
+  formatMoney,
+} from "@/features/invoice-dashboard";
 
-import { BillingKPIStrip } from "./BillingKPIStrip";
 import { BillingFiltersBar } from "./BillingFiltersBar";
 import { BillingTable } from "./BillingTable";
-import { AnalyticsPanel } from "./AnalyticsPanel";
-import { BillingSummaryBar } from "./BillingSummaryBar";
 import { InvoiceDetailSheet } from "./InvoiceDetailSheet";
 
 export default function BillingDashboard() {
@@ -102,6 +112,61 @@ export default function BillingDashboard() {
   }, [filters, page]);
 
   const filteredInvoices = useMemo(() => rows, [rows]);
+
+  const kpiCards = useMemo(
+    () => [
+      {
+        id: "total-inv",
+        title: "Total Invoices",
+        value: kpis.totalInvoices.toString(),
+        subtext: "All time invoices",
+        icon: <FileText size={20} color="#2C8555" />,
+        valueColor: "text-[#0A2E1E]",
+        tooltip: "Total number of invoices issued in the system.",
+      },
+      {
+        id: "total-rev",
+        title: "Total Revenue",
+        value: formatMoney(kpis.totalRevenue),
+        subtext: "Total billed amount",
+        icon: <DollarSign size={20} color="#4CAF80" />,
+        valueColor: "text-[#4CAF80]",
+        tooltip: "Sum of all invoice amounts before tax.",
+      },
+      {
+        id: "paid-amt",
+        title: "Paid Amount",
+        value: formatMoney(kpis.paidAmount),
+        subtext: "Collected payments",
+        icon: <CheckCircle size={20} color="#4CAF80" />,
+        valueColor: "text-[#4CAF80]",
+        tooltip: "Total amount actually collected from all invoices.",
+      },
+      {
+        id: "out-amt",
+        title: "Outstanding",
+        value: formatMoney(kpis.outstandingAmount),
+        subtext: "Pending + Overdue",
+        icon: <AlertCircle size={20} color="#FF4757" />,
+        valueColor: "text-[#FF4757]",
+        tooltip:
+          "Total Revenue minus Paid Amount. Includes pending and overdue invoices.",
+      },
+    ],
+    [kpis],
+  );
+
+  // The shared chart speaks `billed`; the receivables API sends `revenue`.
+  const seriesData = useMemo(
+    () =>
+      monthlyData.map(({ month, revenue, paid }) => ({
+        month,
+        billed: revenue,
+        paid,
+      })),
+    [monthlyData],
+  );
+
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFA] font-sans">
       
@@ -128,19 +193,20 @@ export default function BillingDashboard() {
       <main className="flex-1 p-6 flex flex-col gap-6 max-w-[1600px] mx-auto w-full mb-10">
         
         {/* ZONA B: KPI Strip */}
-        <BillingKPIStrip 
-          totalInvoices={kpis.totalInvoices}
-          totalRevenue={kpis.totalRevenue}
-          paidAmount={kpis.paidAmount}
-          outstandingAmount={kpis.outstandingAmount}
-        />
+        <KPIStrip cards={kpiCards} />
 
         {/* ZONA D: Analytics Panel (Toggle) */}
         {showAnalytics && (
-          <AnalyticsPanel 
-            monthlyData={monthlyData} 
-            statusStats={statusStats} 
-            methodData={methodStats} 
+          <AnalyticsPanel
+            monthlyData={seriesData}
+            statusStats={statusStats}
+            methodData={methodStats}
+            titles={{
+              series: "Revenue Over Time",
+              status: "Status Distribution",
+              method: "Revenue by Payment Method",
+            }}
+            seriesLabel="Revenue"
           />
         )}
 
@@ -172,11 +238,24 @@ export default function BillingDashboard() {
       </main>
 
       {/* ZONA E: Floating Summary Bar */}
-      <BillingSummaryBar 
-        invoicesStr={kpis.totalInvoices.toString()}
-        totalRevenue={kpis.totalRevenue}
-        paidAmount={kpis.paidAmount}
-        outstandingAmount={kpis.outstandingAmount}
+      <SummaryBar
+        items={[
+          { label: "Total Invoices", value: kpis.totalInvoices.toString() },
+          {
+            label: "Total Revenue USD",
+            value: formatMoney(kpis.totalRevenue),
+          },
+          {
+            label: "Paid USD",
+            value: formatMoney(kpis.paidAmount),
+            valueColor: "text-[#4CAF80]",
+          },
+          {
+            label: "Outstanding USD",
+            value: formatMoney(kpis.outstandingAmount),
+            valueColor: "text-[#FF4757]",
+          },
+        ]}
       />
 
       {/* Detail Right Drawer */}

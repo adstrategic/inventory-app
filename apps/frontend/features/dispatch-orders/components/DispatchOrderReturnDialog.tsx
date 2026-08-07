@@ -38,7 +38,7 @@ interface ReturnItem {
     grupo?: any;
     unidadDeMedida?: any;
   };
-  lote: number;
+  lote: string;
   loteDocumento: string;
   cantidadOriginal: number;
   cantidadYaDevuelta: number;

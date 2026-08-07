@@ -148,7 +148,7 @@ export const dispatchOrderApi = {
       DOUVrUnitario: number;
       DOUDescuento: number;
       DOUTieneImpuesto: boolean;
-      DOULote: number | null;
+      DOULote: string | null;
       DOUNroDocumento: string | null;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
       DOUReservar?: boolean;
@@ -177,7 +177,7 @@ export const dispatchOrderApi = {
       DOUVrUnitario?: number;
       DOUDescuento?: number;
       DOUTieneImpuesto?: boolean;
-      DOULote?: number | null;
+      DOULote?: string | null;
       DOUNroDocumento?: string | null;
       DOUDetalle?: string;
       DOUReservar?: boolean;
@@ -217,45 +217,6 @@ export const dispatchOrderApi = {
     );
 
     return handleApiResponse<void>(response);
-  },
-
-  // Get exit movements (Movkar) for a dispatch order
-  async obtenerMovimientosSalida(secuencia: number): Promise<
-    Array<{
-      MVId: number;
-      MVInvcaruniId: number;
-      MVLote: number;
-      MVCantidad: number;
-      MVCostoPrecio: number;
-      MVCostoSalida: number;
-      invcaruni: {
-        CKId: number;
-        CKDescripcion: string;
-      };
-    }>
-  > {
-    const response = await apiFetch(
-      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/movimientos-salida`,
-      {
-        method: "GET",
-      },
-    );
-
-    const result = await handleApiResponse<{
-      movimientos: Array<{
-        MVId: number;
-        MVInvcaruniId: number;
-        MVLote: number;
-        MVCantidad: number;
-        MVCostoPrecio: number;
-        MVCostoSalida: number;
-        invcaruni: {
-          CKId: number;
-          CKDescripcion: string;
-        };
-      }>;
-    }>(response);
-    return result.movimientos;
   },
 
   // Update returned quantity for a dispatch order item (real-time update)
@@ -317,7 +278,7 @@ export const dispatchOrderApi = {
         grupo?: any;
         unidadDeMedida?: any;
       };
-      lote: number;
+      lote: string;
       loteDocumento: string;
       cantidadOriginal: number;
       cantidadYaDevuelta: number;
@@ -343,7 +304,7 @@ export const dispatchOrderApi = {
           grupo?: any;
           unidadDeMedida?: any;
         };
-        lote: number;
+        lote: string;
         loteDocumento: string;
         cantidadOriginal: number;
         cantidadYaDevuelta: number;

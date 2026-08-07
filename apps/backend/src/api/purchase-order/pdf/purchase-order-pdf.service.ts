@@ -2,8 +2,8 @@ import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
 import { getPurchaseOrderBySecuencia } from "../purchase-order.service.js";
-import type { DispatchOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
-import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
+import type { PurchaseOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
+import { requestPurchaseOrderPdf } from "../../../pdf/pdf-service.client.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -19,52 +19,73 @@ function getLogoDataUrl(): string {
   return `data:image/png;base64,${logoBase64}`;
 }
 
-/**
- * Builds the PDF payload for a purchase order. For now it reuses the dispatch
- * order PDF design / microservice endpoint (mapping the PO into that shape).
- */
+// Same header the statement and liquidation PDFs print — Organization only
+// stores a name, so the rest of the letterhead lives here.
+const PURCHASE_ORDER_COMPANY = {
+  address: "15967 SW 2ND ST, PEMBROKE PINES FL, 33027",
+  contact: "Pablo Alzate",
+  dumsNo: "041467388",
+  email: "ADMIN@CIMAPRODUCEINC.COM",
+  name: "CIMA PRODUCE INC",
+  pacaNo: "20240487",
+  phone: "+1 786 641 3347",
+};
+
+const FOOTER_NOTE =
+  "Product is to satisfy a US#1 or equivalent when inspected on arrival. Shipper will put a temperature recorder next to product in the truck and write the recorder number on the bill of landing. Any claims may be made in Miami-Dade County, Florida.";
+
 export async function buildPurchaseOrderPdfPayload(
   secuencia: number,
   organizationId: string,
-): Promise<DispatchOrderPdfPayload> {
+): Promise<PurchaseOrderPdfPayload> {
   const purchaseOrder = await getPurchaseOrderBySecuencia(
     secuencia,
     organizationId,
   );
 
-  if (!purchaseOrder.purchaseOrderU || purchaseOrder.purchaseOrderU.length === 0) {
+  if (
+    !purchaseOrder.purchaseOrderU ||
+    purchaseOrder.purchaseOrderU.length === 0
+  ) {
     throw new Error("Purchase order has no items");
   }
 
-  const ciudad = purchaseOrder.ciudad;
-  const cityInfo = ciudad
-    ? `${ciudad.nombre}, ${ciudad.estado.nombre}, ${ciudad.estado.pais.nombre}`
-    : "";
-
-  const totalQuantity = purchaseOrder.purchaseOrderU.reduce(
-    (sum, item) => sum + Number(item.POUCantidad ?? 0),
-    0,
-  );
+  const items = purchaseOrder.purchaseOrderU.map((item, index) => {
+    // Service lines (SECONDARY) carry no quantity, so the negotiated price is
+    // the line amount on its own.
+    const quantity = Number(item.POUCantidad ?? 1);
+    const unitPrice = Number(item.POUValorUnitario ?? 0);
+    return {
+      amount: quantity * unitPrice,
+      description: item.invcaruni?.CKDescripcion || item.POUDescripcion || "",
+      index: index + 1,
+      quantity,
+      unitPrice,
+    };
+  });
 
   return {
-    cityInfo,
-    company: { logoDataUrl: getLogoDataUrl() },
-    dispatchOrderNumber: String(purchaseOrder.POGNro),
-    issueDate: formatDate(purchaseOrder.POGFechaCreado),
-    items: purchaseOrder.purchaseOrderU.map((item) => ({
-      lot: "N/A",
-      product: item.invcaruni?.CKDescripcion || item.POUDescripcion || "N/A",
-      quantity: Number(item.POUCantidad ?? 0),
-      totalWeightKg: 0,
-    })),
-    pacaTerms: "",
-    pickUpAddress: purchaseOrder.mproved?.MPDireccion || "",
-    ...(purchaseOrder.POGNroReferencia
-      ? { purchaseOrderRef: purchaseOrder.POGNroReferencia }
-      : {}),
-    totalQuantity,
-    totalWeightKg: 0,
-    vendorName: purchaseOrder.mproved?.MPDescripcion || "N/A",
+    company: {
+      ...PURCHASE_ORDER_COMPANY,
+      logoDataUrl: getLogoDataUrl(),
+    },
+    footerNote: FOOTER_NOTE,
+    items,
+    orderDate: formatDate(purchaseOrder.POGFechaCreado),
+    purchaseOrderNumber: String(purchaseOrder.POGNro),
+    terms: {
+      negotiation: purchaseOrder.POGTerminosNegociacion ?? "",
+      payment: purchaseOrder.POGTerminosPago ?? "",
+      sale: purchaseOrder.POGTerminoVenta ?? "",
+      ship: purchaseOrder.POGFechaEnvio ?? "",
+    },
+    total: items.reduce((sum, item) => sum + item.amount, 0),
+    vendor: {
+      contact: purchaseOrder.POGContacto ?? "",
+      email: purchaseOrder.POGCorreo1,
+      name: purchaseOrder.mproved?.MPDescripcion || "N/A",
+      phone: purchaseOrder.POGTelefono1 ?? "",
+    },
   };
 }
 
@@ -73,5 +94,5 @@ export async function generatePurchaseOrderPDF(
   organizationId: string,
 ): Promise<Buffer> {
   const payload = await buildPurchaseOrderPdfPayload(secuencia, organizationId);
-  return requestDispatchOrderPdf(payload);
+  return requestPurchaseOrderPdf(payload);
 }

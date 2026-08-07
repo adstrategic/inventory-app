@@ -122,6 +122,16 @@ export async function requestDispatchOrderPdf(
   return requestPdf({ endpoint: "/generate-dispatch-order", payload });
 }
 
+export async function requestPurchaseOrderPdf(
+  payload: unknown,
+): Promise<Buffer> {
+  return requestPdf({ endpoint: "/generate-purchase-order", payload });
+}
+
 export async function requestStatementPdf(payload: unknown): Promise<Buffer> {
   return requestPdf({ endpoint: "/generate-statement", payload });
+}
+
+export async function requestLiquidationPdf(payload: unknown): Promise<Buffer> {
+  return requestPdf({ endpoint: "/generate-liquidation", payload });
 }

@@ -1,4 +1,5 @@
 import { Prisma } from "../../generated/prisma/client.js";
+import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
 import { prisma } from "../../core/db.js";
 import type {
   BuscarMovimientosOptions,
@@ -422,7 +423,7 @@ export const validarMesCerrado = async (
   const abierto = await esPeriodoAbierto(organizationId, mes, ano);
   if (!abierto) {
     throw new Error(
-      `El período ${mes}/${2000 + ano} está cerrado. No se pueden registrar movimientos en períodos cerrados.`,
+      `Period ${mes}/${2000 + ano} is closed. Movements cannot be registered in closed periods.`,
     );
   }
   return true;
@@ -506,6 +507,21 @@ export const crearMovimientoConTx = async (
   );
 
   const calcularCostoPromedio = tipoMovimiento.TRecalcular;
+
+  // 1b. Pérdida por calidad: es una salida que descarga un lote específico. Exigir
+  // modo manual con un lote (el costo de salida ya es el promedio del catálogo).
+  if (tipoMovimiento.TProposito === TipoPropositoMovkar.PERDIDA_CALIDAD) {
+    const hasLotesManual = data.lotesManual && data.lotesManual.length > 0;
+    const hasSingleLot =
+      Boolean(data.MVLote?.trim()) &&
+      typeof data.MVLoteNroDocumento === "string" &&
+      data.MVLoteNroDocumento.trim().length > 0;
+    if (data.modoSalida !== "manual" || (!hasLotesManual && !hasSingleLot)) {
+      throw new Error(
+        "Quality-loss movements must specify the lot they discharge.",
+      );
+    }
+  }
 
   // 2. Validar mes cerrado (líneas 314-318 del COBOL)
   await validarMesCerrado(mes, ano, organizationId);
@@ -961,13 +977,77 @@ async function actualizarKardexLote({
   }
 }
 
-/** Pure formula: (total entries value - total exits value) / units, rounded to 2dp. */
+/** Pure formula: (total entries value - total exits value) / costed units, rounded to 2dp. */
 const calcularCostoPromedio = (
   valorEntradas: number,
   valorSalidas: number,
-  existencia: number,
+  existenciaCosteada: number,
 ): number =>
-  existencia > 0 ? Math.round(((valorEntradas - valorSalidas) / existencia) * 100) / 100 : 0;
+  existenciaCosteada > 0
+    ? Math.round(((valorEntradas - valorSalidas) / existenciaCosteada) * 100) / 100
+    : 0;
+
+/** Lot has a pending temporary-zero-cost entry. Do NOT require KLExistenciaFin > 0 —
+ *  a fully sold-out uncosted lot must still count as uncosted so its exits stay deferred. */
+const uncostedLoteWhere = {
+  kardexDet: {
+    some: {
+      movkar: {
+        some: {
+          MVEsCostoTemporalCero: true,
+          tmovkar: { TTipo: 1 },
+        },
+      },
+    },
+  },
+} satisfies Prisma.KardexLoteWhereInput;
+
+async function obtenerExistenciaUncosted(
+  tx: Prisma.TransactionClient,
+  kardexId: number,
+): Promise<number> {
+  const result = await tx.kardexLote.aggregate({
+    where: {
+      KLKardexId: kardexId,
+      ...uncostedLoteWhere,
+    },
+    _sum: { KLExistenciaFin: true },
+  });
+
+  return Number(result._sum.KLExistenciaFin || 0);
+}
+
+/** Physical stock minus on-hand units in lots with pending zero-cost entries. */
+async function obtenerExistenciaCosteada(
+  tx: Prisma.TransactionClient,
+  kardexId: number,
+): Promise<number> {
+  const kardex = await tx.kardex.findUnique({
+    where: { KId: kardexId },
+    select: { KExistenciaFin: true },
+  });
+
+  if (!kardex) return 0;
+
+  const existenciaTotal = Number(kardex.KExistenciaFin);
+  const existenciaUncosted = await obtenerExistenciaUncosted(tx, kardexId);
+
+  return Math.max(0, existenciaTotal - existenciaUncosted);
+}
+
+async function esLoteUncosted(
+  tx: Prisma.TransactionClient,
+  kardexLoteId: number,
+): Promise<boolean> {
+  const count = await tx.kardexLote.count({
+    where: {
+      KLId: kardexLoteId,
+      ...uncostedLoteWhere,
+    },
+  });
+
+  return count > 0;
+}
 
 // Fetches current Kardex state and computes the new avg cost after adding a new entry.
 // IMPORTANT: Only call when nuevoCostoPorUnidad > 0 — zero-cost entries use 0 directly.
@@ -980,22 +1060,31 @@ async function calcularNuevoCostoPromedioEntrada(
   const kardex = await tx.kardex.findUnique({
     where: { KId: kardexId },
     select: {
-      KExistenciaFin: true,
+      KValorInicial: true,
       KValorEntradas: true,
       KValorSalidas: true,
+      KValorAjustes: true,
     },
   });
 
   if (!kardex) return nuevoCostoPorUnidad;
 
-  const existenciaActual = Number(kardex.KExistenciaFin);
-  const valorEntradasActual = Number(kardex.KValorEntradas);
-  const valorSalidasActual = Number(kardex.KValorSalidas);
+  const existenciaCosteadaActual = await obtenerExistenciaCosteada(tx, kardexId);
 
-  const nuevaExistencia = existenciaActual + nuevaCantidad;
-  const nuevoValorEntradas = valorEntradasActual + nuevaCantidad * nuevoCostoPorUnidad;
+  // The pool must include the opening value. Omitting it treats stock carried
+  // in from the prior period as worthless while still counting its units in the
+  // denominator, which collapses the average on the first entry of any period
+  // that opens with stock.
+  const poolActual =
+    Number(kardex.KValorInicial) +
+    Number(kardex.KValorEntradas) -
+    Number(kardex.KValorSalidas) +
+    Number(kardex.KValorAjustes);
 
-  return calcularCostoPromedio(nuevoValorEntradas, valorSalidasActual, nuevaExistencia);
+  const nuevaExistenciaCosteada = existenciaCosteadaActual + nuevaCantidad;
+  const nuevoPool = poolActual + nuevaCantidad * nuevoCostoPorUnidad;
+
+  return calcularCostoPromedio(nuevoPool, 0, nuevaExistenciaCosteada);
 }
 
 async function actualizarKardexPadre(
@@ -1024,6 +1113,15 @@ async function actualizarKardexPadre(
   ]);
 
   const existenciaFinal = Number(totales._sum.KLExistenciaFin || 0);
+  // Derive the costed existence from the lot totals we just aggregated, NOT
+  // from Kardex.KExistenciaFin. That column is the one this function is about
+  // to overwrite, so reading it here returns the pre-movement figure and the
+  // value columns below would be written one movement behind the quantity
+  // beside them. (obtenerExistenciaCosteada stays as-is: its other caller,
+  // calcularNuevoCostoPromedioEntrada, runs before the entry is applied and
+  // genuinely wants the pre-movement value.)
+  const existenciaUncosted = await obtenerExistenciaUncosted(tx, kardexId);
+  const existenciaCosteada = Math.max(0, existenciaFinal - existenciaUncosted);
   const costoPromedioEfectivo =
     costoPromedioCalculado ?? Number(kardexActual?.KCostoPromedio || 0);
   const costoUltimoEfectivo =
@@ -1042,9 +1140,9 @@ async function actualizarKardexPadre(
         KCostoPromedio: costoPromedioCalculado,
       }),
       ...(costoUltimo !== undefined && { KCostoUltimo: costoUltimo }),
-      // Always recompute aggregated value fields = KExistenciaFin × per-unit cost
-      KLValorCostoPromedio: costoPromedioEfectivo * existenciaFinal,
-      KLValorCostoUltimo: costoUltimoEfectivo * existenciaFinal,
+      // Value fields use costed existence so uncosted units carry zero inventory value
+      KLValorCostoPromedio: costoPromedioEfectivo * existenciaCosteada,
+      KLValorCostoUltimo: costoUltimoEfectivo * existenciaCosteada,
     },
   });
 }
@@ -1209,7 +1307,9 @@ async function procesarEntrada(
       MVFecha: data.MVFecha,
       MVNroDocumento: data.MVNroDocumento,
       MVCantidad: data.MVCantidad,
-      MVCostoUltimo: costoCompra,
+      // Inventory unit cost that entered the pool (purchase or return historical).
+      // Replay reads this; do not store the post-entry average here.
+      MVCostoUltimo: costoInventarioEntrada,
       MVCostoPrecio: 0,
       MVCostoSalida: calcularCostoPromedio
         ? nuevoCostoPromedioCalculado
@@ -1793,50 +1893,463 @@ async function procesarSalidaFIFO(
 // FUNCIONES PARA ACTUALIZACIÓN DE COSTO CERO
 // ===============================================
 
-async function validarActualizacionSecuencial(
+function prevPeriod(mes: number, ano: number): { mes: number; ano: number } {
+  if (mes === 1) return { mes: 12, ano: ano - 1 };
+  return { mes: mes - 1, ano };
+}
+
+/** Purchase / return inventory unit cost that entered the costed pool. */
+function costoEntradaUnitario(mov: {
+  MVEsCostoTemporalCero: boolean;
+  MVCostoUltimo: unknown;
+}): number {
+  if (mov.MVEsCostoTemporalCero) return 0;
+  return Number(mov.MVCostoUltimo || 0);
+}
+
+/**
+ * Opening seed for a period replay, read straight off the period's own row:
+ * units from KExistenciaInicial, value from KValorInicial — the exact closing
+ * pool that cerrarMes carried over.
+ *
+ * It used to fetch the prior period's KCostoPromedio and multiply by the unit
+ * count, which reintroduced the rounding baked into that average once per unit
+ * (a few dollars per product per period, compounding every close).
+ */
+function obtenerSemillaAperturaPeriodo(kardex: {
+  KExistenciaInicial: unknown;
+  KValorInicial: unknown;
+}): { openingUnits: number; openingValue: number } {
+  const openingUnits = Math.max(0, Number(kardex.KExistenciaInicial));
+  if (openingUnits === 0) {
+    return { openingUnits: 0, openingValue: 0 };
+  }
+  return { openingUnits, openingValue: Number(kardex.KValorInicial) };
+}
+
+type DetValueAcc = {
+  valorEntradas: number;
+  valorSalidas: number;
+  costoPromedio: number;
+};
+
+type LoteValueAcc = {
+  valorEntradas: number;
+  valorSalidas: number;
+  costoPromedio: number;
+  existenciaFin: number;
+  costoUltimo: number;
+};
+
+/**
+ * Deterministic chronological replay of cost/value fields for one
+ * (org, product, warehouse, period). Existence/qty fields are left alone.
+ *
+ * The timeline it walks is movements PLUS any CostVariance rows for the period:
+ * value-only corrections from invoices that arrived after the reception's
+ * period closed. Only their CVValorInventario reaches the cost pool — see the
+ * VARIANCE branch below.
+ */
+export async function recomputarCostosPeriodo(
   tx: Prisma.TransactionClient,
-  movimientoId: number,
   organizationId: string,
   invcaruniId: number,
   almacenId: number,
-  fechaMovimiento: Date,
-): Promise<void> {
-  // Buscar todas las entradas con costo temporal cero anteriores a este movimiento
-  // en el mismo producto/almacén
-  const entradasAnterioresPendientes = await tx.movkar.findMany({
+  mes: number,
+  ano: number,
+): Promise<{ costoPromedioFinal: number; movimientosActualizados: number }> {
+  const kardex = await tx.kardex.findFirst({
+    where: {
+      KOrganizationId: organizationId,
+      KInvcaruniId: invcaruniId,
+      KAlmacenId: almacenId,
+      KMes: mes,
+      KAno: ano,
+    },
+  });
+
+  if (!kardex) {
+    return { costoPromedioFinal: 0, movimientosActualizados: 0 };
+  }
+
+  const seed = obtenerSemillaAperturaPeriodo(kardex);
+
+  let existenciaCosteada = seed.openingUnits;
+  let valorCosteado = seed.openingValue;
+  let periodoValorEntradas = 0;
+  let periodoValorSalidas = 0;
+  let periodoValorAjustes = 0;
+  // Seed from the value the period already carries, not from the opening
+  // AVERAGE. Entries overwrite it as the walk proceeds, but a period with no
+  // entries at all — a variance-only period, which the CostVariance feature
+  // made reachable — must keep the last purchase cost it inherited rather than
+  // have it replaced by the previous period's average.
+  let lastCostoUltimo = Number(kardex.KCostoUltimo || 0);
+  // Last average the walk actually produced. With no units left the average is
+  // mathematically undefined, and writing 0 would wipe a perfectly good unit
+  // cost — see the final write below.
+  let lastCostoPromedio = Number(kardex.KCostoPromedio || 0);
+  let movimientosActualizados = 0;
+
+  const movimientos = await tx.movkar.findMany({
     where: {
       MVOrganizationId: organizationId,
       MVInvcaruniId: invcaruniId,
       MVAlmacenId: almacenId,
-      MVEsCostoTemporalCero: true,
-      MVFecha: {
-        lt: fechaMovimiento, // Anteriores a la fecha del movimiento
-      },
-      MVId: {
-        not: movimientoId, // Excluir el movimiento actual
-      },
-      tmovkar: {
-        TTipo: 1, // Solo entradas
+      kardexDet: {
+        KDMes: mes,
+        KDAno: ano,
       },
     },
-    orderBy: {
-      MVFecha: "asc",
+    include: {
+      tmovkar: { select: { TTipo: true } },
+      kardexDet: {
+        include: {
+          kardexLote: true,
+        },
+      },
     },
-    select: {
-      MVId: true,
-      MVFecha: true,
-      MVSecuencial: true,
+    orderBy: [{ MVFecha: "asc" }, { MVSecuencial: "asc" }],
+  });
+
+  // Value-only corrections landing in this period (see CostVariance).
+  const variancias = await tx.costVariance.findMany({
+    where: {
+      CVOrganizationId: organizationId,
+      CVInvcaruniId: invcaruniId,
+      CVAlmacenId: almacenId,
+      CVMes: mes,
+      CVAno: ano,
+    },
+    orderBy: [{ CVFecha: "asc" }, { CVId: "asc" }],
+  });
+
+  type ReplayEvent =
+    | {
+        kind: "movimiento";
+        fecha: Date;
+        orden: number;
+        mov: (typeof movimientos)[number];
+      }
+    | {
+        kind: "variance";
+        fecha: Date;
+        orden: number;
+        variance: (typeof variancias)[number];
+      };
+
+  const timeline: ReplayEvent[] = [
+    ...movimientos.map(
+      (mov): ReplayEvent => ({
+        kind: "movimiento",
+        fecha: mov.MVFecha,
+        orden: mov.MVSecuencial,
+        mov,
+      }),
+    ),
+    ...variancias.map(
+      (variance): ReplayEvent => ({
+        kind: "variance",
+        fecha: variance.CVFecha,
+        orden: variance.CVId,
+        variance,
+      }),
+    ),
+  ];
+
+  timeline.sort((a, b) => {
+    const porFecha = a.fecha.getTime() - b.fecha.getTime();
+    if (porFecha !== 0) return porFecha;
+    // On the same date, variances settle after movements: they correct the
+    // value of stock that is already in the pool.
+    if (a.kind !== b.kind) return a.kind === "variance" ? 1 : -1;
+    return a.orden - b.orden;
+  });
+
+  // Lots that still have a pending zero-cost entry (even if fully sold out).
+  const uncostedLoteIds = new Set<number>();
+  for (const mov of movimientos) {
+    if (mov.tmovkar.TTipo === 1 && mov.MVEsCostoTemporalCero) {
+      uncostedLoteIds.add(mov.kardexDet.KDKardexLoteId);
+    }
+  }
+
+  const detAcc = new Map<number, DetValueAcc>();
+  const loteAcc = new Map<number, LoteValueAcc>();
+
+  const ensureDet = (detId: number): DetValueAcc => {
+    let acc = detAcc.get(detId);
+    if (!acc) {
+      acc = { valorEntradas: 0, valorSalidas: 0, costoPromedio: 0 };
+      detAcc.set(detId, acc);
+    }
+    return acc;
+  };
+
+  const ensureLote = (
+    loteId: number,
+    existenciaFin: number,
+  ): LoteValueAcc => {
+    let acc = loteAcc.get(loteId);
+    if (!acc) {
+      acc = {
+        valorEntradas: 0,
+        valorSalidas: 0,
+        costoPromedio: 0,
+        existenciaFin,
+        costoUltimo: 0,
+      };
+      loteAcc.set(loteId, acc);
+    }
+    return acc;
+  };
+
+  // Preload dispatch / factura rows for exits in this period.
+  const nroDocsDispatch = Array.from(
+    new Set(
+      movimientos
+        .filter((m) => m.tmovkar.TTipo === 2)
+        .map((s) => Number.parseInt(s.MVNroDocumento, 10))
+        .filter((n) => !Number.isNaN(n)),
+    ),
+  );
+  const dispatchRowsByKey = new Map<string, Array<{ DOUId: number }>>();
+  const facturaRowsByKey = new Map<string, Array<{ FUId: number }>>();
+  const dispatchCursorByKey = new Map<string, number>();
+  const facturaCursorByKey = new Map<string, number>();
+
+  if (nroDocsDispatch.length > 0) {
+    const dispatchCandidates = await tx.dispatchOrderU.findMany({
+      where: {
+        DOUOrganizationId: organizationId,
+        DOUNro: { in: nroDocsDispatch },
+      },
+      select: {
+        DOUId: true,
+        DOUNro: true,
+        DOUInvcaruniId: true,
+        DOULote: true,
+        DOUNroDocumento: true,
+      },
+      orderBy: { DOUId: "asc" },
+    });
+
+    for (const row of dispatchCandidates) {
+      const key = `${row.DOUNro}-${row.DOUInvcaruniId}-${row.DOULote}-${row.DOUNroDocumento}`;
+      const rows = dispatchRowsByKey.get(key) ?? [];
+      rows.push({ DOUId: row.DOUId });
+      dispatchRowsByKey.set(key, rows);
+    }
+
+    const facturaCandidates = await tx.facturau.findMany({
+      where: {
+        FUOrganizationId: organizationId,
+        FUNro: { in: nroDocsDispatch },
+        facturag: { FGFacturaDeSaldo: false },
+      },
+      select: {
+        FUId: true,
+        FUNro: true,
+        FUInvcaruniId: true,
+        FULote: true,
+        FULoteNroDocumento: true,
+      },
+      orderBy: { FUId: "asc" },
+    });
+
+    for (const row of facturaCandidates) {
+      const key = `${row.FUNro}-${row.FUInvcaruniId}-${row.FULote}-${row.FULoteNroDocumento}`;
+      const rows = facturaRowsByKey.get(key) ?? [];
+      rows.push({ FUId: row.FUId });
+      facturaRowsByKey.set(key, rows);
+    }
+  }
+
+  for (const evento of timeline) {
+    if (evento.kind === "variance") {
+      // ========== VARIANCE ==========
+      // A later-period invoice priced a reception differently from the PO. The
+      // reception's own period is already reported and stays frozen, so the
+      // correction is recognised here instead. It moves value and never units:
+      // existenciaCosteada is untouched by design.
+      //
+      // CVValorGasto is deliberately NOT added — it belongs to units sold in a
+      // closed period, whose COGS can no longer be corrected. Folding it in
+      // would overstate the remaining stock by exactly that amount.
+      // Tracked apart from KValorEntradas: no goods arrived, so reporting this
+      // as an "input" would show negative value against zero units received.
+      const valorInventario = Number(evento.variance.CVValorInventario);
+      valorCosteado += valorInventario;
+      periodoValorAjustes += valorInventario;
+      if (existenciaCosteada > 0) {
+        lastCostoPromedio =
+          Math.round((valorCosteado / existenciaCosteada) * 100) / 100;
+      }
+      continue;
+    }
+
+    const mov = evento.mov;
+    const qty = Number(mov.MVCantidad);
+    const det = mov.kardexDet;
+    const lote = det.kardexLote;
+    const detState = ensureDet(det.KDId);
+    const loteState = ensureLote(lote.KLId, Number(lote.KLExistenciaFin));
+
+    if (mov.tmovkar.TTipo === 1) {
+      // ========== ENTRY ==========
+      if (mov.MVEsCostoTemporalCero) {
+        await tx.movkar.update({
+          where: { MVId: mov.MVId },
+          data: { MVCostoSalida: 0 },
+        });
+        movimientosActualizados += 1;
+        continue;
+      }
+
+      const unit = costoEntradaUnitario(mov);
+      valorCosteado += qty * unit;
+      existenciaCosteada += qty;
+      periodoValorEntradas += qty * unit;
+      lastCostoUltimo = unit;
+
+      const avgEntry =
+        existenciaCosteada > 0
+          ? Math.round((valorCosteado / existenciaCosteada) * 100) / 100
+          : 0;
+
+      if (existenciaCosteada > 0) lastCostoPromedio = avgEntry;
+
+      detState.valorEntradas += qty * unit;
+      detState.costoPromedio = avgEntry;
+      loteState.valorEntradas += qty * unit;
+      loteState.costoPromedio = avgEntry;
+      loteState.costoUltimo = unit;
+
+      await tx.movkar.update({
+        where: { MVId: mov.MVId },
+        data: {
+          MVCostoSalida: avgEntry,
+          MVCostoUltimo: unit,
+        },
+      });
+      movimientosActualizados += 1;
+    } else {
+      // ========== EXIT ==========
+      const loteUncosted = uncostedLoteIds.has(lote.KLId);
+      const avgExit = loteUncosted
+        ? 0
+        : existenciaCosteada > 0
+          ? Math.round((valorCosteado / existenciaCosteada) * 100) / 100
+          : 0;
+
+      if (!loteUncosted) {
+        // The rate an exit is charged at IS the running average, so remember it
+        // before the units leave. An exit from an uncosted lot is charged 0 and
+        // says nothing about the average, so it must not overwrite it.
+        if (avgExit > 0) lastCostoPromedio = avgExit;
+        valorCosteado -= qty * avgExit;
+        existenciaCosteada = Math.max(0, existenciaCosteada - qty);
+        periodoValorSalidas += qty * avgExit;
+        detState.valorSalidas += qty * avgExit;
+        loteState.valorSalidas += qty * avgExit;
+      }
+
+      detState.costoPromedio = avgExit;
+      loteState.costoPromedio = avgExit;
+
+      await tx.movkar.update({
+        where: { MVId: mov.MVId },
+        data: {
+          MVCostoSalida: avgExit,
+          MVCostoUltimo: lastCostoUltimo,
+        },
+      });
+      movimientosActualizados += 1;
+
+      if (!loteUncosted) {
+        const nroDocDispatch = parseInt(mov.MVNroDocumento, 10);
+        if (!Number.isNaN(nroDocDispatch)) {
+          const dispatchKey = `${nroDocDispatch}-${mov.MVInvcaruniId}-${mov.MVLote}-${mov.MVLoteNroDocumento}`;
+          const dispatchRows = dispatchRowsByKey.get(dispatchKey) ?? [];
+          const dispatchCursor = dispatchCursorByKey.get(dispatchKey) ?? 0;
+          const dispatchTarget = dispatchRows[dispatchCursor];
+          if (dispatchTarget) {
+            await tx.dispatchOrderU.update({
+              where: { DOUId: dispatchTarget.DOUId },
+              data: { DOUCostoPromedio: avgExit },
+            });
+            dispatchCursorByKey.set(dispatchKey, dispatchCursor + 1);
+          }
+
+          const facturaKey = `${nroDocDispatch}-${mov.MVInvcaruniId}-${mov.MVLote}-${mov.MVLoteNroDocumento}`;
+          const facturaRows = facturaRowsByKey.get(facturaKey) ?? [];
+          const facturaCursor = facturaCursorByKey.get(facturaKey) ?? 0;
+          const facturaTarget = facturaRows[facturaCursor];
+          if (facturaTarget) {
+            await tx.facturau.update({
+              where: { FUId: facturaTarget.FUId },
+              data: { FUCostoPromedio: avgExit },
+            });
+            facturaCursorByKey.set(facturaKey, facturaCursor + 1);
+          }
+        }
+      }
+    }
+  }
+
+  for (const [detId, acc] of detAcc) {
+    await tx.kardexDet.update({
+      where: { KDId: detId },
+      data: {
+        KDValorEntradas: acc.valorEntradas,
+        KDValorSalidas: acc.valorSalidas,
+        KDCostoPromedio: acc.costoPromedio,
+      },
+    });
+  }
+
+  for (const [loteId, acc] of loteAcc) {
+    await tx.kardexLote.update({
+      where: { KLId: loteId },
+      data: {
+        KLValorEntradas: acc.valorEntradas,
+        KLValorSalidas: acc.valorSalidas,
+        KLCostoPromedio: acc.costoPromedio,
+        KLCostoUltimo: acc.costoUltimo,
+        KLValorCostoPromedio: acc.existenciaFin * acc.costoPromedio,
+        KLValorCostoUltimo: acc.existenciaFin * acc.costoUltimo,
+      },
+    });
+  }
+
+  // Selling out does not make a product's unit cost zero — it makes the average
+  // undefined. Writing 0 would wipe the rate that inventory adjustments fall
+  // back to, that the below-cost sale warning compares against, and that
+  // cerrarMes carries into the next period. The incremental path never zeroes
+  // it either (exits leave KCostoPromedio untouched), so keeping the last
+  // computed average is also what makes the two paths agree.
+  //
+  // Inventory VALUE is unaffected: KLValorCostoPromedio below multiplies by
+  // existenciaCosteada, so zero stock still reports zero value.
+  const costoPromedioFinal =
+    existenciaCosteada > 0
+      ? Math.round((valorCosteado / existenciaCosteada) * 100) / 100
+      : lastCostoPromedio;
+
+  await tx.kardex.update({
+    where: { KId: kardex.KId },
+    data: {
+      KValorEntradas: periodoValorEntradas,
+      KValorSalidas: periodoValorSalidas,
+      KValorAjustes: periodoValorAjustes,
+      KCostoPromedio: costoPromedioFinal,
+      KCostoUltimo: lastCostoUltimo,
+      KLValorCostoPromedio: existenciaCosteada * costoPromedioFinal,
+      KLValorCostoUltimo: existenciaCosteada * lastCostoUltimo,
     },
   });
 
-  if (entradasAnterioresPendientes.length > 0) {
-    const primeraEntradaPendiente = entradasAnterioresPendientes[0];
-    const fechaFormateada =
-      primeraEntradaPendiente?.MVFecha.toLocaleDateString("en-US");
-    throw new Error(
-      `You must update the entry from ${fechaFormateada} (sequential #${primeraEntradaPendiente?.MVSecuencial}) before updating this one`,
-    );
-  }
+  return { costoPromedioFinal, movimientosActualizados };
 }
 
 async function crearMovimientoPorLote(
@@ -1882,6 +2395,9 @@ async function crearMovimientoPorLote(
     organizationId,
   );
 
+  const loteUncosted = await esLoteUncosted(tx, kardexLote.KLId);
+  const costoSalidaEfectivo = loteUncosted ? 0 : costoSalida;
+
   const nuevoMovimiento = await tx.movkar.create({
     data: {
       MVKardexDetId: kardexDet.KDId,
@@ -1897,7 +2413,7 @@ async function crearMovimientoPorLote(
       MVNroDocumento: nroDocumento,
       MVCantidad: cantidad,
       MVCostoPrecio: costoPrecio,
-      MVCostoSalida: costoSalida,
+      MVCostoSalida: costoSalidaEfectivo,
       MVCostoUltimo: costoUltimoKardex,
       MVDescuento: descuento,
       MVImpuesto: impuesto,
@@ -1909,7 +2425,7 @@ async function crearMovimientoPorLote(
     },
   });
 
-  await actualizarKardexDet(tx, kardexDet.KDId, 2, cantidad, costoSalida);
+  await actualizarKardexDet(tx, kardexDet.KDId, 2, cantidad, costoSalidaEfectivo);
 
   await actualizarKardexLote({
     tx,
@@ -1917,13 +2433,13 @@ async function crearMovimientoPorLote(
     tipoMovimiento: 2,
     cantidad: cantidad,
     costoUltimo: costoUltimoKardex,
-    costoPromedioCalculado: costoSalida,
+    costoPromedioCalculado: costoSalidaEfectivo,
   });
 
   return nuevoMovimiento;
 }
 
-export async function actualizarCostoEntradaCero(
+export async function actualizarCostoEntrada(
   organizationId: string,
   movimientoId: number,
   nuevoCosto: number,
@@ -1931,7 +2447,7 @@ export async function actualizarCostoEntradaCero(
   ano: number,
 ) {
   return prisma.$transaction(async (tx) =>
-    actualizarCostoEntradaCeroConTx(
+    actualizarCostoEntradaConTx(
       tx,
       organizationId,
       movimientoId,
@@ -1942,370 +2458,181 @@ export async function actualizarCostoEntradaCero(
   );
 }
 
-// Núcleo del recosteo de entradas con costo temporal cero, ejecutable dentro de
-// una transacción existente (p. ej. el registro de una factura por pagar que
-// recostea las entradas de sus package lists en la misma transacción).
-export async function actualizarCostoEntradaCeroConTx(
+/**
+ * Corrects the source unit cost of an inventory entry, then chronologically
+ * replays its period so arrival order does not matter.
+ *
+ * Only valid when the entry belongs to the period being replayed: rewriting an
+ * entry that lives in an earlier period would change numbers that period has
+ * already reported. The caller checks that (see the entry/active period branch
+ * in registrarPayableInvoiceFromPackageLists) and uses a CostVariance instead.
+ * `entryMes`/`entryAno` are returned so the caller can make that decision from
+ * a single read.
+ *
+ * Runs inside an existing transaction so a payable invoice can re-cost all of
+ * its package-list entries atomically.
+ */
+export async function actualizarCostoEntradaConTx(
   tx: Prisma.TransactionClient,
   organizationId: string,
   movimientoId: number,
   nuevoCosto: number,
   mes: number,
   ano: number,
+  options?: { skipReplay?: boolean },
 ) {
-  {
-    // ========================================
-    // PASO 1: VALIDACIONES
-    // ========================================
+  await validarMesCerrado(mes, ano, organizationId);
 
-    await validarMesCerrado(mes, ano, organizationId);
+  const movimiento = await tx.movkar.findUnique({
+    where: { MVId: movimientoId },
+    include: {
+      tmovkar: true,
+      kardexDet: { select: { KDMes: true, KDAno: true } },
+    },
+  });
 
-    const movimiento = await tx.movkar.findUnique({
-      where: { MVId: movimientoId },
-      include: {
-        tmovkar: true,
-        kardexDet: {
-          include: {
-            kardexLote: {
-              include: { kardex: true },
-            },
-          },
-        },
-      },
-    });
+  if (!movimiento) {
+    throw new Error("Movement not found");
+  }
 
-    if (!movimiento) {
-      throw new Error("Movement not found");
-    }
+  if (movimiento.tmovkar.TTipo !== 1) {
+    throw new Error("Only entries can be updated");
+  }
 
-    if (movimiento.tmovkar.TTipo !== 1) {
-      throw new Error("Only entries can be updated");
-    }
+  // Persist source cost only; the period replay derives averages and exit COGS.
+  // MVEsCostoTemporalCero is cleared for the benefit of pre-refactor rows that
+  // still carry it; entries created since always have a real cost already.
+  await tx.movkar.update({
+    where: { MVId: movimientoId },
+    data: {
+      MVCostoUltimo: nuevoCosto,
+      MVEsCostoTemporalCero: false,
+    },
+  });
 
-    if (!movimiento.MVEsCostoTemporalCero) {
-      throw new Error("This movement is not a temporary zero cost");
-    }
+  const base = {
+    movimientoActualizado: movimiento.MVOrgSecuencia,
+    nuevoCosto,
+    invcaruniId: movimiento.MVInvcaruniId,
+    almacenId: movimiento.MVAlmacenId,
+    entryMes: movimiento.kardexDet.KDMes,
+    entryAno: movimiento.kardexDet.KDAno,
+  };
 
-    if (Number(movimiento.MVCostoSalida) !== 0) {
-      throw new Error("The movement must have cost 0");
-    }
-
-    // Validar orden cronológico (función existente)
-    await validarActualizacionSecuencial(
-      tx,
-      movimientoId,
-      organizationId,
-      movimiento.MVInvcaruniId,
-      movimiento.MVAlmacenId,
-      movimiento.MVFecha,
-    );
-
-    // ========================================
-    // PASO 2: OBTENER ESTADO ACTUAL DEL KARDEX PADRE
-    // ========================================
-
-    const kardexPadre = movimiento.kardexDet.kardexLote.kardex;
-
-    const valorEntradasActual = Number(kardexPadre.KValorEntradas);
-    const valorSalidasActual = Number(kardexPadre.KValorSalidas);
-    const existenciaActual = Number(kardexPadre.KExistenciaFin);
-
-    // ========================================
-    // PASO 3: BUSCAR SALIDAS POSTERIORES
-    // ========================================
-
-    const salidasPosteriores = await tx.movkar.findMany({
-      where: {
-        MVOrganizationId: organizationId,
-        MVInvcaruniId: movimiento.MVInvcaruniId,
-        MVAlmacenId: movimiento.MVAlmacenId,
-        MVFecha: {
-          gte: movimiento.MVFecha,
-        },
-        MVId: {
-          not: movimientoId,
-        },
-        tmovkar: {
-          TTipo: 2, // Solo salidas
-        },
-      },
-      include: {
-        kardexDet: {
-          include: {
-            kardexLote: true,
-          },
-        },
-      },
-      orderBy: {
-        MVFecha: "asc",
-      },
-    });
-
-    // ========================================
-    // PASO 4: CALCULAR VALORES Y CANTIDADES DE SALIDAS POSTERIORES
-    // ========================================
-
-    let valorSalidasPosteriores = 0;
-    let cantidadSalidasPosteriores = 0;
-
-    for (const salida of salidasPosteriores) {
-      const cantidad = Number(salida.MVCantidad);
-      const costo = Number(salida.MVCostoSalida);
-      const valorSalida = cantidad * costo;
-
-      valorSalidasPosteriores += valorSalida;
-      cantidadSalidasPosteriores += cantidad;
-    }
-
-    // ========================================
-    // PASO 5: CALCULAR ESTADO "JUSTO DESPUÉS DE LA ENTRADA"
-    // ========================================
-
-    // Restar salidas posteriores del kardex padre actual
-    const valorSalidasHastaEntrada =
-      valorSalidasActual - valorSalidasPosteriores;
-    const existenciasConEntrada = existenciaActual + cantidadSalidasPosteriores;
-
-    // Añadir el valor de la entrada actualizada
-    const cantidadEntrada = Number(movimiento.MVCantidad);
-    const valorEntradasConNuevoCosto =
-      valorEntradasActual + cantidadEntrada * nuevoCosto;
-
-    // ========================================
-    // PASO 6: CALCULAR NUEVO COSTO PROMEDIO PONDERADO
-    // ========================================
-
-    const nuevoCostoPromedioPonderado = calcularCostoPromedio(
-      valorEntradasConNuevoCosto,
-      valorSalidasHastaEntrada,
-      existenciasConEntrada,
-    );
-
-    // ========================================
-    // PASO 7: ACTUALIZAR EL MOVIMIENTO DE ENTRADA
-    // ========================================
-
-    await tx.movkar.update({
-      where: { MVId: movimientoId },
-      data: {
-        MVCostoUltimo: nuevoCosto,
-        MVCostoSalida: nuevoCostoPromedioPonderado,
-        MVEsCostoTemporalCero: false,
-      },
-    });
-
-    // ========================================
-    // PASO 8: ACTUALIZAR KARDEX DETALLADO
-    // ========================================
-
-    const kardexDet = movimiento.kardexDet;
-    const nuevoValorEntradasDet =
-      Number(kardexDet.KDValorEntradas) + cantidadEntrada * nuevoCosto;
-
-    await tx.kardexDet.update({
-      where: { KDId: kardexDet.KDId },
-      data: {
-        KDCostoPromedio: nuevoCostoPromedioPonderado,
-        KDValorEntradas: nuevoValorEntradasDet,
-      },
-    });
-
-    // ========================================
-    // PASO 9: ACTUALIZAR KARDEX LOTE
-    // ========================================
-
-    const kardexLote = kardexDet.kardexLote;
-    const existenciaLote = Number(kardexLote.KLExistenciaFin);
-    const nuevoValorEntradasLote =
-      Number(kardexLote.KLValorEntradas) + cantidadEntrada * nuevoCosto;
-
-    await tx.kardexLote.update({
-      where: { KLId: kardexLote.KLId },
-      data: {
-        KLCostoPromedio: nuevoCostoPromedioPonderado,
-        KLValorEntradas: nuevoValorEntradasLote,
-        KLValorCostoPromedio: existenciaLote * nuevoCostoPromedioPonderado,
-      },
-    });
-
-    // ========================================
-    // PASO 10: ACTUALIZAR SALIDAS POSTERIORES (coste promedio por salida, cronológico)
-    // ========================================
-
-    let ajusteTotalValorSalidas = 0;
-    let valorSalidasAcumulado = valorSalidasHastaEntrada;
-    let existenciaRestante = existenciasConEntrada;
-    const dispatchRowsByKey = new Map<string, Array<{ DOUId: number }>>();
-    const facturaRowsByKey = new Map<string, Array<{ FUId: number }>>();
-    const dispatchCursorByKey = new Map<string, number>();
-    const facturaCursorByKey = new Map<string, number>();
-
-    const nroDocsDispatch = Array.from(
-      new Set(
-        salidasPosteriores
-          .map((s) => Number.parseInt(s.MVNroDocumento, 10))
-          .filter((n) => !Number.isNaN(n)),
-      ),
-    );
-
-    if (nroDocsDispatch.length > 0) {
-      const dispatchCandidates = await tx.dispatchOrderU.findMany({
-        where: {
-          DOUOrganizationId: organizationId,
-          DOUNro: { in: nroDocsDispatch },
-        },
-        select: {
-          DOUId: true,
-          DOUNro: true,
-          DOUInvcaruniId: true,
-          DOULote: true,
-          DOUNroDocumento: true,
-        },
-        orderBy: { DOUId: "asc" },
-      });
-
-      for (const row of dispatchCandidates) {
-        const key = `${row.DOUNro}-${row.DOUInvcaruniId}-${row.DOULote}-${row.DOUNroDocumento}`;
-        const rows = dispatchRowsByKey.get(key) ?? [];
-        rows.push({ DOUId: row.DOUId });
-        dispatchRowsByKey.set(key, rows);
-      }
-
-      const facturaCandidates = await tx.facturau.findMany({
-        where: {
-          FUOrganizationId: organizationId,
-          FUNro: { in: nroDocsDispatch },
-          facturag: { FGFacturaDeSaldo: false },
-        },
-        select: {
-          FUId: true,
-          FUNro: true,
-          FUInvcaruniId: true,
-          FULote: true,
-          FULoteNroDocumento: true,
-        },
-        orderBy: { FUId: "asc" },
-      });
-
-      for (const row of facturaCandidates) {
-        const key = `${row.FUNro}-${row.FUInvcaruniId}-${row.FULote}-${row.FULoteNroDocumento}`;
-        const rows = facturaRowsByKey.get(key) ?? [];
-        rows.push({ FUId: row.FUId });
-        facturaRowsByKey.set(key, rows);
-      }
-    }
-
-    for (const salida of salidasPosteriores) {
-      const cantidadSalida = Number(salida.MVCantidad);
-      const costoAnterior = Number(salida.MVCostoSalida);
-      const costoPromedioParaEstaSalida = calcularCostoPromedio(
-        valorEntradasConNuevoCosto,
-        valorSalidasAcumulado,
-        existenciaRestante,
-      );
-      const ajusteValorSalida =
-        cantidadSalida * (costoPromedioParaEstaSalida - costoAnterior);
-
-      ajusteTotalValorSalidas += ajusteValorSalida;
-      valorSalidasAcumulado += cantidadSalida * costoPromedioParaEstaSalida;
-      existenciaRestante -= cantidadSalida;
-
-      // 10.1 Actualizar movimiento (costo promedio calculado para esta salida, costo último = nuevo precio dado)
-      await tx.movkar.update({
-        where: { MVId: salida.MVId },
-        data: {
-          MVCostoSalida: costoPromedioParaEstaSalida,
-          MVCostoUltimo: nuevoCosto,
-        },
-      });
-
-      // 10.2 Actualizar KardexDet
-      const kardexDetSalida = salida.kardexDet;
-      const nuevoValorSalidasDet =
-        Number(kardexDetSalida.KDValorSalidas) + ajusteValorSalida;
-
-      await tx.kardexDet.update({
-        where: { KDId: kardexDetSalida.KDId },
-        data: {
-          KDValorSalidas: nuevoValorSalidasDet,
-          KDCostoPromedio: costoPromedioParaEstaSalida,
-        },
-      });
-
-      // 10.3 Actualizar KardexLote
-      const kardexLoteSalida = kardexDetSalida.kardexLote;
-      const nuevoValorSalidasLote =
-        Number(kardexLoteSalida.KLValorSalidas) + ajusteValorSalida;
-      const existenciaLoteSalida = Number(kardexLoteSalida.KLExistenciaFin);
-
-      await tx.kardexLote.update({
-        where: { KLId: kardexLoteSalida.KLId },
-        data: {
-          KLValorSalidas: nuevoValorSalidasLote,
-          KLCostoPromedio: costoPromedioParaEstaSalida,
-          KLValorCostoPromedio:
-            existenciaLoteSalida * costoPromedioParaEstaSalida,
-        },
-      });
-
-      // 10.4 Actualizar DispatchOrderU vinculado a esta salida (mismo documento/producto/lote)
-      const nroDocDispatch = parseInt(salida.MVNroDocumento, 10);
-      if (!Number.isNaN(nroDocDispatch)) {
-        const dispatchKey = `${nroDocDispatch}-${salida.MVInvcaruniId}-${salida.MVLote}-${salida.MVLoteNroDocumento}`;
-        const dispatchRows = dispatchRowsByKey.get(dispatchKey) ?? [];
-        const dispatchCursor = dispatchCursorByKey.get(dispatchKey) ?? 0;
-        const dispatchTarget = dispatchRows[dispatchCursor];
-        if (dispatchTarget) {
-          await tx.dispatchOrderU.update({
-            where: { DOUId: dispatchTarget.DOUId },
-            data: { DOUCostoPromedio: costoPromedioParaEstaSalida },
-          });
-          dispatchCursorByKey.set(dispatchKey, dispatchCursor + 1);
-        }
-
-        // 10.5 Actualizar Facturau de facturas por despacho (no balance-invoices)
-        const facturaKey = `${nroDocDispatch}-${salida.MVInvcaruniId}-${salida.MVLote}-${salida.MVLoteNroDocumento}`;
-        const facturaRows = facturaRowsByKey.get(facturaKey) ?? [];
-        const facturaCursor = facturaCursorByKey.get(facturaKey) ?? 0;
-        const facturaTarget = facturaRows[facturaCursor];
-        if (facturaTarget) {
-          await tx.facturau.update({
-            where: { FUId: facturaTarget.FUId },
-            data: { FUCostoPromedio: costoPromedioParaEstaSalida },
-          });
-          facturaCursorByKey.set(facturaKey, facturaCursor + 1);
-        }
-      }
-    }
-
-    // ========================================
-    // PASO 11: ACTUALIZAR KARDEX PADRE CON VALORES FINALES
-    // ========================================
-
-    const valorEntradasFinal = valorEntradasConNuevoCosto;
-    const valorSalidasFinal = valorSalidasActual + ajusteTotalValorSalidas;
-    const existenciaFinal = existenciaActual;
-    const costoPromedioFinal = calcularCostoPromedio(
-      valorEntradasFinal,
-      valorSalidasFinal,
-      existenciaFinal,
-    );
-
-    await tx.kardex.update({
-      where: { KId: kardexPadre.KId },
-      data: {
-        KValorEntradas: valorEntradasFinal,
-        KValorSalidas: valorSalidasFinal,
-        KCostoPromedio: costoPromedioFinal,
-        KLValorCostoPromedio: existenciaFinal * costoPromedioFinal,
-      },
-    });
-
+  if (options?.skipReplay) {
     return {
-      movimientoActualizado: movimiento.MVOrgSecuencia,
-      nuevoCosto,
-      nuevoCostoPromedioPonderado: costoPromedioFinal,
-      salidasActualizadas: salidasPosteriores.length,
+      ...base,
+      nuevoCostoPromedioPonderado: 0,
+      salidasActualizadas: 0,
     };
   }
+
+  const replay = await recomputarCostosPeriodo(
+    tx,
+    organizationId,
+    movimiento.MVInvcaruniId,
+    movimiento.MVAlmacenId,
+    mes,
+    ano,
+  );
+
+  return {
+    ...base,
+    nuevoCostoPromedioPonderado: replay.costoPromedioFinal,
+    salidasActualizadas: replay.movimientosActualizados,
+  };
+}
+
+export type EntradaParaCosteo = {
+  invcaruniId: number;
+  almacenId: number;
+  entryMes: number;
+  entryAno: number;
+  lote: string;
+  loteNroDocumento: string;
+  /**
+   * The unit cost these goods actually entered inventory at. A packing list
+   * carries no prices, so this movement is the record of what the reception
+   * cost — the invoice compares its own unit price against it to decide whether
+   * anything needs recalculating.
+   *
+   * Stable across replays: recomputarCostosPeriodo rewrites entries with the
+   * same value it read. Legacy zero-cost receptions correctly report 0.
+   */
+  costoEntrada: number;
+};
+
+/**
+ * Reads the entries an invoice is about to price: the period each belongs to,
+ * its product/warehouse/lot, and the cost it entered at. Batched, because the
+ * costing branch needs this for every line before it can decide between doing
+ * nothing, replaying the period, or raising a CostVariance.
+ */
+export async function leerEntradasParaCosteo(
+  tx: Prisma.TransactionClient,
+  movimientoIds: number[],
+): Promise<Map<number, EntradaParaCosteo>> {
+  const porMovkarId = new Map<number, EntradaParaCosteo>();
+  if (movimientoIds.length === 0) return porMovkarId;
+
+  const movimientos = await tx.movkar.findMany({
+    where: { MVId: { in: movimientoIds } },
+    select: {
+      MVId: true,
+      MVInvcaruniId: true,
+      MVAlmacenId: true,
+      MVLote: true,
+      MVLoteNroDocumento: true,
+      MVCostoUltimo: true,
+      kardexDet: { select: { KDMes: true, KDAno: true } },
+    },
+  });
+
+  for (const movimiento of movimientos) {
+    porMovkarId.set(movimiento.MVId, {
+      invcaruniId: movimiento.MVInvcaruniId,
+      almacenId: movimiento.MVAlmacenId,
+      entryMes: movimiento.kardexDet.KDMes,
+      entryAno: movimiento.kardexDet.KDAno,
+      lote: movimiento.MVLote,
+      loteNroDocumento: movimiento.MVLoteNroDocumento,
+      costoEntrada: Number(movimiento.MVCostoUltimo ?? 0),
+    });
+  }
+
+  return porMovkarId;
+}
+
+/**
+ * Units of a specific reception lot still on hand in the given period. The lot
+ * is identified the way package-list receptions write it: KLLote = purchase
+ * order number, KLNroDocumento = package-list number.
+ *
+ * Returns 0 when no row exists, which is the correct answer: a lot whose
+ * balance reached zero is not carried into the next period by cerrarMes.
+ */
+export async function obtenerExistenciaLoteRecepcion(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  invcaruniId: number,
+  almacenId: number,
+  mes: number,
+  ano: number,
+  lote: string,
+  loteNroDocumento: string,
+): Promise<number> {
+  const kardexLote = await tx.kardexLote.findFirst({
+    where: {
+      KLOrganizationId: organizationId,
+      KLInvcaruniId: invcaruniId,
+      KAlmacenId: almacenId,
+      KLLote: lote,
+      KLNroDocumento: loteNroDocumento,
+      KLMes: mes,
+      KLAno: ano,
+    },
+    select: { KLExistenciaFin: true },
+  });
+
+  return Math.max(0, Number(kardexLote?.KLExistenciaFin ?? 0));
 }

@@ -29,7 +29,7 @@ export interface ServerDispatchOrderItem extends DispatchOrderItem {
   DOUReservado: boolean;
   DOUCantidadDevuelta: number; // Returned quantity
   creadoOModificado: string;
-  DOULote: number | null; // From DispatchOrderItem
+  DOULote: string | null; // From DispatchOrderItem
   DOUNroDocumento: string | null; // Document number for lot lookup
   DOUModoSalida: "MANUAL" | "AUTOMATICO"; // Mode when item was created
   usuario: string;
@@ -153,36 +153,6 @@ export interface ServerUpdateDispatchOrderResponse {
 export interface ServerEmitDispatchOrderResponse {
   message: string;
   factura: ServerDispatchOrder;
-}
-
-/**
- * Exit movement (Movkar) for a dispatch order
- */
-export interface MovkarSalida {
-  MVId: number;
-  MVInvcaruniId: number;
-  MVLote: number;
-  MVCantidad: number;
-  MVCostoPrecio: number;
-  MVCostoSalida?: number;
-  invcaruni: {
-    CKId: number;
-    CKDescripcion: string;
-  };
-}
-
-/**
- * Return item for the return dialog
- */
-export interface ReturnItem {
-  DOUId: number;
-  productoId: number;
-  productoNombre: string;
-  lote: number;
-  cantidadDespachada: number;
-  cantidadYaDevuelta: number;
-  cantidadADevolver: number; // editable
-  costoSalida: number;
 }
 
 /**

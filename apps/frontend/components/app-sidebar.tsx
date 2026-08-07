@@ -120,6 +120,11 @@ const sidebarConfig: SidebarGroupConfig[] = [
         label: "Accounts Payable",
         icon: CreditCard,
       },
+      {
+        path: "/payables-billing",
+        label: "Payables Consultation",
+        icon: LucideHandCoins,
+      },
     ],
   },
   {
@@ -132,6 +137,11 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/inventory-groups", label: "Inventory Groups", icon: Boxes },
       { path: "/measurement-types", label: "Measurement types", icon: Gauge },
       { path: "/catalog", label: "Catalog", icon: NotepadText },
+      {
+        path: "/expense-catalog",
+        label: "Expense Catalog",
+        icon: ReceiptIcon,
+      },
       { path: "/movement-types", label: "Movement types", icon: Truck },
       { path: "/movements", label: "Movements", icon: TrendingUp },
       { path: "/period/select", label: "Period", icon: CalendarDays },
@@ -178,14 +188,14 @@ const sidebarConfig: SidebarGroupConfig[] = [
     icon: Calculator,
     color: "text-indigo-400",
     items: [
-      {
-        path: "/liquidations-stats",
-        label: "liquidation stats",
-        icon: ChartNoAxesCombined,
-      },
-      { path: "/cost-types", label: "Costs Type", icon: SwatchBook },
-      { path: "/cost-per-order", label: "Cost per Order", icon: TicketPercent },
-      { path: "/liquidations-content", label: "Liquidation", icon: Calculator },
+      // {
+      //   path: "/liquidations-stats",
+      //   label: "liquidation stats",
+      //   icon: ChartNoAxesCombined,
+      // },
+      // { path: "/cost-types", label: "Costs Type", icon: SwatchBook },
+      // { path: "/cost-per-order", label: "Cost per Order", icon: TicketPercent },
+      { path: "/liquidations", label: "Liquidation", icon: Calculator },
     ],
   },
   {

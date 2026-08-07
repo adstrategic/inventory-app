@@ -3,8 +3,12 @@ import {
   EstadoDispatchOrder,
   EstadoFactura,
 } from "../../generated/prisma/client.js";
-import { TipoPropositoMovkar } from "../../generated/prisma/enums.js";
+import {
+  MovCXCType,
+  TipoPropositoMovkar,
+} from "../../generated/prisma/enums.js";
 import { prisma } from "../../core/db.js";
+import { computeInvoiceBalance } from "./compute-invoice-balance.js";
 import type {
   ListFacturasQuery,
   CrearFacturaDto,
@@ -230,7 +234,6 @@ export const getFacturaBySecuencia = async (
       },
       movCXC: {
         include: {
-          tipoMovimiento: true,
           walletPayment: { include: { bank: true } },
           creditCardPayment: { include: { bank: true } },
           transferPayment: { include: { bank: true } },
@@ -331,9 +334,6 @@ const facturaDetailInclude = {
     orderBy: [{ invcaruni: { CKDescripcion: "asc" as const } }, { FULote: "asc" as const }],
   },
   movCXC: {
-    include: {
-      tipoMovimiento: true,
-    },
     orderBy: [{ MCSecuencia: "asc" as const }],
   },
 };
@@ -1115,98 +1115,6 @@ export const obtenerItemsDisponiblesParaDevolucion = async (
 // ===== FUNCIONES AUXILIARES PARA MOVCXC =====
 
 /**
- * Obtiene el tipo de movimiento configurado para pagos (ABONO)
- */
-const obtenerTipoMovimientoAbono = async (
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: TipoPropositoMovkar.ABONO,
-    },
-  });
-
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      "No movement type configured for payments (ABONO) was found. Please configure a movement type with purpose ABONO.",
-    );
-  }
-
-  return tipoMovimiento;
-};
-
-/**
- * Obtiene el tipo de movimiento configurado para notas débito (NOTA_DEBITO)
- */
-const obtenerTipoMovimientoNotaDebito = async (
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: TipoPropositoMovkar.NOTA_DEBITO,
-    },
-  });
-
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      "No movement type configured for debit notes (NOTA_DEBITO) was found. Please configure a movement type with purpose NOTA_DEBITO.",
-    );
-  }
-
-  return tipoMovimiento;
-};
-
-/**
- * Obtiene el tipo de movimiento configurado para notas crédito simples (NOTA_CREDITO)
- */
-const obtenerTipoMovimientoNotaCredito = async (
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: TipoPropositoMovkar.NOTA_CREDITO,
-    },
-  });
-
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      "No movement type configured for credit notes (NOTA_CREDITO) was found. Please configure a movement type with purpose NOTA_CREDITO.",
-    );
-  }
-
-  return tipoMovimiento;
-};
-
-/**
- * Obtiene el tipo de movimiento configurado para notas crédito con devolución (NOTA_CREDITO_CON_DEVOLUCION)
- */
-const obtenerTipoMovimientoNotaCreditoConDevolucion = async (
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
-    },
-  });
-
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      "No movement type configured for credit notes with returns (NOTA_CREDITO_CON_DEVOLUCION) was found. Please configure a movement type with purpose NOTA_CREDITO_CON_DEVOLUCION.",
-    );
-  }
-
-  return tipoMovimiento;
-};
-
-/**
  * Obtiene el siguiente número de movimiento CXC para la organización
  */
 const obtenerSiguienteNumeroMovCXC = async (
@@ -1240,40 +1148,16 @@ const calcularBalanceFactura = async (
     throw new EntityNotFoundError("Invoice not found");
   }
 
-  // Obtener tipo de movimiento para pagos
-  const tipoAbono = await obtenerTipoMovimientoAbono(organizationId, tx);
-  const tipoNotaDebito = await obtenerTipoMovimientoNotaDebito(
-    organizationId,
-    tx,
-  );
-
-  // Sumar todos los pagos (ABONO)
-  const pagos = await tx.movCXC.findMany({
+  const movimientos = await tx.movCXC.findMany({
     where: {
+      MCOrganizationId: organizationId,
       MCFacturaId: facturaId,
-      MCTipoMovimientoId: tipoAbono.TId,
+      MCMovementType: { in: [MovCXCType.PAYMENT, MovCXCType.DEBIT_NOTE] },
     },
-    select: { MCValor: true },
+    select: { MCMovementType: true, MCValor: true },
   });
 
-  const totalPagos = pagos.reduce((sum, pago) => sum + Number(pago.MCValor), 0);
-
-  // Sumar todas las notas débito (NOTA_DEBITO)
-  const notasDebito = await tx.movCXC.findMany({
-    where: {
-      MCFacturaId: facturaId,
-      MCTipoMovimientoId: tipoNotaDebito.TId,
-    },
-    select: { MCValor: true },
-  });
-
-  const totalNotasDebito = notasDebito.reduce(
-    (sum, nota) => sum + Number(nota.MCValor),
-    0,
-  );
-
-  // Balance = total - pagos + notas débito
-  return Number(factura.FGValorTotalNeto) - totalPagos + totalNotasDebito;
+  return computeInvoiceBalance(Number(factura.FGValorTotalNeto), movimientos);
 };
 
 // ===== SERVICIOS DE MOVCXC =====
@@ -1328,9 +1212,6 @@ export const registrarPago = async (
       );
     }
 
-    // 4. Obtener tipo de movimiento para pagos
-    const tipoMovimiento = await obtenerTipoMovimientoAbono(organizationId, tx);
-
     // 5. Calcular balance actual antes del pago
     const balanceActual = Number(factura.FGSaldo);
 
@@ -1346,7 +1227,7 @@ export const registrarPago = async (
       data: {
         MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
-        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCMovementType: MovCXCType.PAYMENT,
         MCNro: factura.FGNro,
         MCNroDocumento: data.MCNroDocumento,
         MCDescripcion: data.MCDescripcion,
@@ -1499,12 +1380,6 @@ export const registrarNotaDebito = async (
       );
     }
 
-    // 4. Obtener tipo de movimiento para notas débito
-    const tipoMovimiento = await obtenerTipoMovimientoNotaDebito(
-      organizationId,
-      tx,
-    );
-
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
       organizationId,
@@ -1517,7 +1392,7 @@ export const registrarNotaDebito = async (
       data: {
         MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
-        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCMovementType: MovCXCType.DEBIT_NOTE,
         MCNro: factura.FGNro,
         MCNroDocumento: data.MCNroDocumento,
         MCDescripcion: data.MCDescripcion,
@@ -1619,12 +1494,6 @@ export const registrarNotaCredito = async (
       );
     }
 
-    // 4. Obtener tipo de movimiento para notas crédito
-    const tipoMovimiento = await obtenerTipoMovimientoNotaCredito(
-      organizationId,
-      tx,
-    );
-
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
       organizationId,
@@ -1637,7 +1506,7 @@ export const registrarNotaCredito = async (
       data: {
         MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
-        MCTipoMovimientoId: tipoMovimiento.TId,
+        MCMovementType: MovCXCType.CREDIT_NOTE,
         MCNro: factura.FGNro,
         MCNroDocumento: data.MCNroDocumento,
         MCDescripcion: data.MCDescripcion,
@@ -1847,9 +1716,7 @@ export const registrarNotaCreditoConDevolucion = async (
       );
     }
 
-    // 4. Obtener tipos de movimiento y almacén
-    const tipoMovimientoCredito =
-      await obtenerTipoMovimientoNotaCreditoConDevolucion(organizationId, tx);
+    // 4. Obtener tipo de movimiento de inventario y almacén
     const tipoMovimientoDevolucion =
       await obtenerTipoMovimientoFacturaDevolucion(organizationId, tx);
     const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
@@ -2009,7 +1876,7 @@ export const registrarNotaCreditoConDevolucion = async (
       data: {
         MCOrganizationId: organizationId,
         MCFacturaId: factura.FGId,
-        MCTipoMovimientoId: tipoMovimientoCredito.TId,
+        MCMovementType: MovCXCType.CREDIT_NOTE_WITH_RETURN,
         MCNro: factura.FGNro,
         MCNroDocumento: data.MCNroDocumento,
         MCDescripcion: data.MCDescripcion,
@@ -2171,9 +2038,6 @@ export const getMovimientosCXC = async (
     const movimientos = await tx.movCXC.findMany({
       where: {
         MCFacturaId: factura.FGId,
-      },
-      include: {
-        tipoMovimiento: true,
       },
       orderBy: {
         creadoOModificado: "desc",

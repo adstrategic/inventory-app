@@ -25,16 +25,24 @@ export interface ServerPurchaseOrderItem {
   POUId: number;
   POUNro: number;
   POUInvcaruniId: number | null;
+  POUCatalogoGastosId: number | null;
   POUDescripcion: string;
   POUCantidad: string | number | null;
+  POUValorUnitario: string | number | null;
   invcaruni?: {
     CKId: number;
     CKDescripcion: string;
     unidadDeMedida?: { UMDescripcion?: string } | null;
   } | null;
+  catalogoGastos?: {
+    CGId: number;
+    CGOrgSecuencia: number;
+    CGDescripcion: string;
+    CGPrecioPublico: string | number;
+  } | null;
 }
 
-export type EstadoPackageList = "PENDING_COST" | "COSTED";
+export type EstadoPackageList = "PENDING_INVOICE" | "INVOICED";
 
 export interface ServerPurchaseOrderPackageListItem {
   PLUId: number;
@@ -47,7 +55,7 @@ export interface ServerPurchaseOrderPackageListItem {
 
 export interface ServerPurchaseOrderPackageList {
   PLGId: number;
-  PLGNro: number;
+  PLGNro: string;
   PLGOrgSecuencia: number;
   PLGEstado: EstadoPackageList;
   PLGFechaRecepcion: string;
@@ -64,7 +72,6 @@ export interface ServerPurchaseOrder {
   POGId: number;
   POGOrgSecuencia: number;
   POGNro: number;
-  POGNroReferencia: string | null;
   POGTipo: TipoPurchaseOrder;
   POGParentPurchaseOrderId: number | null;
   POGProveedorId: number;
@@ -75,9 +82,17 @@ export interface ServerPurchaseOrder {
   POGEstado: EstadoPurchaseOrder;
   POGFechaCreado: string;
   POGFechaEmision: string | null;
+  POGContacto: string | null;
   POGObservaciones: string | null;
+  // Negotiated terms printed on the purchase order PDF — all free text.
+  POGFechaEnvio: string | null;
+  POGTerminosPago: string | null;
+  POGTerminoVenta: string | null;
+  POGTerminosNegociacion: string | null;
   mproved?: ServerProveedor | null;
   parent?: ServerPurchaseOrder | null;
+  // Secondary orders (freight, customs...) attached to this MAIN order.
+  children?: ServerPurchaseOrder[];
   purchaseOrderU?: ServerPurchaseOrderItem[];
   // Direct invoices (SECONDARY orders). MAIN orders link to invoices through
   // their package lists.

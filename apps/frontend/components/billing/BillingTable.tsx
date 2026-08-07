@@ -6,6 +6,7 @@ import { Eye, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { getDaysFromDueDate } from "@/lib/utils";
+import { MonoMoney, StatusBadge } from "@/features/invoice-dashboard";
 
 interface BillingTableProps {
   invoices: BillingInvoice[];
@@ -27,25 +28,9 @@ export function BillingTable({
   const itemsPerPage = 10;
   const paginatedData = invoices;
 
-  const formatMono = (val: number) => (
-    <span style={{ fontFamily: '"JetBrains Mono", monospace' }}>
-      ${val.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-    </span>
-  );
-
-  const getStatusBadge = (status: string) => {
-    switch(status) {
-      case 'paid': return <span className="bg-[#EAF3DE] text-[#1B5E3C] border border-[#4CAF80] px-2 py-0.5 rounded-full text-[11px] font-medium uppercase">paid</span>;
-      case 'pending': return <span className="bg-[#F8FAFA] text-gray-600 border border-[#D1EDE0] px-2 py-0.5 rounded-full text-[11px] font-medium uppercase">pending</span>;
-      case 'overdue': return <span className="bg-[#FF4757] text-white px-2 py-0.5 rounded-full text-[11px] font-bold uppercase">overdue</span>;
-      default: return null;
-    }
-  };
-
   // Subtotals
-  const subAmount = paginatedData.reduce((acc, curr) => acc + curr.amount, 0);
-  const subTax = paginatedData.reduce((acc, curr) => acc + curr.tax, 0);
   const subTotal = paginatedData.reduce((acc, curr) => acc + curr.total, 0);
+  const subBalance = paginatedData.reduce((acc, curr) => acc + curr.balance, 0);
 
   return (
     <div className="flex-1 flex flex-col overflow-hidden bg-white border border-[#D1EDE0] rounded-b-xl shadow-sm transition-all duration-300 hover:shadow-[0_0_15px_rgba(27,94,60,0.25)] hover:border-[#1B5E3C]">
@@ -59,9 +44,8 @@ export function BillingTable({
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">Issue Date</th>
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider">Due Date</th>
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-center">Due</th>
-              <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">Amount</th>
-              <th className="py-3 px-4 font-semibold text-gray-500 text-[11px] uppercase tracking-wider text-right">Tax</th>
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">Total</th>
+              <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right">Balance</th>
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-center">Status</th>
               <th className="py-3 px-4 font-semibold text-gray-500 text-[11px] uppercase tracking-wider">Payment Method</th>
               <th className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-center">Actions</th>
@@ -100,11 +84,13 @@ export function BillingTable({
                     )}
                   </td>
                   
-                  <td className="py-3 px-4 text-right text-[#0A2E1E] text-[12px] font-medium">{formatMono(inv.amount)}</td>
-                  <td className="py-3 px-4 text-right text-gray-500 text-[12px]">{formatMono(inv.tax)}</td>
-                  <td className="py-3 px-4 text-right text-[#1B5E3C] text-[12px] font-bold">{formatMono(inv.total)}</td>
+                  <td className="py-3 px-4 text-right text-[#1B5E3C] text-[12px] font-bold"><MonoMoney value={inv.total} /></td>
+                  <td className={cn(
+                    "py-3 px-4 text-right text-[12px] font-medium",
+                    inv.balance > 0 ? "text-[#0A2E1E]" : "text-gray-500"
+                  )}><MonoMoney value={inv.balance} /></td>
                   
-                  <td className="py-3 px-4 text-center">{getStatusBadge(inv.status)}</td>
+                  <td className="py-3 px-4 text-center"><StatusBadge status={inv.status} /></td>
                   <td className="py-3 px-4 text-[12px] text-gray-600">{inv.payment_method || "—"}</td>
                   
                   <td className="py-3 px-4">
@@ -129,15 +115,14 @@ export function BillingTable({
             {paginatedData.length > 0 && (
               <tr className="bg-[#EAF3DE] border-t border-[#D1EDE0]">
                 <td colSpan={5} className="py-3 px-4 font-semibold text-[#0A2E1E] text-right">Subtotal (Visible Rows):</td>
-                <td className="py-3 px-4 text-right text-[#0A2E1E] text-[12px] font-bold">{formatMono(subAmount)}</td>
-                <td className="py-3 px-4 text-right text-[#0A2E1E] text-[12px] font-bold">{formatMono(subTax)}</td>
-                <td className="py-3 px-4 text-right text-[#1B5E3C] text-[13px] font-bold">{formatMono(subTotal)}</td>
+                <td className="py-3 px-4 text-right text-[#1B5E3C] text-[13px] font-bold"><MonoMoney value={subTotal} /></td>
+                <td className="py-3 px-4 text-right text-[#0A2E1E] text-[12px] font-bold"><MonoMoney value={subBalance} /></td>
                 <td colSpan={3}></td>
               </tr>
             )}
             
             {paginatedData.length === 0 && (
-              <tr><td colSpan={11} className="py-8 text-center text-sm text-gray-400">No invoices matched your filters.</td></tr>
+              <tr><td colSpan={10} className="py-8 text-center text-sm text-gray-400">No invoices matched your filters.</td></tr>
             )}
           </tbody>
         </table>

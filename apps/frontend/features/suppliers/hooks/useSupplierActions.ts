@@ -37,12 +37,16 @@ export function useSupplierActions(
     updateMutation.mutate({ id, data }, { onSuccess: callbacks?.onSuccess });
   };
 
-  const handleDelete = (
+  /**
+   * Delete a supplier. Rejects if the mutation fails so the caller can keep the
+   * confirmation modal open; success/error toasts are raised by the mutation itself.
+   */
+  const handleDelete = async (
     id: number,
     sequence: number,
     callbacks?: SupplierMutationCallbacks,
   ) => {
-    deleteMutation.mutate(
+    await deleteMutation.mutateAsync(
       { id, sequence },
       {
         onSuccess: callbacks?.onSuccess,

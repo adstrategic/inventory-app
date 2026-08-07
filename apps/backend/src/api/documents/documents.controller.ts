@@ -37,18 +37,18 @@ async function getDocumentIdFromSequence(
       return dispatchOrder.DOGId;
     }
     case "PURCHASE_ORDER": {
-      const purchaseOrder = await prisma.paprovee.findUnique({
+      const purchaseOrder = await prisma.purchaseOrderG.findUnique({
         where: {
-          PPOrganizationId_PPOrgSecuencia: {
-            PPOrganizationId: organizationId,
-            PPOrgSecuencia: sequence,
+          POGOrganizationId_POGOrgSecuencia: {
+            POGOrganizationId: organizationId,
+            POGOrgSecuencia: sequence,
           },
         },
       });
       if (!purchaseOrder) {
         throw new Error("Purchase order not found");
       }
-      return purchaseOrder.PPId;
+      return purchaseOrder.POGId;
     }
     case "INVOICE": {
       const invoice = await prisma.facturag.findUnique({

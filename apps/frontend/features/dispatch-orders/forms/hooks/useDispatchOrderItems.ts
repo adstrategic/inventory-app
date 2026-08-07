@@ -38,7 +38,7 @@ export function useDispatchOrderItems(orderId: number | null) {
       DOUVrUnitario: number;
       DOUDescuento: number;
       DOUTieneImpuesto: boolean;
-      DOULote: number | null;
+      DOULote: string | null;
       DOUNroDocumento: string | null;
       DOUModoSalida: "MANUAL" | "AUTOMATICO";
     }) => {
@@ -86,7 +86,7 @@ export function useDispatchOrderItems(orderId: number | null) {
         DOUVrUnitario?: number;
         DOUDescuento?: number;
         DOUTieneImpuesto?: boolean;
-        DOULote?: number | null;
+        DOULote?: string | null;
         DOUNroDocumento?: string | null;
         DOUDetalle?: string;
       }

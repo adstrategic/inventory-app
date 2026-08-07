@@ -1,15 +1,12 @@
 import { prisma } from "../../core/db.js";
-import type {
-  Prisma,
-  TipoPropositoMovkar,
-} from "../../generated/prisma/client.js";
+import type { MovCXCType, Prisma } from "../../generated/prisma/client.js";
 import type { ListMovCXCQuery } from "./mov-cxc.validator.js";
 import { EntityNotFoundError } from "../../errors/EntityErrors.js";
 
 interface ListMovCXCOptions extends ListMovCXCQuery {
   organizationId: string;
   limit: number;
-  tipoProposito: TipoPropositoMovkar[];
+  movementTypes: MovCXCType[];
 }
 
 /**
@@ -23,34 +20,15 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
     fechaDesde,
     fechaHasta,
     organizationId,
-    tipoProposito,
+    movementTypes,
   } = options;
 
   const skip = (page - 1) * limit;
 
-  // Primero, obtener los tipos de movimiento que corresponden al propósito
-  const tiposMovimiento = await prisma.tmovkar.findMany({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: {
-        in: tipoProposito,
-      },
-    },
-    select: {
-      TId: true,
-    },
-  });
-
-  const tipoMovimientoIds = tiposMovimiento.map((t) => t.TId);
-
-  if (tipoMovimientoIds.length === 0) {
-    return { movimientos: [], total: 0 };
-  }
-
   const where: Prisma.MovCXCWhereInput = {
     MCOrganizationId: organizationId,
-    MCTipoMovimientoId: {
-      in: tipoMovimientoIds,
+    MCMovementType: {
+      in: movementTypes,
     },
   };
 
@@ -98,13 +76,6 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
       take: limit,
       orderBy: { creadoOModificado: "desc" },
       include: {
-        tipoMovimiento: {
-          select: {
-            TId: true,
-            TProposito: true,
-            TDescripcion: true,
-          },
-        },
         facturag: {
           include: {
             cltemae: {
@@ -141,46 +112,20 @@ export const listMovCXC = async (options: ListMovCXCOptions) => {
 export const getMovCXCBySecuencia = async (
   secuencia: number,
   organizationId: string,
-  tipoProposito: TipoPropositoMovkar[],
+  movementTypes: MovCXCType[],
 ) => {
-  // Primero, obtener los tipos de movimiento que corresponden al propósito
-  const tiposMovimiento = await prisma.tmovkar.findMany({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: {
-        in: tipoProposito,
-      },
-    },
-    select: {
-      TId: true,
-    },
-  });
-
-  const tipoMovimientoIds = tiposMovimiento.map((t) => t.TId);
-
-  if (tipoMovimientoIds.length === 0) {
-    throw new EntityNotFoundError("Movement type not found");
-  }
-
   // Buscar el movimiento por secuencia
   // La secuencia es única por factura, así que necesitamos buscar en todas las facturas
   // y luego filtrar por secuencia
   const movimientos = await prisma.movCXC.findMany({
     where: {
       MCOrganizationId: organizationId,
-      MCTipoMovimientoId: {
-        in: tipoMovimientoIds,
+      MCMovementType: {
+        in: movementTypes,
       },
       MCSecuencia: secuencia,
     },
     include: {
-      tipoMovimiento: {
-        select: {
-          TId: true,
-          TProposito: true,
-          TDescripcion: true,
-        },
-      },
       facturag: {
         include: {
           cltemae: {

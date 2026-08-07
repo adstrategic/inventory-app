@@ -1,5 +1,4 @@
-import { TipoPropositoMovkar } from "@/features/movement-types";
-import { TipoPago } from "@/features/facturas/types/server-types";
+import { MovCXCType, TipoPago } from "@/features/facturas/types/server-types";
 import { Bank } from "@/features/banks";
 
 /**
@@ -9,7 +8,7 @@ export interface DebitNote {
   MCId: number;
   MCOrganizacionId: string;
   MCFacturaId: number;
-  MCTipoMovimientoId: number;
+  MCMovementType: MovCXCType;
   MCNro: number;
   MCNroDocumento: string;
   MCDescripcion: string;
@@ -20,11 +19,6 @@ export interface DebitNote {
   creadoOModificado: string;
   usuario: string;
   // Relations
-  tipoMovimiento: {
-    TId: number;
-    TProposito: TipoPropositoMovkar | null;
-    TDescripcion: string;
-  };
   facturag: {
     FGId: number;
     FGNro: number;

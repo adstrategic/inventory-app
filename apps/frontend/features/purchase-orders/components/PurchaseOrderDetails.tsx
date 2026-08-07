@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   Calendar,
+  ChevronRight,
+  DollarSign,
   Download,
   FileText,
   Mail,
@@ -13,6 +14,7 @@ import {
   Pencil,
   RefreshCw,
   Send,
+  Ship,
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,7 +33,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { usePurchaseOrder } from "../hooks/usePurchaseOrders";
+import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import { DocumentList } from "@/features/documents/components/DocumentList";
+import { useDocumentsForDocument } from "@/features/documents/hooks/useDocuments";
+import {
+  usePurchaseOrder,
+  useIssuePurchaseOrder,
+  useReissuePurchaseOrder,
+  useDeletePurchaseOrder,
+} from "../hooks/usePurchaseOrders";
 import {
   purchaseOrderApi,
   purchaseOrderUtils,
@@ -39,16 +49,25 @@ import {
 
 function formatDate(value?: string | null): string {
   if (!value) return "N/A";
-  const d = new Date(value);
-  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  return formatearFecha(value);
 }
 
 export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { data: po, isLoading, error } = usePurchaseOrder(secuencia);
 
-  const [busy, setBusy] = useState(false);
+  // The PDF is archived to S3 by the outbox worker after issuing, so a draft
+  // has nothing to show yet.
+  const { data: documentsData } = useDocumentsForDocument(
+    "purchase-order",
+    secuencia,
+    po?.POGEstado === "ISSUED",
+  );
+
+  const issue = useIssuePurchaseOrder();
+  const reissue = useReissuePurchaseOrder();
+  const del = useDeletePurchaseOrder();
+  const busy = issue.isPending || reissue.isPending || del.isPending;
 
   const isDraft = po?.POGEstado === "DRAFT";
   const isIssued = po?.POGEstado === "ISSUED";
@@ -56,30 +75,36 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   const items = po?.purchaseOrderU ?? [];
   const packageLists = po?.packageLists ?? [];
   const payableInvoices = po?.payableInvoices ?? [];
-  // Items are locked once goods have been received against the order.
-  const itemsEditable = isIssued && packageLists.length === 0;
-
-  const refresh = () => {
-    queryClient.invalidateQueries({
-      queryKey: ["purchaseOrders", "detail", secuencia],
-    });
-    queryClient.invalidateQueries({ queryKey: ["purchaseOrders", "list"] });
-  };
+  const secondaryOrders = po?.children ?? [];
+  // Negotiated (pre-invoice) money: this order's own lines, plus the secondary
+  // orders (freight, customs...) attached to it.
+  const ownTotal = purchaseOrderUtils.itemsTotal(items);
+  const secondaryTotal = secondaryOrders.reduce(
+    (sum, child) => sum + purchaseOrderUtils.itemsTotal(child.purchaseOrderU),
+    0,
+  );
+  // Items are locked once goods have been received against the order; edit and
+  // re-issue are hidden entirely once the first package list exists.
+  const hasReceptions = packageLists.length > 0;
+  const itemsEditable = isIssued && !hasReceptions;
+  // Ordered / arrived / remaining rollup per line for the MAIN items table.
+  const receipts = purchaseOrderUtils.computeItemReceipts(po);
+  // Reception lines only store the linked PO line id, so resolve the product
+  // name/unit from the PO item; origin is the supplier's country (single-origin
+  // per MAIN order, since products are filtered by the supplier's country).
+  const itemsById = new Map(items.map((it) => [it.POUId, it]));
+  const supplierOrigin = po?.mproved?.ciudad?.estado?.pais?.nombre ?? null;
 
   const handleIssue = async () => {
     if (items.length === 0) {
       toast.error("Add at least one item before issuing");
       return;
     }
-    setBusy(true);
     try {
-      await purchaseOrderApi.issue(secuencia);
+      await issue.mutateAsync(secuencia);
       toast.success("Purchase order issued and sent to the supplier");
-      refresh();
     } catch (err: any) {
       toast.error(err?.message || "Failed to issue purchase order");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -91,29 +116,22 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
     ) {
       return;
     }
-    setBusy(true);
     try {
-      await purchaseOrderApi.reissue(secuencia);
+      await reissue.mutateAsync(secuencia);
       toast.success("Purchase order re-issued and re-sent to the supplier");
-      refresh();
     } catch (err: any) {
       toast.error(err?.message || "Failed to re-issue purchase order");
-    } finally {
-      setBusy(false);
     }
   };
 
   const handleDelete = async () => {
     if (!window.confirm("Delete this draft purchase order?")) return;
-    setBusy(true);
     try {
-      await purchaseOrderApi.remove(secuencia);
+      await del.mutateAsync(secuencia);
       toast.success("Purchase order deleted");
       router.push("/purchase-orders");
     } catch (err: any) {
       toast.error(err?.message || "Failed to delete purchase order");
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -167,21 +185,66 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
               value: formatDate(po.POGFechaEmision),
               icon: <Calendar className="h-4 w-4 text-muted-foreground" />,
             },
-            ...(po.POGNroReferencia
-              ? [
-                  {
-                    label: "Reference",
-                    value: po.POGNroReferencia,
-                    icon: <FileText className="h-4 w-4 text-muted-foreground" />,
-                  },
-                ]
-              : []),
             ...(po.POGTipo === "SECONDARY" && po.parent
               ? [
                   {
                     label: "Main Purchase Order",
                     value: `#${po.parent.POGNro}`,
-                    icon: <FileText className="h-4 w-4 text-muted-foreground" />,
+                    icon: (
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                    ),
+                  },
+                ]
+              : []),
+            ...(po.POGContacto
+              ? [
+                  {
+                    label: "Contact person",
+                    value: po.POGContacto,
+                    icon: <Truck className="h-4 w-4 text-muted-foreground" />,
+                  },
+                ]
+              : []),
+            // Negotiated terms — only the ones actually agreed are shown.
+            ...(po.POGFechaEnvio
+              ? [
+                  {
+                    label: "Ship date",
+                    value: po.POGFechaEnvio,
+                    icon: <Ship className="h-4 w-4 text-muted-foreground" />,
+                  },
+                ]
+              : []),
+            ...(po.POGTerminosPago
+              ? [
+                  {
+                    label: "Pay terms",
+                    value: po.POGTerminosPago,
+                    icon: (
+                      <DollarSign className="h-4 w-4 text-muted-foreground" />
+                    ),
+                  },
+                ]
+              : []),
+            ...(po.POGTerminoVenta
+              ? [
+                  {
+                    label: "Sale term",
+                    value: po.POGTerminoVenta,
+                    icon: (
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                    ),
+                  },
+                ]
+              : []),
+            ...(po.POGTerminosNegociacion
+              ? [
+                  {
+                    label: "Negotiation terms",
+                    value: po.POGTerminosNegociacion,
+                    icon: (
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                    ),
                   },
                 ]
               : []),
@@ -190,7 +253,9 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   {
                     label: "Notes",
                     value: po.POGObservaciones,
-                    icon: <FileText className="h-4 w-4 text-muted-foreground" />,
+                    icon: (
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                    ),
                   },
                 ]
               : []),
@@ -207,41 +272,225 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   <TableHead>#</TableHead>
                   <TableHead>{isMain ? "Product" : "Service"}</TableHead>
                   {isMain && (
-                    <TableHead className="text-right">Quantity</TableHead>
+                    <>
+                      <TableHead className="text-right">Ordered</TableHead>
+                      <TableHead className="text-right">Arrived</TableHead>
+                      <TableHead className="text-right">Remaining</TableHead>
+                    </>
                   )}
+                  <TableHead className="text-right">Unit price</TableHead>
+                  <TableHead className="text-right">Amount</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {items.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={isMain ? 3 : 2}
+                      colSpan={isMain ? 7 : 4}
                       className="text-center py-6"
                     >
                       No items
                     </TableCell>
                   </TableRow>
                 ) : (
-                  items.map((item) => (
-                    <TableRow key={item.POUId}>
-                      <TableCell>{item.POUNro}</TableCell>
-                      <TableCell>
-                        {isMain
-                          ? item.invcaruni?.CKDescripcion || "N/A"
-                          : item.POUDescripcion}
-                      </TableCell>
-                      {isMain && (
-                        <TableCell className="text-right">
-                          {item.POUCantidad ?? "N/A"}
+                  items.map((item) => {
+                    const receipt = receipts.get(item.POUId);
+                    const remaining = receipt?.remaining ?? 0;
+                    return (
+                      <TableRow key={item.POUId}>
+                        <TableCell>{item.POUNro}</TableCell>
+                        <TableCell>
+                          {isMain
+                            ? item.invcaruni?.CKDescripcion || "N/A"
+                            : item.POUDescripcion}
                         </TableCell>
-                      )}
-                    </TableRow>
-                  ))
+                        {isMain && (
+                          <>
+                            <TableCell className="text-right">
+                              {receipt?.ordered ?? "N/A"}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {receipt?.arrived ?? 0}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              {remaining < 0 ? (
+                                <span className="text-amber-600">
+                                  0
+                                  <span className="ml-1 text-xs text-muted-foreground">
+                                    (+{Math.abs(remaining)} over)
+                                  </span>
+                                </span>
+                              ) : (
+                                remaining
+                              )}
+                            </TableCell>
+                          </>
+                        )}
+                        <TableCell className="text-right tabular-nums">
+                          {item.POUValorUnitario != null
+                            ? formatearMoneda(Number(item.POUValorUnitario))
+                            : "—"}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {item.POUValorUnitario != null
+                            ? formatearMoneda(
+                                purchaseOrderUtils.lineAmount(item),
+                              )
+                            : "—"}
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+                {items.length > 0 && (
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableCell
+                      colSpan={isMain ? 6 : 3}
+                      className="text-right font-medium"
+                    >
+                      Negotiated total
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatearMoneda(ownTotal)}
+                    </TableCell>
+                  </TableRow>
                 )}
               </TableBody>
             </Table>
           ),
         },
+        // Secondary orders (freight, customs...) charged against this order.
+        // Deliberately card rows rather than the Package Lists table, so the
+        // two related-document sections read differently at a glance.
+        ...(isMain && secondaryOrders.length > 0
+          ? [
+              {
+                title: "Secondary Purchase Orders",
+                icon: <Ship className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <div className="space-y-3">
+                    {/* One self-contained card per secondary order, each with
+                        its own service table — visually distinct from the
+                        single grouped table used by Package Lists. */}
+                    {secondaryOrders.map((child) => {
+                      const lines = child.purchaseOrderU ?? [];
+                      return (
+                        <div
+                          key={child.POGId}
+                          className="overflow-hidden rounded-md border"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b bg-muted/40 px-4 py-2">
+                            <div className="flex items-center gap-2">
+                              <Ship className="h-4 w-4 text-muted-foreground" />
+                              <span className="font-medium">
+                                PO #{child.POGNro}
+                              </span>
+                              <span className="text-sm text-muted-foreground">
+                                · {formatDate(child.POGFechaCreado)}
+                              </span>
+                              <Badge
+                                variant={
+                                  child.POGEstado === "ISSUED"
+                                    ? "default"
+                                    : "secondary"
+                                }
+                              >
+                                {purchaseOrderUtils.estadoLabel(
+                                  child.POGEstado,
+                                )}
+                              </Badge>
+                            </div>
+                            <Button
+                              variant="link"
+                              className="h-auto p-0"
+                              onClick={() =>
+                                router.push(
+                                  `/purchase-orders/${child.POGOrgSecuencia}`,
+                                )
+                              }
+                            >
+                              View
+                              <ChevronRight className="h-4 w-4" />
+                            </Button>
+                          </div>
+
+                          {lines.length === 0 ? (
+                            <p className="px-4 py-3 text-sm text-muted-foreground">
+                              No service lines yet
+                            </p>
+                          ) : (
+                            <Table>
+                              <TableHeader>
+                                <TableRow className="hover:bg-transparent">
+                                  <TableHead>Service</TableHead>
+                                  <TableHead className="text-right">
+                                    Unit price
+                                  </TableHead>
+                                  <TableHead className="text-right">
+                                    Amount
+                                  </TableHead>
+                                </TableRow>
+                              </TableHeader>
+                              <TableBody>
+                                {lines.map((line) => (
+                                  <TableRow key={line.POUId}>
+                                    <TableCell>
+                                      {line.POUDescripcion || "—"}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {line.POUValorUnitario != null
+                                        ? formatearMoneda(
+                                            Number(line.POUValorUnitario),
+                                          )
+                                        : "—"}
+                                    </TableCell>
+                                    <TableCell className="text-right tabular-nums">
+                                      {line.POUValorUnitario != null
+                                        ? formatearMoneda(
+                                            purchaseOrderUtils.lineAmount(line),
+                                          )
+                                        : "—"}
+                                    </TableCell>
+                                  </TableRow>
+                                ))}
+                                <TableRow className="hover:bg-transparent">
+                                  <TableCell
+                                    colSpan={2}
+                                    className="text-right text-sm text-muted-foreground"
+                                  >
+                                    Subtotal
+                                  </TableCell>
+                                  <TableCell className="text-right font-medium tabular-nums">
+                                    {formatearMoneda(
+                                      purchaseOrderUtils.itemsTotal(lines),
+                                    )}
+                                  </TableCell>
+                                </TableRow>
+                              </TableBody>
+                            </Table>
+                          )}
+                        </div>
+                      );
+                    })}
+
+                    <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 border-t pt-3 text-sm">
+                      <span className="text-muted-foreground">
+                        Main order {formatearMoneda(ownTotal)} + Secondary
+                        orders {formatearMoneda(secondaryTotal)}
+                      </span>
+                      <span className="font-medium">
+                        Landed order total{" "}
+                        <span className="tabular-nums">
+                          {formatearMoneda(ownTotal + secondaryTotal)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                ),
+              },
+            ]
+          : []),
         ...(isMain && !isDraft
           ? [
               {
@@ -260,59 +509,131 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                       <Table>
                         <TableHeader>
                           <TableRow>
-                            <TableHead>#</TableHead>
-                            <TableHead>Reception date</TableHead>
-                            <TableHead className="text-right">Items</TableHead>
-                            <TableHead>Status</TableHead>
-                            <TableHead>Invoice</TableHead>
+                            <TableHead>Product</TableHead>
+                            <TableHead className="text-right">
+                              Quantity received
+                            </TableHead>
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {packageLists.map((pl) => (
-                            <TableRow key={pl.PLGId}>
-                              <TableCell>#{pl.PLGNro}</TableCell>
-                              <TableCell>
-                                {formatDate(pl.PLGFechaRecepcion)}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {pl.packageListU?.length ?? 0}
-                              </TableCell>
-                              <TableCell>
-                                <Badge
-                                  variant={
-                                    pl.PLGEstado === "COSTED"
-                                      ? "default"
-                                      : "secondary"
-                                  }
-                                >
-                                  {pl.PLGEstado === "COSTED"
-                                    ? "Costed"
-                                    : "Pending cost"}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>
-                                {pl.payableInvoice ? (
-                                  <Button
-                                    variant="link"
-                                    className="h-auto p-0"
-                                    onClick={() =>
-                                      router.push(
-                                        `/accounts-payable/${pl.payableInvoice!.PIGOrgSecuencia}`,
-                                      )
-                                    }
+                          {packageLists.map((pl) => {
+                            const lines = pl.packageListU ?? [];
+                            return (
+                              <Fragment key={pl.PLGId}>
+                                {/* Distinct header row per package list */}
+                                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                                  <TableCell
+                                    colSpan={2}
+                                    className="font-medium"
                                   >
-                                    Invoice #{pl.payableInvoice.PIGNro}
-                                  </Button>
+                                    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                                      <span className="flex items-center gap-2">
+                                        <PackageOpen className="h-4 w-4 text-muted-foreground" />
+                                        Package list #{pl.PLGNro} ·{" "}
+                                        {formatDate(pl.PLGFechaRecepcion)}
+                                        <Badge
+                                          variant={
+                                            pl.PLGEstado === "INVOICED"
+                                              ? "default"
+                                              : "secondary"
+                                          }
+                                        >
+                                          {pl.PLGEstado === "INVOICED"
+                                            ? "Invoiced"
+                                            : "Pending invoice"}
+                                        </Badge>
+                                      </span>
+                                      {pl.payableInvoice && (
+                                        <Button
+                                          variant="link"
+                                          className="h-auto p-0"
+                                          onClick={() =>
+                                            router.push(
+                                              `/accounts-payable/${pl.payableInvoice!.PIGOrgSecuencia}`,
+                                            )
+                                          }
+                                        >
+                                          Invoice #{pl.payableInvoice.PIGNro}
+                                        </Button>
+                                      )}
+                                    </div>
+                                  </TableCell>
+                                </TableRow>
+                                {lines.length === 0 ? (
+                                  <TableRow>
+                                    <TableCell
+                                      colSpan={2}
+                                      className="pl-8 text-sm text-muted-foreground"
+                                    >
+                                      No items recorded
+                                    </TableCell>
+                                  </TableRow>
                                 ) : (
-                                  "—"
+                                  lines.map((line) => {
+                                    const item =
+                                      line.PLUPurchaseOrderUId != null
+                                        ? itemsById.get(
+                                            line.PLUPurchaseOrderUId,
+                                          )
+                                        : undefined;
+                                    const productName =
+                                      item?.invcaruni?.CKDescripcion ||
+                                      line.PLUDescripcion ||
+                                      `Product #${line.PLUInvcaruniId}`;
+                                    const unit =
+                                      item?.invcaruni?.unidadDeMedida
+                                        ?.UMDescripcion;
+                                    return (
+                                      <TableRow key={line.PLUId}>
+                                        <TableCell className="pl-8">
+                                          <div className="flex flex-col">
+                                            <span className="font-medium text-foreground">
+                                              {productName}
+                                            </span>
+                                            {supplierOrigin && (
+                                              <span className="text-xs text-muted-foreground">
+                                                Origin: {supplierOrigin}
+                                              </span>
+                                            )}
+                                          </div>
+                                        </TableCell>
+                                        <TableCell className="text-right align-middle tabular-nums">
+                                          <span className="font-medium">
+                                            {line.PLUCantidad}
+                                          </span>
+                                          {unit && (
+                                            <span className="ml-1 text-xs text-muted-foreground">
+                                              {unit}
+                                            </span>
+                                          )}
+                                        </TableCell>
+                                      </TableRow>
+                                    );
+                                  })
                                 )}
-                              </TableCell>
-                            </TableRow>
-                          ))}
+                              </Fragment>
+                            );
+                          })}
                         </TableBody>
                       </Table>
                     )}
                   </div>
+                ),
+              },
+            ]
+          : []),
+        // PDFs archived to S3 when the order was issued or re-issued.
+        ...(isIssued
+          ? [
+              {
+                title: "Documents",
+                icon: <FileText className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <DocumentList
+                    documents={documentsData?.documents ?? []}
+                    emptyMessage="No documents yet. The purchase order PDF is archived a moment after issuing."
+                  />
                 ),
               },
             ]
@@ -334,12 +655,6 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
           },
         ]
       : [
-          {
-            label: "Download PDF",
-            icon: <Download className="h-4 w-4" />,
-            onClick: () => purchaseOrderApi.downloadPDF(secuencia),
-            variant: "outline",
-          },
           // MAIN: receptions come first; the invoice is registered later from
           // the Payable Invoices module by selecting package lists.
           ...(isMain
@@ -353,17 +668,21 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                     ),
                   variant: "default" as const,
                 },
-                {
-                  label: "Edit items",
-                  icon: <Pencil className="h-4 w-4" />,
-                  onClick: () =>
-                    router.push(`/purchase-orders/${secuencia}/edit-items`),
-                  variant: "outline" as const,
-                  disabled: busy || !itemsEditable,
-                  disabledReason: !itemsEditable
-                    ? "Items are locked after the first package list is registered"
-                    : undefined,
-                },
+                // Edit items disappears entirely once goods have been received.
+                ...(itemsEditable
+                  ? [
+                      {
+                        label: "Edit items",
+                        icon: <Pencil className="h-4 w-4" />,
+                        onClick: () =>
+                          router.push(
+                            `/purchase-orders/${secuencia}/edit-items`,
+                          ),
+                        variant: "outline" as const,
+                        disabled: busy,
+                      },
+                    ]
+                  : []),
               ]
             : [
                 po.payableInvoices && po.payableInvoices.length > 0
@@ -394,13 +713,19 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   disabled: busy,
                 },
               ]),
-          {
-            label: "Re-issue",
-            icon: <RefreshCw className="h-4 w-4" />,
-            onClick: handleReissue,
-            variant: "outline",
-            disabled: busy,
-          },
+          // Re-issue is hidden once the first package list is registered
+          // (received goods reference the current PO lines).
+          ...(hasReceptions
+            ? []
+            : [
+                {
+                  label: "Re-issue",
+                  icon: <RefreshCw className="h-4 w-4" />,
+                  onClick: handleReissue,
+                  variant: "outline" as const,
+                  disabled: busy,
+                },
+              ]),
         ]
     : [];
 

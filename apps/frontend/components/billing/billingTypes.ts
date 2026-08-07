@@ -1,4 +1,10 @@
-export type BillingStatus = 'paid' | 'pending' | 'overdue';
+import type {
+  InvoiceDashboardStatus,
+  PaginationMeta,
+  StatusStats,
+} from "@/features/invoice-dashboard";
+
+export type BillingStatus = InvoiceDashboardStatus;
 export type PaymentMethod = 'Bank Transfer' | 'Credit Card' | 'Check' | 'Cash';
 
 export interface BillingInvoice {
@@ -7,9 +13,8 @@ export interface BillingInvoice {
   client: string;
   issue_date: string;
   due_date: string;
-  amount: number;
-  tax: number;
   total: number;
+  balance: number;
   status: BillingStatus;
   payment_method: PaymentMethod | null;
   notes?: string;
@@ -25,6 +30,7 @@ export interface BillingFilterState {
   dateTo: string;
 }
 
+/** Wire shape from the backend; mapped to the shared `billed` series for charts. */
 export interface MonthlyRevenue {
   month: string;
   revenue: number;
@@ -33,23 +39,14 @@ export interface MonthlyRevenue {
 
 export interface BillingDashboardResponse {
   rows: BillingInvoice[];
-  pagination: {
-    page: number;
-    pageSize: number;
-    totalItems: number;
-    totalPages: number;
-  };
+  pagination: PaginationMeta;
   kpis: {
     totalInvoices: number;
     totalRevenue: number;
     paidAmount: number;
     outstandingAmount: number;
   };
-  statusStats: {
-    paid: number;
-    pending: number;
-    overdue: number;
-  };
+  statusStats: StatusStats;
   methodData: { method: PaymentMethod; amount: number }[];
   monthlyData: MonthlyRevenue[];
   filterOptions: {

@@ -47,7 +47,7 @@ export function useProductManager(options?: UseProductManagerOptions) {
     CKPrecioPublico: 0,
     CKPrecioVenta1: 0,
     CKPrecioVenta2: 0,
-    CKPesoPromedioKg: 0,
+    CKPesoPromedioKg: "",
     CKPorcenMargen: 0,
     CKPorcenMargenTopeDesc: 0,
     CKTopeDescuento: 0,

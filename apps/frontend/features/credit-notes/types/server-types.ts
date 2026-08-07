@@ -1,15 +1,14 @@
-import { TipoPropositoMovkar } from "@/features/movement-types";
-import { TipoPago } from "@/features/facturas/types/server-types";
+import { MovCXCType, TipoPago } from "@/features/facturas/types/server-types";
 import { Bank } from "@/features/banks";
 
 /**
- * Server response for a credit note (MovCXC with NOTA_CREDITO or NOTA_CREDITO_CON_DEVOLUCION)
+ * Server response for a credit note (MovCXC with CREDIT_NOTE or CREDIT_NOTE_WITH_RETURN)
  */
 export interface CreditNote {
   MCId: number;
   MCOrganizacionId: string;
   MCFacturaId: number;
-  MCTipoMovimientoId: number;
+  MCMovementType: MovCXCType;
   MCNro: number;
   MCNroDocumento: string;
   MCDescripcion: string;
@@ -20,11 +19,6 @@ export interface CreditNote {
   creadoOModificado: string;
   usuario: string;
   // Relations
-  tipoMovimiento: {
-    TId: number;
-    TProposito: TipoPropositoMovkar | null;
-    TDescripcion: string;
-  };
   facturag: {
     FGId: number;
     FGNro: number;

@@ -30,8 +30,18 @@ const headerInclude = {
     include: { estado: { include: { pais: true } } },
   },
   parent: true,
+  // Secondary orders (freight, customs...) attached to this MAIN order.
+  children: {
+    include: {
+      purchaseOrderU: { orderBy: { POUNro: "asc" as const } },
+    },
+    orderBy: { POGNro: "asc" as const },
+  },
   purchaseOrderU: {
-    include: { invcaruni: { include: { unidadDeMedida: true } } },
+    include: {
+      invcaruni: { include: { unidadDeMedida: true } },
+      catalogoGastos: true,
+    },
     orderBy: { POUNro: "asc" as const },
   },
   payableInvoices: true,
@@ -56,6 +66,7 @@ export const listPurchaseOrders = async (
     limit,
     search,
     estado,
+    estadoExcluido,
     tipo,
     proveedorId,
     fechaDesde,
@@ -69,7 +80,12 @@ export const listPurchaseOrders = async (
     POGOrganizationId: organizationId,
   };
 
-  if (estado) where.POGEstado = estado;
+  // An explicit status wins over an exclusion when both are supplied.
+  if (estado) {
+    where.POGEstado = estado;
+  } else if (estadoExcluido) {
+    where.POGEstado = { not: estadoExcluido };
+  }
   if (tipo) where.POGTipo = tipo;
   if (proveedorId) where.POGProveedorId = proveedorId;
 
@@ -83,7 +99,6 @@ export const listPurchaseOrders = async (
     const searchNumber = parseInt(search);
     const isNumber = !isNaN(searchNumber);
     where.OR = [
-      { POGNroReferencia: { contains: search, mode: "insensitive" } },
       { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
       ...(isNumber ? [{ POGNro: searchNumber }] : []),
     ];
@@ -159,7 +174,6 @@ export const listMainPurchaseOrders = async (
     const searchNumber = parseInt(search);
     const isNumber = !isNaN(searchNumber);
     where.OR = [
-      { POGNroReferencia: { contains: search, mode: "insensitive" } },
       { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
       ...(isNumber ? [{ POGNro: searchNumber }] : []),
     ];
@@ -231,7 +245,6 @@ export const crearPurchaseOrderHeader = async (
         POGCiudadId: data.POGCiudadId ?? proveedor.MPCiudadId,
         POGNro: siguienteNro,
         POGOrgSecuencia: siguienteSecuencia,
-        POGNroReferencia: data.POGNroReferencia || null,
         POGTipo: data.POGTipo,
         POGParentPurchaseOrderId:
           data.POGTipo === TipoPurchaseOrder.SECONDARY
@@ -243,7 +256,12 @@ export const crearPurchaseOrderHeader = async (
         POGCorreo1: data.POGCorreo1 || proveedor.MPCorreo1,
         POGCorreo2: data.POGCorreo2 || proveedor.MPCorreo2 || null,
         POGTelefono1: data.POGTelefono1 || proveedor.MPTelefono1 || null,
+        POGContacto: data.POGContacto || null,
         POGObservaciones: data.POGObservaciones || null,
+        POGFechaEnvio: data.POGFechaEnvio || null,
+        POGTerminosPago: data.POGTerminosPago || null,
+        POGTerminoVenta: data.POGTerminoVenta || null,
+        POGTerminosNegociacion: data.POGTerminosNegociacion || null,
         usuario,
       },
       include: headerInclude,
@@ -395,10 +413,24 @@ export const agregarPurchaseOrderItem = async (
       if (!producto) {
         throw new EntityNotFoundError("Product not found");
       }
-    } else if (data.POUInvcaruniId) {
-      throw new EntityValidationError(
-        "Secondary purchase orders only accept service lines",
-      );
+    } else {
+      if (data.POUInvcaruniId) {
+        throw new EntityValidationError(
+          "Secondary purchase orders only accept service lines",
+        );
+      }
+      // SECONDARY lines may reference an expense-catalog item.
+      if (data.POUCatalogoGastosId) {
+        const gasto = await tx.catalogoGastos.findFirst({
+          where: {
+            CGId: data.POUCatalogoGastosId,
+            CGOrganizationId: organizationId,
+          },
+        });
+        if (!gasto) {
+          throw new EntityNotFoundError("Expense catalog item not found");
+        }
+      }
     }
 
     const lastItem = await tx.purchaseOrderU.findFirst({
@@ -412,16 +444,21 @@ export const agregarPurchaseOrderItem = async (
         POUOrganizationId: organizationId,
         POUPurchaseOrderGId: purchaseOrder.POGId,
         POUInvcaruniId: data.POUInvcaruniId ?? null,
+        POUCatalogoGastosId: data.POUCatalogoGastosId ?? null,
         POUNro: nro,
         POUDescripcion: data.POUDescripcion || "",
         POUCantidad: data.POUCantidad ?? null,
+        POUValorUnitario: data.POUValorUnitario ?? null,
         usuario,
       },
     });
 
     return tx.purchaseOrderU.findMany({
       where: { POUPurchaseOrderGId: purchaseOrder.POGId },
-      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      include: {
+        invcaruni: { include: { unidadDeMedida: true } },
+        catalogoGastos: true,
+      },
       orderBy: { POUNro: "asc" },
     });
   });
@@ -456,18 +493,27 @@ export const actualizarPurchaseOrderItem = async (
         ...(data.POUInvcaruniId !== undefined
           ? { POUInvcaruniId: data.POUInvcaruniId }
           : {}),
+        ...(data.POUCatalogoGastosId !== undefined
+          ? { POUCatalogoGastosId: data.POUCatalogoGastosId }
+          : {}),
         ...(data.POUDescripcion !== undefined
           ? { POUDescripcion: data.POUDescripcion }
           : {}),
         ...(data.POUCantidad !== undefined
           ? { POUCantidad: data.POUCantidad }
           : {}),
+        ...(data.POUValorUnitario !== undefined
+          ? { POUValorUnitario: data.POUValorUnitario }
+          : {}),
       },
     });
 
     return tx.purchaseOrderU.findMany({
       where: { POUPurchaseOrderGId: purchaseOrder.POGId },
-      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      include: {
+        invcaruni: { include: { unidadDeMedida: true } },
+        catalogoGastos: true,
+      },
       orderBy: { POUNro: "asc" },
     });
   });
@@ -494,7 +540,10 @@ export const eliminarPurchaseOrderItem = async (
 
     return tx.purchaseOrderU.findMany({
       where: { POUPurchaseOrderGId: purchaseOrder.POGId },
-      include: { invcaruni: { include: { unidadDeMedida: true } } },
+      include: {
+        invcaruni: { include: { unidadDeMedida: true } },
+        catalogoGastos: true,
+      },
       orderBy: { POUNro: "asc" },
     });
   });
@@ -505,7 +554,8 @@ export const eliminarPurchaseOrderItem = async (
 /**
  * Issues a purchase order (DRAFT -> ISSUED) and queues PDF generation + supplier
  * email via the transactional outbox. Issuing does NOT touch inventory — that
- * happens later when the payable invoice is registered.
+ * happens when a package list is registered against this order, which enters
+ * stock at the negotiated POUValorUnitario.
  */
 export const issuePurchaseOrder = async (
   secuencia: number,

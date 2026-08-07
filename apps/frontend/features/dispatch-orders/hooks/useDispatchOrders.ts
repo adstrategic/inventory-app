@@ -153,7 +153,7 @@ export function useAddDispatchOrderItem() {
         DOUVrUnitario: number;
         DOUDescuento: number;
         DOUTieneImpuesto: boolean;
-        DOULote: number | null;
+        DOULote: string | null;
         DOUNroDocumento: string | null;
         DOUModoSalida: "MANUAL" | "AUTOMATICO";
         DOUReservar?: boolean;
@@ -186,7 +186,7 @@ export function useUpdateDispatchOrderItem() {
         DOUVrUnitario?: number;
         DOUDescuento?: number;
         DOUTieneImpuesto?: boolean;
-        DOULote?: number | null;
+        DOULote?: string | null;
         DOUNroDocumento?: string | null;
         DOUDetalle?: string;
         DOUReservar?: boolean;

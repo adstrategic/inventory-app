@@ -2,6 +2,7 @@
 import { Router } from "express";
 import proveedoresRoutes from "../api/proveedores/proveedores.routes.js";
 import productosRoutes from "../api/productos/productos.routes.js";
+import catalogoGastosRoutes from "../api/catalogo-gastos/catalogo-gastos.routes.js";
 import gruposRoutes from "../api/grupos/grupos.routes.js";
 import clientesRoutes from "../api/clientes/clientes.routes.js";
 import clienteInviteRoutes from "../api/cliente-invite/cliente-invite.routes.js";
@@ -15,6 +16,7 @@ import dispatchOrdersRoutes from "../api/dispatch-order/dispatch-order.routes.js
 import purchaseOrdersRoutes from "../api/purchase-order/purchase-order.routes.js";
 import packageListsRoutes from "../api/package-list/package-list.routes.js";
 import payableInvoicesRoutes from "../api/payable-invoice/payable-invoice.routes.js";
+import liquidationRoutes from "../api/liquidation/liquidation.routes.js";
 import vendedoresRoutes from "../api/vendedores/vendedores.routes.js";
 import reservationsRoutes from "../api/reservations/reservations.routes.js";
 import documentsRoutes from "../api/documents/documents.routes.js";
@@ -46,6 +48,7 @@ router.use("/reminder-config", reminderConfigRoutes);
 router.use("/kardex", kardexRoutes);
 router.use("/proveedores", proveedoresRoutes);
 router.use("/productos", productosRoutes);
+router.use("/catalogo-gastos", catalogoGastosRoutes);
 router.use("/clientes", clientesRoutes);
 router.use("/cliente-invites", clienteInviteRoutes);
 router.use("/supplier-invites", supplierInviteRoutes);
@@ -56,6 +59,7 @@ router.use("/dispatch-orders", dispatchOrdersRoutes);
 router.use("/purchase-orders", purchaseOrdersRoutes);
 router.use("/package-lists", packageListsRoutes);
 router.use("/payable-invoices", payableInvoicesRoutes);
+router.use("/liquidations", liquidationRoutes);
 router.use("/tmovkar", tmovkarRoutes);
 router.use("/movkar", movkarRoutes);
 router.use("/reservations", reservationsRoutes);
@@ -70,6 +74,7 @@ router.get("/", (req, res) => {
       "proveedores",
       "clientes",
       "productos",
+      "catalogo-gastos",
       "kardex",
       "tmovkar",
       "movkar",

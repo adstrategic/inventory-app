@@ -2,13 +2,14 @@ import { MovementTypeDetail } from "@/features/movement-types";
 import { LayoutWrapper } from "@/components/layout-wrapper";
 
 interface Props {
-  params: {
+  params: Promise<{
     sequence: string;
-  };
+  }>;
 }
 
 export default async function MovementTypeDetailsPage({ params }: Props) {
-  const sequence = parseInt(params.sequence);
+  const resolvedParams = await params;
+  const sequence = parseInt(resolvedParams.sequence);
 
   if (isNaN(sequence)) {
     return (

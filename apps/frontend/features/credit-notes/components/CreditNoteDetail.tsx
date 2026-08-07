@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { format } from "date-fns";
+import { MOV_CXC_TYPE_LABELS } from "@/features/facturas/mov-cxc";
 
 interface CreditNoteDetailProps {
   creditNoteSequence: string;
@@ -89,7 +90,7 @@ export function CreditNoteDetail({
             },
             {
               label: "Movement Type",
-              value: creditNote.tipoMovimiento.TDescripcion,
+              value: MOV_CXC_TYPE_LABELS[creditNote.MCMovementType],
               icon: <FileText className="h-4 w-4 text-muted-foreground" />,
             },
           ],
@@ -141,6 +142,9 @@ export function CreditNoteDetail({
               {
                 title: "Returned Items",
                 icon: <FileText className="h-5 w-5" />,
+                // EntitySection requires `fields`; this section renders only
+                // customContent, so an empty list is the correct value here.
+                fields: [],
                 customContent: (
                   <div className="space-y-2">
                     {creditNote.facturaReturnItems.map((item) => (

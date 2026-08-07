@@ -6,7 +6,6 @@ export { FacturasTable } from "./components/FacturasTable";
 export { FacturasDetails } from "./components/FacturasDetails";
 export { FacturasActions } from "./components/FacturasActions";
 export { FacturasFilter } from "./components/FacturasFilter";
-export { FacturasEmitModal } from "./components/FacturasEmitModal";
 
 // Hooks - Factura
 export {

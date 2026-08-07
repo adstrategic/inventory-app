@@ -10,7 +10,7 @@ export interface RegisterPackageListLine {
 }
 
 export interface RegisterPackageListData {
-  PLGNro: number;
+  PLGNro: string;
   PLGFechaRecepcion: string;
   PLGObservaciones?: string | null;
   lineas: RegisterPackageListLine[];
@@ -51,8 +51,8 @@ export const packageListApi = {
 };
 
 export const packageListUtils = {
-  estadoLabel: (estado: "PENDING_COST" | "COSTED"): string =>
-    estado === "PENDING_COST" ? "Pending cost" : "Costed",
+  estadoLabel: (estado: "PENDING_INVOICE" | "INVOICED"): string =>
+    estado === "PENDING_INVOICE" ? "Pending invoice" : "Invoiced",
 };
 
 export default packageListApi;

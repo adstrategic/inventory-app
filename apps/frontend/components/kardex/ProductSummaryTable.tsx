@@ -167,6 +167,15 @@ export function ProductSummaryTable({
               >
                 $Outputs
               </th>
+              {/* Price corrections from invoices that arrived after the
+                  reception's period closed. Value only — no goods moved, which
+                  is why this cannot live under $Inputs. */}
+              <th
+                className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right"
+                title="Price differences on goods received in an earlier period, applied to this one"
+              >
+                Adjustments
+              </th>
               <th
                 className="py-3 px-4 font-semibold text-[#0A2E1E] text-[11px] uppercase tracking-wider text-right cursor-pointer hover:bg-gray-50"
                 onClick={() => handleSort("invEnd")}
@@ -274,6 +283,25 @@ export function ProductSummaryTable({
                       maximumFractionDigits: 2,
                     })}
                   </td>
+                  <td
+                    className={cn(
+                      "py-3 px-4 text-right font-mono text-[12px]",
+                      p.adjustmentsUSD === 0
+                        ? "text-gray-400"
+                        : p.adjustmentsUSD < 0
+                          ? "text-[#FF4757]"
+                          : "text-[#4CAF80]",
+                    )}
+                  >
+                    {p.adjustmentsUSD === 0
+                      ? "—"
+                      : `${p.adjustmentsUSD < 0 ? "-" : "+"}$${Math.abs(
+                          p.adjustmentsUSD,
+                        ).toLocaleString(undefined, {
+                          minimumFractionDigits: 2,
+                          maximumFractionDigits: 2,
+                        })}`}
+                  </td>
                   <td className="py-3 px-4 text-right">
                     <div className="flex items-center justify-end gap-2">
                       {isLowStock && (
@@ -361,6 +389,25 @@ export function ProductSummaryTable({
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}
+              </td>
+              <td
+                className={cn(
+                  "py-3 px-4 text-right font-mono text-[12px]",
+                  totals.adjustmentsUSD === 0
+                    ? "text-gray-500"
+                    : totals.adjustmentsUSD < 0
+                      ? "text-[#FF4757]"
+                      : "text-[#4CAF80]",
+                )}
+              >
+                {totals.adjustmentsUSD === 0
+                  ? "—"
+                  : `${totals.adjustmentsUSD < 0 ? "-" : "+"}$${Math.abs(
+                      totals.adjustmentsUSD,
+                    ).toLocaleString(undefined, {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2,
+                    })}`}
               </td>
               <td className="py-3 px-4 text-right font-mono text-[12px] text-[#0A2E1E]">
                 {totals.invEnd.toLocaleString()}

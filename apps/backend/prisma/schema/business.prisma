@@ -247,6 +247,8 @@ model Almacen {
   KardexLote KardexLote[]
   KardexDet  KardexDet[]
 
+  costVariances CostVariance[]
+
   // @@unique([organizationId, codigo])
   @@unique([ALOrganizationId, ALOrgSecuencia])
   @@map("almacenes")
@@ -275,6 +277,29 @@ model Pdsucu {
 
   @@unique([PSOrganizationId, PSOrgSecuencia])
   @@map("pedidos_sucursal")
+  @@schema("business")
+}
+
+model CatalogoGastos {
+  CGId             Int    @id @default(autoincrement())
+  CGOrganizationId String
+  CGOrgSecuencia   Int
+
+  CGDescripcion   String  @db.VarChar(40)
+  CGPrecioPublico Decimal @db.Decimal(9, 2)
+
+  // Auditoria
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  organization Organization @relation(fields: [CGOrganizationId], references: [id])
+
+  payableInvoiceUs PayableInvoiceU[]
+  purchaseOrderUs  PurchaseOrderU[]
+
+  @@unique([CGOrganizationId, CGOrgSecuencia])
+  @@index([CGOrganizationId, CGDescripcion])
+  @@map("catalogo_gastos")
   @@schema("business")
 }
 
@@ -327,6 +352,7 @@ model Invcaruni {
   purchaseOrderUs       PurchaseOrderU[]
   payableInvoiceUs      PayableInvoiceU[]
   packageListUs         PackageListU[]
+  costVariances         CostVariance[]
   inventoryReservations InventoryReservation[]
 
   // @@unique([CKGrupo, CKCodigo])
@@ -371,10 +397,25 @@ model Kardex {
   KAlmacenId      Int
 
   KExistenciaInicial   Decimal   @default(0) @db.Decimal(9, 2)
+  // Exact costed value of the opening stock, carried verbatim from the prior
+  // period's closing pool. Rebuilding it as KExistenciaInicial × KCostoPromedio
+  // multiplies a rounded average by the unit count, which leaks a few dollars
+  // at every period boundary and compounds.
+  //
+  // The running pool at any moment is
+  //   KValorInicial + KValorEntradas - KValorSalidas + KValorAjustes
+  // and both costing paths (incremental and replay) derive the average from it.
+  KValorInicial        Decimal   @default(0) @db.Decimal(13, 2)
   KEntradas            Decimal   @default(0) @db.Decimal(7, 2)
   KValorEntradas       Decimal   @default(0) @db.Decimal(9, 2)
   KSalidas             Decimal   @default(0) @db.Decimal(7, 2)
   KValorSalidas        Decimal   @default(0) @db.Decimal(9, 2)
+  // Value-only corrections absorbed by this period (see CostVariance): a late
+  // supplier invoice repricing goods received in an earlier, already-reported
+  // period. Signed, and separate from KValorEntradas because no goods arrived —
+  // the period reconciles as
+  //   opening + KValorEntradas - KValorSalidas + KValorAjustes = closing.
+  KValorAjustes        Decimal   @default(0) @db.Decimal(13, 2)
   KExistenciaFin       Decimal   @default(0) @db.Decimal(9, 2)
   KCostoUltimo         Decimal   @default(0) @db.Decimal(9, 2)
   KCostoPromedio       Decimal   @default(0) @db.Decimal(9, 2)
@@ -535,6 +576,10 @@ model Movkar {
   MVCostoPrecio         Decimal  @db.Decimal(9, 2)
   MVDescuento           Decimal  @db.Decimal(6, 2)
   MVImpuesto            Decimal  @db.Decimal(6, 2)
+  // DEPRECATED. Package-list receptions used to enter stock at cost zero and
+  // carry this flag until an invoice priced them; they now enter at the PO
+  // price, so new rows are always false. Kept — with all the "uncosted pool"
+  // logic that reads it — so pre-refactor rows keep costing correctly.
   MVEsCostoTemporalCero Boolean  @default(false)
   MVOrgSecuencia        Int
 
@@ -551,6 +596,8 @@ model Movkar {
   invcaruni    Invcaruni    @relation(fields: [MVInvcaruniId], references: [CKId])
   almacen      Almacen      @relation(fields: [MVAlmacenId], references: [ALId])
   ciudad       Ciudad       @relation(fields: [MVCiudadId], references: [id])
+
+  costVariances CostVariance[] // Later-period price corrections against this entry
 
   // NOTA: MVSecuencial único por organización ya garantiza unicidad total
   // No necesitamos constraint operacional adicional - Performance optimizado
@@ -569,19 +616,37 @@ model Movkar {
   @@schema("business")
 }
 
+// Well-known slots in the movement type catalog. Every purpose here writes
+// inventory movements (Movkar); the accounts receivable/payable ledgers use
+// their own MovCXCType / MovCXPType enums instead.
 enum TipoPropositoMovkar {
   DISPATCH_ORDER
   DISPATCH_ORDER_DEVOLUCION
   DISPATCH_ORDER_ANULACION
   FACTURA_DEVOLUCION
-  NOTA_CREDITO
-  NOTA_CREDITO_CON_DEVOLUCION
-  NOTA_DEBITO
-  ABONO
   PURCHASE_ORDER
-  ABONO_CXP
-  NOTA_CREDITO_CXP
-  NOTA_DEBITO_CXP
+  PERDIDA_CALIDAD
+
+  @@schema("business")
+}
+
+/// What a mov_cxc row represents. Replaces the old Tmovkar FK: these rows
+/// never touch inventory, so they have no business pointing at the inventory
+/// movement catalog.
+enum MovCXCType {
+  PAYMENT
+  DEBIT_NOTE
+  CREDIT_NOTE
+  CREDIT_NOTE_WITH_RETURN
+
+  @@schema("business")
+}
+
+/// What a mov_cxp row represents. Accounts-payable mirror of MovCXCType.
+enum MovCXPType {
+  PAYMENT
+  CREDIT_NOTE
+  DEBIT_NOTE
 
   @@schema("business")
 }
@@ -615,8 +680,6 @@ model Tmovkar {
 
   movkar         Movkar[]
   dispatchOrderU DispatchOrderU[]
-  movCXC         MovCXC[]
-  movCXP         MovCXP[]
 
   @@unique([TOrganizationId, TOrgSecuencia])
   @@unique([TOrganizationId, TProposito])
@@ -743,10 +806,10 @@ model Mproved {
   ciudad       Ciudad       @relation(fields: [MPCiudadId], references: [id])
   organization Organization @relation(fields: [MPOrganizationId], references: [id])
 
-  proved      Proved[]
-  paprovee    Paprovee[]
-  mprovedAcum MprovedAcum[]
-  movkar      Movkar[]
+  proved          Proved[]
+  paprovee        Paprovee[]
+  mprovedAcum     MprovedAcum[]
+  movkar          Movkar[]
   purchaseOrders  PurchaseOrderG[]
   payableInvoices PayableInvoiceG[]
 
@@ -1384,8 +1447,8 @@ enum EstadoPayableInvoice {
 }
 
 enum EstadoPackageList {
-  PENDING_COST // Received, zero-cost kardex entries pending an invoice
-  COSTED // Covered by a payable invoice; entries re-costed
+  PENDING_INVOICE // Received and costed at the PO price; awaiting the supplier invoice
+  INVOICED // Covered by a payable invoice
 
   @@schema("business")
 }
@@ -1400,7 +1463,6 @@ model PurchaseOrderG {
   // Numeración
   POGNro          Int
   POGOrgSecuencia Int
-  POGNroReferencia String? // Optional free-text user reference
 
   // Tipo y jerarquía
   POGTipo                  TipoPurchaseOrder
@@ -1412,10 +1474,21 @@ model PurchaseOrderG {
   POGFechaEmision DateTime?
 
   // Contacto del proveedor (email editable por PO)
-  POGTelefono1    String?
-  POGCorreo1      String
-  POGCorreo2      String?
+  POGTelefono1     String?
+  POGCorreo1       String
+  POGCorreo2       String?
+  POGContacto      String? @db.VarChar(100) // Persona de contacto del proveedor
   POGObservaciones String? @db.VarChar(255)
+
+  // Free-text notes shown on the liquidation document. Editable only once the
+  // MAIN purchase order is fully liquidated (no boxes left).
+  POGLiquidationNotes String? @db.VarChar(1000)
+
+  // Terminos negociados, texto libre — se imprimen en el PDF de la orden
+  POGFechaEnvio          String? @db.VarChar(150) // "Ship Date": cronograma en prosa, no una fecha
+  POGTerminosPago        String? @db.VarChar(50)
+  POGTerminoVenta        String? @db.VarChar(50)
+  POGTerminosNegociacion String? @db.VarChar(50)
 
   // Auditoria
   creadoOModificado DateTime @default(now())
@@ -1443,16 +1516,19 @@ model PurchaseOrderG {
   @@schema("business")
 }
 
-// Purchase Order Items — mirror of DispatchOrderU, minus money.
+// Purchase Order Items — mirror of DispatchOrderU, with the negotiated price
+// agreed with the supplier before the payable invoice arrives.
 model PurchaseOrderU {
-  POUId             Int    @id @default(autoincrement())
-  POUOrganizationId String
+  POUId               Int    @id @default(autoincrement())
+  POUOrganizationId   String
   POUPurchaseOrderGId Int
-  POUInvcaruniId    Int? // Catalog product (MAIN); null for SECONDARY service lines
+  POUInvcaruniId      Int? // Catalog product (MAIN); null for SECONDARY service lines
+  POUCatalogoGastosId Int? // Expense-catalog item (SECONDARY); null for MAIN product lines
 
-  POUNro        Int
-  POUDescripcion String  @db.VarChar(100) // Product detail or service description
-  POUCantidad   Decimal? @db.Decimal(9, 2) // Ordered quantity (MAIN only)
+  POUNro           Int
+  POUDescripcion   String   @db.VarChar(100) // Product detail or service description
+  POUCantidad      Decimal? @db.Decimal(9, 2) // Ordered quantity (MAIN only)
+  POUValorUnitario Decimal? @db.Decimal(11, 2) // Negotiated unit price, agreed before the invoice
 
   // Auditoria
   creadoOModificado DateTime @default(now())
@@ -1460,8 +1536,9 @@ model PurchaseOrderU {
 
   // Relaciones
   organization   Organization   @relation(fields: [POUOrganizationId], references: [id])
-  purchaseOrderG PurchaseOrderG @relation(fields: [POUPurchaseOrderGId], references: [POGId], onDelete: Cascade)
-  invcaruni      Invcaruni?     @relation(fields: [POUInvcaruniId], references: [CKId])
+  purchaseOrderG PurchaseOrderG  @relation(fields: [POUPurchaseOrderGId], references: [POGId], onDelete: Cascade)
+  invcaruni      Invcaruni?      @relation(fields: [POUInvcaruniId], references: [CKId])
+  catalogoGastos CatalogoGastos? @relation(fields: [POUCatalogoGastosId], references: [CGId])
 
   payableInvoiceU PayableInvoiceU[]
   packageListU    PackageListU[]
@@ -1489,10 +1566,10 @@ model PayableInvoiceG {
   PIGTotalIVA        Decimal @default(0) @db.Decimal(9, 2)
   PIGSaldo           Decimal @db.Decimal(9, 2)
 
-  PIGEstado          EstadoPayableInvoice @default(ACTIVE)
-  PIGFechaCreado     DateTime
+  PIGEstado           EstadoPayableInvoice @default(ACTIVE)
+  PIGFechaCreado      DateTime
   PIGFechaVencimiento DateTime?
-  PIGFechaPago       DateTime? // Set when the balance reaches zero
+  PIGFechaPago        DateTime? // Set when the balance reaches zero
 
   // Auditoria
   creadoOModificado DateTime @default(now())
@@ -1518,32 +1595,36 @@ model PayableInvoiceG {
 
 // Accounts Payable Invoice Items.
 model PayableInvoiceU {
-  PIUId              Int    @id @default(autoincrement())
-  PIUOrganizationId  String
+  PIUId               Int    @id @default(autoincrement())
+  PIUOrganizationId   String
   PIUPayableInvoiceId Int
   PIUPurchaseOrderUId Int? // The PO line it fulfills
-  PIUInvcaruniId     Int? // Product (MAIN only)
+  PIUInvcaruniId      Int? // Product (MAIN only)
 
-  PIUNro          Int
-  PIUDescripcion  String  @db.VarChar(100)
+  PIUNro              Int
+  PIUDescripcion      String   @db.VarChar(100)
   PIUCantidadPedida   Decimal? @db.Decimal(9, 2) // Ordered snapshot
   PIUCantidadRecibida Decimal? @db.Decimal(9, 2) // Arrived qty → drives kardex entry
-  PIUVrUnitario   Decimal @db.Decimal(9, 2)
-  PIUVrNeto       Decimal @db.Decimal(9, 2)
-  PIUVrBruto      Decimal @db.Decimal(9, 2)
-  PIUMovkarId     Int? // Link to the (re-costed) entry movement (traceability)
-  PIUPackageListUId Int? // The package-list item this line prices (MAIN only)
+  PIUVrUnitario       Decimal  @db.Decimal(9, 2)
+  PIUVrNeto           Decimal  @db.Decimal(9, 2)
+  PIUVrBruto          Decimal  @db.Decimal(9, 2)
+  PIUMovkarId         Int? // Link to the (re-costed) entry movement (traceability)
+  PIUPackageListUId   Int? // The package-list item this line prices (MAIN only)
 
   // Auditoria
   creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
   // Relaciones
-  organization    Organization    @relation(fields: [PIUOrganizationId], references: [id])
-  payableInvoice  PayableInvoiceG @relation(fields: [PIUPayableInvoiceId], references: [PIGId], onDelete: Cascade)
-  purchaseOrderU  PurchaseOrderU? @relation(fields: [PIUPurchaseOrderUId], references: [POUId])
-  invcaruni       Invcaruni?      @relation(fields: [PIUInvcaruniId], references: [CKId])
-  packageListU    PackageListU?   @relation(fields: [PIUPackageListUId], references: [PLUId])
+  organization       Organization    @relation(fields: [PIUOrganizationId], references: [id])
+  payableInvoice     PayableInvoiceG @relation(fields: [PIUPayableInvoiceId], references: [PIGId], onDelete: Cascade)
+  purchaseOrderU     PurchaseOrderU? @relation(fields: [PIUPurchaseOrderUId], references: [POUId])
+  invcaruni          Invcaruni?      @relation(fields: [PIUInvcaruniId], references: [CKId])
+  packageListU       PackageListU?   @relation(fields: [PIUPackageListUId], references: [PLUId])
+  catalogoGastos     CatalogoGastos? @relation(fields: [catalogoGastosCGId], references: [CGId])
+  catalogoGastosCGId Int?
+
+  costVariance CostVariance? // Set when this line priced a reception from an earlier period
 
   @@index([PIUOrganizationId, PIUPayableInvoiceId])
   @@map("payable_invoice_u")
@@ -1551,21 +1632,25 @@ model PayableInvoiceU {
 }
 
 // Package List — physical reception against a MAIN purchase order.
-// Creates zero-cost kardex entries (stock in, average untouched); costed later
-// by exactly ONE payable invoice (PENDING_COST -> COSTED). Atomic invoicing unit.
+// Creates NORMALLY COSTED kardex entries at the PO's negotiated unit price, so
+// the weighted average is correct from the moment stock arrives. Exactly ONE
+// payable invoice later confirms or corrects that price
+// (PENDING_INVOICE -> INVOICED). Atomic invoicing unit.
 model PackageListG {
   PLGId               Int    @id @default(autoincrement())
   PLGOrganizationId   String
   PLGPurchaseOrderGId Int
-  PLGPayableInvoiceId Int? // Set when COSTED (at most one invoice)
+  PLGPayableInvoiceId Int? // Set when INVOICED (at most one invoice)
 
   // Numeración (org-wide, same pattern as other modules)
-  PLGNro          Int
+  // Taken from the physical document, which is not always numeric
+  // (e.g. "PL-2026-04A").
+  PLGNro          String @db.VarChar(50)
   PLGOrgSecuencia Int
 
-  PLGEstado         EstadoPackageList @default(PENDING_COST)
+  PLGEstado         EstadoPackageList @default(PENDING_INVOICE)
   PLGFechaRecepcion DateTime
-  PLGObservaciones  String? @db.VarChar(255)
+  PLGObservaciones  String?           @db.VarChar(255)
 
   // Auditoria
   creadoOModificado DateTime @default(now())
@@ -1586,8 +1671,8 @@ model PackageListG {
   @@schema("business")
 }
 
-// Package List Items — received quantity per product, linked to the zero-cost
-// Movkar entry it created (the entry the invoice later re-costs).
+// Package List Items — received quantity per product, linked to the costed
+// Movkar entry it created (the entry the invoice later confirms or corrects).
 model PackageListU {
   PLUId               Int    @id @default(autoincrement())
   PLUOrganizationId   String
@@ -1598,7 +1683,10 @@ model PackageListU {
   PLUNro         Int
   PLUDescripcion String  @db.VarChar(100)
   PLUCantidad    Decimal @db.Decimal(9, 2) // Received quantity
-  PLUMovkarId    Int? // The zero-cost entry movement created on reception
+  // The costed entry movement created on reception. A packing list carries no
+  // prices of its own — the cost the goods entered at lives on this movement
+  // (Movkar.MVCostoUltimo), which is what the invoice compares against.
+  PLUMovkarId    Int?
 
   // Auditoria
   creadoOModificado DateTime @default(now())
@@ -1614,6 +1702,60 @@ model PackageListU {
 
   @@index([PLUOrganizationId, PLUPackageListGId])
   @@map("package_list_u")
+  @@schema("business")
+}
+
+// Purchase price variance — a value-only correction produced when a supplier
+// invoice arrives in a LATER period than the reception it prices.
+//
+// The reception's period is already reported and must stay frozen, so the
+// difference is recognised in the period the invoice is registered in, split in
+// two: the share belonging to units still on hand (CVValorInventario) raises
+// that period's average cost, and the share belonging to units already sold
+// (CVValorGasto) is recorded here and never touches the average — the sale it
+// belongs to is in a closed month and cannot be re-costed.
+//
+// This is NOT a Movkar row: it carries value, never units, so it never appears
+// in kardex movement listings. recomputarCostosPeriodo reads these rows and
+// merges them into its chronological walk by CVFecha, which is why the split is
+// computed once at registration and persisted — recomputing it per replay would
+// make the value drift.
+model CostVariance {
+  CVId             Int    @id @default(autoincrement())
+  CVOrganizationId String
+  CVInvcaruniId    Int
+  CVAlmacenId      Int
+
+  // Period that absorbs the variance (2-digit year, matching Kardex).
+  CVMes   Int      @db.SmallInt
+  CVAno   Int      @db.SmallInt
+  CVFecha DateTime // Position in the period's chronological replay
+
+  CVValorInventario Decimal @db.Decimal(13, 2) // Signed; the only value the replay consumes
+  CVValorGasto      Decimal @db.Decimal(13, 2) // Signed; recorded only, never averaged
+
+  // The quantities the split was derived from, kept for auditability.
+  CVCantidadEnMano    Decimal @db.Decimal(9, 2)
+  CVCantidadRecibida  Decimal @db.Decimal(9, 2)
+
+  CVPayableInvoiceUId Int // Source invoice line (unique -> idempotent)
+  CVMovkarId          Int // The reception entry being corrected
+
+  // Auditoria
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  // Relaciones
+  organization    Organization    @relation(fields: [CVOrganizationId], references: [id])
+  invcaruni       Invcaruni       @relation(fields: [CVInvcaruniId], references: [CKId])
+  almacen         Almacen         @relation(fields: [CVAlmacenId], references: [ALId])
+  payableInvoiceU PayableInvoiceU @relation(fields: [CVPayableInvoiceUId], references: [PIUId], onDelete: Cascade)
+  movkar          Movkar          @relation(fields: [CVMovkarId], references: [MVId])
+
+  @@unique([CVPayableInvoiceUId])
+  @@index([CVOrganizationId, CVInvcaruniId, CVAlmacenId, CVMes, CVAno])
+  @@index([CVOrganizationId, CVMes, CVAno])
+  @@map("cost_variance")
   @@schema("business")
 }
 
@@ -1792,10 +1934,11 @@ model Facturag {
 }
 
 model MovCXC {
-  MCId               Int    @id @default(autoincrement())
-  MCOrganizationId   String
-  MCFacturaId        Int
-  MCTipoMovimientoId Int
+  MCId             Int    @id @default(autoincrement())
+  MCOrganizationId String
+  MCFacturaId      Int
+
+  MCMovementType MovCXCType
 
   MCNro          Int
   MCNroDocumento String
@@ -1812,7 +1955,6 @@ model MovCXC {
   // Relaciones
   organization       Organization @relation(fields: [MCOrganizationId], references: [id])
   facturag           Facturag     @relation(fields: [MCFacturaId], references: [FGId])
-  tipoMovimiento     Tmovkar      @relation(fields: [MCTipoMovimientoId], references: [TId])
   facturaReturnItems Facturau[]
 
   // Payment details relations (one-to-one, optional)
@@ -1822,6 +1964,7 @@ model MovCXC {
   checkPayment      CheckPayment?
 
   @@unique([MCOrganizationId, MCFacturaId, MCSecuencia])
+  @@index([MCOrganizationId, MCMovementType])
   @@map("mov_cxc")
   @@schema("business")
 }
@@ -1840,11 +1983,11 @@ model Bank {
   creadoOModificado DateTime @default(now())
   usuario           String   @db.VarChar(50)
 
-  organization       Organization        @relation(fields: [BOrganizationId], references: [id])
-  walletPayments     WalletPayment[]
-  creditCardPayments CreditCardPayment[]
-  transferPayments   TransferPayment[]
-  checkPayments      CheckPayment[]
+  organization          Organization           @relation(fields: [BOrganizationId], references: [id])
+  walletPayments        WalletPayment[]
+  creditCardPayments    CreditCardPayment[]
+  transferPayments      TransferPayment[]
+  checkPayments         CheckPayment[]
   walletPaymentsCXP     WalletPaymentCXP[]
   creditCardPaymentsCXP CreditCardPaymentCXP[]
   transferPaymentsCXP   TransferPaymentCXP[]
@@ -1955,7 +2098,8 @@ model MovCXP {
   MCPId               Int    @id @default(autoincrement())
   MCPOrganizationId   String
   MCPPayableInvoiceId Int
-  MCPTipoMovimientoId Int
+
+  MCPMovementType MovCXPType
 
   MCPNro          Int
   MCPNroDocumento String
@@ -1972,7 +2116,6 @@ model MovCXP {
   // Relaciones
   organization   Organization    @relation(fields: [MCPOrganizationId], references: [id])
   payableInvoice PayableInvoiceG @relation(fields: [MCPPayableInvoiceId], references: [PIGId], onDelete: Cascade)
-  tipoMovimiento Tmovkar         @relation(fields: [MCPTipoMovimientoId], references: [TId])
 
   // Payment details relations (one-to-one, optional)
   walletPayment     WalletPaymentCXP?
@@ -1982,6 +2125,7 @@ model MovCXP {
 
   @@unique([MCPOrganizationId, MCPPayableInvoiceId, MCPSecuencia])
   @@index([MCPPayableInvoiceId])
+  @@index([MCPOrganizationId, MCPMovementType])
   @@map("mov_cxp")
   @@schema("business")
 }

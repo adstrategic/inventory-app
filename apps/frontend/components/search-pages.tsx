@@ -41,6 +41,11 @@ const searchOptions = [
     href: "/billing-consultation",
     category: "Pages",
   },
+  {
+    title: "Payables Consultation",
+    href: "/payables-billing",
+    category: "Pages",
+  },
 
   // Dispatch Management
   { title: "Dispatch Orders", href: "/dispatch-orders", category: "Pages" },

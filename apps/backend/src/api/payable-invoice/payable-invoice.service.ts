@@ -5,19 +5,24 @@ import {
   EstadoPackageList,
   TipoPurchaseOrder,
 } from "../../generated/prisma/client.js";
-import {
-  TipoPropositoMovkar,
-  TipoPago,
-} from "../../generated/prisma/enums.js";
+import { MovCXPType, TipoPago } from "../../generated/prisma/enums.js";
 import { prisma } from "../../core/db.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
 import {
-  actualizarCostoEntradaCeroConTx,
+  actualizarCostoEntradaConTx,
+  leerEntradasParaCosteo,
+  obtenerExistenciaLoteRecepcion,
+  recomputarCostosPeriodo,
   validarMesCerrado,
 } from "../movkar/movkar.service.js";
+import {
+  asegurarKardexPeriodo,
+  isPeriodBefore,
+  buildPeriodLabel,
+} from "../periodo/periodo.service.js";
 import { toDateStringInTimezone } from "../../utils/business-dates.js";
 import type {
   ListPayableInvoicesQuery,
@@ -27,6 +32,13 @@ import type {
   RegistrarNotaCreditoPayableDto,
   RegistrarNotaDebitoPayableDto,
 } from "./payable-invoice.validator.js";
+import {
+  round2,
+  buildPayableInvoiceWhere,
+  buildPayableInvoiceOrderBy,
+  calcularTotalPayableInvoice,
+  calcularNuevoSaldo,
+} from "./payable-invoice.utils.js";
 
 interface ListPayableInvoicesOptions extends ListPayableInvoicesQuery {
   organizationId: string;
@@ -54,10 +66,6 @@ const headerInclude = {
   },
 } satisfies Prisma.PayableInvoiceGInclude;
 
-// ===== HELPERS =====
-
-const round2 = (n: number) => Math.round(n * 100) / 100;
-
 // ===== LISTADO Y CONSULTA =====
 
 export const listPayableInvoices = async (
@@ -69,39 +77,30 @@ export const listPayableInvoices = async (
     search,
     estado,
     proveedorId,
-    fechaDesde,
-    fechaHasta,
+    dateFrom,
+    dateTo,
+    sortBy,
+    sortOrder,
     organizationId,
   } = options;
 
   const skip = (page - 1) * limit;
 
-  const where: Prisma.PayableInvoiceGWhereInput = {
-    PIGOrganizationId: organizationId,
-  };
-  if (estado) where.PIGEstado = estado;
-  if (proveedorId) where.PIGProveedorId = proveedorId;
-  if (fechaDesde || fechaHasta) {
-    where.PIGFechaCreado = {};
-    if (fechaDesde) where.PIGFechaCreado.gte = fechaDesde;
-    if (fechaHasta) where.PIGFechaCreado.lte = fechaHasta;
-  }
-  if (search) {
-    const searchNumber = parseInt(search);
-    const isNumber = !isNaN(searchNumber);
-    where.OR = [
-      { PIGNroFactura: { contains: search, mode: "insensitive" } },
-      { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
-      ...(isNumber ? [{ PIGNro: searchNumber }] : []),
-    ];
-  }
+  const where = buildPayableInvoiceWhere({
+    organizationId,
+    estado,
+    proveedorId,
+    dateFrom,
+    dateTo,
+    search,
+  });
 
   const [payableInvoices, total] = await prisma.$transaction([
     prisma.payableInvoiceG.findMany({
       where,
       skip,
       take: limit,
-      orderBy: { PIGFechaCreado: "desc" },
+      orderBy: buildPayableInvoiceOrderBy(sortBy, sortOrder),
       include: {
         mproved: true,
         purchaseOrderG: true,
@@ -168,8 +167,14 @@ export const getPayableInvoicesByPurchaseOrder = async (
 
 /**
  * MAIN purchase orders eligible for invoicing: ISSUED and with at least one
- * package list still pending cost. Includes the pending package lists (with
- * items) so the invoice form can offer them for selection.
+ * package list still awaiting its supplier invoice. Includes those package
+ * lists (with items and the price they were received at) so the invoice form
+ * can offer them for selection.
+ *
+ * Each package list also carries `entryPeriod` — the accounting period its
+ * kardex entries live in. When that is behind the user's active period, the
+ * form warns that a price difference will be recognised in the active period
+ * instead of retroactively.
  */
 export const listEligiblePurchaseOrders = async (
   organizationId: string,
@@ -181,7 +186,7 @@ export const listEligiblePurchaseOrders = async (
     POGTipo: TipoPurchaseOrder.MAIN,
     POGEstado: EstadoPurchaseOrder.ISSUED,
     packageLists: {
-      some: { PLGEstado: EstadoPackageList.PENDING_COST },
+      some: { PLGEstado: EstadoPackageList.PENDING_INVOICE },
     },
   };
 
@@ -189,23 +194,28 @@ export const listEligiblePurchaseOrders = async (
     const searchNumber = parseInt(search);
     const isNumber = !isNaN(searchNumber);
     where.OR = [
-      { POGNroReferencia: { contains: search, mode: "insensitive" } },
       { mproved: { MPDescripcion: { contains: search, mode: "insensitive" } } },
       ...(isNumber ? [{ POGNro: searchNumber }] : []),
     ];
   }
 
-  return prisma.purchaseOrderG.findMany({
+  const purchaseOrders = await prisma.purchaseOrderG.findMany({
     where,
     orderBy: { POGNro: "desc" },
     take: limit,
     include: {
       mproved: true,
       packageLists: {
-        where: { PLGEstado: EstadoPackageList.PENDING_COST },
+        where: { PLGEstado: EstadoPackageList.PENDING_INVOICE },
         include: {
           packageListU: {
-            include: { invcaruni: { include: { unidadDeMedida: true } } },
+            include: {
+              invcaruni: { include: { unidadDeMedida: true } },
+              // Negotiated PO price — the invoice form offers it as the default.
+              purchaseOrderU: {
+                select: { POUId: true, POUValorUnitario: true },
+              },
+            },
             orderBy: { PLUNro: "asc" },
           },
         },
@@ -213,9 +223,114 @@ export const listEligiblePurchaseOrders = async (
       },
     },
   });
+
+  // Resolve each reception's kardex entry in one batched query rather than per
+  // line. PackageListU.PLUMovkarId is a plain column (no relation), so the
+  // movements are fetched separately.
+  const movkarIds = purchaseOrders.flatMap((po) =>
+    po.packageLists.flatMap((pl) =>
+      pl.packageListU
+        .map((item) => item.PLUMovkarId)
+        .filter((id): id is number => id != null),
+    ),
+  );
+
+  const entradaPorMovkar = new Map<
+    number,
+    { mes: number; ano: number; receptionPrice: number }
+  >();
+  if (movkarIds.length > 0) {
+    const movimientos = await prisma.movkar.findMany({
+      where: { MVId: { in: movkarIds }, MVOrganizationId: organizationId },
+      select: {
+        MVId: true,
+        MVCostoUltimo: true,
+        kardexDet: { select: { KDMes: true, KDAno: true } },
+      },
+    });
+    for (const mov of movimientos) {
+      entradaPorMovkar.set(mov.MVId, {
+        mes: mov.kardexDet.KDMes,
+        ano: mov.kardexDet.KDAno,
+        receptionPrice: Number(mov.MVCostoUltimo ?? 0),
+      });
+    }
+  }
+
+  return purchaseOrders.map((po) => ({
+    ...po,
+    packageLists: po.packageLists.map((pl) => {
+      // Every line of a package list is received in one transaction, so they
+      // all share a period; the first resolvable one answers for the list.
+      const entryPeriod =
+        pl.packageListU
+          .map((item) =>
+            item.PLUMovkarId != null
+              ? entradaPorMovkar.get(item.PLUMovkarId)
+              : undefined,
+          )
+          .find((entrada) => entrada != null) ?? null;
+
+      return {
+        ...pl,
+        entryPeriod: entryPeriod
+          ? { mes: entryPeriod.mes, ano: entryPeriod.ano }
+          : null,
+        // The price each line's goods entered at, which the form offers as the
+        // default so an unchanged invoice needs no cost work at all.
+        packageListU: pl.packageListU.map((item) => ({
+          ...item,
+          receptionPrice:
+            item.PLUMovkarId != null
+              ? (entradaPorMovkar.get(item.PLUMovkarId)?.receptionPrice ?? 0)
+              : 0,
+        })),
+      };
+    }),
+  }));
 };
 
 // ===== REGISTRO (SECONDARY) =====
+
+/**
+ * Confines a date to a period, so a CostVariance always has a well-defined
+ * position in that period's chronological replay. The invoice-date picker
+ * already restricts this client-side; relying on that would make the replay
+ * order depend on the caller.
+ */
+const clampToPeriod = (fecha: Date, mes: number, ano: number): Date => {
+  const first = new Date(2000 + ano, mes - 1, 1);
+  const last = new Date(2000 + ano, mes, 0, 23, 59, 59, 999);
+  if (fecha < first) return first;
+  if (fecha > last) return last;
+  return fecha;
+};
+
+/**
+ * The supplier's own invoice number identifies the document, so the same
+ * number cannot be registered twice for the same supplier. Different suppliers
+ * may of course reuse the same number.
+ */
+const assertSupplierInvoiceNumberIsUnique = async (
+  PIGNroFactura: string,
+  proveedorId: number,
+  organizationId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  const existing = await tx.payableInvoiceG.findFirst({
+    where: {
+      PIGOrganizationId: organizationId,
+      PIGProveedorId: proveedorId,
+      PIGNroFactura: { equals: PIGNroFactura, mode: "insensitive" },
+    },
+    select: { PIGNro: true },
+  });
+  if (existing) {
+    throw new EntityValidationError(
+      `Invoice number "${PIGNroFactura}" is already registered for this supplier (payable invoice #${existing.PIGNro})`,
+    );
+  }
+};
 
 /**
  * Registers the accounts-payable invoice for an issued SECONDARY purchase
@@ -238,7 +353,7 @@ export const registrarPayableInvoice = async (
           POGOrgSecuencia: purchaseOrderSecuencia,
         },
       },
-      include: { payableInvoices: true },
+      include: { payableInvoices: true, purchaseOrderU: true },
     });
     if (!purchaseOrder) {
       throw new EntityNotFoundError("Purchase order not found");
@@ -259,6 +374,13 @@ export const registrarPayableInvoice = async (
       );
     }
 
+    await assertSupplierInvoiceNumberIsUnique(
+      data.PIGNroFactura,
+      purchaseOrder.POGProveedorId,
+      organizationId,
+      tx,
+    );
+
     // 2. Next sequence / number for payable invoices.
     const ultimo = await tx.payableInvoiceG.findFirst({
       where: { PIGOrganizationId: organizationId },
@@ -276,7 +398,9 @@ export const registrarPayableInvoice = async (
       line,
       neto: round2(line.vrUnitario),
     }));
-    const total = round2(computedLines.reduce((sum, l) => sum + l.neto, 0));
+    const total = calcularTotalPayableInvoice(
+      computedLines.map((l) => l.neto),
+    );
 
     // 4. Create the payable invoice header.
     const payableInvoice = await tx.payableInvoiceG.create({
@@ -286,7 +410,7 @@ export const registrarPayableInvoice = async (
         PIGProveedorId: purchaseOrder.POGProveedorId,
         PIGNro: siguienteNro,
         PIGOrgSecuencia: siguienteSecuencia,
-        PIGNroFactura: data.PIGNroFactura || null,
+        PIGNroFactura: data.PIGNroFactura,
         PIGValorTotalNeto: total,
         PIGValorTotalBruto: total,
         PIGTotalIVA: 0,
@@ -308,7 +432,14 @@ export const registrarPayableInvoice = async (
       },
     });
 
-    // 6. Create the service lines (no inventory movements).
+    // 6. Create the service lines (no inventory movements). Carry the
+    // expense-catalog link from the PO line into the invoice line.
+    const catalogoGastosByPOUId = new Map(
+      purchaseOrder.purchaseOrderU.map((pou) => [
+        pou.POUId,
+        pou.POUCatalogoGastosId,
+      ]),
+    );
     let nro = 1;
     for (const { line, neto } of computedLines) {
       await tx.payableInvoiceU.create({
@@ -317,6 +448,10 @@ export const registrarPayableInvoice = async (
           PIUPayableInvoiceId: payableInvoice.PIGId,
           PIUPurchaseOrderUId: line.POUId ?? null,
           PIUInvcaruniId: null,
+          catalogoGastosCGId:
+            line.POUId != null
+              ? (catalogoGastosByPOUId.get(line.POUId) ?? null)
+              : null,
           PIUNro: nro,
           PIUDescripcion: line.descripcion || "",
           PIUCantidadPedida: null,
@@ -341,12 +476,15 @@ export const registrarPayableInvoice = async (
 // ===== REGISTRO (MAIN, desde package lists) =====
 
 /**
- * Registers a payable invoice that covers 1..N PENDING_COST package lists
+ * Registers a payable invoice that covers 1..N PENDING_INVOICE package lists
  * (possibly from different MAIN purchase orders of the SAME supplier), then
- * RE-COSTS their zero-cost kardex entries with the invoice unit prices. The
- * re-cost reuses actualizarCostoEntradaCeroConTx, which also corrects the
- * cost of any exits (dispatches/sales) already made from that stock. Covered
- * package lists become COSTED. Everything runs in ONE transaction: invoice,
+ * reconciles the invoiced prices against the prices the goods were received at.
+ * Lines the supplier billed at the purchase order price need no cost work at
+ * all; lines that differ either replay their period (when the reception is in
+ * the active period, which also corrects exits already made from that stock) or
+ * raise a CostVariance (when the reception's period is behind and must stay
+ * frozen). Covered package lists become INVOICED. Everything runs in ONE
+ * transaction: invoice,
  * traceability, re-cost and status flips succeed or fail together.
  */
 export const registrarPayableInvoiceFromPackageLists = async (
@@ -408,7 +546,7 @@ export const registrarPayableInvoiceFromPackageLists = async (
 
       for (const packageList of packageLists) {
         if (
-          packageList.PLGEstado !== EstadoPackageList.PENDING_COST ||
+          packageList.PLGEstado !== EstadoPackageList.PENDING_INVOICE ||
           packageList.PLGPayableInvoiceId != null
         ) {
           throw new EntityValidationError(
@@ -450,7 +588,14 @@ export const registrarPayableInvoiceFromPackageLists = async (
         }
       }
 
-      const total = round2(lineas.reduce((sum, l) => sum + l.neto, 0));
+      const total = calcularTotalPayableInvoice(lineas.map((l) => l.neto));
+
+      await assertSupplierInvoiceNumberIsUnique(
+        data.PIGNroFactura,
+        proveedorId,
+        organizationId,
+        tx,
+      );
 
       // 4. Next sequence / number for payable invoices.
       const ultimo = await tx.payableInvoiceG.findFirst({
@@ -473,7 +618,7 @@ export const registrarPayableInvoiceFromPackageLists = async (
           PIGProveedorId: proveedorId,
           PIGNro: siguienteNro,
           PIGOrgSecuencia: siguienteSecuencia,
-          PIGNroFactura: data.PIGNroFactura || null,
+          PIGNroFactura: data.PIGNroFactura,
           PIGValorTotalNeto: total,
           PIGValorTotalBruto: total,
           PIGTotalIVA: 0,
@@ -500,10 +645,16 @@ export const registrarPayableInvoiceFromPackageLists = async (
         });
       }
 
-      // 7. Invoice lines, ordered by package list then item number.
+      // 7. Invoice lines, ordered by package list then item number. The created
+      //    row is kept because a CostVariance references it (see step 8).
       let nro = 1;
-      for (const { item, vrUnitario, neto } of lineas) {
-        await tx.payableInvoiceU.create({
+      const lineasCreadas: Array<{
+        linea: LineaFactura;
+        PIUId: number;
+      }> = [];
+      for (const linea of lineas) {
+        const { item, vrUnitario, neto } = linea;
+        const created = await tx.payableInvoiceU.create({
           data: {
             PIUOrganizationId: organizationId,
             PIUPayableInvoiceId: payableInvoice.PIGId,
@@ -521,62 +672,154 @@ export const registrarPayableInvoiceFromPackageLists = async (
             usuario,
           },
         });
+        lineasCreadas.push({ linea, PIUId: created.PIUId });
         nro += 1;
       }
 
-      // 8. RE-COST the zero-cost entries with the invoice unit prices, in
-      //    global chronological order (satisfies the sequential validation
-      //    among this invoice's own entries). The routine also propagates the
-      //    corrected cost to exits already made.
-      const recostTargets = lineas
-        .filter((l) => l.item.PLUMovkarId != null)
-        .map((l) => ({
-          movkarId: l.item.PLUMovkarId as number,
-          vrUnitario: l.vrUnitario,
-          descripcion: l.item.PLUDescripcion,
-        }));
+      // 8. Reconcile the invoiced price against the price the goods were
+      //    received at. Three outcomes per line:
+      //
+      //      same price          -> nothing to do; the reception already
+      //                             computed the average correctly
+      //      differs, same period-> rewrite the entry cost and replay, which
+      //                             also corrects COGS on sales already made
+      //      differs, later period-> the reception's period is reported and
+      //                             stays frozen; the difference is recognised
+      //                             here, split between the units still on hand
+      //                             and those already sold (see CostVariance)
+      //
+      //    Whichever ran, each touched (product, warehouse) is replayed exactly
+      //    once at the end, so both paths produce KCostoPromedio the same way.
+      const replayKeys = new Map<
+        string,
+        { invcaruniId: number; almacenId: number }
+      >();
 
-      const movimientos = await tx.movkar.findMany({
-        where: { MVId: { in: recostTargets.map((t) => t.movkarId) } },
-        select: { MVId: true, MVFecha: true },
-      });
-      const fechaByMovkarId = new Map(
-        movimientos.map((m) => [m.MVId, m.MVFecha]),
+      // One read for every entry this invoice prices, so the common case —
+      // the supplier billed what was negotiated — costs no queries at all.
+      const entradas = await leerEntradasParaCosteo(
+        tx,
+        lineasCreadas
+          .map(({ linea }) => linea.item.PLUMovkarId)
+          .filter((id): id is number => id != null),
       );
-      recostTargets.sort((a, b) => {
-        const fechaA = fechaByMovkarId.get(a.movkarId)?.getTime() ?? 0;
-        const fechaB = fechaByMovkarId.get(b.movkarId)?.getTime() ?? 0;
-        return fechaA - fechaB || a.movkarId - b.movkarId;
-      });
 
-      for (const target of recostTargets) {
-        try {
-          await actualizarCostoEntradaCeroConTx(
+      for (const { linea, PIUId } of lineasCreadas) {
+        const { item, packageList, vrUnitario } = linea;
+        if (item.PLUMovkarId == null) continue;
+
+        const entrada = entradas.get(item.PLUMovkarId);
+        if (!entrada) continue;
+
+        // What the goods actually entered inventory at. Legacy receptions that
+        // entered at zero cost report 0 here, so their invoice value becomes
+        // the full difference and they get costed through the normal path.
+        const precioRecepcion = round2(entrada.costoEntrada);
+        if (round2(vrUnitario) === precioRecepcion) continue;
+
+        const cantidad = Number(item.PLUCantidad);
+        const deltaTotal = round2(cantidad * (vrUnitario - precioRecepcion));
+
+        const mismoPeriodo =
+          entrada.entryMes === mes && entrada.entryAno === ano;
+
+        if (mismoPeriodo) {
+          await actualizarCostoEntradaConTx(
             tx,
             organizationId,
-            target.movkarId,
-            target.vrUnitario,
+            item.PLUMovkarId,
+            vrUnitario,
             mes,
             ano,
+            { skipReplay: true },
           );
-        } catch (error: any) {
-          // Earlier zero-cost receptions of the same product must be costed
-          // first — translate the sequential-order error into an actionable one.
-          if (error?.message?.includes("You must update the entry")) {
-            throw new EntityValidationError(
-              `Product "${target.descripcion}" has an earlier uncosted reception. Invoice that package list first or include it in this invoice.`,
-            );
-          }
-          throw error;
+        } else if (
+          isPeriodBefore(
+            { mes: entrada.entryMes, ano: entrada.entryAno },
+            { mes, ano },
+          )
+        ) {
+          // Seed BEFORE measuring: a period that has seen no movement for this
+          // product has no lot rows, which would read as zero units on hand for
+          // stock that is physically in the warehouse.
+          await asegurarKardexPeriodo(
+            tx,
+            organizationId,
+            entrada.invcaruniId,
+            entrada.almacenId,
+            mes,
+            ano,
+            usuario,
+          );
+
+          const enMano = await obtenerExistenciaLoteRecepcion(
+            tx,
+            organizationId,
+            entrada.invcaruniId,
+            entrada.almacenId,
+            mes,
+            ano,
+            entrada.lote,
+            entrada.loteNroDocumento,
+          );
+
+          // Share of the difference belonging to units we still own. The rest
+          // belongs to units sold in a period that can no longer be re-costed.
+          const enManoCosteable = Math.min(Math.max(enMano, 0), cantidad);
+          const valorInventario =
+            cantidad > 0
+              ? round2((deltaTotal * enManoCosteable) / cantidad)
+              : 0;
+
+          await tx.costVariance.create({
+            data: {
+              CVOrganizationId: organizationId,
+              CVInvcaruniId: entrada.invcaruniId,
+              CVAlmacenId: entrada.almacenId,
+              CVMes: mes,
+              CVAno: ano,
+              CVFecha: clampToPeriod(data.PIGFechaCreado, mes, ano),
+              CVValorInventario: valorInventario,
+              CVValorGasto: round2(deltaTotal - valorInventario),
+              CVCantidadEnMano: enManoCosteable,
+              CVCantidadRecibida: cantidad,
+              CVPayableInvoiceUId: PIUId,
+              CVMovkarId: item.PLUMovkarId,
+              usuario,
+            },
+          });
+        } else {
+          throw new EntityValidationError(
+            `The reception for "${item.PLUDescripcion}" (package list #${packageList.PLGNro}) belongs to ${buildPeriodLabel(entrada.entryMes, entrada.entryAno)}, which is after the active period. Switch to that period or a later one to register this invoice.`,
+          );
+        }
+
+        const key = `${entrada.invcaruniId}-${entrada.almacenId}`;
+        if (!replayKeys.has(key)) {
+          replayKeys.set(key, {
+            invcaruniId: entrada.invcaruniId,
+            almacenId: entrada.almacenId,
+          });
         }
       }
 
-      // 9. Mark the covered package lists as COSTED.
+      for (const { invcaruniId, almacenId } of replayKeys.values()) {
+        await recomputarCostosPeriodo(
+          tx,
+          organizationId,
+          invcaruniId,
+          almacenId,
+          mes,
+          ano,
+        );
+      }
+
+      // 9. Mark the covered package lists as invoiced.
       for (const packageList of packageLists) {
         await tx.packageListG.update({
           where: { PLGId: packageList.PLGId },
           data: {
-            PLGEstado: EstadoPackageList.COSTED,
+            PLGEstado: EstadoPackageList.INVOICED,
             PLGPayableInvoiceId: payableInvoice.PIGId,
           },
         });
@@ -598,7 +841,6 @@ export const registrarPayableInvoiceFromPackageLists = async (
 // Sign convention: payment (-), simple credit note (-), debit note (+).
 
 const movimientoInclude = {
-  tipoMovimiento: true,
   walletPayment: { include: { bank: true } },
   creditCardPayment: { include: { bank: true } },
   transferPayment: { include: { bank: true } },
@@ -614,23 +856,6 @@ const assertPayableInvoiceAllowsMovements = (inv: {
       "No movements can be registered for a voided payable invoice",
     );
   }
-};
-
-const obtenerTipoMovimientoCXP = async (
-  organizationId: string,
-  proposito: TipoPropositoMovkar,
-  etiqueta: string,
-  tx: Prisma.TransactionClient,
-) => {
-  const tipoMovimiento = await tx.tmovkar.findFirst({
-    where: { TOrganizationId: organizationId, TProposito: proposito },
-  });
-  if (!tipoMovimiento) {
-    throw new EntityValidationError(
-      `No movement type configured for ${etiqueta} (${proposito}) was found. Please configure a movement type with that purpose.`,
-    );
-  }
-  return tipoMovimiento;
 };
 
 const obtenerSiguienteNumeroMovCXP = async (
@@ -699,12 +924,6 @@ export const registrarPagoPayable = async (
       );
     }
 
-    const tipoMovimiento = await obtenerTipoMovimientoCXP(
-      organizationId,
-      TipoPropositoMovkar.ABONO_CXP,
-      "payments",
-      tx,
-    );
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,
       inv.PIGId,
@@ -715,7 +934,7 @@ export const registrarPagoPayable = async (
       data: {
         MCPOrganizationId: organizationId,
         MCPPayableInvoiceId: inv.PIGId,
-        MCPTipoMovimientoId: tipoMovimiento.TId,
+        MCPMovementType: MovCXPType.PAYMENT,
         MCPNro: inv.PIGNro,
         MCPNroDocumento: data.MCPNroDocumento,
         MCPDescripcion: data.MCPDescripcion,
@@ -773,7 +992,11 @@ export const registrarPagoPayable = async (
       });
     }
 
-    const nuevoSaldo = round2(Number(inv.PIGSaldo) - Number(data.MCPValor));
+    const nuevoSaldo = calcularNuevoSaldo(
+      inv.PIGSaldo,
+      data.MCPValor,
+      "reduce",
+    );
 
     return tx.payableInvoiceG.update({
       where: { PIGId: inv.PIGId },
@@ -820,12 +1043,6 @@ export const registrarNotaCreditoPayable = async (
       );
     }
 
-    const tipoMovimiento = await obtenerTipoMovimientoCXP(
-      organizationId,
-      TipoPropositoMovkar.NOTA_CREDITO_CXP,
-      "credit notes",
-      tx,
-    );
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,
       inv.PIGId,
@@ -836,7 +1053,7 @@ export const registrarNotaCreditoPayable = async (
       data: {
         MCPOrganizationId: organizationId,
         MCPPayableInvoiceId: inv.PIGId,
-        MCPTipoMovimientoId: tipoMovimiento.TId,
+        MCPMovementType: MovCXPType.CREDIT_NOTE,
         MCPNro: inv.PIGNro,
         MCPNroDocumento: data.MCPNroDocumento,
         MCPDescripcion: data.MCPDescripcion,
@@ -848,7 +1065,11 @@ export const registrarNotaCreditoPayable = async (
       },
     });
 
-    const nuevoSaldo = round2(Number(inv.PIGSaldo) - Number(data.MCPValor));
+    const nuevoSaldo = calcularNuevoSaldo(
+      inv.PIGSaldo,
+      data.MCPValor,
+      "reduce",
+    );
 
     return tx.payableInvoiceG.update({
       where: { PIGId: inv.PIGId },
@@ -889,12 +1110,6 @@ export const registrarNotaDebitoPayable = async (
       );
     }
 
-    const tipoMovimiento = await obtenerTipoMovimientoCXP(
-      organizationId,
-      TipoPropositoMovkar.NOTA_DEBITO_CXP,
-      "debit notes",
-      tx,
-    );
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,
       inv.PIGId,
@@ -905,7 +1120,7 @@ export const registrarNotaDebitoPayable = async (
       data: {
         MCPOrganizationId: organizationId,
         MCPPayableInvoiceId: inv.PIGId,
-        MCPTipoMovimientoId: tipoMovimiento.TId,
+        MCPMovementType: MovCXPType.DEBIT_NOTE,
         MCPNro: inv.PIGNro,
         MCPNroDocumento: data.MCPNroDocumento,
         MCPDescripcion: data.MCPDescripcion,
@@ -917,7 +1132,11 @@ export const registrarNotaDebitoPayable = async (
       },
     });
 
-    const nuevoSaldo = round2(Number(inv.PIGSaldo) + Number(data.MCPValor));
+    const nuevoSaldo = calcularNuevoSaldo(
+      inv.PIGSaldo,
+      data.MCPValor,
+      "increase",
+    );
 
     return tx.payableInvoiceG.update({
       where: { PIGId: inv.PIGId },

@@ -32,14 +32,20 @@ export function useSupplierDelete(options?: UseSupplierDeleteOptions) {
     setSupplierToDelete(null);
   };
 
-  const handleDeleteConfirm = () => {
+  const handleDeleteConfirm = async () => {
     if (!supplierToDelete) return;
-    actions.handleDelete(supplierToDelete.id, supplierToDelete.sequence, {
-      onSuccess: () => {
-        closeDeleteModal();
-        options?.onAfterDelete?.();
-      },
-    });
+    try {
+      await actions.handleDelete(supplierToDelete.id, supplierToDelete.sequence, {
+        onSuccess: () => {
+          closeDeleteModal();
+          options?.onAfterDelete?.();
+        },
+      });
+    } catch (error) {
+      // The error toast is already raised by the delete mutation's onError;
+      // the modal stays open so the user can retry.
+      console.error(error);
+    }
   };
 
   return {

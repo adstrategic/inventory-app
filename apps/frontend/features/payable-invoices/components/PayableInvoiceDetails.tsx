@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { LoadingComponent } from "@/components/loading-component";
+import { ErrorBoundary } from "@/components/error-boundary";
 import {
   Table,
   TableBody,
@@ -14,6 +15,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { usePayableInvoice } from "../hooks/usePayableInvoices";
 import { payableInvoiceUtils } from "../services/payable-invoice-api";
 import type { ServerPayableInvoiceItem } from "../types/server-types";
@@ -25,12 +27,11 @@ import {
   PaymentFormModal,
   CreditNoteFormModal,
   DebitNoteFormModal,
+  MOV_CXP_TYPE_LABELS,
 } from "../mov-cxp";
 
 function formatDate(value?: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`;
+  return value ? formatearFecha(value) : "—";
 }
 
 function LinesTable({
@@ -64,10 +65,10 @@ function LinesTable({
               </TableCell>
             )}
             <TableCell className="text-right">
-              {Number(line.PIUVrUnitario).toFixed(2)}
+              {formatearMoneda(Number(line.PIUVrUnitario))}
             </TableCell>
             <TableCell className="text-right">
-              {Number(line.PIUVrNeto).toFixed(2)}
+              {formatearMoneda(Number(line.PIUVrNeto))}
             </TableCell>
           </TableRow>
         ))}
@@ -78,12 +79,25 @@ function LinesTable({
 
 export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
   const router = useRouter();
-  const { data: inv, isLoading } = usePayableInvoice(secuencia);
+  const { data: inv, isLoading, error } = usePayableInvoice(secuencia);
   const { data: movimientos } = useMovimientosCXP(secuencia);
 
   const paymentManager = usePaymentManager();
   const creditNoteManager = useCreditNoteManager();
   const debitNoteManager = useDebitNoteManager();
+
+  if (error) {
+    return (
+      <ErrorBoundary
+        error={error}
+        entityName="Payable Invoices"
+        url={{
+          path: "/accounts-payable",
+          displayText: "Back to Accounts Payable",
+        }}
+      />
+    );
+  }
 
   if (isLoading || !inv) {
     return <LoadingComponent variant="dashboard" />;
@@ -133,7 +147,10 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h1 className="text-2xl font-bold">Payable Invoice #{inv.PIGNro}</h1>
-          <Badge variant={inv.PIGEstado === "PAID" ? "default" : "secondary"}>
+          <Badge
+            variant={payableInvoiceUtils.estadoBadgeVariant(inv.PIGEstado)}
+            className={payableInvoiceUtils.estadoBadgeClassName(inv.PIGEstado)}
+          >
             {payableInvoiceUtils.estadoLabel(inv.PIGEstado)}
           </Badge>
         </div>
@@ -229,7 +246,9 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
           </div>
           <div>
             <p className="text-muted-foreground">Balance</p>
-            <p className="font-medium">{Number(inv.PIGSaldo).toFixed(2)}</p>
+            <p className="font-medium">
+              {formatearMoneda(Number(inv.PIGSaldo))}
+            </p>
           </div>
         </CardContent>
       </Card>
@@ -258,7 +277,7 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
 
       <div className="flex justify-end gap-6 text-lg font-bold">
         <span>Total</span>
-        <span>{Number(inv.PIGValorTotalBruto).toFixed(2)}</span>
+        <span>{formatearMoneda(Number(inv.PIGValorTotalBruto))}</span>
       </div>
 
       <Card>
@@ -281,15 +300,13 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
                 {movimientos.map((m) => (
                   <TableRow key={m.MCPId}>
                     <TableCell>
-                      {m.tipoMovimiento?.TDescripcion ??
-                        m.tipoMovimiento?.TProposito ??
-                        "—"}
+                      {MOV_CXP_TYPE_LABELS[m.MCPMovementType] ?? "—"}
                     </TableCell>
                     <TableCell>{m.MCPNroDocumento}</TableCell>
                     <TableCell>{m.MCPDescripcion}</TableCell>
                     <TableCell>{formatDate(m.MCPFecha)}</TableCell>
                     <TableCell className="text-right">
-                      {Number(m.MCPValor).toFixed(2)}
+                      {formatearMoneda(Number(m.MCPValor))}
                     </TableCell>
                   </TableRow>
                 ))}

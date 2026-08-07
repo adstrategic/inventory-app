@@ -12,7 +12,6 @@ import { FacturasFilter } from "./FacturasFilter";
 import { FacturasActions } from "./FacturasActions";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
-import { FacturasEmitModal } from "./FacturasEmitModal";
 import { RemindStatementDialog } from "./RemindStatementDialog";
 import { DownloadStatementTestDialog } from "./DownloadStatementTestDialog";
 import { useTabState } from "@/hooks/useTabState";
@@ -20,7 +19,7 @@ import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useToast } from "@/hooks/use-toast";
 import { useFacturas } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
-import { useFacturasDateRangeParams } from "../hooks/useFacturasDateRangeParams";
+import { useDateRangeParams } from "@/hooks/useDateRangeParams";
 import { facturaApi, useFacturaQueries } from "../services/factura-api";
 import { EstadoFactura } from "../types/server-types";
 
@@ -50,7 +49,8 @@ export function FacturasContent() {
       facturaApi.updateReminderConfig(patch),
     onMutate: async (patch) => {
       await queryClient.cancelQueries({ queryKey: reminderConfigKey });
-      const previous = queryClient.getQueryData<ReminderConfig>(reminderConfigKey);
+      const previous =
+        queryClient.getQueryData<ReminderConfig>(reminderConfigKey);
       queryClient.setQueryData(reminderConfigKey, {
         ...previous,
         ...patch,
@@ -102,8 +102,7 @@ export function FacturasContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
     useDebouncedTableParams();
 
-  const { dateRange, dateFrom, dateTo, setDateRange } =
-    useFacturasDateRangeParams();
+  const { dateRange, dateFrom, dateTo, setDateRange } = useDateRangeParams();
 
   const { selectedTab, setTab } = useTabState({
     defaultValue: "all",
@@ -265,7 +264,10 @@ export function FacturasContent() {
             <Switch
               id="client-scope-switch"
               className="data-[state=checked]:bg-blue-500"
-              checked={(reminderConfig?.statementClientScope ?? "overdue") === "balance"}
+              checked={
+                (reminderConfig?.statementClientScope ?? "overdue") ===
+                "balance"
+              }
               onCheckedChange={(checked) =>
                 updateReminderConfigMutation.mutate({
                   statementClientScope: checked ? "balance" : "overdue",

@@ -12,6 +12,7 @@ export interface KardexProduct {
   inputsUSD: number;
   outputs: number;
   outputsUSD: number;
+  adjustmentsUSD: number;
   invEnd: number;
   avgCost: number;
   lastCost: number;
@@ -58,6 +59,7 @@ export interface KardexProductTotals {
   inputsUSD: number;
   outputs: number;
   outputsUSD: number;
+  adjustmentsUSD: number;
   invEnd: number;
   stockValue: number;
   totalValueLastCost: number;

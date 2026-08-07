@@ -57,6 +57,87 @@ export interface DispatchOrderPdfPayload {
   vendorName: string;
 }
 
+export interface LiquidationPdfPayload {
+  /** mm/dd/yyyy, or null when the purchase order has no receptions yet. */
+  arrivalDate: string | null;
+  /** Physical boxes still in stock for the lot; 0 means fully liquidated. */
+  boxesLeft: number;
+  /**
+   * Boxes still expected on the PO: max(0, Σ ordered − Σ arrived). Used for
+   * the "left to arrive" subtitle and the closed-liquidation title rule.
+   */
+  boxesLeftToArrive: number;
+  company: {
+    address: string;
+    dumsNo: string;
+    email: string;
+    logoDataUrl: string;
+    name: string;
+    pacaNo: string;
+    phone: string;
+  };
+  expenses: Array<{
+    amount: number;
+    label: string;
+  }>;
+  expensesSubtotal: number;
+  /** totalSales - totalExpenses. */
+  grandTotal: number;
+  inventorySubtotal: number;
+  /** Free-text liquidation notes; null when none set. */
+  notes: string | null;
+  purchaseOrderNumber: string;
+  sales: Array<{
+    amount: number;
+    invoiceNumber: string;
+  }>;
+  supplierName: string;
+  totalBoxes: number;
+  /** inventorySubtotal + expensesSubtotal. */
+  totalExpenses: number;
+  totalSales: number;
+}
+
+export interface PurchaseOrderPdfPayload {
+  company: {
+    address: string;
+    /** Ship-to contact person. */
+    contact: string;
+    dumsNo: string;
+    email: string;
+    logoDataUrl: string;
+    name: string;
+    pacaNo: string;
+    phone: string;
+  };
+  /** Fixed inspection / claims disclaimer printed next to the total. */
+  footerNote: string;
+  items: Array<{
+    amount: number;
+    description: string;
+    index: number;
+    quantity: number;
+    unitPrice: number;
+  }>;
+  /** mm/dd/yyyy. */
+  orderDate: string;
+  purchaseOrderNumber: string;
+  /** Negotiated terms, free text; empty strings are omitted from the PDF. */
+  terms: {
+    negotiation: string;
+    payment: string;
+    sale: string;
+    ship: string;
+  };
+  total: number;
+  vendor: {
+    contact: string;
+    email: string;
+    name: string;
+    phone: string;
+  };
+}
+
 export interface StatementPdfPayload {
   clientName: string;
   company: {

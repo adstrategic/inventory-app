@@ -1,5 +1,12 @@
 export type EstadoPayableInvoice = "ACTIVE" | "PAID" | "VOIDED";
 
+/** What a mov_cxp row represents. Mirrors the backend MovCXPType enum. */
+export enum MovCXPType {
+  PAYMENT = "PAYMENT",
+  CREDIT_NOTE = "CREDIT_NOTE",
+  DEBIT_NOTE = "DEBIT_NOTE",
+}
+
 export interface ServerCoveredPurchaseOrder {
   PPOId: number;
   PPOPurchaseOrderGId: number;
@@ -14,7 +21,7 @@ export interface ServerCoveredPurchaseOrder {
 
 export interface ServerInvoicePackageList {
   PLGId: number;
-  PLGNro: number;
+  PLGNro: string;
   PLGOrgSecuencia: number;
   PLGFechaRecepcion: string;
   purchaseOrderG?: {
@@ -80,11 +87,7 @@ export interface ServerMovimientoCXP {
   MCPFecha: string;
   MCPSecuencia: number;
   creadoOModificado: string;
-  tipoMovimiento?: {
-    TId: number;
-    TDescripcion: string;
-    TProposito: string | null;
-  } | null;
+  MCPMovementType: MovCXPType;
 }
 
 export interface ServerPayableInvoicesResponse {
@@ -98,26 +101,42 @@ export interface ServerPayableInvoicesResponse {
 }
 
 // Eligible purchase orders for the "register invoice" flow: MAIN + ISSUED with
-// at least one PENDING_COST package list (with its items, for pricing).
+// at least one PENDING_INVOICE package list (with its items, for pricing).
 export interface ServerEligiblePackageListItem {
   PLUId: number;
   PLUNro: number;
   PLUInvcaruniId: number;
   PLUDescripcion: string;
   PLUCantidad: string | number;
+  /**
+   * Unit cost the goods actually entered inventory at, read from the reception's
+   * kardex entry. The invoice defaults to it; typing anything else is what
+   * triggers a recalculation. Legacy zero-cost receptions report 0.
+   */
+  receptionPrice: number;
   invcaruni?: {
     CKId: number;
     CKDescripcion: string;
     unidadDeMedida?: { UMDescripcion?: string } | null;
   } | null;
+  purchaseOrderU?: {
+    POUId: number;
+    POUValorUnitario: string | number | null;
+  } | null;
 }
 
 export interface ServerEligiblePackageList {
   PLGId: number;
-  PLGNro: number;
+  PLGNro: string;
   PLGOrgSecuencia: number;
   PLGFechaRecepcion: string;
   PLGObservaciones: string | null;
+  /**
+   * Accounting period the reception's kardex entries live in. When it is behind
+   * the active period, a price difference is recognised in the active period
+   * instead of retroactively.
+   */
+  entryPeriod: { mes: number; ano: number } | null;
   packageListU: ServerEligiblePackageListItem[];
 }
 

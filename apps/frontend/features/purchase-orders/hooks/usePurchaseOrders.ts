@@ -1,25 +1,179 @@
-import { useQuery } from "@tanstack/react-query";
-import { purchaseOrderApi } from "../services/purchase-order-api";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  purchaseOrderApi,
+  usePurchaseOrderQueries,
+  type CreatePurchaseOrderHeaderData,
+  type PurchaseOrderItemData,
+} from "../services/purchase-order-api";
+
+// ----- Queries -----
 
 export function usePurchaseOrders(params?: {
   page?: number;
   search?: string;
   estado?: "DRAFT" | "ISSUED";
+  estadoExcluido?: "DRAFT" | "ISSUED";
   tipo?: "MAIN" | "SECONDARY";
+  proveedorId?: number;
   enabled?: boolean;
 }) {
+  const queries = usePurchaseOrderQueries();
   const { enabled = true, ...queryParams } = params || {};
   return useQuery({
-    queryKey: ["purchaseOrders", "list", queryParams],
+    queryKey: queries.keys.list(queryParams),
     queryFn: () => purchaseOrderApi.list(queryParams),
     enabled,
   });
 }
 
 export function usePurchaseOrder(secuencia: number, enabled = true) {
+  const queries = usePurchaseOrderQueries();
   return useQuery({
-    queryKey: ["purchaseOrders", "detail", secuencia],
+    queryKey: queries.keys.detail(secuencia),
     queryFn: () => purchaseOrderApi.getBySecuencia(secuencia),
     enabled: enabled && Number.isFinite(secuencia),
+  });
+}
+
+// ----- Header mutations -----
+
+export function useCreatePurchaseOrderHeader() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: (data: CreatePurchaseOrderHeaderData) =>
+      purchaseOrderApi.createHeader(data),
+    onSuccess: (purchaseOrder) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.setQueryData(
+        queries.keys.detail(purchaseOrder.POGOrgSecuencia),
+        purchaseOrder,
+      );
+    },
+  });
+}
+
+export function useUpdatePurchaseOrderHeader() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      data,
+    }: {
+      secuencia: number;
+      data: Partial<CreatePurchaseOrderHeaderData>;
+    }) => purchaseOrderApi.updateHeader(secuencia, data),
+    onSuccess: (_result, variables) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(variables.secuencia),
+      });
+    },
+  });
+}
+
+export function useDeletePurchaseOrder() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: (secuencia: number) => purchaseOrderApi.remove(secuencia),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+    },
+  });
+}
+
+export function useIssuePurchaseOrder() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: (secuencia: number) => purchaseOrderApi.issue(secuencia),
+    onSuccess: (_result, secuencia) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(secuencia),
+      });
+    },
+  });
+}
+
+export function useReissuePurchaseOrder() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: (secuencia: number) => purchaseOrderApi.reissue(secuencia),
+    onSuccess: (_result, secuencia) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(secuencia),
+      });
+    },
+  });
+}
+
+// ----- Item mutations -----
+// Items live on the detail payload, and the list's Invoice/status cells depend
+// on receptions, so both caches are invalidated.
+
+export function useAddPurchaseOrderItem() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      data,
+    }: {
+      secuencia: number;
+      data: PurchaseOrderItemData;
+    }) => purchaseOrderApi.addItem(secuencia, data),
+    onSuccess: (_items, variables) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(variables.secuencia),
+      });
+    },
+  });
+}
+
+export function useUpdatePurchaseOrderItem() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      itemId,
+      data,
+    }: {
+      secuencia: number;
+      itemId: number;
+      data: PurchaseOrderItemData;
+    }) => purchaseOrderApi.updateItem(secuencia, itemId, data),
+    onSuccess: (_items, variables) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(variables.secuencia),
+      });
+    },
+  });
+}
+
+export function useRemovePurchaseOrderItem() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      itemId,
+    }: {
+      secuencia: number;
+      itemId: number;
+    }) => purchaseOrderApi.removeItem(secuencia, itemId),
+    onSuccess: (_items, variables) => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
+      queryClient.invalidateQueries({
+        queryKey: queries.keys.detail(variables.secuencia),
+      });
+    },
   });
 }

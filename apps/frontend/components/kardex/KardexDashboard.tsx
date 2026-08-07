@@ -53,9 +53,12 @@ function productFromId(
     inputsUSD: partial?.inputsUSD ?? 0,
     outputs: partial?.outputs ?? 0,
     outputsUSD: partial?.outputsUSD ?? 0,
+    adjustmentsUSD: partial?.adjustmentsUSD ?? 0,
     invEnd: partial?.invEnd ?? 0,
     avgCost: partial?.avgCost ?? 0,
+    lastCost: partial?.lastCost ?? 0,
     stockValue: partial?.stockValue ?? 0,
+    totalValueLastCost: partial?.totalValueLastCost ?? 0,
     minStock: partial?.minStock ?? 0,
     ...partial,
   };

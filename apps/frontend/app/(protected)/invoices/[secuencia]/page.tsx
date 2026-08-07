@@ -2,15 +2,16 @@ import { LayoutWrapper } from "@/components/layout-wrapper";
 import { FacturasDetails } from "@/features/facturas";
 
 interface InvoiceDetailPageProps {
-  params: {
+  params: Promise<{
     secuencia: string;
-  };
+  }>;
 }
 
-export default function InvoiceDetailPage({ params }: InvoiceDetailPageProps) {
+export default async function InvoiceDetailPage({ params }: InvoiceDetailPageProps) {
+  const resolvedParams = await params;
   return (
     <LayoutWrapper pageTitle="Invoice Details">
-      <FacturasDetails facturaSequence={params.secuencia} />
+      <FacturasDetails facturaSequence={resolvedParams.secuencia} />
     </LayoutWrapper>
   );
 }

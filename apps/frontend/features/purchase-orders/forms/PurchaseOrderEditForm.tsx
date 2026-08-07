@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -8,17 +7,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePurchaseOrder } from "../hooks/usePurchaseOrders";
 import { PurchaseOrderCreateForm } from "./PurchaseOrderCreateForm";
 import { PurchaseOrderItemsEditor } from "../components/PurchaseOrderItemsEditor";
-import type { ServerPurchaseOrderItem } from "../types/server-types";
 
 export function PurchaseOrderEditForm({ secuencia }: { secuencia: number }) {
   const router = useRouter();
   const { data: po, isLoading } = usePurchaseOrder(secuencia);
-
-  const [items, setItems] = useState<ServerPurchaseOrderItem[]>([]);
-
-  useEffect(() => {
-    if (po?.purchaseOrderU) setItems(po.purchaseOrderU);
-  }, [po?.purchaseOrderU]);
 
   if (isLoading || !po) {
     return (
@@ -53,8 +45,7 @@ export function PurchaseOrderEditForm({ secuencia }: { secuencia: number }) {
             <PurchaseOrderItemsEditor
               secuencia={secuencia}
               tipo={po.POGTipo}
-              items={items}
-              onItemsChange={setItems}
+              items={po.purchaseOrderU ?? []}
               paisId={po.mproved?.ciudad?.estado?.pais?.id}
             />
           </CardContent>

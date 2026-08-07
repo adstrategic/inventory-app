@@ -1,16 +1,22 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { usePurchaseOrder } from "../hooks/usePurchaseOrders";
+import { formatearFecha } from "@/lib/utils";
+import {
+  usePurchaseOrder,
+  useReissuePurchaseOrder,
+} from "../hooks/usePurchaseOrders";
+import { purchaseOrderUtils } from "../services/purchase-order-api";
 import { PurchaseOrderItemsEditor } from "../components/PurchaseOrderItemsEditor";
-import { purchaseOrderApi } from "../services/purchase-order-api";
-import type { ServerPurchaseOrderItem } from "../types/server-types";
+
+function formatDate(value?: string | null): string {
+  if (!value) return "N/A";
+  return formatearFecha(value);
+}
 
 /**
  * Edits ONLY the items of an ISSUED purchase order (header locked) and then
@@ -20,15 +26,8 @@ import type { ServerPurchaseOrderItem } from "../types/server-types";
  */
 export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
   const router = useRouter();
-  const queryClient = useQueryClient();
   const { data: po, isLoading } = usePurchaseOrder(secuencia);
-
-  const [items, setItems] = useState<ServerPurchaseOrderItem[]>([]);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => {
-    if (po?.purchaseOrderU) setItems(po.purchaseOrderU);
-  }, [po?.purchaseOrderU]);
+  const reissue = useReissuePurchaseOrder();
 
   if (isLoading || !po) {
     return (
@@ -38,6 +37,7 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
     );
   }
 
+  const items = po.purchaseOrderU ?? [];
   const hasPackageLists = (po.packageLists?.length ?? 0) > 0;
 
   if (po.POGEstado !== "ISSUED" || hasPackageLists) {
@@ -60,25 +60,20 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
       toast.error("The purchase order must keep at least one item");
       return;
     }
-    setBusy(true);
     try {
-      await purchaseOrderApi.reissue(secuencia);
+      await reissue.mutateAsync(secuencia);
       toast.success("Purchase order re-issued and re-sent to the supplier");
-      queryClient.invalidateQueries({
-        queryKey: ["purchaseOrders", "detail", secuencia],
-      });
       router.push(`/purchase-orders/${secuencia}`);
     } catch (err: any) {
       toast.error(err?.message || "Failed to re-issue purchase order");
-    } finally {
-      setBusy(false);
     }
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-4xl space-y-6">
+    <div className="flex flex-col gap-6 p-4 md:p-8">
       <Button
         variant="ghost"
+        className="self-start"
         onClick={() => router.push(`/purchase-orders/${secuencia}`)}
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
@@ -94,6 +89,66 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
         </p>
       </div>
 
+      {/* Read-only header summary — the header is locked after issue, shown
+          here only so you know which order's items you are editing. */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Header (read-only)</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <dl className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              { label: "Number", value: `#${po.POGNro}` },
+              { label: "Type", value: purchaseOrderUtils.tipoLabel(po.POGTipo) },
+              {
+                label: "Status",
+                value: purchaseOrderUtils.estadoLabel(po.POGEstado),
+              },
+              { label: "Supplier", value: po.mproved?.MPDescripcion || "N/A" },
+              { label: "Supplier email", value: po.POGCorreo1 || "N/A" },
+              ...(po.POGCorreo2
+                ? [{ label: "Secondary email", value: po.POGCorreo2 }]
+                : []),
+              { label: "Created date", value: formatDate(po.POGFechaCreado) },
+              { label: "Issue date", value: formatDate(po.POGFechaEmision) },
+              ...(po.POGTipo === "SECONDARY" && po.parent
+                ? [{ label: "Main purchase order", value: `#${po.parent.POGNro}` }]
+                : []),
+              ...(po.POGContacto
+                ? [{ label: "Contact person", value: po.POGContacto }]
+                : []),
+              ...(po.POGFechaEnvio
+                ? [{ label: "Ship date", value: po.POGFechaEnvio }]
+                : []),
+              ...(po.POGTerminosPago
+                ? [{ label: "Pay terms", value: po.POGTerminosPago }]
+                : []),
+              ...(po.POGTerminoVenta
+                ? [{ label: "Sale term", value: po.POGTerminoVenta }]
+                : []),
+              ...(po.POGTerminosNegociacion
+                ? [
+                    {
+                      label: "Negotiation terms",
+                      value: po.POGTerminosNegociacion,
+                    },
+                  ]
+                : []),
+              ...(po.POGObservaciones
+                ? [{ label: "Notes", value: po.POGObservaciones }]
+                : []),
+            ].map((field) => (
+              <div key={field.label} className="flex flex-col gap-1">
+                <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                  {field.label}
+                </dt>
+                <dd className="text-sm text-foreground">{field.value}</dd>
+              </div>
+            ))}
+          </dl>
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Items</CardTitle>
@@ -103,22 +158,26 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
             secuencia={secuencia}
             tipo={po.POGTipo}
             items={items}
-            onItemsChange={setItems}
             paisId={po.mproved?.ciudad?.estado?.pais?.id}
           />
         </CardContent>
       </Card>
 
-      <div className="flex justify-end gap-2">
+      <div className="flex justify-end gap-3">
         <Button
           variant="outline"
           onClick={() => router.push(`/purchase-orders/${secuencia}`)}
+          disabled={reissue.isPending}
         >
           Cancel
         </Button>
-        <Button disabled={busy || items.length === 0} onClick={handleReissue}>
+        <Button
+          disabled={reissue.isPending || items.length === 0}
+          onClick={handleReissue}
+          className="min-w-[140px]"
+        >
           <RefreshCw className="mr-2 h-4 w-4" />
-          {busy ? "Re-issuing..." : "Re-issue & send"}
+          {reissue.isPending ? "Re-issuing..." : "Re-issue & send"}
         </Button>
       </div>
     </div>

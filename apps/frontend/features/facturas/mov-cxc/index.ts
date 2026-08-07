@@ -24,6 +24,9 @@ export { useCreditNoteWithReturnManager } from "./hooks/useCreditNoteWithReturnM
 // Services
 export { movCxcApi } from "./services/mov-cxc-api";
 
+// Lib
+export { MOV_CXC_TYPE_LABELS } from "./lib/movement-type-labels";
+
 // Schemas
 export {
   paymentFormSchema,

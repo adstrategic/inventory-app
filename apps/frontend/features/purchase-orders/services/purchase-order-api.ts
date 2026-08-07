@@ -13,19 +13,26 @@ export interface CreatePurchaseOrderHeaderData {
   POGProveedorId: number;
   POGTipo: "MAIN" | "SECONDARY";
   POGParentPurchaseOrderId?: number | null;
-  POGNroReferencia?: string | null;
   POGCorreo1: string;
   POGCorreo2?: string | null;
   POGTelefono1?: string | null;
   POGCiudadId?: number | null;
+  POGContacto?: string | null;
   POGObservaciones?: string | null;
   POGFechaCreado: string;
+  // Negotiated terms printed on the purchase order PDF — all free text.
+  POGFechaEnvio?: string | null;
+  POGTerminosPago?: string | null;
+  POGTerminoVenta?: string | null;
+  POGTerminosNegociacion?: string | null;
 }
 
 export interface PurchaseOrderItemData {
   POUInvcaruniId?: number | null;
+  POUCatalogoGastosId?: number | null;
   POUDescripcion?: string;
   POUCantidad?: number | null;
+  POUValorUnitario?: number | null;
 }
 
 export const purchaseOrderApi = {
@@ -33,6 +40,8 @@ export const purchaseOrderApi = {
     page?: number;
     search?: string;
     estado?: "DRAFT" | "ISSUED";
+    /** Excludes one status; ignored when `estado` pins a specific one. */
+    estadoExcluido?: "DRAFT" | "ISSUED";
     tipo?: "MAIN" | "SECONDARY";
     proveedorId?: number;
   }): Promise<ServerPurchaseOrdersResponse> {
@@ -40,6 +49,8 @@ export const purchaseOrderApi = {
     if (params?.page) sp.set("page", String(params.page));
     if (params?.search) sp.set("search", params.search);
     if (params?.estado) sp.set("estado", params.estado);
+    if (params?.estadoExcluido)
+      sp.set("estadoExcluido", params.estadoExcluido);
     if (params?.tipo) sp.set("tipo", params.tipo);
     if (params?.proveedorId) sp.set("proveedorId", String(params.proveedorId));
     const response = await apiFetch(`${BASE}?${sp}`, { method: "GET" });
@@ -191,11 +202,106 @@ export const purchaseOrderApi = {
   },
 };
 
+// React Query key factory — mirrors dispatch-orders/services (useDispatchOrderQueries).
+export function usePurchaseOrderQueries() {
+  const all = ["purchaseOrders"] as const;
+  const lists = () => [...all, "list"] as const;
+  const details = () => [...all, "detail"] as const;
+  return {
+    keys: {
+      all,
+      lists,
+      list: (params?: {
+        page?: number;
+        search?: string;
+        estado?: "DRAFT" | "ISSUED";
+        tipo?: "MAIN" | "SECONDARY";
+        proveedorId?: number;
+      }) => [...lists(), params] as const,
+      details,
+      detail: (secuencia: number) => [...details(), secuencia] as const,
+      mainOrders: (search?: string) =>
+        [...all, "main-orders", search] as const,
+      siguienteNumero: () => [...all, "siguienteNumero"] as const,
+    },
+  };
+}
+
+const toNumber = (value: string | number | null | undefined): number => {
+  const n = typeof value === "string" ? Number(value) : (value ?? 0);
+  return Number.isFinite(n) ? (n as number) : 0;
+};
+
+export interface ItemReceipt {
+  ordered: number;
+  arrived: number;
+  remaining: number;
+}
+
 export const purchaseOrderUtils = {
   estadoLabel: (estado: "DRAFT" | "ISSUED"): string =>
     estado === "DRAFT" ? "Draft" : "Issued",
   tipoLabel: (tipo: "MAIN" | "SECONDARY"): string =>
     tipo === "MAIN" ? "Main" : "Secondary",
+
+  /**
+   * Negotiated amount of a line: quantity × unit price. SECONDARY service lines
+   * carry no quantity, so the price alone is the amount (same rule the PDF
+   * payload builder applies).
+   */
+  lineAmount: (item: {
+    POUCantidad: string | number | null;
+    POUValorUnitario: string | number | null;
+  }): number => {
+    const quantity = item.POUCantidad == null ? 1 : toNumber(item.POUCantidad);
+    return quantity * toNumber(item.POUValorUnitario);
+  },
+
+  /** Negotiated total of a purchase order. */
+  itemsTotal: (
+    items?: Array<{
+      POUCantidad: string | number | null;
+      POUValorUnitario: string | number | null;
+    }> | null,
+  ): number =>
+    (items ?? []).reduce(
+      (sum, item) => sum + purchaseOrderUtils.lineAmount(item),
+      0,
+    ),
+
+  /**
+   * Rolls up how much of each PO line has physically arrived across every
+   * package list. `arrived` is the sum of received quantities linked back to the
+   * line (`PLUPurchaseOrderUId`); `remaining = ordered - arrived`. Over-receiving
+   * is intentionally allowed on the backend, so `remaining` can be negative.
+   */
+  computeItemReceipts: (po?: ServerPurchaseOrder | null): Map<number, ItemReceipt> => {
+    const receipts = new Map<number, ItemReceipt>();
+    if (!po) return receipts;
+
+    const arrivedByItem = new Map<number, number>();
+    for (const pl of po.packageLists ?? []) {
+      for (const line of pl.packageListU ?? []) {
+        if (line.PLUPurchaseOrderUId == null) continue;
+        arrivedByItem.set(
+          line.PLUPurchaseOrderUId,
+          (arrivedByItem.get(line.PLUPurchaseOrderUId) ?? 0) +
+            toNumber(line.PLUCantidad),
+        );
+      }
+    }
+
+    for (const item of po.purchaseOrderU ?? []) {
+      const ordered = toNumber(item.POUCantidad);
+      const arrived = arrivedByItem.get(item.POUId) ?? 0;
+      receipts.set(item.POUId, {
+        ordered,
+        arrived,
+        remaining: ordered - arrived,
+      });
+    }
+    return receipts;
+  },
 };
 
 export default purchaseOrderApi;

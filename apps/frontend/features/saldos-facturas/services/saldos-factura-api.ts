@@ -254,10 +254,24 @@ export const facturaUtils = {
   // },
 
   // Get payment type label
-  obtenerTipoPagoLabel: (tipo: "CONTADO" | "CANJE" | "CREDITO"): string => {
+  obtenerTipoPagoLabel: (
+    tipo:
+      | "CONTADO"
+      | "CANJE"
+      | "CREDITO"
+      | "WALLET"
+      | "CREDIT_CARD"
+      | "TRANSFER"
+      | "CHECK",
+  ): string => {
     if (tipo === "CONTADO") return "Cash";
     if (tipo === "CANJE") return "Exchange";
-    return "Credit";
+    if (tipo === "CREDITO") return "Credit";
+    if (tipo === "WALLET") return "Digital Wallet";
+    if (tipo === "CREDIT_CARD") return "Credit Card";
+    if (tipo === "TRANSFER") return "Bank Transfer";
+    if (tipo === "CHECK") return "Check";
+    return "Unknown";
   },
 
   // Calculate factura total from items

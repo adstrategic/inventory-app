@@ -12,6 +12,9 @@ export const listPurchaseOrdersSchema = z.object({
   page: z.coerce.number().int().min(1).optional().default(1),
   search: z.string().optional(),
   estado: z.nativeEnum(EstadoPurchaseOrder).optional(),
+  // Excludes a single status instead of pinning one — lets a caller ask for
+  // "anything but drafts" without having to enumerate the other statuses.
+  estadoExcluido: z.nativeEnum(EstadoPurchaseOrder).optional(),
   tipo: z.nativeEnum(TipoPurchaseOrder).optional(),
   proveedorId: z.coerce.number().int().positive().optional(),
   fechaDesde: z.coerce.date().optional(),
@@ -53,11 +56,6 @@ const purchaseOrderHeaderBaseSchema = z.object({
     z.coerce.number().int().positive(),
   ),
 
-  POGNroReferencia: z
-    .string()
-    .max(50, "Reference must be 50 characters or less")
-    .nullish(),
-
   POGCorreo1: z
     .string({ required_error: "Email 1 is required" })
     .email("Email 1 must be a valid email"),
@@ -68,11 +66,33 @@ const purchaseOrderHeaderBaseSchema = z.object({
     z.string().regex(/^\+?[1-9]\d{1,14}$/, "Please enter a valid phone number"),
   ),
   POGCiudadId: nullableOptional(z.coerce.number().int().positive()),
+  POGContacto: z
+    .string()
+    .max(100, "Contact must be 100 characters or less")
+    .nullish(),
   POGObservaciones: z
     .string()
     .max(255, "Notes must be 255 characters or less")
     .nullish(),
   POGFechaCreado: z.coerce.date({ required_error: "Created date is required" }),
+
+  // Negotiated terms printed on the purchase order PDF — all free text.
+  POGFechaEnvio: z
+    .string()
+    .max(150, "Ship date must be 150 characters or less")
+    .nullish(),
+  POGTerminosPago: z
+    .string()
+    .max(50, "Pay terms must be 50 characters or less")
+    .nullish(),
+  POGTerminoVenta: z
+    .string()
+    .max(50, "Sale term must be 50 characters or less")
+    .nullish(),
+  POGTerminosNegociacion: z
+    .string()
+    .max(50, "Negotiation terms must be 50 characters or less")
+    .nullish(),
 });
 
 // A SECONDARY purchase order must reference a parent MAIN purchase order.
@@ -95,6 +115,7 @@ export const actualizarPurchaseOrderSchema =
 export const agregarPurchaseOrderItemSchema = z
   .object({
     POUInvcaruniId: nullableOptional(z.coerce.number().int().positive()),
+    POUCatalogoGastosId: nullableOptional(z.coerce.number().int().positive()),
     POUDescripcion: z
       .string()
       .max(100, "Description must be 100 characters or less")
@@ -105,6 +126,12 @@ export const agregarPurchaseOrderItemSchema = z
         .positive("Quantity must be greater than 0")
         .max(999999, "Quantity cannot exceed 999999"),
     ),
+    POUValorUnitario: nullableOptional(
+      z
+        .number()
+        .nonnegative("Unit price cannot be negative")
+        .max(9999999, "Unit price cannot exceed 9999999"),
+    ),
   })
   .refine((data) => Boolean(data.POUInvcaruniId) || data.POUDescripcion.trim(), {
     message: "A product or a description is required",
@@ -113,6 +140,7 @@ export const agregarPurchaseOrderItemSchema = z
 
 export const actualizarPurchaseOrderItemSchema = z.object({
   POUInvcaruniId: nullableOptional(z.coerce.number().int().positive()),
+  POUCatalogoGastosId: nullableOptional(z.coerce.number().int().positive()),
   POUDescripcion: z
     .string()
     .max(100, "Description must be 100 characters or less")
@@ -122,6 +150,12 @@ export const actualizarPurchaseOrderItemSchema = z.object({
       .number()
       .positive("Quantity must be greater than 0")
       .max(999999, "Quantity cannot exceed 999999"),
+  ),
+  POUValorUnitario: nullableOptional(
+    z
+      .number()
+      .nonnegative("Unit price cannot be negative")
+      .max(9999999, "Unit price cannot exceed 9999999"),
   ),
 });
 

@@ -1,8 +1,16 @@
 import { prisma } from "../../core/db.js";
-import { EstadoFactura, Prisma, TipoPago, TipoPropositoMovkar } from "../../generated/prisma/client.js";
+import {
+  EstadoFactura,
+  EstadoPayableInvoice,
+  MovCXCType,
+  MovCXPType,
+  Prisma,
+  TipoPago,
+} from "../../generated/prisma/client.js";
 import type {
   BillingDashboardQueryDto,
   DashboardQueryDto,
+  PayablesDashboardQueryDto,
 } from "./dashboard.validator.js";
 import { computeItemDio, computeWeightedGlobalDio, roundTo } from "./dio.js";
 
@@ -24,6 +32,7 @@ const sumProductSummariesTotals = (
     inputsUSD: number;
     outputs: number;
     outputsUSD: number;
+    adjustmentsUSD: number;
     invEnd: number;
     stockValue: number;
     totalValueLastCost: number;
@@ -34,6 +43,10 @@ const sumProductSummariesTotals = (
   inputsUSD: roundTo(items.reduce((acc, p) => acc + p.inputsUSD, 0), 2),
   outputs: roundTo(items.reduce((acc, p) => acc + p.outputs, 0), 2),
   outputsUSD: roundTo(items.reduce((acc, p) => acc + p.outputsUSD, 0), 2),
+  adjustmentsUSD: roundTo(
+    items.reduce((acc, p) => acc + p.adjustmentsUSD, 0),
+    2,
+  ),
   invEnd: roundTo(items.reduce((acc, p) => acc + p.invEnd, 0), 2),
   stockValue: roundTo(items.reduce((acc, p) => acc + p.stockValue, 0), 2),
   totalValueLastCost: roundTo(
@@ -113,6 +126,7 @@ export interface InventoryDashboardResponse {
     inputsUSD: number;
     outputs: number;
     outputsUSD: number;
+    adjustmentsUSD: number;
     invEnd: number;
     entryUnitCost: number;
     avgCost: number;
@@ -128,6 +142,7 @@ export interface InventoryDashboardResponse {
     inputsUSD: number;
     outputs: number;
     outputsUSD: number;
+    adjustmentsUSD: number;
     invEnd: number;
     stockValue: number;
     totalValueLastCost: number;
@@ -167,9 +182,8 @@ export interface BillingDashboardRow {
   client: string;
   issue_date: string;
   due_date: string;
-  amount: number;
-  tax: number;
   total: number;
+  balance: number;
   status: "paid" | "pending" | "overdue";
   payment_method: "Bank Transfer" | "Credit Card" | "Check" | "Cash" | null;
   notes?: string;
@@ -524,6 +538,7 @@ export const getInventoryDashboard = async (
       inputsUSD: number;
       outputs: number;
       outputsUSD: number;
+      adjustmentsUSD: number;
       invEnd: number;
       stockValue: number;
       totalValueLastCost: number;
@@ -555,6 +570,7 @@ export const getInventoryDashboard = async (
       inputsUSD: 0,
       outputs: 0,
       outputsUSD: 0,
+      adjustmentsUSD: 0,
       invEnd: 0,
       stockValue: 0,
       totalValueLastCost: 0,
@@ -568,6 +584,7 @@ export const getInventoryDashboard = async (
     existing.inputsUSD += Number(kardex.KValorEntradas);
     existing.outputs += Number(kardex.KSalidas);
     existing.outputsUSD += Number(kardex.KValorSalidas);
+    existing.adjustmentsUSD += Number(kardex.KValorAjustes);
     existing.invEnd += invEnd;
     existing.stockValue += Number(kardex.KLValorCostoPromedio);
     existing.totalValueLastCost += Number(kardex.KLValorCostoUltimo);
@@ -594,6 +611,7 @@ export const getInventoryDashboard = async (
       inputsUSD,
       outputs: roundTo(item.outputs, 2),
       outputsUSD: roundTo(item.outputsUSD, 2),
+      adjustmentsUSD: roundTo(item.adjustmentsUSD, 2),
       invEnd,
       entryUnitCost:
         inputs > 0 ? roundTo(inputsUSD / inputs, 2) : 0,
@@ -748,14 +766,6 @@ export const getBillingDashboard = async (
   const { page, pageSize, organizationId } = params;
   const skip = (page - 1) * pageSize;
 
-  const abonoType = await prisma.tmovkar.findFirst({
-    where: {
-      TOrganizationId: organizationId,
-      TProposito: TipoPropositoMovkar.ABONO,
-    },
-    select: { TId: true },
-  });
-  const abonoMovementTypeId = abonoType?.TId ?? null;
   const where = buildBillingWhere(params);
 
   const [totalItems, invoicesPage, invoicesForAggregation] = await prisma.$transaction([
@@ -769,9 +779,7 @@ export const getBillingDashboard = async (
         cltemae: { select: { CRazonSocial: true, CNombreCliente: true } },
         vendedor: { select: { VNombre: true } },
         movCXC: {
-          where: abonoMovementTypeId
-            ? { MCTipoMovimientoId: abonoMovementTypeId }
-            : undefined,
+          where: { MCMovementType: MovCXCType.PAYMENT },
           orderBy: { MCFecha: "desc" },
           select: { MCTipoPago: true, MCValor: true, MCFecha: true },
         },
@@ -784,9 +792,7 @@ export const getBillingDashboard = async (
         cltemae: { select: { CRazonSocial: true, CNombreCliente: true } },
         vendedor: { select: { VNombre: true } },
         movCXC: {
-          where: abonoMovementTypeId
-            ? { MCTipoMovimientoId: abonoMovementTypeId }
-            : undefined,
+          where: { MCMovementType: MovCXCType.PAYMENT },
           select: { MCTipoPago: true, MCValor: true, MCFecha: true },
         },
       },
@@ -800,8 +806,6 @@ export const getBillingDashboard = async (
     const latestPaymentType = invoice.movCXC[0]?.MCTipoPago;
     const paymentMethod = latestPaymentType ? (dbPaymentToUi[latestPaymentType] ?? null) : null;
     const total = Number(invoice.FGValorTotalNeto);
-    const tax = Number(invoice.FGTotalIVA);
-    const amount = total - tax;
     const balance = Number(invoice.FGSaldo);
 
     let status: BillingDashboardRow["status"] = "pending";
@@ -814,9 +818,8 @@ export const getBillingDashboard = async (
       client: toClientName(invoice),
       issue_date: toDateOnly(invoice.FGFechaCreado),
       due_date: toDateOnly(invoice.FGFechaVencimiento),
-      amount: roundTo(amount, 2),
-      tax: roundTo(tax, 2),
       total: roundTo(total, 2),
+      balance: roundTo(balance, 2),
       status,
       payment_method: paymentMethod,
       notes: invoice.FGPurchaseOrder ?? undefined,
@@ -923,6 +926,392 @@ export const getBillingDashboard = async (
     filterOptions: {
       clients,
       vendors,
+    },
+  };
+};
+
+// ============================================
+// ACCOUNTS PAYABLE DASHBOARD
+// ============================================
+
+// MovCXP carries a wallet relation, so wallet payments are real on the payable
+// side and get their own bucket (unlike dbPaymentToUi, which drops them).
+type PayablesPaymentMethod =
+  | "Bank Transfer"
+  | "Credit Card"
+  | "Check"
+  | "Cash"
+  | "Wallet";
+
+export interface PayablesDashboardRow {
+  id: string;
+  /** PIGOrgSecuencia — the drill-down key for /accounts-payable/:secuencia. */
+  secuencia: number;
+  invoice_number: string;
+  /** The supplier's own document number — how AP reconciles the invoice. */
+  supplier_invoice_number: string | null;
+  supplier: string;
+  issue_date: string;
+  /** Nullable here, unlike Facturag.FGFechaVencimiento. */
+  due_date: string | null;
+  total: number;
+  balance: number;
+  status: "paid" | "pending" | "overdue";
+  payment_method: PayablesPaymentMethod | null;
+  purchase_orders: string[];
+  purchase_order_type: "MAIN" | "SECONDARY" | null;
+}
+
+export interface PayablesDashboardResponse {
+  rows: PayablesDashboardRow[];
+  pagination: {
+    page: number;
+    pageSize: number;
+    totalItems: number;
+    totalPages: number;
+  };
+  // These are amounts owed, not earned — hence "payable" rather than "revenue".
+  kpis: {
+    totalInvoices: number;
+    totalPayable: number;
+    paidAmount: number;
+    outstandingAmount: number;
+  };
+  statusStats: {
+    paid: number;
+    pending: number;
+    overdue: number;
+  };
+  methodData: Array<{
+    method: PayablesPaymentMethod;
+    amount: number;
+  }>;
+  monthlyData: Array<{
+    month: string;
+    billed: number;
+    paid: number;
+  }>;
+  filterOptions: {
+    suppliers: string[];
+  };
+}
+
+const cxpPaymentToUi: Partial<Record<TipoPago, PayablesPaymentMethod>> = {
+  [TipoPago.TRANSFER]: "Bank Transfer",
+  [TipoPago.CREDIT_CARD]: "Credit Card",
+  [TipoPago.CHECK]: "Check",
+  [TipoPago.CONTADO]: "Cash",
+  [TipoPago.WALLET]: "Wallet",
+};
+
+/**
+ * EstadoPayableInvoice has no OVERDUE member, so the overdue/pending split is
+ * derived from the due date. `now` is passed in so the where clause, the row
+ * mapping and the status counters all agree on a single instant.
+ */
+const derivePayableStatus = (
+  invoice: { PIGEstado: EstadoPayableInvoice; PIGFechaVencimiento: Date | null },
+  balance: number,
+  now: Date,
+): PayablesDashboardRow["status"] => {
+  if (invoice.PIGEstado === EstadoPayableInvoice.PAID || balance <= 0) {
+    return "paid";
+  }
+  if (invoice.PIGFechaVencimiento && invoice.PIGFechaVencimiento < now) {
+    return "overdue";
+  }
+  return "pending";
+};
+
+const buildPayablesWhere = (
+  params: PayablesDashboardQueryDto & { organizationId: string },
+  now: Date,
+): Prisma.PayableInvoiceGWhereInput => {
+  const {
+    organizationId,
+    search,
+    status,
+    supplier,
+    purchaseOrderType,
+    dateFrom,
+    dateTo,
+  } = params;
+  const where: Prisma.PayableInvoiceGWhereInput = {
+    PIGOrganizationId: organizationId,
+    PIGEstado: { not: EstadoPayableInvoice.VOIDED },
+  };
+  const getAndConditions = (): Prisma.PayableInvoiceGWhereInput[] => {
+    if (!where.AND) return [];
+    return Array.isArray(where.AND) ? where.AND : [where.AND];
+  };
+
+  if (status === "paid") {
+    where.OR = [
+      { PIGEstado: EstadoPayableInvoice.PAID },
+      { PIGSaldo: { lte: 0 } },
+    ];
+  } else if (status === "overdue") {
+    where.AND = [
+      { PIGEstado: EstadoPayableInvoice.ACTIVE },
+      { PIGSaldo: { gt: 0 } },
+      { PIGFechaVencimiento: { lt: now } },
+    ];
+  } else if (status === "pending") {
+    where.AND = [
+      { PIGEstado: EstadoPayableInvoice.ACTIVE },
+      { PIGSaldo: { gt: 0 } },
+      {
+        OR: [
+          { PIGFechaVencimiento: null },
+          { PIGFechaVencimiento: { gte: now } },
+        ],
+      },
+    ];
+  }
+
+  if (supplier !== "All") {
+    where.AND = [
+      ...getAndConditions(),
+      {
+        mproved: {
+          MPDescripcion: { equals: supplier, mode: "insensitive" },
+        },
+      },
+    ];
+  }
+
+  // MAIN invoices reach their POs through the package-list join; SECONDARY ones
+  // keep the direct link — so both paths have to be checked.
+  if (purchaseOrderType !== "All") {
+    where.AND = [
+      ...getAndConditions(),
+      {
+        OR: [
+          { purchaseOrderG: { POGTipo: purchaseOrderType } },
+          {
+            purchaseOrders: {
+              some: { purchaseOrderG: { POGTipo: purchaseOrderType } },
+            },
+          },
+        ],
+      },
+    ];
+  }
+
+  if (search) {
+    const value = search.trim();
+    const maybeNumber = parseInt(value, 10);
+    const searchConditions: Prisma.PayableInvoiceGWhereInput[] = [
+      { PIGNroFactura: { contains: value, mode: "insensitive" } },
+      { mproved: { MPDescripcion: { contains: value, mode: "insensitive" } } },
+    ];
+    if (!Number.isNaN(maybeNumber)) {
+      searchConditions.push({ PIGNro: maybeNumber });
+      searchConditions.push({ PIGOrgSecuencia: maybeNumber });
+    }
+    where.AND = [...getAndConditions(), { OR: searchConditions }];
+  }
+
+  if (dateFrom || dateTo) {
+    where.PIGFechaCreado = {};
+    if (dateFrom) where.PIGFechaCreado.gte = dateFrom;
+    if (dateTo) where.PIGFechaCreado.lte = dateTo;
+  }
+
+  return where;
+};
+
+export const getPayablesDashboard = async (
+  params: PayablesDashboardQueryDto & { organizationId: string },
+): Promise<PayablesDashboardResponse> => {
+  const { page, pageSize } = params;
+  const skip = (page - 1) * pageSize;
+  const now = new Date();
+  const where = buildPayablesWhere(params, now);
+
+  // Payments only. MovCXP also stores credit and debit notes, which must not be
+  // counted as money paid.
+  const paymentsOnly = {
+    where: { MCPMovementType: MovCXPType.PAYMENT },
+    select: { MCPTipoPago: true, MCPValor: true, MCPFecha: true },
+  } as const;
+
+  const purchaseOrderInclude = {
+    mproved: { select: { MPDescripcion: true } },
+    purchaseOrderG: { select: { POGNro: true, POGTipo: true } },
+    purchaseOrders: {
+      select: {
+        purchaseOrderG: { select: { POGNro: true, POGTipo: true } },
+      },
+    },
+  } as const;
+
+  const [totalItems, invoicesPage, invoicesForAggregation] =
+    await prisma.$transaction([
+      prisma.payableInvoiceG.count({ where }),
+      prisma.payableInvoiceG.findMany({
+        where,
+        skip,
+        take: pageSize,
+        orderBy: { PIGFechaCreado: "desc" },
+        include: {
+          ...purchaseOrderInclude,
+          // Latest first: the most recent payment names the row's method.
+          movCXP: { ...paymentsOnly, orderBy: { MCPFecha: "desc" } },
+        },
+      }),
+      prisma.payableInvoiceG.findMany({
+        where,
+        orderBy: { PIGFechaCreado: "asc" },
+        include: {
+          mproved: { select: { MPDescripcion: true } },
+          movCXP: paymentsOnly,
+        },
+      }),
+    ]);
+
+  const rows: PayablesDashboardRow[] = invoicesPage.map((invoice) => {
+    const latestPaymentType = invoice.movCXP[0]?.MCPTipoPago;
+    const paymentMethod = latestPaymentType
+      ? (cxpPaymentToUi[latestPaymentType] ?? null)
+      : null;
+    const total = Number(invoice.PIGValorTotalNeto);
+    const balance = Number(invoice.PIGSaldo);
+
+    // POs come from the join for MAIN invoices, the direct link for SECONDARY.
+    const linkedOrders = invoice.purchaseOrders
+      .map((link) => link.purchaseOrderG?.POGNro)
+      .filter((nro): nro is number => nro != null);
+    const purchaseOrders =
+      linkedOrders.length > 0
+        ? linkedOrders.map((nro) => `#${nro}`)
+        : invoice.purchaseOrderG
+          ? [`#${invoice.purchaseOrderG.POGNro}`]
+          : [];
+
+    return {
+      id: String(invoice.PIGId),
+      secuencia: invoice.PIGOrgSecuencia,
+      invoice_number: `AP-${invoice.PIGNro}`,
+      supplier_invoice_number: invoice.PIGNroFactura,
+      supplier: invoice.mproved.MPDescripcion || "Unknown supplier",
+      issue_date: toDateOnly(invoice.PIGFechaCreado),
+      due_date: invoice.PIGFechaVencimiento
+        ? toDateOnly(invoice.PIGFechaVencimiento)
+        : null,
+      total: roundTo(total, 2),
+      balance: roundTo(balance, 2),
+      status: derivePayableStatus(invoice, balance, now),
+      payment_method: paymentMethod,
+      purchase_orders: purchaseOrders,
+      purchase_order_type:
+        invoice.purchaseOrderG?.POGTipo ??
+        invoice.purchaseOrders[0]?.purchaseOrderG?.POGTipo ??
+        null,
+    };
+  });
+
+  const totalPayable = roundTo(
+    invoicesForAggregation.reduce(
+      (sum, invoice) => sum + Number(invoice.PIGValorTotalNeto),
+      0,
+    ),
+    2,
+  );
+  const outstandingAmount = roundTo(
+    invoicesForAggregation.reduce((sum, invoice) => {
+      const balance = Number(invoice.PIGSaldo);
+      return sum + (balance > 0 ? balance : 0);
+    }, 0),
+    2,
+  );
+  const paidAmount = roundTo(Math.max(totalPayable - outstandingAmount, 0), 2);
+
+  const statusStats = invoicesForAggregation.reduce(
+    (acc, invoice) => {
+      const status = derivePayableStatus(
+        invoice,
+        Number(invoice.PIGSaldo),
+        now,
+      );
+      acc[status] += 1;
+      return acc;
+    },
+    { paid: 0, pending: 0, overdue: 0 },
+  );
+
+  const methodAccumulator = new Map<PayablesPaymentMethod, number>();
+  const monthlyMap = new Map<string, { billed: number; paid: number }>();
+
+  for (const invoice of invoicesForAggregation) {
+    const month = toMonthLabel(invoice.PIGFechaCreado);
+    const monthValue = monthlyMap.get(month) ?? { billed: 0, paid: 0 };
+    monthValue.billed += Number(invoice.PIGValorTotalNeto);
+
+    for (const payment of invoice.movCXP) {
+      const uiMethod = cxpPaymentToUi[payment.MCPTipoPago];
+      if (uiMethod) {
+        methodAccumulator.set(
+          uiMethod,
+          (methodAccumulator.get(uiMethod) ?? 0) + Number(payment.MCPValor),
+        );
+      }
+      const paidMonth = toMonthLabel(payment.MCPFecha);
+      const paidMonthValue = monthlyMap.get(paidMonth) ?? {
+        billed: 0,
+        paid: 0,
+      };
+      paidMonthValue.paid += Number(payment.MCPValor);
+      monthlyMap.set(paidMonth, paidMonthValue);
+    }
+
+    monthlyMap.set(month, monthValue);
+  }
+
+  const monthlyData = sortMonthKeys(Array.from(monthlyMap.keys())).map(
+    (month) => ({
+      month,
+      billed: roundTo(monthlyMap.get(month)?.billed ?? 0, 2),
+      paid: roundTo(monthlyMap.get(month)?.paid ?? 0, 2),
+    }),
+  );
+
+  const methodData = Array.from(methodAccumulator.entries()).map(
+    ([method, amount]) => ({
+      method,
+      amount: roundTo(amount, 2),
+    }),
+  );
+
+  const suppliers = Array.from(
+    new Set(
+      invoicesForAggregation.map(
+        (invoice) => invoice.mproved.MPDescripcion || "Unknown supplier",
+      ),
+    ),
+  ).sort((a, b) => a.localeCompare(b));
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+
+  return {
+    rows,
+    pagination: {
+      page,
+      pageSize,
+      totalItems,
+      totalPages,
+    },
+    kpis: {
+      totalInvoices: totalItems,
+      totalPayable,
+      paidAmount,
+      outstandingAmount,
+    },
+    statusStats,
+    methodData,
+    monthlyData,
+    filterOptions: {
+      suppliers,
     },
   };
 };

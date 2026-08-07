@@ -27,8 +27,9 @@ const headerInclude = {
 
 /**
  * Resolves the inbound (entry) movement type configured for purchase orders.
- * Package-list receptions use it to create ZERO-COST entries; the real cost is
- * set later when the payable invoice re-costs them.
+ * Package-list receptions use it to create entries costed at the purchase
+ * order's negotiated unit price; the payable invoice later confirms that price
+ * or corrects it.
  */
 export const obtenerTipoMovimientoCompra = async (
   organizationId: string,
@@ -118,10 +119,11 @@ export const listPackageListsByPurchaseOrder = async (
 
 /**
  * Registers a package list (physical reception) for an issued MAIN purchase
- * order. Each line creates a ZERO-COST kardex entry (MVEsCostoTemporalCero)
- * with lot = PO number and document = package-list number, adding stock
- * WITHOUT touching the weighted-average cost. A PO can have many package
- * lists; each is later costed by exactly one payable invoice.
+ * order. Each line creates a kardex entry costed at the purchase order's
+ * negotiated unit price (POUValorUnitario), with lot = PO number and document =
+ * package-list number, so the weighted average is correct from the moment stock
+ * arrives. A PO can have many package lists; each is later covered by exactly
+ * one payable invoice, which confirms that price or corrects it.
  */
 export const registrarPackageList = async (
   purchaseOrderSecuencia: number,
@@ -179,7 +181,16 @@ export const registrarPackageList = async (
           `Purchase order item "${item.POUDescripcion}" has no product; only product lines can be received`,
         );
       }
-      return { line, item, invcaruniId: item.POUInvcaruniId };
+      // The reception is costed at the negotiated price, so it must exist.
+      // Items of an ISSUED order stay editable until its first package list,
+      // which is exactly the window in which to fix a missing price.
+      const vrUnitario = Number(item.POUValorUnitario ?? 0);
+      if (!(vrUnitario > 0)) {
+        throw new EntityValidationError(
+          `Purchase order item "${item.POUDescripcion}" has no unit price; set the price on the purchase order before receiving`,
+        );
+      }
+      return { line, item, invcaruniId: item.POUInvcaruniId, vrUnitario };
     });
 
     // 3. Sequence is org-wide auto-increment (internal ordering); the package
@@ -192,7 +203,12 @@ export const registrarPackageList = async (
     const siguienteSecuencia = (ultimo?.PLGOrgSecuencia || 0) + 1;
     const siguienteNro = data.PLGNro;
     const existente = await tx.packageListG.findFirst({
-      where: { PLGOrganizationId: organizationId, PLGNro: siguienteNro },
+      // Case-insensitive: the number is transcribed from a physical document,
+      // so "pl-01" and "PL-01" are the same document.
+      where: {
+        PLGOrganizationId: organizationId,
+        PLGNro: { equals: siguienteNro, mode: "insensitive" },
+      },
       select: { PLGId: true },
     });
     if (existente) {
@@ -201,7 +217,7 @@ export const registrarPackageList = async (
       );
     }
 
-    // 4. Movement type + warehouse for the zero-cost entries.
+    // 4. Movement type + warehouse for the costed entries.
     const tipoMovimientoCompra = await obtenerTipoMovimientoCompra(
       organizationId,
       tx,
@@ -221,14 +237,15 @@ export const registrarPackageList = async (
       },
     });
 
-    // 6. Create the lines and their zero-cost kardex entries.
+    // 6. Create the lines and their costed kardex entries.
     //    Lot = PO number, document = package-list number, so every reception
-    //    gets its own KardexLote row and stays individually re-costable.
+    //    gets its own KardexLote row. That lot is how a later-period invoice
+    //    finds out how many of these units are still on hand.
     const loteRef = String(purchaseOrder.POGNro);
-    const docRef = String(siguienteNro);
+    const docRef = siguienteNro;
 
     let nro = 1;
-    for (const { line, item, invcaruniId } of lineas) {
+    for (const { line, item, invcaruniId, vrUnitario } of lineas) {
       const movimiento = await crearMovimientoConTx(
         tx,
         {
@@ -239,10 +256,12 @@ export const registrarPackageList = async (
           MVLote: loteRef,
           MVNroDocumento: docRef,
           MVFecha: data.PLGFechaRecepcion,
-          MVCostoPrecio: 0,
+          // The negotiated price IS the inventory cost. procesarEntrada reads
+          // MVCostoPrecio as the entry cost and recalculates the average.
+          MVCostoPrecio: vrUnitario,
           MVDescuento: 0,
           MVImpuesto: 0,
-          MVEsCostoTemporalCero: true,
+          MVEsCostoTemporalCero: false,
           invcaruniId,
           almacenId: almacen.ALId,
           organizationId,

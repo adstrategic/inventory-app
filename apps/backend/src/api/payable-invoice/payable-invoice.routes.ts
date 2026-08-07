@@ -26,7 +26,7 @@ router.get(
 );
 
 // GET /api/inventario/payable-invoices/eligible-purchase-orders
-// MAIN POs with at least one PENDING_COST package list (invoice form selector).
+// MAIN POs with at least one PENDING_INVOICE package list (invoice form selector).
 // Registered before /:secuencia so the param route doesn't capture it.
 router.get(
   "/eligible-purchase-orders",

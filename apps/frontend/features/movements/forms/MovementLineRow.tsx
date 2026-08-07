@@ -29,6 +29,8 @@ interface MovementLineRowProps {
   modoSalida: "automatico" | "manual";
   paisId?: number;
   esAjusteInventario?: boolean;
+  /** Quality-loss exit: single obligatory lot, no price column (cost = catalog average). */
+  esPerdidaCalidad?: boolean;
   onRemove: () => void;
   isLoading?: boolean;
 }
@@ -43,6 +45,7 @@ export function MovementLineRow({
   modoSalida,
   paisId,
   esAjusteInventario = false,
+  esPerdidaCalidad = false,
   onRemove,
   isLoading = false,
 }: MovementLineRowProps) {
@@ -107,7 +110,8 @@ export function MovementLineRow({
     }
   }, [esAjusteInventario, productoId, almacenId, costoPromedio, isLoadingCosto, index, setValue]);
 
-  const showManualLotSelector = esSalida && modoSalida === "manual";
+  const showManualLotSelector =
+    esSalida && (modoSalida === "manual" || esPerdidaCalidad);
 
   const lotStr = mvlote?.trim() ?? "";
   const lotFieldValue =
@@ -115,40 +119,79 @@ export function MovementLineRow({
       ? { lote: lotStr, nroDocumento: mvloteNroDocumento.trim() }
       : undefined;
 
-  return (
-    <TableRow>
-      <TableCell>
+  const productCell = (
+    <TableCell>
+      <FormField
+        control={control}
+        name={`lineas.${index}.invcaruniId`}
+        render={({ field }) => (
+          <ProductoSelector
+            field={field}
+            initialProduct={null}
+            paisId={paisId}
+          />
+        )}
+      />
+    </TableCell>
+  );
+
+  const quantityCell = (
+    <TableCell>
+      <FormField
+        control={control}
+        name={`lineas.${index}.MVCantidad`}
+        render={({ field }) => (
+          <FormItem>
+            <FormControl>
+              <NumericFormat
+                value={field.value}
+                onValueChange={(values) => {
+                  field.onChange(values.floatValue);
+                }}
+                placeholder="0,00"
+                disabled={isLoading}
+                thousandSeparator="."
+                decimalSeparator=","
+                decimalScale={2}
+                customInput={Input}
+                className="w-24"
+                {...numericFormatSelectAllIfZero(field.value)}
+              />
+            </FormControl>
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    </TableCell>
+  );
+
+  const priceCell = (
+    <TableCell>
+      {esAjusteInventario && productoId > 0 && (almacenId ?? 0) > 0 && isLoadingCosto ? (
+        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+      ) : (!esAjusteInventario || showAdjustmentCostInput) ? (
         <FormField
           control={control}
-          name={`lineas.${index}.invcaruniId`}
-          render={({ field }) => (
-            <ProductoSelector
-              field={field}
-              initialProduct={null}
-              paisId={paisId}
-            />
-          )}
-        />
-      </TableCell>
-      <TableCell>
-        <FormField
-          control={control}
-          name={`lineas.${index}.MVCantidad`}
+          name={`lineas.${index}.MVCostoPrecio`}
           render={({ field }) => (
             <FormItem>
               <FormControl>
                 <NumericFormat
-                  value={field.value}
+                  value={field.value ?? ""}
                   onValueChange={(values) => {
-                    field.onChange(values.floatValue);
+                    if (esAjusteInventario || !esCostoTemporalCero) {
+                      field.onChange(values.floatValue);
+                    }
                   }}
+                  readOnly={!esAjusteInventario && !esSalida && esCostoTemporalCero}
+                  disabled={(!esAjusteInventario && !esSalida && esCostoTemporalCero) || isLoading}
                   placeholder="0,00"
-                  disabled={isLoading}
                   thousandSeparator="."
                   decimalSeparator=","
                   decimalScale={2}
+                  prefix="$"
                   customInput={Input}
-                  className="w-24"
+                  className="w-32"
                   {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>
@@ -156,79 +199,68 @@ export function MovementLineRow({
             </FormItem>
           )}
         />
-      </TableCell>
-      <TableCell>
-        {esAjusteInventario && productoId > 0 && (almacenId ?? 0) > 0 && isLoadingCosto ? (
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        ) : (!esAjusteInventario || showAdjustmentCostInput) ? (
-          <FormField
-            control={control}
-            name={`lineas.${index}.MVCostoPrecio`}
-            render={({ field }) => (
-              <FormItem>
-                <FormControl>
-                  <NumericFormat
-                    value={field.value ?? ""}
-                    onValueChange={(values) => {
-                      if (esAjusteInventario || !esCostoTemporalCero) {
-                        field.onChange(values.floatValue);
-                      }
-                    }}
-                    readOnly={!esAjusteInventario && !esSalida && esCostoTemporalCero}
-                    disabled={(!esAjusteInventario && !esSalida && esCostoTemporalCero) || isLoading}
-                    placeholder="0,00"
-                    thousandSeparator="."
-                    decimalSeparator=","
-                    decimalScale={2}
-                    prefix="$"
-                    customInput={Input}
-                    className="w-32"
-                    {...numericFormatSelectAllIfZero(field.value)}
-                  />
-                </FormControl>
-                <FormMessage />
-              </FormItem>
-            )}
-          />
-        ) : null}
-      </TableCell>
-      {showManualLotSelector && (
-        <TableCell colSpan={2}>
-          <SharedLotSelector
-            field={{
-              value: lotFieldValue,
-              onChange: (value) => {
-                if (value) {
-                  setValue(`lineas.${index}.MVLote`, value.lote);
-                  setValue(
-                    `lineas.${index}.MVLoteNroDocumento`,
-                    value.nroDocumento,
-                  );
-                } else {
-                  setValue(`lineas.${index}.MVLote`, undefined);
-                  setValue(`lineas.${index}.MVLoteNroDocumento`, undefined);
-                }
-              },
-            }}
-            productoId={productoId && productoId > 0 ? productoId : undefined}
-            almacenId={almacenId}
-            excludedLots={excludedLots}
-            disabled={isLoading}
-          />
-        </TableCell>
+      ) : null}
+    </TableCell>
+  );
+
+  const lotCell = showManualLotSelector ? (
+    <TableCell colSpan={2}>
+      <SharedLotSelector
+        field={{
+          value: lotFieldValue,
+          onChange: (value) => {
+            if (value) {
+              setValue(`lineas.${index}.MVLote`, value.lote);
+              setValue(
+                `lineas.${index}.MVLoteNroDocumento`,
+                value.nroDocumento,
+              );
+            } else {
+              setValue(`lineas.${index}.MVLote`, undefined);
+              setValue(`lineas.${index}.MVLoteNroDocumento`, undefined);
+            }
+          },
+        }}
+        productoId={productoId && productoId > 0 ? productoId : undefined}
+        almacenId={almacenId}
+        excludedLots={excludedLots}
+        disabled={isLoading}
+      />
+    </TableCell>
+  ) : null;
+
+  const removeCell = (
+    <TableCell className="w-12">
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        onClick={onRemove}
+        disabled={isLoading}
+        aria-label="Remove line"
+      >
+        <Trash2 className="h-4 w-4 text-destructive" />
+      </Button>
+    </TableCell>
+  );
+
+  return (
+    <TableRow>
+      {productCell}
+      {esPerdidaCalidad ? (
+        // Quality loss: product, lot, quantity (no price column).
+        <>
+          {lotCell}
+          {quantityCell}
+        </>
+      ) : (
+        <>
+          {quantityCell}
+          {priceCell}
+          {lotCell}
+        </>
       )}
-      <TableCell className="w-12">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={onRemove}
-          disabled={isLoading}
-          aria-label="Remove line"
-        >
-          <Trash2 className="h-4 w-4 text-destructive" />
-        </Button>
-      </TableCell>
+      {removeCell}
     </TableRow>
   );
 }

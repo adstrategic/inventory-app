@@ -1,18 +1,17 @@
 // Types for Movement Types Module
 
+/**
+ * Well-known slots in the movement type catalog. Every purpose here writes
+ * inventory movements; the receivable/payable ledgers use MovCXCType and
+ * MovCXPType instead.
+ */
 export enum TipoPropositoMovkar {
   DISPATCH_ORDER = "DISPATCH_ORDER",
   DISPATCH_ORDER_DEVOLUCION = "DISPATCH_ORDER_DEVOLUCION",
   DISPATCH_ORDER_ANULACION = "DISPATCH_ORDER_ANULACION",
   FACTURA_DEVOLUCION = "FACTURA_DEVOLUCION",
-  NOTA_CREDITO = "NOTA_CREDITO",
-  NOTA_CREDITO_CON_DEVOLUCION = "NOTA_CREDITO_CON_DEVOLUCION",
-  NOTA_DEBITO = "NOTA_DEBITO",
-  ABONO = "ABONO",
   PURCHASE_ORDER = "PURCHASE_ORDER",
-  ABONO_CXP = "ABONO_CXP",
-  NOTA_CREDITO_CXP = "NOTA_CREDITO_CXP",
-  NOTA_DEBITO_CXP = "NOTA_DEBITO_CXP",
+  PERDIDA_CALIDAD = "PERDIDA_CALIDAD",
 }
 
 export interface TipoMovimiento {

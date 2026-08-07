@@ -38,17 +38,21 @@ export default function PeriodSelectPage() {
   const isAdmin = currentMember?.role === "admin";
 
   const fetchData = useCallback(async () => {
-    // ── TESTING SHORTCUT ────────────────────────────────────────────────────
-    // Uncomment to skip the API and force the closing modal for May 2026.
+    // // ── TESTING SHORTCUT ────────────────────────────────────────────────────
+    // // ACTIVE. Skips the API and forces the closing modal for the period below,
+    // // so a period the backend would not offer yet (e.g. the current month) can
+    // // still be closed by hand. Re-comment this block when done testing.
+    // const forcedPeriodo = { mes: 8, ano: 26 };
+    // const forcedLabel = "August 2026";
 
     // const hardcodedStatus: PeriodoStatus = {
     //   necesitaCierre: true,
-    //   periodoACerrar: { mes: 6, ano: 26 },
-    //   ultimoPeriodoCerrado: { mes: 5, ano: 26 },
+    //   periodoACerrar: forcedPeriodo,
+    //   ultimoPeriodoCerrado: { mes: 7, ano: 26 },
     // };
     // setStatus(hardcodedStatus);
-    // setPeriodos([{ mes: 6, ano: 26, label: "Junio 2026", cerrado: false }]);
-    // setPendingPeriodo({ mes: 6, ano: 26 });
+    // setPeriodos([{ ...forcedPeriodo, label: forcedLabel, cerrado: false }]);
+    // setPendingPeriodo(forcedPeriodo);
     // setStep("closing-inline");
     // return;
     // ── END TESTING SHORTCUT ────────────────────────────────────────────────

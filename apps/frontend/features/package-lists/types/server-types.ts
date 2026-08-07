@@ -1,4 +1,4 @@
-export type EstadoPackageList = "PENDING_COST" | "COSTED";
+export type EstadoPackageList = "PENDING_INVOICE" | "INVOICED";
 
 export interface ServerPackageListItem {
   PLUId: number;
@@ -17,7 +17,7 @@ export interface ServerPackageListItem {
 
 export interface ServerPackageList {
   PLGId: number;
-  PLGNro: number;
+  PLGNro: string;
   PLGOrgSecuencia: number;
   PLGPurchaseOrderGId: number;
   PLGPayableInvoiceId: number | null;

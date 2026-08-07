@@ -19,9 +19,10 @@ const packageListLineSchema = z.object({
 
 export const registrarPackageListSchema = z.object({
   PLGNro: z
-    .number({ required_error: "Package list number is required" })
-    .int("Package list number must be a whole number")
-    .positive("Package list number must be greater than 0"),
+    .string({ required_error: "Package list number is required" })
+    .trim()
+    .min(1, "Package list number is required")
+    .max(50, "Package list number must be 50 characters or less"),
   PLGFechaRecepcion: z.coerce.date({
     required_error: "Reception date is required",
   }),

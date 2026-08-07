@@ -1,24 +1,26 @@
 // src/api/periodo/periodo.service.ts
+import type { Prisma } from "../../generated/prisma/client.js";
+import { EstadoPackageList } from "../../generated/prisma/client.js";
 import { prisma } from "../../core/db.js";
 
 // ─────────────────────────────────────────────
 // Helpers
 // ─────────────────────────────────────────────
 
-/** Spanish month names, index 0 = January */
-const MESES_ES = [
-  "Enero",
-  "Febrero",
-  "Marzo",
-  "Abril",
-  "Mayo",
-  "Junio",
-  "Julio",
-  "Agosto",
-  "Septiembre",
-  "Octubre",
-  "Noviembre",
-  "Diciembre",
+/** Month names, index 0 = January */
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
 ] as const;
 
 /** 2-digit year → 4-digit display year */
@@ -26,9 +28,9 @@ export function expandAno(ano: number): number {
   return 2000 + ano;
 }
 
-/** Build a human-readable label: "Mayo 2025" */
+/** Build a human-readable label: "May 2025" */
 export function buildPeriodLabel(mes: number, ano: number): string {
-  return `${MESES_ES[mes - 1]} ${expandAno(ano)}`;
+  return `${MONTH_NAMES[mes - 1]} ${expandAno(ano)}`;
 }
 
 /** Compute the next period from a given (mes, ano). */
@@ -46,6 +48,255 @@ export function currentPeriod(): { mes: number; ano: number } {
     mes: now.getMonth() + 1,
     ano: now.getFullYear() % 100,
   };
+}
+
+/** Monotonic ordinal for a period, so two periods can be compared directly. */
+export function periodIndex(mes: number, ano: number): number {
+  return ano * 12 + (mes - 1);
+}
+
+/** True when `a` falls strictly before `b`. */
+export function isPeriodBefore(
+  a: { mes: number; ano: number },
+  b: { mes: number; ano: number },
+): boolean {
+  return periodIndex(a.mes, a.ano) < periodIndex(b.mes, b.ano);
+}
+
+// ─────────────────────────────────────────────
+// Kardex carry-forward
+// ─────────────────────────────────────────────
+
+type KardexConLotes = Prisma.KardexGetPayload<{
+  include: { kardexLotes: true };
+}>;
+
+/**
+ * Carries one Kardex (and its non-empty lots) into the following period:
+ * closing existence becomes opening existence, costs are frozen, movement
+ * counters reset.
+ *
+ * Idempotent. The target row may already exist because asegurarKardexPeriodo
+ * created it early to receive a CostVariance, in which case it is refreshed
+ * rather than duplicated — the closing period is the authority on the balances
+ * being carried.
+ */
+async function carryKardexForward(
+  tx: Prisma.TransactionClient,
+  kardex: KardexConLotes,
+  nextMes: number,
+  nextAno: number,
+  usuario: string,
+): Promise<{ kardexCreado: boolean; lotesCreados: number }> {
+  // Exact closing pool of the period being closed. Carried verbatim so the next
+  // period opens on the same value, rather than rebuilding it as
+  // units × rounded average — which leaks a few dollars at every boundary.
+  const poolFinal =
+    Number(kardex.KValorInicial) +
+    Number(kardex.KValorEntradas) -
+    Number(kardex.KValorSalidas) +
+    Number(kardex.KValorAjustes);
+
+  const carriedCosts = {
+    KExistenciaInicial: kardex.KExistenciaFin,
+    KValorInicial: poolFinal,
+    KEntradas: 0,
+    KValorEntradas: 0,
+    KSalidas: 0,
+    KValorSalidas: 0,
+    KValorAjustes: 0,
+    KExistenciaFin: kardex.KExistenciaFin,
+    // Carried even when the product closed at zero stock. The unit costs stay
+    // meaningful with nothing on hand — they are what an inventory adjustment
+    // falls back to and what the below-cost sale warning compares against — and
+    // the value fields are already zero, so nothing is overstated.
+    KCostoUltimo: kardex.KCostoUltimo,
+    KCostoPromedio: kardex.KCostoPromedio,
+    KLValorCostoUltimo: kardex.KLValorCostoUltimo,
+    KLValorCostoPromedio: kardex.KLValorCostoPromedio,
+  };
+
+  const existente = await tx.kardex.findUnique({
+    where: {
+      kardex_business_key: {
+        KOrganizationId: kardex.KOrganizationId,
+        KInvcaruniId: kardex.KInvcaruniId,
+        KAlmacenId: kardex.KAlmacenId,
+        KMes: nextMes,
+        KAno: nextAno,
+      },
+    },
+  });
+
+  let targetKardex = existente;
+  let kardexCreado = false;
+
+  if (existente) {
+    targetKardex = await tx.kardex.update({
+      where: { KId: existente.KId },
+      data: { ...carriedCosts, usuario },
+    });
+  } else {
+    const maxKardex = await tx.kardex.aggregate({
+      where: { KOrganizationId: kardex.KOrganizationId },
+      _max: { KOrgSecuencia: true },
+    });
+
+    targetKardex = await tx.kardex.create({
+      data: {
+        KInvcaruniId: kardex.KInvcaruniId,
+        KOrganizationId: kardex.KOrganizationId,
+        KAlmacenId: kardex.KAlmacenId,
+        ...carriedCosts,
+        KFechaUltimoConteo: null,
+        KUltimoConteo: 0,
+        KMes: nextMes,
+        KAno: nextAno,
+        KExistenciaMin: kardex.KExistenciaMin,
+        KExistenciaMax: kardex.KExistenciaMax,
+        KTiempoReposicion: kardex.KTiempoReposicion,
+        KNroTarjeta: kardex.KNroTarjeta,
+        KUltimoDetalle: "",
+        KOrgSecuencia: (maxKardex._max.KOrgSecuencia ?? 0) + 1,
+        creadoOModificado: new Date(),
+        usuario,
+      },
+    });
+    kardexCreado = true;
+  }
+
+  let lotesCreados = 0;
+
+  for (const lote of kardex.kardexLotes) {
+    // A lot with no balance left is not worth carrying.
+    if (Number(lote.KLExistenciaFin) === 0) continue;
+
+    const carriedLote = {
+      KLExistenciaInicial: lote.KLExistenciaFin,
+      KLEntradas: 0,
+      KLValorEntradas: 0,
+      KLSalidas: 0,
+      KLValorSalidas: 0,
+      KLExistenciaFin: lote.KLExistenciaFin,
+      KLCostoUltimo: lote.KLCostoUltimo,
+      KLCostoPromedio: lote.KLCostoPromedio,
+      KLValorCostoUltimo: lote.KLValorCostoUltimo,
+      KLValorCostoPromedio: lote.KLValorCostoPromedio,
+      KLFechaUltimaEntrada: lote.KLFechaUltimaEntrada,
+    };
+
+    const existingLote = await tx.kardexLote.findUnique({
+      where: {
+        kardex_lote_business_key: {
+          KLKardexId: targetKardex!.KId,
+          KLCiudadId: lote.KLCiudadId,
+          KLLote: lote.KLLote,
+          KLNroDocumento: lote.KLNroDocumento,
+          KLMes: nextMes,
+          KLAno: nextAno,
+        },
+      },
+    });
+
+    if (existingLote) {
+      await tx.kardexLote.update({
+        where: { KLId: existingLote.KLId },
+        data: { ...carriedLote, usuario },
+      });
+      continue;
+    }
+
+    await tx.kardexLote.create({
+      data: {
+        KLKardexId: targetKardex!.KId,
+        KLCiudadId: lote.KLCiudadId,
+        KLOrganizationId: lote.KLOrganizationId,
+        KLInvcaruniId: lote.KLInvcaruniId,
+        KAlmacenId: lote.KAlmacenId,
+        KLLote: lote.KLLote,
+        KLNroDocumento: lote.KLNroDocumento,
+        ...carriedLote,
+        KLFechaUltimoConteo: null,
+        KLUltimoConteo: 0,
+        KLMes: nextMes,
+        KLAno: nextAno,
+        creadoOModificado: new Date(),
+        usuario,
+      },
+    });
+    lotesCreados += 1;
+  }
+
+  return { kardexCreado, lotesCreados };
+}
+
+/**
+ * Guarantees a Kardex exists for (product, warehouse) in the target period,
+ * seeded from the balances it should have inherited.
+ *
+ * Needed because only cerrarMes carries balances forward, so a period that has
+ * seen no movement for a product has no Kardex or lot rows at all. Dropping a
+ * CostVariance into such a period without seeding it first would replay against
+ * a zero opening balance, and the on-hand lookup used to split that variance
+ * would report zero units for stock that is physically in the warehouse.
+ *
+ * Walks forward from the most recent period that does have a Kardex. A product
+ * that has never moved has nothing to inherit, so nothing is created.
+ */
+export async function asegurarKardexPeriodo(
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  invcaruniId: number,
+  almacenId: number,
+  mes: number,
+  ano: number,
+  usuario: string,
+): Promise<void> {
+  const objetivo = periodIndex(mes, ano);
+
+  for (;;) {
+    const existente = await tx.kardex.findUnique({
+      where: {
+        kardex_business_key: {
+          KOrganizationId: organizationId,
+          KInvcaruniId: invcaruniId,
+          KAlmacenId: almacenId,
+          KMes: mes,
+          KAno: ano,
+        },
+      },
+      select: { KId: true },
+    });
+    if (existente) return;
+
+    // Most recent period at or before the target that does have a Kardex.
+    const anteriores = await tx.kardex.findMany({
+      where: {
+        KOrganizationId: organizationId,
+        KInvcaruniId: invcaruniId,
+        KAlmacenId: almacenId,
+      },
+      include: { kardexLotes: true },
+      orderBy: [{ KAno: "desc" }, { KMes: "desc" }],
+    });
+
+    const origen = anteriores.find(
+      (k) => periodIndex(k.KMes, k.KAno) < objetivo,
+    );
+    // Never moved: nothing to carry forward.
+    if (!origen) return;
+
+    const siguiente = nextPeriod(origen.KMes, origen.KAno);
+    await carryKardexForward(
+      tx,
+      { ...origen, kardexLotes: origen.kardexLotes },
+      siguiente.mes,
+      siguiente.ano,
+      usuario,
+    );
+
+    // Loop until the target period itself exists — the gap may span months.
+  }
 }
 
 // ─────────────────────────────────────────────
@@ -233,15 +484,45 @@ export interface EntradaCostoCero {
   invcaruni: { CKDescripcion: string };
 }
 
+export interface PackageListPendiente {
+  PLGId: number;
+  PLGNro: string;
+  PLGOrgSecuencia: number;
+  PLGFechaRecepcion: Date;
+  proveedor: string;
+  purchaseOrderNro: number;
+}
+
+export interface TotalesVarianza {
+  valorInventario: number;
+  valorGasto: number;
+}
+
 export interface ValidacionPreCierre {
+  /**
+   * Advisory only — the close is never blocked. Kept in the payload so the UI
+   * can require an explicit confirmation when something is outstanding.
+   */
   valido: boolean;
   entradas: EntradaCostoCero[];
+  packageListsPendientes: PackageListPendiente[];
+  varianzas: TotalesVarianza;
   mensaje?: string;
 }
 
 /**
- * Validates that no entry movements (TTipo = 1) in the given period have
- * a zero cost (MVEsCostoTemporalCero = true OR MVCostoPrecio = 0).
+ * Reports what is still outstanding in a period, for the close confirmation.
+ *
+ * NOTHING HERE BLOCKS THE CLOSE. Receptions are costed at the purchase order
+ * price the moment they arrive, so a period is always internally consistent
+ * even when an invoice has not turned up yet. If that invoice later disagrees
+ * with the PO price, the difference is recognised in the period it is
+ * registered in — see CostVariance — never retroactively here.
+ *
+ * Reports three things:
+ *  - legacy zero-cost entries (receptions from before receptions were costed);
+ *  - package lists still awaiting their supplier invoice;
+ *  - purchase price variance already absorbed by this period.
  */
 export async function validarPreCierre(
   organizationId: string,
@@ -278,23 +559,74 @@ export async function validarPreCierre(
     take: 50, // Cap at 50 for response size
   });
 
-  if (entradasConCostoCero.length > 0) {
-    return {
-      valido: false,
-      entradas: entradasConCostoCero.map((e) => ({
-        MVId: e.MVId,
-        MVNroDocumento: e.MVNroDocumento,
-        MVCostoPrecio: e.MVCostoPrecio !== null ? Number(e.MVCostoPrecio) : null,
-        MVEsCostoTemporalCero: e.MVEsCostoTemporalCero,
-        invcaruni: { CKDescripcion: e.invcaruni?.CKDescripcion ?? "" },
-      })),
-      mensaje: `Hay ${entradasConCostoCero.length} entrada(s) con costo cero en el período ${buildPeriodLabel(mes, ano)}. Actualice los costos antes de cerrar.`,
-    };
+  const pendientes = await prisma.packageListG.findMany({
+    where: {
+      PLGOrganizationId: organizationId,
+      PLGEstado: EstadoPackageList.PENDING_INVOICE,
+      PLGFechaRecepcion: {
+        gte: new Date(expandAno(ano), mes - 1, 1),
+        lt: new Date(expandAno(ano), mes, 1),
+      },
+    },
+    select: {
+      PLGId: true,
+      PLGNro: true,
+      PLGOrgSecuencia: true,
+      PLGFechaRecepcion: true,
+      purchaseOrderG: {
+        select: { POGNro: true, mproved: { select: { MPDescripcion: true } } },
+      },
+    },
+    orderBy: { PLGFechaRecepcion: "asc" },
+    take: 50,
+  });
+
+  const varianzas = await prisma.costVariance.aggregate({
+    where: { CVOrganizationId: organizationId, CVMes: mes, CVAno: ano },
+    _sum: { CVValorInventario: true, CVValorGasto: true },
+  });
+
+  const entradas = entradasConCostoCero.map((e) => ({
+    MVId: e.MVId,
+    MVNroDocumento: e.MVNroDocumento,
+    MVCostoPrecio: e.MVCostoPrecio !== null ? Number(e.MVCostoPrecio) : null,
+    MVEsCostoTemporalCero: e.MVEsCostoTemporalCero,
+    invcaruni: { CKDescripcion: e.invcaruni?.CKDescripcion ?? "" },
+  }));
+
+  const packageListsPendientes = pendientes.map((pl) => ({
+    PLGId: pl.PLGId,
+    PLGNro: pl.PLGNro,
+    PLGOrgSecuencia: pl.PLGOrgSecuencia,
+    PLGFechaRecepcion: pl.PLGFechaRecepcion,
+    proveedor: pl.purchaseOrderG?.mproved?.MPDescripcion ?? "",
+    purchaseOrderNro: pl.purchaseOrderG?.POGNro ?? 0,
+  }));
+
+  const warnings: string[] = [];
+  if (entradas.length > 0) {
+    warnings.push(
+      `${entradas.length} zero-cost ${entradas.length === 1 ? "entry" : "entries"} (receptions from before receptions were costed on arrival)`,
+    );
+  }
+  if (packageListsPendientes.length > 0) {
+    warnings.push(
+      `${packageListsPendientes.length} package ${packageListsPendientes.length === 1 ? "list" : "lists"} not yet invoiced; any price difference will be applied to a later period`,
+    );
   }
 
   return {
-    valido: true,
-    entradas: [],
+    valido: warnings.length === 0,
+    entradas,
+    packageListsPendientes,
+    varianzas: {
+      valorInventario: Number(varianzas._sum.CVValorInventario ?? 0),
+      valorGasto: Number(varianzas._sum.CVValorGasto ?? 0),
+    },
+    mensaje:
+      warnings.length > 0
+        ? `${buildPeriodLabel(mes, ano)}: ${warnings.join("; ")}.`
+        : undefined,
   };
 }
 
@@ -312,11 +644,15 @@ export interface CierreResult {
 /**
  * Executes the month-end inventory closing process:
  *  1. Validates period is not already closed.
- *  2. Validates no zero-cost entries.
- *  3. In a single transaction:
- *     - Creates new Kardex rows for next period with KExistenciaInicial = KExistenciaFin.
- *     - Creates new KardexLote rows for next period with KLExistenciaInicial = KLExistenciaFin.
+ *  2. In a single transaction:
+ *     - Carries each Kardex (and its non-empty lots) into the next period.
  *     - Inserts PeriodoCierre record.
+ *
+ * Costing state does NOT block the close. Receptions are costed on arrival, so
+ * the period is consistent whether or not every supplier invoice has turned up;
+ * a late invoice that disagrees with the PO price is recognised in the period it
+ * is registered in. validarPreCierre still reports what is outstanding so the
+ * caller can confirm with the user first.
  */
 export async function cerrarMes(
   organizationId: string,
@@ -329,19 +665,15 @@ export async function cerrarMes(
     where: { organizationId_mes_ano: { organizationId, mes, ano } },
   });
   if (yaExiste) {
-    throw new Error(`El período ${buildPeriodLabel(mes, ano)} ya fue cerrado.`);
+    throw new Error(
+      `Period ${buildPeriodLabel(mes, ano)} has already been closed.`,
+    );
   }
 
-  // 2. Validate pre-close
-  const validacion = await validarPreCierre(organizationId, mes, ano);
-  if (!validacion.valido) {
-    throw new Error(validacion.mensaje);
-  }
-
-  // 3. Compute next period
+  // 2. Compute next period
   const { mes: nextMes, ano: nextAno } = nextPeriod(mes, ano);
 
-  // 4. Load all Kardex records for the period
+  // 3. Load all Kardex records for the period
   const kardexRecords = await prisma.kardex.findMany({
     where: {
       KOrganizationId: organizationId,
@@ -360,93 +692,19 @@ export async function cerrarMes(
 
   await prisma.$transaction(async (tx) => {
     for (const kardex of kardexRecords) {
-      // Get next OrgSecuencia for new Kardex
-      const maxKardex = await tx.kardex.aggregate({
-        where: { KOrganizationId: organizationId },
-        _max: { KOrgSecuencia: true },
-      });
-      const nextKardexSeq = (maxKardex._max.KOrgSecuencia ?? 0) + 1;
-
-      // Create new Kardex row for next period
-      const newKardex = await tx.kardex.create({
-        data: {
-          KInvcaruniId: kardex.KInvcaruniId,
-          KOrganizationId: kardex.KOrganizationId,
-          KAlmacenId: kardex.KAlmacenId,
-          KExistenciaInicial: kardex.KExistenciaFin,
-          KEntradas: 0,
-          KValorEntradas: 0,
-          KSalidas: 0,
-          KValorSalidas: 0,
-          KExistenciaFin: kardex.KExistenciaFin,
-          KCostoUltimo: kardex.KCostoUltimo,
-          KCostoPromedio: kardex.KCostoPromedio,
-          KLValorCostoUltimo: kardex.KLValorCostoUltimo,
-          KLValorCostoPromedio: kardex.KLValorCostoPromedio,
-          KFechaUltimoConteo: null,
-          KUltimoConteo: 0,
-          KMes: nextMes,
-          KAno: nextAno,
-          KExistenciaMin: kardex.KExistenciaMin,
-          KExistenciaMax: kardex.KExistenciaMax,
-          KTiempoReposicion: kardex.KTiempoReposicion,
-          KNroTarjeta: kardex.KNroTarjeta,
-          KUltimoDetalle: "",
-          KOrgSecuencia: nextKardexSeq,
-          creadoOModificado: new Date(),
-          usuario,
-        },
-      });
-      kardexCreados++;
-
-      // Create new KardexLote rows for each lot in the period (skip zero-balance lots)
-      for (const lote of kardex.kardexLotes) {
-        if (Number(lote.KLExistenciaFin) === 0) continue;
-        // Check the new KardexLote doesn't already exist (idempotency)
-        const existingLote = await tx.kardexLote.findUnique({
-          where: {
-            kardex_lote_business_key: {
-              KLKardexId: newKardex.KId,
-              KLCiudadId: lote.KLCiudadId,
-              KLLote: lote.KLLote,
-              KLNroDocumento: lote.KLNroDocumento,
-              KLMes: nextMes,
-              KLAno: nextAno,
-            },
-          },
-        });
-        if (existingLote) continue;
-
-        await tx.kardexLote.create({
-          data: {
-            KLKardexId: newKardex.KId,
-            KLCiudadId: lote.KLCiudadId,
-            KLOrganizationId: lote.KLOrganizationId,
-            KLInvcaruniId: lote.KLInvcaruniId,
-            KAlmacenId: lote.KAlmacenId,
-            KLLote: lote.KLLote,
-            KLNroDocumento: lote.KLNroDocumento,
-            KLExistenciaInicial: lote.KLExistenciaFin,
-            KLEntradas: 0,
-            KLValorEntradas: 0,
-            KLSalidas: 0,
-            KLValorSalidas: 0,
-            KLExistenciaFin: lote.KLExistenciaFin,
-            KLCostoUltimo: lote.KLCostoUltimo,
-            KLCostoPromedio: lote.KLCostoPromedio,
-            KLValorCostoUltimo: lote.KLValorCostoUltimo,
-            KLValorCostoPromedio: lote.KLValorCostoPromedio,
-            KLFechaUltimaEntrada: lote.KLFechaUltimaEntrada,
-            KLFechaUltimoConteo: null,
-            KLUltimoConteo: 0,
-            KLMes: nextMes,
-            KLAno: nextAno,
-            creadoOModificado: new Date(),
-            usuario,
-          },
-        });
-        kardexLotesCreados++;
-      }
+      // Rows for the next period may already exist: asegurarKardexPeriodo
+      // creates them early when a CostVariance has to land in a period that has
+      // seen no movement yet. carryKardexForward refreshes those instead of
+      // duplicating them — the closing period is the authority on the balances.
+      const { kardexCreado, lotesCreados } = await carryKardexForward(
+        tx,
+        kardex,
+        nextMes,
+        nextAno,
+        usuario,
+      );
+      if (kardexCreado) kardexCreados++;
+      kardexLotesCreados += lotesCreados;
     }
 
     // Create PeriodoCierre record

@@ -67,9 +67,9 @@ export const LotSelector = ({
   // Get button text based on state
   const getButtonText = () => {
     if (selectedLoteDetails) {
-      return `Lote ${selectedLoteDetails.KLLote} (Doc: ${selectedLoteDetails.KLNroDocumento}) - ${Number(
+      return `Lot ${selectedLoteDetails.KLLote} (Doc: ${selectedLoteDetails.KLNroDocumento}) · ${Number(
         selectedLoteDetails.KLExistenciaFin
-      ).toFixed(2)} disponibles`;
+      ).toFixed(2)} available`;
     }
     if (allLotsSelected) return "All lots selected";
     if (!productoId) return "Select product first";
@@ -145,7 +145,7 @@ export const LotSelector = ({
                   />
                   <div className="flex flex-col">
                     <span className="font-medium">
-                      Lote {lote.KLLote} (Doc: {lote.KLNroDocumento})
+                      Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
                     </span>
                     <span className="text-xs text-muted-foreground">
                       Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·

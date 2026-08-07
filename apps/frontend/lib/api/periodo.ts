@@ -23,8 +23,15 @@ export interface PeriodoStatus {
   ultimoPeriodoCerrado: { mes: number; ano: number } | null;
 }
 
+/**
+ * What is still outstanding in a period. Advisory only — none of it blocks the
+ * close, since receptions are costed on arrival and a late invoice is
+ * recognised in the period it is registered in.
+ */
 export interface ValidacionPreCierre {
+  /** False when there is something worth confirming before closing. */
   valido: boolean;
+  /** Legacy zero-cost entries, from before receptions were costed on arrival. */
   entradas: Array<{
     MVId: number;
     MVNroDocumento: string;
@@ -32,6 +39,21 @@ export interface ValidacionPreCierre {
     MVEsCostoTemporalCero: boolean;
     invcaruni: { CKDescripcion: string };
   }>;
+  /** Receptions still awaiting their supplier invoice. */
+  packageListsPendientes: Array<{
+    PLGId: number;
+    PLGNro: string;
+    PLGOrgSecuencia: number;
+    PLGFechaRecepcion: string;
+    proveedor: string;
+    purchaseOrderNro: number;
+  }>;
+  /** Purchase price variance this period absorbed from late invoices. */
+  varianzas: {
+    valorInventario: number;
+    valorGasto: number;
+  };
+  mensaje?: string;
 }
 
 export interface CierreResult {

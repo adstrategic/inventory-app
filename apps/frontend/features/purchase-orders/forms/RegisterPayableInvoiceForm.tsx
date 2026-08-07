@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { LoadingComponent } from "@/components/loading-component";
 import {
   Table,
@@ -31,6 +32,14 @@ interface LineState {
   POUId: number;
   descripcion: string;
   vrUnitario: number | null;
+  /** Price negotiated on the purchase order, offered as the default amount. */
+  poPrice: number | null;
+}
+
+function toPoPrice(value: string | number | null): number | null {
+  if (value == null) return null;
+  const price = Number(value);
+  return Number.isFinite(price) && price > 0 ? price : null;
 }
 
 /**
@@ -52,14 +61,19 @@ export function RegisterPayableInvoiceForm({
   const [submitting, setSubmitting] = useState(false);
   const [lines, setLines] = useState<LineState[] | null>(null);
 
-  // Initialize line state once the PO loads.
+  // Initialize line state once the PO loads, defaulting each amount to the
+  // price negotiated on the purchase order.
   const initialLines = useMemo<LineState[]>(() => {
     if (!po?.purchaseOrderU) return [];
-    return po.purchaseOrderU.map((item) => ({
-      POUId: item.POUId,
-      descripcion: item.POUDescripcion,
-      vrUnitario: null,
-    }));
+    return po.purchaseOrderU.map((item) => {
+      const poPrice = toPoPrice(item.POUValorUnitario);
+      return {
+        POUId: item.POUId,
+        descripcion: item.POUDescripcion,
+        vrUnitario: poPrice,
+        poPrice,
+      };
+    });
   }, [po?.purchaseOrderU]);
 
   const rows = lines ?? initialLines;
@@ -102,6 +116,11 @@ export function RegisterPayableInvoiceForm({
   }
 
   const handleSubmit = async () => {
+    // The supplier's own invoice number identifies the document — required.
+    if (!nroFactura.trim()) {
+      toast.error("Enter the supplier invoice number");
+      return;
+    }
     for (const row of rows) {
       if (row.vrUnitario == null || row.vrUnitario <= 0) {
         toast.error("Enter an amount greater than 0 for every line");
@@ -118,7 +137,7 @@ export function RegisterPayableInvoiceForm({
     setSubmitting(true);
     try {
       const invoice = await payableInvoiceApi.register(secuencia, {
-        PIGNroFactura: nroFactura || null,
+        PIGNroFactura: nroFactura.trim(),
         PIGFechaCreado: new Date(fecha).toISOString(),
         PIGFechaVencimiento: vencimiento
           ? new Date(vencimiento).toISOString()
@@ -157,11 +176,12 @@ export function RegisterPayableInvoiceForm({
         </CardHeader>
         <CardContent className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div>
-            <label className="text-sm font-medium">Supplier invoice #</label>
+            <label className="text-sm font-medium">Supplier invoice # *</label>
             <Input
               value={nroFactura}
               onChange={(e) => setNroFactura(e.target.value)}
-              placeholder="Optional"
+              placeholder="From the supplier's invoice"
+              maxLength={50}
             />
           </div>
           <div>
@@ -215,6 +235,21 @@ export function RegisterPayableInvoiceForm({
                         })
                       }
                     />
+                    {/* Ticked while the input still holds the price negotiated
+                        on the PO; tick it again to restore. */}
+                    {row.poPrice != null && (
+                      <label className="mt-1 flex items-center justify-end gap-1.5 text-xs text-muted-foreground cursor-pointer">
+                        <Checkbox
+                          checked={row.vrUnitario === row.poPrice}
+                          onCheckedChange={(checked) =>
+                            updateRow(idx, {
+                              vrUnitario: checked ? row.poPrice : null,
+                            })
+                          }
+                        />
+                        PO price ({row.poPrice.toFixed(2)})
+                      </label>
+                    )}
                   </TableCell>
                 </TableRow>
               ))}

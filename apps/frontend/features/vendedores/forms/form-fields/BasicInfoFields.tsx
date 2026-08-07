@@ -4,7 +4,7 @@
 import { Control } from "react-hook-form";
 
 // Types
-import { CreateVendedorData } from "../vendedor-form-schema";
+import type { CreateVendedorData } from "../../schemas/vendedor-form-schema";
 
 // UI Components
 import {

@@ -19,6 +19,7 @@ export const mapDashboardRowsToProducts = (
     inputsUSD: summary.inputsUSD,
     outputs: summary.outputs,
     outputsUSD: summary.outputsUSD,
+    adjustmentsUSD: summary.adjustmentsUSD,
     invEnd: summary.invEnd,
     avgCost: Number(summary.avgCost ?? 0),
     lastCost: Number(summary.lastCost ?? 0),

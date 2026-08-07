@@ -6,7 +6,7 @@ import {
   listMovCXCSchema,
   getMovCXCBySecuenciaSchema,
 } from "./mov-cxc.validator.js";
-import { TipoPropositoMovkar } from "../../generated/prisma/client.js";
+import { MovCXCType } from "../../generated/prisma/client.js";
 
 /**
  * Handler para listar credit notes con paginación y filtros
@@ -28,9 +28,9 @@ export const listCreditNotesHandler = async (
       fechaDesde,
       fechaHasta,
       organizationId,
-      tipoProposito: [
-        TipoPropositoMovkar.NOTA_CREDITO,
-        TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
+      movementTypes: [
+        MovCXCType.CREDIT_NOTE,
+        MovCXCType.CREDIT_NOTE_WITH_RETURN,
       ],
     });
 
@@ -69,7 +69,7 @@ export const listDebitNotesHandler = async (
       fechaDesde,
       fechaHasta,
       organizationId,
-      tipoProposito: [TipoPropositoMovkar.NOTA_DEBITO],
+      movementTypes: [MovCXCType.DEBIT_NOTE],
     });
 
     res.status(200).json({
@@ -101,10 +101,7 @@ export const getCreditNoteBySecuenciaHandler = async (
     const creditNote = await service.getMovCXCBySecuencia(
       secuencia,
       organizationId,
-      [
-        TipoPropositoMovkar.NOTA_CREDITO,
-        TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
-      ],
+      [MovCXCType.CREDIT_NOTE, MovCXCType.CREDIT_NOTE_WITH_RETURN],
     );
 
     if (!creditNote) {
@@ -135,7 +132,7 @@ export const getDebitNoteBySecuenciaHandler = async (
     const debitNote = await service.getMovCXCBySecuencia(
       secuencia,
       organizationId,
-      [TipoPropositoMovkar.NOTA_DEBITO],
+      [MovCXCType.DEBIT_NOTE],
     );
 
     if (!debitNote) {

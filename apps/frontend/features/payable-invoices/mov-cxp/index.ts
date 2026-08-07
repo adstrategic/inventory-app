@@ -21,6 +21,9 @@ export { useDebitNoteManager } from "./hooks/useDebitNoteManager";
 // Services
 export { movCxpApi } from "./services/mov-cxp-api";
 
+// Lib
+export { MOV_CXP_TYPE_LABELS } from "./lib/movement-type-labels";
+
 // Schemas
 export {
   payablePaymentFormSchema,

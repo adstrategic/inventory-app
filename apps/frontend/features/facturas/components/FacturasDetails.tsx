@@ -4,7 +4,6 @@ import { useState } from "react";
 import { useFactura } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useDocumentsForDocument } from "@/features/documents/hooks/useDocuments";
-import { FacturasEmitModal } from "./FacturasEmitModal";
 import { facturaUtils } from "../services/factura-api";
 import { FacturasDocumentList } from "./FacturasDocumentList";
 // import { FacturasReturnDialog } from "./FacturasReturnDialog";
@@ -61,7 +60,7 @@ import { useInvoiceVoid } from "../hooks/useInvoiceVoid";
 import { useInvoiceUnvoid } from "../hooks/useInvoiceUnvoid";
 import { InvoiceVoidModal } from "./InvoiceVoidModal";
 import { InvoiceUnvoidModal } from "./InvoiceUnvoidModal";
-import { TipoPropositoMovkar } from "@/features/movement-types";
+import { MovCXCType } from "@/features/facturas/types/server-types";
 
 interface FacturasDetailsProps {
   facturaSequence: string;
@@ -469,21 +468,15 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                 fields: [],
                 customContent: (() => {
                   const payments = factura.movCXC.filter(
-                    (mov) =>
-                      mov.tipoMovimiento?.TProposito ===
-                      TipoPropositoMovkar.ABONO,
+                    (mov) => mov.MCMovementType === MovCXCType.PAYMENT,
                   );
                   const debitNotes = factura.movCXC.filter(
-                    (mov) =>
-                      mov.tipoMovimiento?.TProposito ===
-                      TipoPropositoMovkar.NOTA_DEBITO,
+                    (mov) => mov.MCMovementType === MovCXCType.DEBIT_NOTE,
                   );
                   const creditNotes = factura.movCXC.filter(
                     (mov) =>
-                      mov.tipoMovimiento?.TProposito ===
-                        TipoPropositoMovkar.NOTA_CREDITO ||
-                      mov.tipoMovimiento?.TProposito ===
-                        TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION,
+                      mov.MCMovementType === MovCXCType.CREDIT_NOTE ||
+                      mov.MCMovementType === MovCXCType.CREDIT_NOTE_WITH_RETURN,
                   );
 
                   const totalPayments = payments.reduce(
@@ -727,8 +720,8 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                                     {creditNote.MCDescripcion}
                                   </TableCell>
                                   <TableCell>
-                                    {creditNote.tipoMovimiento?.TProposito ===
-                                    TipoPropositoMovkar.NOTA_CREDITO_CON_DEVOLUCION
+                                    {creditNote.MCMovementType ===
+                                    MovCXCType.CREDIT_NOTE_WITH_RETURN
                                       ? "With Return"
                                       : "Simple"}
                                   </TableCell>

@@ -1,12 +1,34 @@
 import { apiFetch, API_BASE_URL } from "@/lib/api-fetch";
 import handleApiResponse from "@/lib/api/handleApiResponse";
 import type {
+  EstadoPayableInvoice,
   ServerPayableInvoice,
   ServerPayableInvoicesResponse,
   ServerEligiblePurchaseOrder,
 } from "../types/server-types";
 
 const BASE = `${API_BASE_URL}/api/inventario/payable-invoices`;
+
+/** Columns the list endpoint can sort by (mirrors the backend enum). */
+export type PayableInvoiceSortKey =
+  | "PIGFechaCreado"
+  | "PIGNro"
+  | "PIGNroFactura"
+  | "supplier"
+  | "PIGSaldo"
+  | "PIGFechaVencimiento"
+  | "PIGEstado";
+
+export interface ListPayableInvoicesParams {
+  page?: number;
+  search?: string;
+  estado?: EstadoPayableInvoice;
+  proveedorId?: number;
+  dateFrom?: string;
+  dateTo?: string;
+  sortBy?: PayableInvoiceSortKey;
+  sortOrder?: "asc" | "desc";
+}
 
 // SECONDARY purchase orders: service lines + amounts.
 export interface RegisterPayableInvoiceLine {
@@ -16,7 +38,8 @@ export interface RegisterPayableInvoiceLine {
 }
 
 export interface RegisterPayableInvoiceData {
-  PIGNroFactura?: string | null;
+  /** The supplier's own invoice number — mandatory, it identifies the document. */
+  PIGNroFactura: string;
   PIGFechaCreado: string;
   PIGFechaVencimiento?: string | null;
   lineas: RegisterPayableInvoiceLine[];
@@ -34,24 +57,26 @@ export interface RegisterFromPackageListsEntry {
 }
 
 export interface RegisterFromPackageListsData {
-  PIGNroFactura?: string | null;
+  /** The supplier's own invoice number — mandatory, it identifies the document. */
+  PIGNroFactura: string;
   PIGFechaCreado: string;
   PIGFechaVencimiento?: string | null;
   packageLists: RegisterFromPackageListsEntry[];
 }
 
 export const payableInvoiceApi = {
-  async list(params?: {
-    page?: number;
-    search?: string;
-    estado?: "ACTIVE" | "PAID" | "VOIDED";
-    proveedorId?: number;
-  }): Promise<ServerPayableInvoicesResponse> {
+  async list(
+    params?: ListPayableInvoicesParams,
+  ): Promise<ServerPayableInvoicesResponse> {
     const sp = new URLSearchParams();
     if (params?.page) sp.set("page", String(params.page));
     if (params?.search) sp.set("search", params.search);
     if (params?.estado) sp.set("estado", params.estado);
     if (params?.proveedorId) sp.set("proveedorId", String(params.proveedorId));
+    if (params?.dateFrom) sp.set("dateFrom", params.dateFrom);
+    if (params?.dateTo) sp.set("dateTo", params.dateTo);
+    if (params?.sortBy) sp.set("sortBy", params.sortBy);
+    if (params?.sortOrder) sp.set("sortOrder", params.sortOrder);
     const response = await apiFetch(`${BASE}?${sp}`, { method: "GET" });
     return handleApiResponse<ServerPayableInvoicesResponse>(response);
   },
@@ -119,12 +144,57 @@ export const payableInvoiceApi = {
   },
 };
 
+// Hook helpers for React Query keys — every payable-invoice query and
+// invalidation (including mov-cxp) goes through this factory.
+export const usePayableInvoiceQueries = () => {
+  return {
+    keys: {
+      all: ["payableInvoices"] as const,
+      lists: () => [...usePayableInvoiceQueries().keys.all, "list"] as const,
+      list: (params?: ListPayableInvoicesParams) =>
+        [...usePayableInvoiceQueries().keys.lists(), params] as const,
+      details: () => [...usePayableInvoiceQueries().keys.all, "detail"] as const,
+      detail: (secuencia: number) =>
+        [...usePayableInvoiceQueries().keys.details(), secuencia] as const,
+      movimientos: (secuencia: number) =>
+        [
+          ...usePayableInvoiceQueries().keys.all,
+          "movimientos",
+          secuencia,
+        ] as const,
+      eligiblePurchaseOrders: (search?: string) =>
+        [
+          ...usePayableInvoiceQueries().keys.all,
+          "eligible-purchase-orders",
+          search ?? "",
+        ] as const,
+      byPurchaseOrder: (purchaseOrderSecuencia: number) =>
+        [
+          ...usePayableInvoiceQueries().keys.all,
+          "by-purchase-order",
+          purchaseOrderSecuencia,
+        ] as const,
+    },
+  };
+};
+
+// Utility functions
 export const payableInvoiceUtils = {
-  estadoLabel: (estado: "ACTIVE" | "PAID" | "VOIDED"): string => {
+  estadoLabel: (estado: EstadoPayableInvoice): string => {
     if (estado === "ACTIVE") return "Active";
     if (estado === "PAID") return "Paid";
     return "Voided";
   },
+
+  /** Badge styling per status, following the dispatch-order colour convention. */
+  estadoBadgeClassName: (estado: EstadoPayableInvoice): string => {
+    if (estado === "PAID") return "bg-green-600 text-white";
+    if (estado === "VOIDED") return "bg-gray-600 text-white";
+    return "border-yellow-500 text-yellow-700";
+  },
+
+  estadoBadgeVariant: (estado: EstadoPayableInvoice): "default" | "outline" =>
+    estado === "ACTIVE" ? "outline" : "default",
 };
 
 export default payableInvoiceApi;

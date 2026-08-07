@@ -113,7 +113,6 @@ export function BasicInfoFields({
                   decimalSeparator=","
                   decimalScale={2}
                   customInput={Input}
-                  required
                   {...numericFormatSelectAllIfZero(field.value)}
                 />
               </FormControl>

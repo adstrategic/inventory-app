@@ -59,7 +59,7 @@ export const setPeriodoActivoHandler = async (req: Request, res: Response) => {
     const parsed = setPeriodoActivoSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        message: "Parámetros inválidos",
+        message: "Invalid parameters",
         errors: parsed.error.errors,
       });
     }
@@ -73,7 +73,7 @@ export const setPeriodoActivoHandler = async (req: Request, res: Response) => {
         ano,
         label: service.buildPeriodLabel(mes, ano),
       },
-      message: `Período activo actualizado a ${service.buildPeriodLabel(mes, ano)}`,
+      message: `Active period changed to ${service.buildPeriodLabel(mes, ano)}`,
     });
   } catch (error: any) {
     console.error("Error en setPeriodoActivoHandler:", error);
@@ -105,7 +105,7 @@ export const validarCierreHandler = async (req: Request, res: Response) => {
     const parsed = cierreQuerySchema.safeParse(req.query);
     if (!parsed.success) {
       return res.status(400).json({
-        message: "Parámetros inválidos",
+        message: "Invalid parameters",
         errors: parsed.error.errors,
       });
     }
@@ -130,7 +130,7 @@ export const cerrarMesHandler = async (req: Request, res: Response) => {
     const parsed = cerrarMesSchema.safeParse(req.body);
     if (!parsed.success) {
       return res.status(400).json({
-        message: "Parámetros inválidos",
+        message: "Invalid parameters",
         errors: parsed.error.errors,
       });
     }
@@ -140,15 +140,13 @@ export const cerrarMesHandler = async (req: Request, res: Response) => {
 
     res.status(201).json({
       data: result,
-      message: `Período ${service.buildPeriodLabel(mes, ano)} cerrado exitosamente. Se crearon ${result.kardexCreados} registros de Kardex y ${result.kardexLotesCreados} registros de KardexLote para ${service.buildPeriodLabel(result.periodoNuevo.mes, result.periodoNuevo.ano)}.`,
+      message: `Period ${service.buildPeriodLabel(mes, ano)} closed successfully. Created ${result.kardexCreados} kardex and ${result.kardexLotesCreados} kardex lot records for ${service.buildPeriodLabel(result.periodoNuevo.mes, result.periodoNuevo.ano)}.`,
     });
   } catch (error: any) {
     console.error("Error en cerrarMesHandler:", error);
-    // Known business errors → 422
-    if (
-      error.message?.includes("ya fue cerrado") ||
-      error.message?.includes("costo cero")
-    ) {
+    // Known business errors → 422. Costing state no longer blocks the close;
+    // an already-closed period is the only refusal left.
+    if (error.message?.includes("already been closed")) {
       return res.status(422).json({ message: error.message });
     }
     res.status(500).json({ message: "Internal server error" });

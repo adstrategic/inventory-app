@@ -74,7 +74,7 @@ export const movCxcApi = {
         grupo?: any;
         unidadDeMedida?: any;
       };
-      lote: number;
+      lote: string;
       cantidadOriginal: number;
       cantidadYaDevuelta: number;
       cantidadDisponible: number;
@@ -97,7 +97,7 @@ export const movCxcApi = {
           grupo?: any;
           unidadDeMedida?: any;
         };
-        lote: number;
+        lote: string;
         cantidadOriginal: number;
         cantidadYaDevuelta: number;
         cantidadDisponible: number;

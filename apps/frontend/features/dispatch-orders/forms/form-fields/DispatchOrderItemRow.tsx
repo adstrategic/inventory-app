@@ -24,6 +24,7 @@ import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema"
 import { dispatchOrderItemSchema } from "../../schemas/dispatch-order-schema";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector } from "@/components/shared/selectors/LotSelector";
+import { SelectedLotLabel } from "@/components/shared/selectors/SelectedLotLabel";
 import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
 import type {
   DispatchOrder,
@@ -281,7 +282,7 @@ export function DispatchOrderItemRow({
 
   // Handle lot selection in manual mode
   const handleLotSelectInManualMode = useCallback(
-    async (selectedLoteObj: { lote: number; nroDocumento: string } | null) => {
+    async (selectedLoteObj: { lote: string; nroDocumento: string } | null) => {
       if (!selectedProductRef.current || !selectedLoteObj) return;
       if (itemExistsInDb) return;
 
@@ -733,7 +734,7 @@ export function DispatchOrderItemRow({
                 value:
                   lote && nroDocumento ? { lote, nroDocumento } : undefined,
                 onChange: (
-                  value: { lote: number; nroDocumento: string } | undefined,
+                  value: { lote: string; nroDocumento: string } | undefined,
                 ) => {
                   if (value) {
                     formField.onChange(value.lote);
@@ -764,11 +765,15 @@ export function DispatchOrderItemRow({
             }}
           />
         ) : itemExistsInDb ? (
-          <div className="text-sm text-muted-foreground">
-            {existingItem?.DOULote
-              ? `Lot ${existingItem.DOULote}${existingItem.DOUNroDocumento ? ` (Doc: ${existingItem.DOUNroDocumento})` : ""}`
-              : "-"}
-          </div>
+          // Covers both modes: a manually picked lot and one assigned by FIFO
+          // in automatic mode both land here once the item is saved.
+          <SelectedLotLabel
+            lote={existingItem?.DOULote}
+            nroDocumento={existingItem?.DOUNroDocumento}
+            productoId={existingItem?.DOUInvcaruniId ?? productoId}
+            almacenId={almacenId}
+            className="block"
+          />
         ) : (
           <div className="text-sm text-muted-foreground">-</div>
         )}

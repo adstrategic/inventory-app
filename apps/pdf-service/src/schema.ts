@@ -217,6 +217,48 @@ export type DispatchOrderPdfPayload = z.infer<
   typeof dispatchOrderPdfPayloadSchema
 >;
 
+export const purchaseOrderPdfPayloadSchema = z.object({
+  company: z.object({
+    address: z.string(),
+    contact: z.string(),
+    dumsNo: z.string(),
+    email: z.string(),
+    logoDataUrl: z.string(),
+    name: z.string(),
+    pacaNo: z.string(),
+    phone: z.string(),
+  }),
+  footerNote: z.string(),
+  items: z.array(
+    z.object({
+      amount: z.number(),
+      description: z.string(),
+      index: z.number(),
+      quantity: z.number(),
+      unitPrice: z.number(),
+    }),
+  ),
+  orderDate: z.string(),
+  purchaseOrderNumber: z.string(),
+  terms: z.object({
+    negotiation: z.string(),
+    payment: z.string(),
+    sale: z.string(),
+    ship: z.string(),
+  }),
+  total: z.number(),
+  vendor: z.object({
+    contact: z.string(),
+    email: z.string(),
+    name: z.string(),
+    phone: z.string(),
+  }),
+});
+
+export type PurchaseOrderPdfPayload = z.infer<
+  typeof purchaseOrderPdfPayloadSchema
+>;
+
 export const statementPdfPayloadSchema = z.object({
   clientName: z.string(),
   company: z.object({
@@ -242,3 +284,41 @@ export const statementPdfPayloadSchema = z.object({
 });
 
 export type StatementPdfPayload = z.infer<typeof statementPdfPayloadSchema>;
+
+export const liquidationPdfPayloadSchema = z.object({
+  arrivalDate: z.string().nullable(),
+  boxesLeft: z.number(),
+  boxesLeftToArrive: z.number(),
+  company: z.object({
+    address: z.string(),
+    dumsNo: z.string(),
+    email: z.string(),
+    logoDataUrl: z.string(),
+    name: z.string(),
+    pacaNo: z.string(),
+    phone: z.string(),
+  }),
+  expenses: z.array(
+    z.object({
+      amount: z.number(),
+      label: z.string(),
+    }),
+  ),
+  expensesSubtotal: z.number(),
+  grandTotal: z.number(),
+  inventorySubtotal: z.number(),
+  notes: z.string().nullable(),
+  purchaseOrderNumber: z.string(),
+  sales: z.array(
+    z.object({
+      amount: z.number(),
+      invoiceNumber: z.string(),
+    }),
+  ),
+  supplierName: z.string(),
+  totalBoxes: z.number(),
+  totalExpenses: z.number(),
+  totalSales: z.number(),
+});
+
+export type LiquidationPdfPayload = z.infer<typeof liquidationPdfPayloadSchema>;

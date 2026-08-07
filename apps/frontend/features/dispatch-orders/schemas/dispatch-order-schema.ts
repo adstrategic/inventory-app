@@ -30,7 +30,7 @@ export const dispatchOrderItemSchema = z.object({
     .default(0),
   DOUTieneImpuesto: z.boolean(),
   // Optional fields for manual lot selection (composite key)
-  DOULote: nullableOptional(z.number().int().positive()),
+  DOULote: nullableOptional(z.string().trim().max(100)),
   DOUNroDocumento: nullableOptional(z.string().min(1)),
   // Optional field for reservation checkbox
   DOUReservar: z.boolean().optional().default(false),
