@@ -10,6 +10,7 @@ import { MovementActions } from "./MovementActions";
 import { MovementFilters } from "./MovementFilters";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useMovementManager } from "../hooks/useMovementManager";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 
 export function MovementContent() {
@@ -39,7 +40,10 @@ export function MovementContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Kardex Movements</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Kardex Movements</h1>
+            <FeatureTutorialButtons feature="movements" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Inventory entry and exit management
           </p>

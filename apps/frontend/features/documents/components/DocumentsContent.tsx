@@ -10,6 +10,7 @@ import {
   useDocumentsByType,
 } from "../hooks/useDocuments";
 import type { DocumentType } from "../types/documents-types";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function DocumentsContent() {
   // URL parameter management hooks
@@ -89,7 +90,10 @@ export function DocumentsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Documents</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Documents</h1>
+            <FeatureTutorialButtons feature="documents" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage documents for dispatch orders, purchase orders, and invoices
           </p>

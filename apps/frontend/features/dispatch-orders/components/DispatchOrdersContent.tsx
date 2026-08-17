@@ -13,6 +13,7 @@ import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { DispatchOrderEmitModal } from "./DispatchOrderEmitModal";
 import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function DispatchOrdersContent() {
   // URL parameter management hooks
@@ -110,15 +111,17 @@ export function DispatchOrdersContent() {
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Dispatch Orders</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage dispatch orders
-          </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Dispatch Orders</h1>
+            <p className="text-sm text-muted-foreground">
+              Manage dispatch orders
+            </p>
+          </div>
+          <DispatchOrderActions />
         </div>
-
-        <DispatchOrderActions />
+        <FeatureTutorialButtons feature="dispatchOrders" />
       </div>
 
       {/* Main Content */}

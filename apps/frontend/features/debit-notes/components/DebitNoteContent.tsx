@@ -6,6 +6,7 @@ import { useDebitNotes } from "../hooks/useDebitNotes";
 import { DebitNoteTable } from "./DebitNoteTable";
 import { DebitNoteFilter } from "./DebitNoteFilter";
 import { ErrorBoundary } from "../../../components/error-boundary";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTabState } from "@/hooks/useTabState";
 
@@ -33,7 +34,10 @@ export function DebitNoteContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Debit Notes</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Debit Notes</h1>
+            <FeatureTutorialButtons feature="creditAndDebitNotes" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage debit notes and additional charges
           </p>

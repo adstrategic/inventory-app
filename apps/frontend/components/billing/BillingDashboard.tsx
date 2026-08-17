@@ -10,6 +10,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { billingDashboardApi } from "@/lib/api/billing-dashboard";
 import { BillingFilterState, BillingInvoice } from "./billingTypes";
 import {
@@ -173,7 +174,10 @@ export default function BillingDashboard() {
       {/* ZONA A: Header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 py-5 px-6 border-b border-[#D1EDE0] bg-[#F8FAFA]">
         <div>
-          <h1 className="text-[22px] font-semibold text-[#0A2E1E]">Billing Consultation</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-[22px] font-semibold text-[#0A2E1E]">Billing Consultation</h1>
+            <FeatureTutorialButtons feature="billingConsultation" />
+          </div>
           <p className="text-[13px] text-gray-500">Comprehensive billing records and payment analytics</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">

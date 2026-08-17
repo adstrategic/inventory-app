@@ -13,6 +13,7 @@ import { usePurchaseOrders } from "../hooks/usePurchaseOrders";
 import { usePurchaseOrderModal } from "../hooks/usePurchaseOrderModal";
 import { PurchaseOrdersTable } from "./PurchaseOrdersTable";
 import { PurchaseOrderFilter } from "./PurchaseOrderFilter";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 const TABS = ["all", "DRAFT", "ISSUED"] as const;
 
@@ -83,17 +84,20 @@ export function PurchaseOrdersContent() {
 
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8">
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Purchase Orders</h1>
-          <p className="text-sm text-muted-foreground">
-            Order inventory and services from your suppliers
-          </p>
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold">Purchase Orders</h1>
+            <p className="text-sm text-muted-foreground">
+              Order inventory and services from your suppliers
+            </p>
+          </div>
+          <Button onClick={() => router.push("/purchase-orders/create")}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Purchase Order
+          </Button>
         </div>
-        <Button onClick={() => router.push("/purchase-orders/create")}>
-          <Plus className="mr-2 h-4 w-4" />
-          New Purchase Order
-        </Button>
+        <FeatureTutorialButtons feature="purchaseOrders" />
       </div>
 
       <Card>

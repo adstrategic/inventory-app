@@ -6,6 +6,7 @@ import { useCreditNotes } from "../hooks/useCreditNotes";
 import { CreditNoteTable } from "./CreditNoteTable";
 import { CreditNoteFilter } from "./CreditNoteFilter";
 import { ErrorBoundary } from "../../../components/error-boundary";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTabState } from "@/hooks/useTabState";
 
@@ -33,7 +34,10 @@ export function CreditNoteContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Credit Notes</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Credit Notes</h1>
+            <FeatureTutorialButtons feature="creditAndDebitNotes" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage credit notes and customer refunds
           </p>

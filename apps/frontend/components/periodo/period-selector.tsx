@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Loader2, Calendar } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import type { PeriodoItem } from "@/lib/api/periodo";
 
 const MES_NOMBRES = [
@@ -38,7 +39,10 @@ export function PeriodSelector({ periodos, onSelect }: PeriodSelectorProps) {
   return (
     <div className="flex flex-col gap-4">
       <div className="text-center">
-        <h2 className="text-xl font-semibold text-gray-900">Select Working Period</h2>
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <h2 className="text-xl font-semibold text-gray-900">Select Working Period</h2>
+          <FeatureTutorialButtons feature="periods" />
+        </div>
         <p className="text-sm text-gray-500 mt-1">
           Choose the month and year you want to work in
         </p>

@@ -11,6 +11,7 @@ import { MovementTypeAction } from "./MovementTypeAction";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { MovementTypeFormModal } from "../forms/MovementTypeFormModal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTabState } from "@/hooks/useTabState";
 
@@ -44,7 +45,10 @@ export function MovementTypeContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Movement Types</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Movement Types</h1>
+            <FeatureTutorialButtons feature="movementTypes" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your inventory movement types and configurations
           </p>

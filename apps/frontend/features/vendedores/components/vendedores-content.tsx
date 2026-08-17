@@ -26,6 +26,7 @@ import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTableSort } from "@/hooks/useTableSort";
 import { VendedorInviteDialog } from "./vendedores-invite-dialog";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function VendedoresContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
@@ -66,7 +67,10 @@ export function VendedoresContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Vendors</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Vendors</h1>
+            <FeatureTutorialButtons feature="vendors" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your vendors and their information
           </p>

@@ -12,6 +12,7 @@ import { GroupFilters } from "./group-filters";
 import { GroupActions } from "./group-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "../shared/entity-delete-modal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function GroupsContent() {
   const searchParams = useSearchParams();
@@ -101,7 +102,10 @@ export function GroupsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Groups</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Groups</h1>
+            <FeatureTutorialButtons feature="inventoryGroups" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your product groups and categories
           </p>

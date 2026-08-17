@@ -16,6 +16,7 @@ import { useTableSort } from "@/hooks/useTableSort";
 import { useTabState } from "@/hooks/useTabState";
 import { useState } from "react";
 import { SupplierInviteDialog } from "./SupplierInviteDialog";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import type { ListSuppliersParams } from "../hooks/useSuppliers";
 
 export function SuppliersContent() {
@@ -54,7 +55,10 @@ export function SuppliersContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Suppliers</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Suppliers</h1>
+            <FeatureTutorialButtons feature="suppliers" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your fruit and service suppliers
           </p>

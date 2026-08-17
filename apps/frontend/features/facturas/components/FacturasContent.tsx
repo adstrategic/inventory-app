@@ -21,6 +21,7 @@ import { useFacturas } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useDateRangeParams } from "@/hooks/useDateRangeParams";
 import { facturaApi, useFacturaQueries } from "../services/factura-api";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { EstadoFactura } from "../types/server-types";
 
 export function FacturasContent() {
@@ -225,7 +226,10 @@ export function FacturasContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Invoices</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Invoices</h1>
+            <FeatureTutorialButtons feature="invoicesAndStatements" />
+          </div>
           <p className="text-sm text-muted-foreground">Manage invoices</p>
         </div>
 

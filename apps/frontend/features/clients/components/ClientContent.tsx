@@ -12,6 +12,7 @@ import { ClientActions } from "./ClientAction";
 import { ClientInviteDialog } from "./ClientInviteDialog";
 import { ErrorBoundary } from "../../../components/error-boundary";
 import { EntityDeleteModal } from "../../../components/shared/entity-delete-modal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { ClientFormModal } from "../forms/ClientFormModal";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTableSort } from "@/hooks/useTableSort";
@@ -54,7 +55,10 @@ export function ClientsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Clients</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Clients</h1>
+            <FeatureTutorialButtons feature="clients" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your customers and their information
           </p>

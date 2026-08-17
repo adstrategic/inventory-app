@@ -6,6 +6,7 @@ import { ProductSummaryTable } from "./ProductSummaryTable";
 import { LotDetailTable } from "./LotDetailTable";
 import { TransactionLogTable } from "./TransactionLogTable";
 import { DashboardFilterBar } from "@/components/shared/DashboardFilterBar";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import {
   useInventoryDashboard,
   useMovkarMovimientos,
@@ -363,6 +364,10 @@ export default function KardexDashboard() {
   return (
     <div className="flex flex-col min-h-screen bg-[#F8FAFA] font-sans">
       <main className="flex-1 w-full max-w-[1600px] mx-auto p-6 flex flex-col gap-6">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-medium text-[#0A2E1E]">Kardex</h1>
+          <FeatureTutorialButtons feature="kardex" />
+        </div>
         <DashboardFilterBar
           filters={dataFilters}
           onFiltersChange={setDataFilters}

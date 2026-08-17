@@ -6,6 +6,7 @@ import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useLiquidationOrders } from "../hooks/useLiquidations";
 import { LiquidationsTable } from "./LiquidationsTable";
 import { LiquidationFilter } from "./LiquidationFilter";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function LiquidationsContent() {
   const { currentPage, setPage, debouncedSearch, searchTerm, setSearch } =
@@ -23,7 +24,10 @@ export function LiquidationsContent() {
   return (
     <div className="flex flex-col gap-4 p-4 md:p-8">
       <div>
-        <h1 className="text-2xl font-bold">Liquidations</h1>
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-bold">Liquidations</h1>
+          <FeatureTutorialButtons feature="liquidations" />
+        </div>
         <p className="text-sm text-muted-foreground">
           Settle a lot: what it cost, what it sold for, and the balance
         </p>

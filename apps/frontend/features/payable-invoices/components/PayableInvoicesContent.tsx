@@ -14,6 +14,7 @@ import type { PayableInvoiceSortKey } from "../services/payable-invoice-api";
 import { PayableInvoicesTable } from "./PayableInvoicesTable";
 import { PayableInvoiceFilter } from "./PayableInvoiceFilter";
 import { PayableInvoiceActions } from "./PayableInvoiceActions";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 const TABS = ["all", "active", "paid", "voided"] as const;
 
@@ -127,7 +128,10 @@ export function PayableInvoicesContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Accounts Payable</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Accounts Payable</h1>
+            <FeatureTutorialButtons feature="payableInvoice" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Supplier invoices you need to pay, registered against purchase
             orders

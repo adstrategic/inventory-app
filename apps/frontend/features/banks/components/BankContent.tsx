@@ -10,6 +10,7 @@ import { BankActions } from "./BankActions";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { BankFormModal } from "../forms/BankFormModal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 
 export function BankContent() {
@@ -32,7 +33,10 @@ export function BankContent() {
     <div className="flex flex-col gap-4 p-4 md:p-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Banks</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Banks</h1>
+            <FeatureTutorialButtons feature="banks" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage banks for payment methods (transfer, check, wallet, credit card)
           </p>

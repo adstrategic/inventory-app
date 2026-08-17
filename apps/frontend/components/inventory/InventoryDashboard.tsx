@@ -11,6 +11,7 @@ import {
 } from "./types";
 import { KPICard } from "./KPICard";
 import { DashboardFilterBar } from "@/components/shared/DashboardFilterBar";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { OriginDonut } from "./OriginDonut";
 import { RotationChart } from "./RotationChart";
 import { InventoryTable } from "./InventoryTable";
@@ -265,7 +266,10 @@ export default function InventoryDashboard() {
     <div className="px-6 pt-6 pb-12 bg-[#F8FAFA] font-sans text-[#0A2E1E]">
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
         <div>
-          <h1 className="text-2xl font-medium">Inventory Dashboard</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-medium">Inventory Dashboard</h1>
+            <FeatureTutorialButtons feature="inventoryDashboard" />
+          </div>
           <p className="text-sm text-gray-500 mt-1">
             Manage and track your products, stock, and rotation
           </p>

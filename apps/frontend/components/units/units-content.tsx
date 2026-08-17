@@ -12,6 +12,7 @@ import { UnitFilters } from "./unit-filters";
 import { UnitActions } from "./unit-actions";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "../shared/entity-delete-modal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 
 export function UnitsContent() {
   const searchParams = useSearchParams();
@@ -96,7 +97,10 @@ export function UnitsContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Units</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Units</h1>
+            <FeatureTutorialButtons feature="measurementUnits" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your measurement units and categories
           </p>

@@ -11,6 +11,7 @@ import { useTabState } from "@/hooks/useTabState";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useSaldosFacturas } from "../hooks/useSaldosFacturas";
 import { useFacturaModal } from "../hooks/useSaldosFacturasModal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { EstadoFactura } from "../types/server-types";
 
 export function SaldosFacturasContent() {
@@ -102,7 +103,10 @@ export function SaldosFacturasContent() {
     <div className="flex flex-col gap-4 p-4 md:p-8">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Balance Invoices</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Balance Invoices</h1>
+            <FeatureTutorialButtons feature="balanceInvoices" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage balance invoices
           </p>

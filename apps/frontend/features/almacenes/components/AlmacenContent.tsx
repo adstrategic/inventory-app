@@ -11,6 +11,7 @@ import { AlmacenActions } from "./AlmacenAction";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import { AlmacenFormModal } from "../forms/AlmacenFormModal";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { useDebouncedTableParams } from "@/hooks/useDebouncedTableParams";
 import { useTabState } from "@/hooks/useTabState";
 
@@ -44,7 +45,10 @@ export function AlmacenContent() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-2xl font-bold">Warehouses</h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-2xl font-bold">Warehouses</h1>
+            <FeatureTutorialButtons feature="warehouses" />
+          </div>
           <p className="text-sm text-muted-foreground">
             Manage your warehouses and storage locations
           </p>

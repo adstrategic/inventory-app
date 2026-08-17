@@ -6,6 +6,7 @@ import { authClient } from "@/lib/auth-client";
 import { redirect } from "next/navigation";
 import { OrganizationSelect } from "./_components/organization-select";
 import { OrganizationTabs } from "./_components/organization-tabs";
+import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
 import { PermissionGuard } from "@/components/permission-guard";
 
 export default function OrganizationsPage() {
@@ -29,8 +30,9 @@ export default function OrganizationsPage() {
           Back to Home
         </Link>
 
-        <div className="flex items-center mb-8 gap-2">
+        <div className="flex flex-wrap items-center mb-8 gap-2">
           <OrganizationSelect />
+          <FeatureTutorialButtons feature="organizations" />
         </div>
 
         <OrganizationTabs />
