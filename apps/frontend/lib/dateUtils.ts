@@ -18,3 +18,23 @@ export function toDateOnly(d: Date): Date {
   copy.setHours(0, 0, 0, 0);
   return copy;
 }
+
+/** Floor for the day matchers below, matching the literal they replace. */
+const MIN_PICKABLE_DATE = new Date("1900-01-01");
+
+/**
+ * Day matcher for a date that cannot be in the future.
+ *
+ * Compares calendar days, so "today" stays selectable for the whole day. The
+ * inline `date > new Date()` this replaces compared instants, and only worked
+ * because react-day-picker hands over days at local midnight.
+ *
+ * This is also the ONLY bound on payment / credit note / debit note dates, on
+ * both the receivable (MOVCXC) and payable (MOVCXP) sides. They deliberately
+ * have no lower bound tied to the invoice: money and adjustments can legitimately
+ * predate the invoice — a payment taken up front as part of a negotiation, or a
+ * note agreed before the invoice was raised. Only the future is refused.
+ */
+export function disableFutureDates(date: Date): boolean {
+  return toDateOnly(date) > toDateOnly(new Date()) || date < MIN_PICKABLE_DATE;
+}

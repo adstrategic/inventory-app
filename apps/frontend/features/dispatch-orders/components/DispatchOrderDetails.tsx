@@ -280,6 +280,12 @@ export function DispatchOrderDetails({
                               Origin: {item.invcaruni.origenPais.nombre}
                             </div>
                           )}
+                          {item.dispatchAsInvcaruni && (
+                            <div className="text-xs font-medium text-amber-600">
+                              → Dispatched as:{" "}
+                              {item.dispatchAsInvcaruni.CKDescripcion}
+                            </div>
+                          )}
                         </TableCell>
                         <TableCell>{item.DOULote}</TableCell>
                         <TableCell>{item.DOUNroDocumento || "N/A"}</TableCell>

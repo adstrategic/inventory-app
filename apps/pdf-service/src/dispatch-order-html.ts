@@ -16,18 +16,32 @@ export function buildDispatchOrderHtml(
   payload: DispatchOrderPdfPayload,
 ): string {
   const rows = payload.items
-    .map(
-      (item) => `
+    .map((item) => {
+      // Only the warehouse copy carries this: the picker takes `product`, but the
+      // client's paperwork will name something else. It sits inside the product cell
+      // rather than on its own row, so it can never be mistaken for a separate item.
+      // Kept to plain ASCII — Helvetica has no glyph for symbols like U+26A0.
+      const substitutionNote = item.dispatchAsDescription
+        ? `<div class="substitution-note">&gt;&gt; DISPATCH AS: ${escapeHtml(
+            item.dispatchAsDescription,
+          )}</div>`
+        : "";
+
+      return `
       <tr>
-        <td>${escapeHtml(item.product)}</td>
+        <td>${escapeHtml(item.product)}${substitutionNote}</td>
         <td class="right">${escapeHtml(item.lot)}</td>
         <td class="right">${escapeHtml(String(item.quantity))}</td>
         <td class="right">${escapeHtml((item.quantity / pallet).toFixed(2))}</td>
         <td class="right">${escapeHtml(item.totalWeightKg.toFixed(2))}</td>
       </tr>
-    `,
-    )
+    `;
+    })
     .join("");
+
+  const copyLabelLine = payload.copyLabel
+    ? `<p class="copy-label">${escapeHtml(payload.copyLabel)}</p>`
+    : "";
 
   const purchaseOrderLine = payload.purchaseOrderRef
     ? `<p class="meta"><strong>Ref: PO ${escapeHtml(payload.purchaseOrderRef)}</strong></p>`
@@ -90,6 +104,21 @@ export function buildDispatchOrderHtml(
         text-align: center;
       }
       .right { text-align: right; }
+      .substitution-note {
+        background: #fff3cd;
+        border-left: 4px solid #d97706;
+        font-weight: 700;
+        font-size: 12px;
+        margin-top: 6px;
+        padding: 4px 6px;
+      }
+      .copy-label {
+        margin: 0 0 5px;
+        font-size: 14px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        color: #b45309;
+      }
       .note {
         margin: 0 0 60px;
       }
@@ -115,6 +144,7 @@ export function buildDispatchOrderHtml(
       <img class="logo" src="${payload.company.logoDataUrl}" alt="Company logo" />
       <div>
         <p class="title">DISPATCH ORDER No ${escapeHtml(payload.dispatchOrderNumber)}</p>
+        ${copyLabelLine}
         ${purchaseOrderLine}
         <p class="meta">Issue Date: ${escapeHtml(payload.issueDate)}</p>
       </div>

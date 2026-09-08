@@ -31,6 +31,11 @@ export interface ServerLiquidation {
   /** totalSales - totalExpenses. */
   grandTotal: number;
   inventorySubtotal: number;
+  /**
+   * The subtotal is not fully backed by supplier invoices: either none has been
+   * registered, or some receptions are still awaiting theirs.
+   */
+  inventorySubtotalIsEstimated: boolean;
   /** Free-text liquidation notes stored on the purchase order; null when none. */
   notes: string | null;
   purchaseOrderNumber: number;

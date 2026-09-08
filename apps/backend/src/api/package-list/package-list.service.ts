@@ -10,6 +10,11 @@ import {
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
 import { crearMovimientoConTx } from "../movkar/movkar.service.js";
+import {
+  buildPeriodLabel,
+  esPeriodoAbierto,
+} from "../periodo/periodo.service.js";
+import { validateReceptionDate } from "./reception-date.js";
 import type { RegistrarPackageListDto } from "./package-list.validator.js";
 
 const headerInclude = {
@@ -163,7 +168,29 @@ export const registrarPackageList = async (
       );
     }
 
-    // 2. Validate every line maps to a product line of this purchase order.
+    // 2. Guard the reception date. It is the only user-supplied date in the app
+    //    that drives inventory, so it has to be pinned down here and not just in
+    //    the form: the entries below post to the active period (mes/ano), which
+    //    means a date outside that period would file stock under a month it did
+    //    not arrive in — and a closed month can never be the active period, so
+    //    this is also what keeps inventory out of closed months.
+    if (!(await esPeriodoAbierto(organizationId, mes, ano))) {
+      throw new EntityValidationError(
+        `Period ${buildPeriodLabel(mes, ano)} is closed; inventory cannot be received into a closed month.`,
+      );
+    }
+    const receptionDateError = validateReceptionDate({
+      receptionDate: data.PLGFechaRecepcion,
+      purchaseOrderDate:
+        purchaseOrder.POGFechaEmision ?? purchaseOrder.POGFechaCreado,
+      periodo: { mes, ano, label: buildPeriodLabel(mes, ano) },
+      now: new Date(),
+    });
+    if (receptionDateError) {
+      throw new EntityValidationError(receptionDateError);
+    }
+
+    // 3. Validate every line maps to a product line of this purchase order.
     //    Over-receiving is allowed: the package list records what physically
     //    arrived, even if it exceeds the ordered quantity.
     const itemsById = new Map(
@@ -193,7 +220,7 @@ export const registrarPackageList = async (
       return { line, item, invcaruniId: item.POUInvcaruniId, vrUnitario };
     });
 
-    // 3. Sequence is org-wide auto-increment (internal ordering); the package
+    // 4. Sequence is org-wide auto-increment (internal ordering); the package
     //    list NUMBER is supplied by the user (it matches the physical document)
     //    and must stay unique per organization.
     const ultimo = await tx.packageListG.findFirst({
@@ -217,14 +244,14 @@ export const registrarPackageList = async (
       );
     }
 
-    // 4. Movement type + warehouse for the costed entries.
+    // 5. Movement type + warehouse for the costed entries.
     const tipoMovimientoCompra = await obtenerTipoMovimientoCompra(
       organizationId,
       tx,
     );
     const almacen = await obtenerAlmacen(organizationId, tx);
 
-    // 5. Create the package list header.
+    // 6. Create the package list header.
     const packageList = await tx.packageListG.create({
       data: {
         PLGOrganizationId: organizationId,
@@ -237,7 +264,7 @@ export const registrarPackageList = async (
       },
     });
 
-    // 6. Create the lines and their costed kardex entries.
+    // 7. Create the lines and their costed kardex entries.
     //    Lot = PO number, document = package-list number, so every reception
     //    gets its own KardexLote row. That lot is how a later-period invoice
     //    finds out how many of these units are still on hand.

@@ -1,11 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useForm, useFieldArray } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Calendar as CalendarIcon } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -19,12 +18,6 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Separator } from "@/components/ui/separator";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Table,
   TableBody,
@@ -34,14 +27,15 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { LoadingComponent } from "@/components/loading-component";
-import { FormHeader } from "@/components/forms";
-import { cn, formatearFecha, formatearMoneda } from "@/lib/utils";
+import { FormHeader, SingleDatePicker } from "@/components/forms";
+import { formatearFecha, formatearMoneda } from "@/lib/utils";
+import { toDateOnly } from "@/lib/dateUtils";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import { usePurchaseOrder } from "@/features/purchase-orders/hooks/usePurchaseOrders";
 import type { ServerPurchaseOrder } from "@/features/purchase-orders/types/server-types";
 import { useRegisterPackageList } from "../hooks/usePackageLists";
 import {
-  packageListSchema,
+  createPackageListSchema,
   type PackageListFormData,
 } from "../schemas/package-list-schema";
 import type { RegisterPackageListLine } from "../services/package-list-api";
@@ -87,17 +81,57 @@ function PackageListFormContent({
   const router = useRouter();
   const registerPackageList = useRegisterPackageList();
 
-  // Bound the reception-date picker to the active accounting period.
-  const { mes: periodoMes, ano: periodoAno } = usePeriodo();
-  const periodoBounds = useMemo(() => {
+  // The reception date is the only date a user picks that lands on an inventory
+  // movement, so the calendar has to offer exactly the days that are legal:
+  //
+  //  · not before the purchase order — goods cannot arrive before they were ordered;
+  //  · not before the active period starts — the entries post to that period, and
+  //    a closed month is never the active one, so this is what keeps inventory
+  //    out of closed months;
+  //  · not after today — stock that has not arrived yet cannot be received;
+  //  · not after the active period ends, for the same posting reason.
+  //
+  // registrarPackageList re-checks all of it server-side.
+  const {
+    mes: periodoMes,
+    ano: periodoAno,
+    label: periodoLabel,
+  } = usePeriodo();
+  const purchaseOrderDate = po.POGFechaEmision ?? po.POGFechaCreado;
+  const dateBounds = useMemo(() => {
     const year = 2000 + periodoAno;
-    const monthIdx = periodoMes - 1;
+    const periodoInicio = new Date(year, periodoMes - 1, 1);
+    const periodoFin = new Date(year, periodoMes, 0);
+    const today = toDateOnly(new Date());
+    const poDate = toDateOnly(new Date(purchaseOrderDate));
+
+    const minDate = poDate > periodoInicio ? poDate : periodoInicio;
+    const maxDate = today < periodoFin ? today : periodoFin;
+
+    // The range is empty when the active period has not started yet, or when
+    // the order was placed after the period ended — no day is legal either way,
+    // and the fix is to switch the working period rather than to pick a date.
+    let unavailableReason: string | null = null;
+    if (minDate > maxDate) {
+      if (poDate > today) {
+        unavailableReason = `This purchase order is dated ${formatearFecha(poDate)}, which is still in the future; goods cannot be received before the order was placed.`;
+      } else if (periodoInicio > today) {
+        unavailableReason = `${periodoLabel} has not started yet, so nothing can be received into it. Switch the working period to the month the goods arrived in.`;
+      } else {
+        unavailableReason = `This purchase order is dated ${formatearFecha(poDate)}, after ${periodoLabel} ended. Switch the working period to the month the goods arrived in.`;
+      }
+    }
+
     return {
-      fromDate: new Date(year, monthIdx, 1),
-      toDate: new Date(year, periodoMes, 0),
-      defaultMonth: new Date(year, monthIdx, 1),
+      minDate,
+      maxDate,
+      hasValidRange: unavailableReason === null,
+      unavailableReason,
+      // Today when it is in range, otherwise the last legal day of the period.
+      defaultDate: maxDate,
+      periodoLabel,
     };
-  }, [periodoMes, periodoAno]);
+  }, [periodoMes, periodoAno, periodoLabel, purchaseOrderDate]);
 
   // Cumulative quantity already received per PO line across prior package lists.
   const receivedByPou = useMemo(() => {
@@ -146,15 +180,37 @@ function PackageListFormContent({
       });
   }, [po.purchaseOrderU, receivedByPou]);
 
+  const schema = useMemo(
+    () => createPackageListSchema(dateBounds),
+    [dateBounds],
+  );
+
   const form = useForm<PackageListFormData>({
-    resolver: zodResolver(packageListSchema),
+    resolver: zodResolver(schema),
     defaultValues: {
       PLGNro: "",
-      PLGFechaRecepcion: new Date(),
+      // Today whenever today is a legal reception day; otherwise the last day
+      // the active period allows, so the field never opens on a rejected date.
+      PLGFechaRecepcion: dateBounds.defaultDate,
       PLGObservaciones: "",
       lineas: defaultLines,
     },
   });
+
+  // The working period can be switched from the sidebar while this form is
+  // open, which moves the legal range out from under the field. Pull the date
+  // back inside it rather than leaving a value the schema will reject.
+  useEffect(() => {
+    if (!dateBounds.hasValidRange) return;
+    const current = form.getValues("PLGFechaRecepcion");
+    if (!current) return;
+    const day = toDateOnly(new Date(current));
+    if (day < dateBounds.minDate || day > dateBounds.maxDate) {
+      form.setValue("PLGFechaRecepcion", dateBounds.defaultDate, {
+        shouldValidate: form.formState.isSubmitted,
+      });
+    }
+  }, [dateBounds, form]);
 
   const { fields } = useFieldArray({ control: form.control, name: "lineas" });
   const watchedLines = form.watch("lineas");
@@ -229,6 +285,11 @@ function PackageListFormContent({
               <CardTitle>Reception details</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {dateBounds.unavailableReason && (
+                <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {dateBounds.unavailableReason}
+                </p>
+              )}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <FormField
                   control={form.control}
@@ -258,38 +319,23 @@ function PackageListFormContent({
                   render={({ field }) => (
                     <FormItem className="flex flex-col">
                       <FormLabel>Reception date *</FormLabel>
-                      <Popover>
-                        <PopoverTrigger asChild>
-                          <FormControl>
-                            <Button
-                              variant="outline"
-                              type="button"
-                              className={cn(
-                                "w-full pl-3 text-left font-normal",
-                                !field.value && "text-muted-foreground",
-                              )}
-                            >
-                              {field.value ? (
-                                formatearFecha(field.value)
-                              ) : (
-                                <span>Select date</span>
-                              )}
-                              <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                            </Button>
-                          </FormControl>
-                        </PopoverTrigger>
-                        <PopoverContent className="w-auto p-0" align="start">
-                          <Calendar
-                            mode="single"
-                            selected={field.value}
-                            onSelect={field.onChange}
-                            fromDate={periodoBounds.fromDate}
-                            toDate={periodoBounds.toDate}
-                            defaultMonth={periodoBounds.defaultMonth}
-                            initialFocus
-                          />
-                        </PopoverContent>
-                      </Popover>
+                      <FormControl>
+                        <SingleDatePicker
+                          value={field.value}
+                          onChange={field.onChange}
+                          disabled={!dateBounds.hasValidRange}
+                          fromDate={dateBounds.minDate}
+                          toDate={dateBounds.maxDate}
+                          defaultMonth={dateBounds.maxDate}
+                        />
+                      </FormControl>
+                      {dateBounds.hasValidRange && (
+                        <p className="text-xs text-muted-foreground">
+                          {formatearFecha(dateBounds.minDate)} –{" "}
+                          {formatearFecha(dateBounds.maxDate)} · within{" "}
+                          {periodoLabel}
+                        </p>
+                      )}
                       <FormMessage />
                     </FormItem>
                   )}
@@ -525,7 +571,9 @@ function PackageListFormContent({
             <Button
               type="submit"
               disabled={
-                registerPackageList.isPending || missingPriceLines.length > 0
+                registerPackageList.isPending ||
+                missingPriceLines.length > 0 ||
+                !dateBounds.hasValidRange
               }
               className="min-w-[180px]"
             >

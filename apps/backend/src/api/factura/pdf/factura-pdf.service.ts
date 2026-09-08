@@ -1,6 +1,7 @@
 import { getFacturaBySecuencia } from "../factura.service.js";
 import type { FacturaPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestFacturaPdf } from "../../../pdf/pdf-service.client.js";
+import { mergeInvoiceLines } from "./merge-invoice-lines.js";
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
@@ -85,13 +86,7 @@ export async function buildFacturaPdfPayload(
       number: factura.FGNro.toString().padStart(4, "0"),
       ...(purchaseOrder ? { purchaseOrder } : {}),
     },
-    items: factura.facturau.map((item, index) => ({
-      amount: Number(item.FUVrNeto),
-      description: item.invcaruni.CKDescripcion,
-      index: index + 1,
-      quantity: Number(item.FUCantidad),
-      unitPrice: Number(item.FUVrUnitario),
-    })),
+    items: mergeInvoiceLines(factura.facturau),
     pacaTerms: PACA_TERMS,
     totals: {
       discount,

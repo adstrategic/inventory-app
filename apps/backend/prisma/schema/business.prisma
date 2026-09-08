@@ -340,7 +340,8 @@ model Invcaruni {
 
   proved   Proved[]
   pclteu   Pclteu[]
-  facturau Facturau[]
+  facturau            Facturau[] @relation("FacturauProduct")
+  dispatchAsFacturau  Facturau[] @relation("FacturauDispatchAs")
   kardex   Kardex[]
   pdsucu   Pdsucu[]
 
@@ -348,7 +349,8 @@ model Invcaruni {
   Movkar                Movkar[]
   KardexLote            KardexLote[]
   KardexDet             KardexDet[]
-  dispatchOrderUs       DispatchOrderU[]
+  dispatchOrderUs       DispatchOrderU[]       @relation("DispatchOrderUProduct")
+  dispatchAsDispatchOrderUs DispatchOrderU[]   @relation("DispatchOrderUDispatchAs")
   purchaseOrderUs       PurchaseOrderU[]
   payableInvoiceUs      PayableInvoiceU[]
   packageListUs         PackageListU[]
@@ -1385,8 +1387,11 @@ model DispatchOrderU {
   DOUDispatchOrderGId Int
   DOUOriginalItemId   Int?
   DOUInvcaruniId      Int
-  DOUTipoMovimientoId Int
-  DOUModoSalida       ModoSalida @default(AUTOMATICO)
+  // Producto del catálogo cuya descripción se imprime en los documentos del cliente
+  // en lugar de la del producto real (sustitución de despacho). Null = sin sustitución.
+  DOUDispatchAsInvcaruniId Int?
+  DOUTipoMovimientoId      Int
+  DOUModoSalida            ModoSalida @default(AUTOMATICO)
 
   DOUNro           Int
   DOUCantidad      Decimal @db.Decimal(9, 2)
@@ -1411,7 +1416,8 @@ model DispatchOrderU {
   dispatchOrderG        DispatchOrderG         @relation(fields: [DOUDispatchOrderGId], references: [DOGId])
   originalDispatchItem  DispatchOrderU?        @relation("DispatchOrderUReturns", fields: [DOUOriginalItemId], references: [DOUId])
   returnDispatchItems   DispatchOrderU[]       @relation("DispatchOrderUReturns")
-  invcaruni             Invcaruni              @relation(fields: [DOUInvcaruniId], references: [CKId])
+  invcaruni             Invcaruni              @relation("DispatchOrderUProduct", fields: [DOUInvcaruniId], references: [CKId])
+  dispatchAsInvcaruni   Invcaruni?             @relation("DispatchOrderUDispatchAs", fields: [DOUDispatchAsInvcaruniId], references: [CKId])
   tipoMovimiento        Tmovkar                @relation(fields: [DOUTipoMovimientoId], references: [TId])
   inventoryReservations InventoryReservation[]
 
@@ -2221,6 +2227,8 @@ model Facturau {
   FUFacturaId      Int
   FUOriginalItemId Int?
   FUInvcaruniId    Int
+  // Copiado de DispatchOrderU.DOUDispatchAsInvcaruniId al facturar. Null = sin sustitución.
+  FUDispatchAsInvcaruniId Int?
 
   FUNro              Int
   FUCantidad         Decimal @db.Decimal(9, 2)
@@ -2244,7 +2252,8 @@ model Facturau {
   facturag            Facturag     @relation(fields: [FUFacturaId], references: [FGId])
   originalFacturaItem Facturau?    @relation("FacturauReturns", fields: [FUOriginalItemId], references: [FUId])
   returnFacturaItems  Facturau[]   @relation("FacturauReturns")
-  invcaruni           Invcaruni    @relation(fields: [FUInvcaruniId], references: [CKId])
+  invcaruni           Invcaruni    @relation("FacturauProduct", fields: [FUInvcaruniId], references: [CKId])
+  dispatchAsInvcaruni Invcaruni?   @relation("FacturauDispatchAs", fields: [FUDispatchAsInvcaruniId], references: [CKId])
   movCXCReturn        MovCXC?      @relation(fields: [FUMovCXCId], references: [MCId])
 
   @@index([FUOrganizationId, FUOriginalItemId])

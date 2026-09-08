@@ -1,7 +1,7 @@
 import { prisma } from "../../core/db.js";
 import {
   BUSINESS_TZ,
-  isMondayOrThursdayInBogota,
+  isMondayOrThursdayInBusinessTz,
   toDateStringInTimezone,
 } from "../../utils/business-dates.js";
 import {
@@ -114,7 +114,7 @@ export async function runStatementScheduledReminders(
     errors: 0,
   };
 
-  if (!forceSend && !isMondayOrThursdayInBogota(now)) {
+  if (!forceSend && !isMondayOrThursdayInBusinessTz(now)) {
     stats.skippedNotMonThu = true;
     console.log(
       `[statement-scheduled] skip: not Monday or Thursday in ${BUSINESS_TZ} (today=${toDateStringInTimezone(now, BUSINESS_TZ)})`,

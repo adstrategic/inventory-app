@@ -328,10 +328,18 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                       return (
                         <TableRow key={index}>
                           <TableCell>
-                            {item.invcaruni?.CKDescripcion || "N/A"}
+                            {item.dispatchAsInvcaruni?.CKDescripcion ||
+                              item.invcaruni?.CKDescripcion ||
+                              "N/A"}
                             {item.invcaruni?.origenPais?.nombre && (
                               <div className="text-xs text-muted-foreground">
                                 Origin: {item.invcaruni.origenPais.nombre}
+                              </div>
+                            )}
+                            {item.dispatchAsInvcaruni && (
+                              <div className="text-xs font-medium text-amber-600">
+                                Real product:{" "}
+                                {item.invcaruni?.CKDescripcion || "N/A"}
                               </div>
                             )}
                           </TableCell>

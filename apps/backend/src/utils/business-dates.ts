@@ -1,7 +1,22 @@
 import { EstadoFactura } from "../generated/prisma/client.js";
 
-/** Business timezone for date-only comparisons (avoids UTC vs local mismatches). */
-export const BUSINESS_TZ = "America/Bogota";
+/**
+ * Business timezone for date-only comparisons (avoids UTC vs local mismatches).
+ *
+ * The users are US-based, so this is Eastern. It was America/Bogota, which sits
+ * at UTC-5 year-round and therefore reads a UTC-4 instant as the *previous*
+ * calendar day for the DST half of the year — the reason a payment registered
+ * from Miami on the invoice's own issue date was rejected as backdated.
+ *
+ * Eastern is the correct single choice for every US zone: a browser's local
+ * midnight serialises to 04:00-10:00Z, which is still the same calendar day in
+ * America/New_York no matter which US zone the browser was in.
+ *
+ * This is a stopgap. A calendar date should not need a timezone to be read back
+ * at all; the durable fix is to store these columns as `@db.Date` and stop
+ * sending date-only values as instants.
+ */
+export const BUSINESS_TZ = "America/New_York";
 
 /**
  * Timezone for invoice issue/due dates stored as UTC midnight (balance-invoice date picker).
@@ -10,7 +25,7 @@ export const BUSINESS_TZ = "America/Bogota";
 export const INVOICE_DATE_ONLY_TZ = "UTC";
 
 /**
- * Returns calendar date YYYY-MM-DD in the given timezone (default Bogota).
+ * Returns calendar date YYYY-MM-DD in the given timezone (default BUSINESS_TZ).
  */
 export function toDateStringInTimezone(
   date: Date,
@@ -54,7 +69,7 @@ export function getWeekdayShortInTimezone(
   }).format(date);
 }
 
-export function isMondayOrThursdayInBogota(date: Date): boolean {
+export function isMondayOrThursdayInBusinessTz(date: Date): boolean {
   const w = getWeekdayShortInTimezone(date, BUSINESS_TZ);
   return w === "Mon" || w === "Thu";
 }
@@ -77,7 +92,7 @@ export function isInvoicePastDue(
 
 /**
  * Resolves invoice status when unvoiding: PAID if balance is zero, otherwise
- * ACTIVE or OVERDUE based on due date vs `asOf` (Bogota calendar days).
+ * ACTIVE or OVERDUE based on due date vs `asOf` (BUSINESS_TZ calendar days).
  */
 export function resolveInvoiceStatusOnUnvoid(
   factura: { FGSaldo: number | unknown; FGFechaVencimiento: Date },

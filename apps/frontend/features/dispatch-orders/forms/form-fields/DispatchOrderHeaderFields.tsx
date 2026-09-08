@@ -11,17 +11,9 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
-import { Calendar as CalendarIcon } from "lucide-react";
 import { format } from "date-fns";
 import { enUS } from "date-fns/locale";
-import { cn, formatearFecha } from "@/lib/utils";
+import { SingleDatePicker } from "@/components/forms";
 import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 import { PhoneHelp } from "@/components/phone-input/phone-help";
 import { PhoneInputField } from "@/components/phone-input/phone-input";
@@ -110,38 +102,15 @@ export function DispatchOrderHeaderFields({
           render={({ field }) => (
             <FormItem>
               <FormLabel>Created Date</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground",
-                      )}
-                      type="button"
-                    >
-                      {field.value ? (
-                        formatearFecha(field.value)
-                      ) : (
-                        <span>Select date</span>
-                      )}
-                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    onSelect={field.onChange}
-                    fromDate={periodoBounds.fromDate}
-                    toDate={periodoBounds.toDate}
-                    defaultMonth={periodoBounds.defaultMonth}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <SingleDatePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  fromDate={periodoBounds.fromDate}
+                  toDate={periodoBounds.toDate}
+                  defaultMonth={periodoBounds.defaultMonth}
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

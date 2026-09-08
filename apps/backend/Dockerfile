@@ -53,9 +53,9 @@ ENV NODE_ENV=production
 
 # Default: API server. Override the start command per Railway service:
 #   worker            -> node dist/worker.js
-#   cron (Mon/Thu)    -> node dist/scripts/send-statement-scheduled-reminders.js     (schedule: "0 6 * * 1,4" UTC = 01:00 Bogota)
+#   cron (Mon/Thu)    -> node dist/scripts/send-statement-scheduled-reminders.js     (schedule: "0 6 * * 1,4" UTC = 01:00 EST / 02:00 EDT)
 #   cron (daily)      -> node dist/scripts/mark-invoices-overdue.js && node dist/scripts/send-invoice-due-today-reminders.js
-#                                                                                    (schedule: "0 6 * * *"   UTC = 01:00 Bogota)
+#                                                                                    (schedule: "0 6 * * *"   UTC = 01:00 EST / 02:00 EDT)
 # The daily cron chains mark-overdue first so invoices whose due day has passed are
 # flipped to OVERDUE before the due-today reminder iterates. On the very first
 # real run, set MARK_INVOICES_OVERDUE_DRY_RUN=true to inspect candidate counts in

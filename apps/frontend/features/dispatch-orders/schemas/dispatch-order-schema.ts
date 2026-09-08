@@ -29,6 +29,14 @@ export const dispatchOrderItemSchema = z.object({
     .max(100, "Discount cannot exceed 100%")
     .default(0),
   DOUTieneImpuesto: z.boolean(),
+  // Catalog product whose description is printed on client-facing documents instead of
+  // the real product's. null = no substitution.
+  DOUDispatchAsInvcaruniId: z.coerce
+    .number()
+    .int()
+    .positive()
+    .nullable()
+    .optional(),
   // Optional fields for manual lot selection (composite key)
   DOULote: nullableOptional(z.string().trim().max(100)),
   DOUNroDocumento: nullableOptional(z.string().min(1)),

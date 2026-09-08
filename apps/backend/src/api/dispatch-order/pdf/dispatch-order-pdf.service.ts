@@ -4,6 +4,10 @@ import fs from "fs";
 import path from "node:path";
 import type { DispatchOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
+import {
+  buildClientLines,
+  buildWarehouseLines,
+} from "./build-dispatch-order-lines.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -25,9 +29,20 @@ function getLogoDataUrl(): string {
 const PACA_TERMS =
   "PACA TERMS APPLY. CIMA PRODUCE INC. Interest at 1.5% per month added to unpaid balance. Interest and attorney’s fees necessary to collect any balance due hereunder shall be considered sums owing in connection with this transaction under the PACA trust. The perishable agricultural commodities listed on this invoice are sold subject to the statutory trust authorized by Section 5 (c) of the Perishable Agricultural Commodities Act, 1930 (7 U.S.C 499e(c)). The seller of these commodities retains a trust claim over these commodities, all inventories of food or other products derived from these commodities, and any receivables or proceeds from the sale of these commodities until full payment is received. All transactions are condition only, no grade contracts and PACA good delivery standards apply, unless a grade is specifically stated. No claims will be honored unless the Buyer notifies Cima Produce Inc. of the claim no later than 24 hours after arrival. All prices are subject to change and availability. All produce is sold FOB Good Delivery.";
 
+/**
+ * Which copy of the dispatch order to produce.
+ *
+ * - `warehouse` — internal. One row per line, showing the real product to pick, annotated
+ *   with the description it will be dispatched under.
+ * - `client` — external. Rows resolving to the same effective product are merged, and the
+ *   payload never contains the real product name of a substituted line at all.
+ */
+export type DispatchOrderPdfVariant = "warehouse" | "client";
+
 export async function buildDispatchOrderPdfPayload(
   secuencia: number,
   organizationId: string,
+  variant: DispatchOrderPdfVariant = "warehouse",
 ): Promise<DispatchOrderPdfPayload> {
   const dispatchOrder = await getDispatchOrderBySecuencia(
     secuencia,
@@ -60,12 +75,11 @@ export async function buildDispatchOrderPdfPayload(
     },
     dispatchOrderNumber: String(dispatchOrder.DOGNro),
     issueDate,
-    items: dispatchOrder.dispatchOrderU.map((item) => ({
-      lot: item.DOULote?.toString() || "N/A",
-      product: item.invcaruni?.CKDescripcion || "N/A",
-      quantity: Number(item.DOUCantidad),
-      totalWeightKg: Number((item as any).DOUPesoTotalKg ?? 0),
-    })),
+    ...(variant === "warehouse" ? { copyLabel: "WAREHOUSE COPY" } : {}),
+    items:
+      variant === "warehouse"
+        ? buildWarehouseLines(dispatchOrder.dispatchOrderU)
+        : buildClientLines(dispatchOrder.dispatchOrderU),
     pacaTerms: PACA_TERMS,
     pickUpAddress: dispatchOrder.DOGDireccionEntrega || "",
     ...(dispatchOrder.DOGPurchaseOrderId
@@ -80,7 +94,12 @@ export async function buildDispatchOrderPdfPayload(
 export async function generateDispatchOrderPDF(
   secuencia: number,
   organizationId: string,
+  variant: DispatchOrderPdfVariant = "warehouse",
 ): Promise<Buffer> {
-  const payload = await buildDispatchOrderPdfPayload(secuencia, organizationId);
+  const payload = await buildDispatchOrderPdfPayload(
+    secuencia,
+    organizationId,
+    variant,
+  );
   return requestDispatchOrderPdf(payload);
 }

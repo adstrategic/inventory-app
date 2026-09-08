@@ -36,6 +36,8 @@ export interface ServerDispatchOrderItem extends DispatchOrderItem {
   // Explicitly show inherited field for clarity
   // Relations
   invcaruni?: Producto;
+  /** Product whose description the client sees instead of `invcaruni`'s, when substituted. */
+  dispatchAsInvcaruni?: Producto | null;
   tipoMovimiento?: {
     TId: number;
     TProposito: TipoPropositoMovkar | null;

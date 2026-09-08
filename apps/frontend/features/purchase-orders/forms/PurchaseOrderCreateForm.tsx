@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { Calendar as CalendarIcon } from "lucide-react";
 import {
   Form,
   FormControl,
@@ -17,12 +16,6 @@ import {
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -31,9 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Separator } from "@/components/ui/separator";
-import { FormHeader } from "@/components/forms";
+import { FormHeader, SingleDatePicker } from "@/components/forms";
 import { ProveedorSelector } from "@/components/shared/selectors/proveedor-selector";
-import { cn, formatearFecha } from "@/lib/utils";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import type { Proveedor } from "@/lib/api/proveedores";
 import {
@@ -265,38 +257,15 @@ export function PurchaseOrderCreateForm({ purchaseOrder, itemsSlot }: Props) {
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Created date *</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant="outline"
-                            type="button"
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground",
-                            )}
-                          >
-                            {field.value ? (
-                              formatearFecha(field.value)
-                            ) : (
-                              <span>Select date</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={field.onChange}
-                          fromDate={periodoBounds.fromDate}
-                          toDate={periodoBounds.toDate}
-                          defaultMonth={periodoBounds.defaultMonth}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <SingleDatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        fromDate={periodoBounds.fromDate}
+                        toDate={periodoBounds.toDate}
+                        defaultMonth={periodoBounds.defaultMonth}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

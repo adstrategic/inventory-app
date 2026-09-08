@@ -180,6 +180,7 @@ export const dispatchOrderApi = {
       DOULote?: string | null;
       DOUNroDocumento?: string | null;
       DOUDetalle?: string;
+      DOUDispatchAsInvcaruniId?: number | null;
       DOUReservar?: boolean;
     },
   ): Promise<{
@@ -239,10 +240,14 @@ export const dispatchOrderApi = {
     return result.items;
   },
 
-  // Download dispatch order PDF
-  async downloadDispatchOrderPDF(secuencia: number): Promise<void> {
+  // Download dispatch order PDF. `variant` picks the warehouse copy (annotated with
+  // dispatch-as substitutions) or the client copy (merged, substitutions hidden).
+  async downloadDispatchOrderPDF(
+    secuencia: number,
+    variant: "warehouse" | "client" = "warehouse",
+  ): Promise<void> {
     const response = await apiFetch(
-      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/pdf`,
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/pdf?variant=${variant}`,
       {
         method: "GET",
       },
@@ -260,7 +265,9 @@ export const dispatchOrderApi = {
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `dispatch-order-${secuencia}.pdf`;
+    a.download = `dispatch-order-${secuencia}${
+      variant === "client" ? "-client" : ""
+    }.pdf`;
     document.body.appendChild(a);
     a.click();
     window.URL.revokeObjectURL(url);

@@ -44,7 +44,13 @@ function Calendar({
         day_range_end: "day-range-end",
         day_selected:
           "bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground focus:bg-primary focus:text-primary-foreground",
-        day_today: "bg-accent text-accent-foreground",
+        // Today is marked with an OUTLINE, not a fill, so it never competes
+        // with day_selected for the same signal: a filled day means picked, an
+        // outlined day means today. Setting no background of its own also keeps
+        // it out of a `bg-*` specificity race with day_selected when today is
+        // the selected day — which it is on every form defaulting to new Date().
+        day_today:
+          "font-semibold border border-primary/60 aria-selected:border-transparent",
         day_outside:
           "day-outside text-muted-foreground aria-selected:bg-accent/50 aria-selected:text-muted-foreground",
         day_disabled: "text-muted-foreground opacity-50",

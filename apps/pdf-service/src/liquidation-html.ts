@@ -77,6 +77,13 @@ export function buildLiquidationHtml(payload: LiquidationPdfPayload): string {
   }
   const subtitle = titleParts.join("\n      ");
 
+  // Receptions still awaiting their supplier invoice are carried at the price
+  // they entered inventory at, so the subtotal can still move. Say so on the
+  // row rather than letting a printed liquidation read as final.
+  const inventoryEstimateNote = payload.inventorySubtotalIsEstimated
+    ? `<span class="estimate-note">Estimated — awaiting supplier invoice</span>`
+    : "";
+
   const grandTotalClass =
     payload.grandTotal < 0 ? "amount negative" : "amount";
 
@@ -182,6 +189,16 @@ export function buildLiquidationHtml(payload: LiquidationPdfPayload): string {
         font-weight: 700;
       }
       .subtotal-row td.amount { text-align: center; }
+      /* Sits under the row label, quieter than it, so the caveat travels with
+         the figure without competing with it. */
+      .estimate-note {
+        display: block;
+        margin-top: 2px;
+        font-size: 11px;
+        font-weight: 400;
+        font-style: italic;
+        color: #666;
+      }
       .total-row td {
         background: #e5e5e5;
         font-weight: 700;
@@ -227,7 +244,7 @@ export function buildLiquidationHtml(payload: LiquidationPdfPayload): string {
             <td class="amount">${escapeHtml(payload.purchaseOrderNumber)}</td>
           </tr>
           <tr class="subtotal-row">
-            <td>Subtotal Inventory</td>
+            <td>Subtotal Inventory${inventoryEstimateNote}</td>
             <td class="amount">${formatCurrency(payload.inventorySubtotal)}</td>
           </tr>
           ${expenseRows}

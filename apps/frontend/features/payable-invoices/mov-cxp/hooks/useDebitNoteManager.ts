@@ -10,7 +10,7 @@ import {
 import { useRegistrarNotaDebitoPayable } from "./useMovCXP";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
-import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
+import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 
 interface UseDebitNoteManagerOptions {
   onAfterSubmit?: () => void;
@@ -61,15 +61,13 @@ export function useDebitNoteManager(options?: UseDebitNoteManagerOptions) {
       toast.error("No payable invoice selected");
       return;
     }
-    if (
-      invoiceCreatedAt != null &&
-      toDateOnly(data.MCPFecha) < toDateOnly(invoiceCreatedAt)
-    ) {
-      form.setError("MCPFecha", {
-        message: "Date cannot be before the invoice date",
-      });
-      return;
-    }
+
+    // No lower bound against the invoice date: a payment or note is often
+    // agreed before the invoice it settles — negotiated ahead of dispatch or
+    // invoicing — so a movement dated earlier is legitimate. The form still
+    // refuses future dates via disableFutureDates, and the backend imposes no
+    // date order either.
+
     try {
       await registrarMutation.mutateAsync({
         secuencia,

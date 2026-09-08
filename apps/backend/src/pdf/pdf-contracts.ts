@@ -41,9 +41,16 @@ export interface DispatchOrderPdfPayload {
   company: {
     logoDataUrl: string;
   };
+  /** Marks an internal variant of the document, e.g. "WAREHOUSE COPY". */
+  copyLabel?: string;
   dispatchOrderNumber: string;
   issueDate: string;
   items: Array<{
+    /**
+     * Warehouse copy only: the description this line will be dispatched under, when the
+     * picker must take `product` but the client's paperwork says something else.
+     */
+    dispatchAsDescription?: string;
     lot: string;
     product: string;
     quantity: number;
@@ -84,6 +91,8 @@ export interface LiquidationPdfPayload {
   /** totalSales - totalExpenses. */
   grandTotal: number;
   inventorySubtotal: number;
+  /** Part of the subtotal comes from receptions with no supplier invoice yet. */
+  inventorySubtotalIsEstimated: boolean;
   /** Free-text liquidation notes; null when none set. */
   notes: string | null;
   purchaseOrderNumber: string;

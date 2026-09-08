@@ -89,21 +89,21 @@ const sidebarConfig: SidebarGroupConfig[] = [
       { path: "/quick-info", label: "Quick Info", icon: TrendingUp },
     ],
   },
-  {
-    key: "wallet",
-    label: "Wallet",
-    icon: Wallet,
-    color: "text-purple-400",
-    items: [
-      { path: "/invoice-alerts", label: "Invoice Alerts", icon: FileWarning },
-      { path: "/sales", label: "Sales", icon: ShoppingBag },
-      {
-        path: "/accounts-receivable",
-        label: "Accounts Receivable",
-        icon: FileText,
-      },
-    ],
-  },
+  // {
+  //   key: "wallet",
+  //   label: "Wallet",
+  //   icon: Wallet,
+  //   color: "text-purple-400",
+  //   items: [
+  //     { path: "/invoice-alerts", label: "Invoice Alerts", icon: FileWarning },
+  //     { path: "/sales", label: "Sales", icon: ShoppingBag },
+  //     {
+  //       path: "/accounts-receivable",
+  //       label: "Accounts Receivable",
+  //       icon: FileText,
+  //     },
+  //   ],
+  // },
   {
     key: "orders",
     label: "Orders",

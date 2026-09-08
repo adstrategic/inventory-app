@@ -195,10 +195,15 @@ export const dispatchOrderPdfPayloadSchema = z.object({
   company: z.object({
     logoDataUrl: z.string(),
   }),
+  // Marks an internal variant of the document, e.g. "WAREHOUSE COPY".
+  copyLabel: z.string().optional(),
   dispatchOrderNumber: z.string(),
   issueDate: z.string(),
   items: z.array(
     z.object({
+      // Warehouse copy only: the description this line will be dispatched under, when the
+      // picker must take `product` but the client's paperwork says something else.
+      dispatchAsDescription: z.string().optional(),
       lot: z.string(),
       product: z.string(),
       quantity: z.number(),
@@ -307,6 +312,8 @@ export const liquidationPdfPayloadSchema = z.object({
   expensesSubtotal: z.number(),
   grandTotal: z.number(),
   inventorySubtotal: z.number(),
+  /** Part of the subtotal comes from receptions with no supplier invoice yet. */
+  inventorySubtotalIsEstimated: z.boolean(),
   notes: z.string().nullable(),
   purchaseOrderNumber: z.string(),
   sales: z.array(

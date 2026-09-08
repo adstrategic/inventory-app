@@ -23,7 +23,6 @@ import {
   isPeriodBefore,
   buildPeriodLabel,
 } from "../periodo/periodo.service.js";
-import { toDateStringInTimezone } from "../../utils/business-dates.js";
 import type {
   ListPayableInvoicesQuery,
   RegistrarPayableInvoiceDto,
@@ -915,14 +914,10 @@ export const registrarPagoPayable = async (
         "Payments cannot be registered for a fully paid payable invoice",
       );
     }
-    if (
-      toDateStringInTimezone(data.MCPFecha) <
-      toDateStringInTimezone(inv.PIGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        "Payment date cannot be before the invoice date",
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,
@@ -1034,14 +1029,10 @@ export const registrarNotaCreditoPayable = async (
         "Credit notes cannot be registered for a fully paid payable invoice",
       );
     }
-    if (
-      toDateStringInTimezone(data.MCPFecha) <
-      toDateStringInTimezone(inv.PIGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        "Movement date cannot be before the invoice date",
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,
@@ -1101,14 +1092,10 @@ export const registrarNotaDebitoPayable = async (
         "Debit notes cannot be registered for a fully paid payable invoice",
       );
     }
-    if (
-      toDateStringInTimezone(data.MCPFecha) <
-      toDateStringInTimezone(inv.PIGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        "Movement date cannot be before the invoice date",
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     const siguienteNumero = await obtenerSiguienteNumeroMovCXP(
       organizationId,

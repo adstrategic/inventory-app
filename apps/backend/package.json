@@ -23,7 +23,7 @@
     "cron:statement-scheduled": "node dist/scripts/send-statement-scheduled-reminders.js",
     "cron:statement-scheduled:test": "node dist/scripts/send-statement-scheduled-reminders.js --test",
     "cron:mark-overdue": "node dist/scripts/mark-invoices-overdue.js",
-    "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/api/movkar/movkar-costed-average.test.ts src/api/liquidation/liquidation-boxes-left-to-arrive.test.ts src/api/factura/compute-invoice-balance.test.ts src/api/liquidation/sum-notes-by-invoice.test.ts"
+    "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/api/movkar/movkar-costed-average.test.ts src/api/liquidation/liquidation-boxes-left-to-arrive.test.ts src/api/liquidation/compute-inventory-subtotal.test.ts src/api/factura/compute-invoice-balance.test.ts src/api/liquidation/sum-notes-by-invoice.test.ts src/api/dispatch-order/pdf/build-dispatch-order-lines.test.ts src/api/factura/pdf/merge-invoice-lines.test.ts src/api/package-list/reception-date.test.ts"
   },
   "keywords": [],
   "author": "",

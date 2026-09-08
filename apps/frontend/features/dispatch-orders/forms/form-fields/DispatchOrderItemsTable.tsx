@@ -50,6 +50,7 @@ export function DispatchOrderItemsTable({
         <TableHeader>
           <TableRow>
             <TableHead className="w-[250px]">Product</TableHead>
+            <TableHead className="w-[180px]">Dispatch as</TableHead>
             <TableHead className="w-[200px]">Lot</TableHead>
             <TableHead className="w-[100px]">Quantity</TableHead>
             <TableHead className="w-[120px]">Unit Price</TableHead>

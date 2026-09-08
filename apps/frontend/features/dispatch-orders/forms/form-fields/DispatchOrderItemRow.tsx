@@ -24,6 +24,7 @@ import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema"
 import { dispatchOrderItemSchema } from "../../schemas/dispatch-order-schema";
 import { ProductoSelector } from "@/components/shared/selectors/producto-selector";
 import { LotSelector } from "@/components/shared/selectors/LotSelector";
+import { DispatchAsProductCell } from "./DispatchAsProductCell";
 import { SelectedLotLabel } from "@/components/shared/selectors/SelectedLotLabel";
 import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
 import type {
@@ -368,12 +369,19 @@ export function DispatchOrderItemRow({
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
+        | "DOUDispatchAsInvcaruniId"
         | "DOUReservar",
       newValue: any,
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
 
-      if (newValue === "" || newValue === null || newValue === undefined) {
+      // The dispatch-as substitution is optional: null clears it, which is a valid update.
+      const isClearable = fieldName === "DOUDispatchAsInvcaruniId";
+
+      if (
+        !isClearable &&
+        (newValue === "" || newValue === null || newValue === undefined)
+      ) {
         throwFieldUpdateError(fieldName, "Value is required");
       }
 
@@ -502,6 +510,7 @@ export function DispatchOrderItemRow({
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
+        | "DOUDispatchAsInvcaruniId"
         | "DOUReservar",
       newValue: any,
       options?: { suppressError?: boolean },
@@ -531,6 +540,7 @@ export function DispatchOrderItemRow({
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
+        | "DOUDispatchAsInvcaruniId"
         | "DOUReservar",
       newValue: any,
     ) => {
@@ -721,6 +731,22 @@ export function DispatchOrderItemRow({
             )}
           />
         )}
+      </TableCell>
+
+      {/* Dispatch-as substitution: print another product's description to the client */}
+      <TableCell>
+        <DispatchAsProductCell
+          currentProduct={existingItem?.dispatchAsInvcaruni ?? null}
+          ownProductId={existingItem?.DOUInvcaruniId ?? 0}
+          ownProductName={
+            existingItem?.invcaruni?.CKDescripcion || "this product"
+          }
+          disabled={!itemExistsInDb || isAddingItem}
+          isUpdating={updatingFields.has("DOUDispatchAsInvcaruniId")}
+          onSave={(productId) =>
+            runFieldUpdate("DOUDispatchAsInvcaruniId", productId)
+          }
+        />
       </TableCell>
 
       {/* Lot Field */}

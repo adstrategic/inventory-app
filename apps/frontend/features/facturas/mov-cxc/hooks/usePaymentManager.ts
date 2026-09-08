@@ -11,7 +11,7 @@ import type { TipoPago } from "../../types/server-types";
 import { useRegistrarPago } from "./useMovCXC";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { toast } from "sonner";
-import { combineDateWithCurrentTimeUTC, toDateOnly } from "@/lib/dateUtils";
+import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
 
 interface UsePaymentManagerOptions {
   onAfterSubmit?: () => void;
@@ -84,15 +84,11 @@ export function usePaymentManager(options?: UsePaymentManagerOptions) {
         return;
       }
 
-      if (
-        invoiceCreatedAt != null &&
-        toDateOnly(data.MCFecha) < toDateOnly(invoiceCreatedAt)
-      ) {
-        form.setError("MCFecha", {
-          message: "Date cannot be before the invoice creation date",
-        });
-        return;
-      }
+      // No lower bound against the invoice date: a payment or note is often
+      // agreed before the invoice it settles — negotiated ahead of dispatch or
+      // invoicing — so a movement dated earlier is legitimate. The form still
+      // refuses future dates via disableFutureDates, and the backend imposes no
+      // date order either.
 
       try {
         const mcFechaToSend = combineDateWithCurrentTimeUTC(data.MCFecha);

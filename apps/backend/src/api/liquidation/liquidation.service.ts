@@ -12,6 +12,10 @@ import { EntityValidationError } from "../../errors/EntityErrors.js";
 import { getPurchaseOrderBySecuencia } from "../purchase-order/purchase-order.service.js";
 import { getPayableInvoicesByPurchaseOrder } from "../payable-invoice/payable-invoice.service.js";
 import { computeBoxesLeftToArrive } from "./compute-boxes-left-to-arrive.js";
+import {
+  computeInventorySubtotal,
+  type UninvoicedReceptionCost,
+} from "./compute-inventory-subtotal.js";
 import { sumNotesByInvoice } from "./sum-notes-by-invoice.js";
 
 export { computeBoxesLeftToArrive } from "./compute-boxes-left-to-arrive.js";
@@ -43,6 +47,12 @@ export interface LiquidationData {
   /** Total sales - total expenses. */
   grandTotal: number;
   inventorySubtotal: number;
+  /**
+   * The subtotal is not fully backed by supplier invoices: either none has been
+   * registered for the lot, or some receptions are still awaiting theirs and are
+   * carried at the cost they entered inventory at.
+   */
+  inventorySubtotalIsEstimated: boolean;
   /** Free-text liquidation notes stored on the purchase order; null when none. */
   notes: string | null;
   purchaseOrderNumber: number;
@@ -107,6 +117,54 @@ const getBoxesLeftForLote = async (
   let total = 0;
   for (const line of latestByLine.values()) total += line.existencia;
   return round2(total);
+};
+
+/**
+ * The receptions of a purchase order that no supplier invoice covers yet, each
+ * with the cost its goods entered inventory at.
+ *
+ * A package list is invoiced at most once — invoicing stamps PLGPayableInvoiceId
+ * — so filtering on that field yields exactly the receptions the payable-invoice
+ * sum leaves out, with no risk of counting a box twice.
+ *
+ * The entry cost lives on the reception movement (Movkar.MVCostoUltimo), the
+ * same field the invoice reconciles against; PLUMovkarId carries no Prisma
+ * relation, so the movements are read separately. A line with no movement, or
+ * one that entered at zero cost, contributes nothing rather than guessing.
+ */
+const getUninvoicedReceptionCosts = async (
+  purchaseOrderId: number,
+  organizationId: string,
+): Promise<UninvoicedReceptionCost[]> => {
+  const items = await prisma.packageListU.findMany({
+    where: {
+      PLUOrganizationId: organizationId,
+      packageListG: {
+        PLGPurchaseOrderGId: purchaseOrderId,
+        PLGPayableInvoiceId: null,
+      },
+    },
+    select: { PLUCantidad: true, PLUMovkarId: true },
+  });
+  if (items.length === 0) return [];
+
+  const movkarIds = items
+    .map((item) => item.PLUMovkarId)
+    .filter((id): id is number => id != null);
+
+  const movements = await prisma.movkar.findMany({
+    where: { MVOrganizationId: organizationId, MVId: { in: movkarIds } },
+    select: { MVId: true, MVCostoUltimo: true },
+  });
+  const costByMovkarId = new Map(
+    movements.map((movement) => [movement.MVId, movement.MVCostoUltimo]),
+  );
+
+  return items.map((item) => ({
+    quantity: item.PLUCantidad,
+    unitCost:
+      item.PLUMovkarId == null ? 0 : costByMovkarId.get(item.PLUMovkarId) ?? 0,
+  }));
 };
 
 /**
@@ -178,7 +236,9 @@ export const getLiquidationData = async (
   );
 
   // 2. Inventory subtotal: the invoices that costed this purchase order,
-  //    adjusted by their credit/debit notes.
+  //    adjusted by their credit/debit notes, plus the receptions still waiting
+  //    for a supplier invoice — those are already costed in the kardex, and
+  //    leaving them out reported a zero cost against sales already booked.
   const inventoryInvoices = (
     await getPayableInvoicesByPurchaseOrder(secuencia, organizationId)
   ).filter((invoice) => invoice.PIGEstado !== EstadoPayableInvoice.VOIDED);
@@ -188,17 +248,17 @@ export const getLiquidationData = async (
     organizationId,
   );
 
-  const inventorySubtotal = round2(
-    inventoryInvoices.reduce((sum, invoice) => {
-      const notas = inventoryNotes.get(invoice.PIGId);
-      return (
-        sum +
-        toNumber(invoice.PIGValorTotalNeto) -
-        (notas?.credito ?? 0) +
-        (notas?.debito ?? 0)
-      );
-    }, 0),
+  const uninvoicedReceptions = await getUninvoicedReceptionCosts(
+    purchaseOrder.POGId,
+    organizationId,
   );
+
+  const { isEstimated: inventorySubtotalIsEstimated, subtotal: inventorySubtotal } =
+    computeInventorySubtotal(
+      inventoryInvoices,
+      inventoryNotes,
+      uninvoicedReceptions,
+    );
 
   // 3. Expenses: every line of every invoice registered on the SECONDARY
   //    purchase orders that hang off this one (freight, broker, warehouse...).
@@ -340,6 +400,7 @@ export const getLiquidationData = async (
     expensesSubtotal,
     grandTotal: round2(totalSales - totalExpenses),
     inventorySubtotal,
+    inventorySubtotalIsEstimated,
     notes: purchaseOrder.POGLiquidationNotes ?? null,
     purchaseOrderNumber: purchaseOrder.POGNro,
     purchaseOrderSecuencia: purchaseOrder.POGOrgSecuencia,

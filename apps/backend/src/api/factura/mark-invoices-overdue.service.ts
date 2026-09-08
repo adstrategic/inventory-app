@@ -14,7 +14,7 @@ export function parseMarkOverdueDryRun(): boolean {
 
 export interface MarkOverdueRunStats {
   dryRun: boolean;
-  todayBogota: string;
+  todayBusinessTz: string;
   candidates: number;
   flipped: number;
 }
@@ -29,7 +29,7 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
   );
 
   // Permissive narrowing: any ACTIVE invoice with outstanding balance and a due date
-  // strictly before "now" is a candidate. The Bogota calendar-day check below filters
+  // strictly before "now" is a candidate. The BUSINESS_TZ calendar-day check below filters
   // out invoices whose due date is today (so today stays ACTIVE, tomorrow flips).
   const candidates = await prisma.facturag.findMany({
     where: {
@@ -71,7 +71,7 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
     }
     return {
       dryRun,
-      todayBogota: todayStr,
+      todayBusinessTz: todayStr,
       candidates: candidates.length,
       flipped: idsToFlip.length,
     };
@@ -106,7 +106,7 @@ export async function runMarkInvoicesOverdue(): Promise<MarkOverdueRunStats> {
 
   return {
     dryRun,
-    todayBogota: todayStr,
+    todayBusinessTz: todayStr,
     candidates: candidates.length,
     flipped,
   };

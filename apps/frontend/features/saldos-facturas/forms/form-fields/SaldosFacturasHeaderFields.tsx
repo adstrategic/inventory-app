@@ -18,15 +18,8 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Button } from "@/components/ui/button";
-import { Calendar as CalendarIcon } from "lucide-react";
-import { cn, formatearFecha } from "@/lib/utils";
+import { SingleDatePicker } from "@/components/forms";
+import { toDateOnly } from "@/lib/dateUtils";
 import type { CreateSaldosFacturaHeaderData } from "../../schemas/saldos-factura-schema";
 import { PhoneHelp } from "@/components/phone-input/phone-help";
 import { PhoneInputField } from "@/components/phone-input/phone-input";
@@ -205,35 +198,12 @@ export function SaldosFacturasHeaderFields({
           render={({ field }) => (
             <FormItem>
               <FormLabel>Issue Date *</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground",
-                      )}
-                      type="button"
-                    >
-                      {field.value ? (
-                        formatearFecha(field.value)
-                      ) : (
-                        <span>Select date</span>
-                      )}
-                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    onSelect={field.onChange}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <SingleDatePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}
@@ -246,50 +216,21 @@ export function SaldosFacturasHeaderFields({
           render={({ field }) => (
             <FormItem>
               <FormLabel>Due Date *</FormLabel>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <FormControl>
-                    <Button
-                      variant="outline"
-                      className={cn(
-                        "w-full pl-3 text-left font-normal",
-                        !field.value && "text-muted-foreground",
-                      )}
-                      type="button"
-                      disabled={!fechaCreado}
-                    >
-                      {field.value ? (
-                        formatearFecha(field.value)
-                      ) : (
-                        <span>
-                          {fechaCreado
-                            ? "Select date"
-                            : "Select issue date first"}
-                        </span>
-                      )}
-                      <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                    </Button>
-                  </FormControl>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="single"
-                    selected={field.value}
-                    onSelect={field.onChange}
-                    disabled={(date) => {
-                      // Disable dates before or equal to FGFechaCreado
-                      if (!fechaCreado) return true;
-                      // Set time to start of day for comparison
-                      const fechaCreadoStart = new Date(fechaCreado);
-                      fechaCreadoStart.setHours(0, 0, 0, 0);
-                      const dateStart = new Date(date);
-                      dateStart.setHours(0, 0, 0, 0);
-                      return dateStart < fechaCreadoStart;
-                    }}
-                    initialFocus
-                  />
-                </PopoverContent>
-              </Popover>
+              <FormControl>
+                <SingleDatePicker
+                  value={field.value}
+                  onChange={field.onChange}
+                  disabled={!fechaCreado}
+                  placeholder={
+                    fechaCreado ? "Select date" : "Select issue date first"
+                  }
+                  disabledDates={(date) =>
+                    // Cannot fall before the issue date.
+                    !fechaCreado ||
+                    toDateOnly(date) < toDateOnly(new Date(fechaCreado))
+                  }
+                />
+              </FormControl>
               <FormMessage />
             </FormItem>
           )}

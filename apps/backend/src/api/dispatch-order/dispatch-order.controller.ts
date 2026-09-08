@@ -10,6 +10,7 @@ import {
   listDispatchOrdersSchema,
   getDispatchOrderByIdSchema,
   getDispatchOrderBySecuenciaSchema,
+  dispatchOrderPdfQuerySchema,
   crearDispatchOrderHeaderSchema,
   agregarDispatchOrderItemSchema,
   actualizarDispatchOrderItemSchema,
@@ -39,6 +40,11 @@ function mapErrorToFieldError(
   // Discount exceeds limit
   if (errorMessage.includes("Discount") && errorMessage.includes("exceeds")) {
     return { field: "DOUDescuento", message: errorMessage };
+  }
+
+  // Dispatch-as substitution product
+  if (errorMessage.includes("Dispatch-as product")) {
+    return { field: "DOUDispatchAsInvcaruniId", message: errorMessage };
   }
 
   // Duplicate product+lot
@@ -613,15 +619,24 @@ export const obtenerMovimientosSalidaHandler = async (
  * Handler para generar y descargar PDF de una dispatch order
  */
 export const generatePDFHandler = async (
-  req: TypedRequest<typeof getDispatchOrderBySecuenciaSchema, any, any>,
+  req: TypedRequest<
+    typeof getDispatchOrderBySecuenciaSchema,
+    any,
+    typeof dispatchOrderPdfQuerySchema
+  >,
   res: Response,
 ) => {
   try {
     const { organizationId } = getContext(req);
     const { secuencia } = req.params;
+    const { variant } = req.query;
 
     // Generate PDF
-    const pdfBuffer = await generateDispatchOrderPDF(secuencia, organizationId);
+    const pdfBuffer = await generateDispatchOrderPDF(
+      secuencia,
+      organizationId,
+      variant,
+    );
 
     // Get dispatch order for filename
     const dispatchOrder = await service.getDispatchOrderBySecuencia(
@@ -637,7 +652,9 @@ export const generatePDFHandler = async (
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader(
       "Content-Disposition",
-      `attachment; filename="dispatch-order-${dispatchOrder.DOGNro}.pdf"`,
+      `attachment; filename="dispatch-order-${dispatchOrder.DOGNro}${
+        variant === "client" ? "-client" : ""
+      }.pdf"`,
     );
     res.setHeader("Content-Length", pdfBuffer.length.toString());
 

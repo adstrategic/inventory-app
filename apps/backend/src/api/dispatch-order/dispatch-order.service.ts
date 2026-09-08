@@ -24,8 +24,10 @@ import {
   dispatchOrderEmittedAutoPdfWhere,
   putDispatchOrderEmittedAutoPdfBufferToS3,
   deleteS3ObjectsBestEffort,
-  findLatestDispatchOrderEmittedAutoPdf,
   getObjectBuffer,
+  uploadDocumentBuffer,
+  dispatchOrderClientAutoPdfFileName,
+  findLatestDispatchOrderClientAutoPdf,
 } from "../documents/documents.service.js";
 import {
   sendDispatchOrderEmailBatch,
@@ -190,6 +192,12 @@ export const getDispatchOrderBySecuencia = async (
         include: {
           tipoMovimiento: true,
           invcaruni: {
+            include: {
+              grupo: true,
+              unidadDeMedida: true,
+            },
+          },
+          dispatchAsInvcaruni: {
             include: {
               grupo: true,
               unidadDeMedida: true,
@@ -1241,13 +1249,21 @@ export const emitInvoice = async (
   return dispatchOrderEmitida;
 };
 
-export async function notifyClientDispatchedWithEmitPdfFromS3(params: {
+/**
+ * Generates, archives and emails the client-facing copy of a dispatch order.
+ *
+ * This is deliberately a fresh render rather than a re-send of the warehouse PDF stored at
+ * emit time: the client copy hides substituted products behind the description they were
+ * promised, and merges the rows that resolve to the same product.
+ */
+export async function notifyClientDispatchedWithClientPdf(params: {
   DOGId: number;
   DOGNro: number;
   DOGCorreo1: string;
   DOGCorreo2: string | null;
   clientDisplayName: string;
   organizationId: string;
+  usuario?: string;
 }): Promise<void> {
   const {
     DOGId,
@@ -1256,20 +1272,10 @@ export async function notifyClientDispatchedWithEmitPdfFromS3(params: {
     DOGCorreo2,
     clientDisplayName,
     organizationId,
+    usuario,
   } = params;
 
-  const pdfDoc = await findLatestDispatchOrderEmittedAutoPdf(
-    DOGId,
-    DOGNro,
-    organizationId,
-  );
-  if (!pdfDoc) {
-    console.warn(
-      `[dispatchOrder] No emitted auto PDF in DB for dispatch order DOGId=${DOGId} DOGNro=${DOGNro}; client dispatch email skipped.`,
-    );
-    return;
-  }
-
+  // Checked before rendering anything — generating a PDF nobody will receive is waste.
   const clientEmails = normalizeDispatchRecipientEmails([
     DOGCorreo1,
     DOGCorreo2,
@@ -1281,7 +1287,47 @@ export async function notifyClientDispatchedWithEmitPdfFromS3(params: {
     return;
   }
 
-  const pdfBuffer = await getObjectBuffer(pdfDoc.DOCFileKey);
+  // The BullMQ job carries DOGId, not the org sequence the PDF builder needs. Looking it
+  // up here keeps jobs enqueued before this change working.
+  const dispatchOrder = await prisma.dispatchOrderG.findFirst({
+    where: { DOGId, DOGOrganizationId: organizationId },
+    select: { DOGOrgSecuencia: true, usuario: true },
+  });
+  if (!dispatchOrder) {
+    console.warn(
+      `[dispatchOrder] Dispatch order DOGId=${DOGId} not found; client dispatch email skipped.`,
+    );
+    return;
+  }
+
+  // This job retries up to 3 times. Archive exactly one client copy: on a retry, re-send
+  // the bytes already stored rather than generating and archiving a second document.
+  const archived = await findLatestDispatchOrderClientAutoPdf(
+    DOGId,
+    DOGNro,
+    organizationId,
+  );
+
+  let pdfBuffer: Buffer;
+  if (archived) {
+    pdfBuffer = await getObjectBuffer(archived.DOCFileKey);
+  } else {
+    pdfBuffer = await generateDispatchOrderPDF(
+      dispatchOrder.DOGOrgSecuencia,
+      organizationId,
+      "client",
+    );
+
+    await uploadDocumentBuffer(
+      pdfBuffer,
+      dispatchOrderClientAutoPdfFileName(DOGNro),
+      DocumentType.DISPATCH_ORDER,
+      DOGId,
+      organizationId,
+      usuario ?? dispatchOrder.usuario,
+    );
+  }
+
   const organization = await prisma.organization.findUnique({
     where: { id: organizationId },
     select: { name: true },
@@ -1997,6 +2043,7 @@ export const updateDispatchOrderItem = async (
     DOUDescuento?: number;
     DOUTieneImpuesto?: boolean;
     DOUDetalle?: string;
+    DOUDispatchAsInvcaruniId?: number | null;
     DOUReservar?: boolean;
   },
   organizationId: string,
@@ -2071,6 +2118,36 @@ export const updateDispatchOrderItem = async (
       updateData.DOUTieneImpuesto ?? itemActual.DOUTieneImpuesto;
     const nuevoLote = itemActual.DOULote;
     const nuevoDetalle = updateData.DOUDetalle ?? itemActual.DOUDetalle;
+    // `null` significa "quitar la sustitución", por eso no se puede usar `??` aquí:
+    // colapsaría null con "no enviado" y el usuario nunca podría limpiar el campo.
+    const nuevoDispatchAsInvcaruniId =
+      updateData.DOUDispatchAsInvcaruniId !== undefined
+        ? updateData.DOUDispatchAsInvcaruniId
+        : itemActual.DOUDispatchAsInvcaruniId;
+
+    // 3.5. Validar producto de sustitución (solo si se está cambiando)
+    if (
+      updateData.DOUDispatchAsInvcaruniId !== undefined &&
+      updateData.DOUDispatchAsInvcaruniId !== null
+    ) {
+      if (updateData.DOUDispatchAsInvcaruniId === itemActual.DOUInvcaruniId) {
+        throw new Error(
+          "Dispatch-as product must be different from the item's own product",
+        );
+      }
+
+      const dispatchAsProducto = await tx.invcaruni.findFirst({
+        where: {
+          CKId: updateData.DOUDispatchAsInvcaruniId,
+          CKOrganizationId: organizationId,
+        },
+        select: { CKId: true },
+      });
+
+      if (!dispatchAsProducto) {
+        throw new Error("Dispatch-as product not found");
+      }
+    }
 
     // 4. Validar descuento contra tope permitido del producto
     if (updateData.DOUDescuento !== undefined) {
@@ -2186,6 +2263,7 @@ export const updateDispatchOrderItem = async (
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
             DOUDetalle: nuevoDetalle,
+            DOUDispatchAsInvcaruniId: nuevoDispatchAsInvcaruniId,
             DOUVrBruto: valorBrutoOriginal,
             DOUVrNeto: valorNetoOriginal,
             // Mantiene DOULote, DOUModoSalida, DOUReservado
@@ -2235,6 +2313,7 @@ export const updateDispatchOrderItem = async (
                 DOUDescuento: nuevoDescuento,
                 DOUTieneImpuesto: nuevoTieneImpuesto,
                 DOUDetalle: nuevoDetalle,
+                DOUDispatchAsInvcaruniId: nuevoDispatchAsInvcaruniId,
                 DOUReservado: false,
                 DOULote: lote,
                 DOUNroDocumento: nroDocumento || "",
@@ -2354,6 +2433,7 @@ export const updateDispatchOrderItem = async (
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
             DOUDetalle: nuevoDetalle,
+            DOUDispatchAsInvcaruniId: nuevoDispatchAsInvcaruniId,
             DOUVrBruto: valorBruto,
             DOUVrNeto: valorNeto,
           },
@@ -2520,6 +2600,7 @@ export const updateDispatchOrderItem = async (
         DOUDescuento: nuevoDescuento,
         DOUTieneImpuesto: nuevoTieneImpuesto,
         DOUDetalle: nuevoDetalle,
+        DOUDispatchAsInvcaruniId: nuevoDispatchAsInvcaruniId,
         DOUVrBruto: valorBruto,
         DOUVrNeto: valorNeto,
       };

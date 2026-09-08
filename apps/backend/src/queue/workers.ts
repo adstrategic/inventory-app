@@ -7,7 +7,7 @@ import {
 } from "../api/factura/factura.service.js";
 import { generateStatementPDF } from "../api/factura/pdf/statement-pdf.service.js";
 import { sendStatementEmail } from "../utils/email.service.js";
-import { notifyClientDispatchedWithEmitPdfFromS3 } from "../api/dispatch-order/dispatch-order.service.js";
+import { notifyClientDispatchedWithClientPdf } from "../api/dispatch-order/dispatch-order.service.js";
 import {
   sendAuthOrganizationInvitationEmail,
   sendAuthResetPasswordEmail,
@@ -93,7 +93,7 @@ export function startDispatchDispatchedEmailWorker(): Worker<EmailDispatchDispat
         clientDisplayName,
       } = job.data;
 
-      await notifyClientDispatchedWithEmitPdfFromS3({
+      await notifyClientDispatchedWithClientPdf({
         DOGId: dispatchOrderGId,
         DOGNro,
         DOGCorreo1: clienteEmail1,

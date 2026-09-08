@@ -5,6 +5,7 @@ import {
   listDispatchOrdersSchema,
   getDispatchOrderByIdSchema,
   getDispatchOrderBySecuenciaSchema,
+  dispatchOrderPdfQuerySchema,
   crearDispatchOrderHeaderSchema,
   agregarDispatchOrderItemSchema,
   actualizarDispatchOrderItemSchema,
@@ -181,7 +182,10 @@ router.get(
 router.get(
   "/:secuencia/pdf",
   requirePermission({ dispatchOrder: ["read"] }) as any,
-  processRequest({ params: getDispatchOrderBySecuenciaSchema }),
+  processRequest({
+    params: getDispatchOrderBySecuenciaSchema,
+    query: dispatchOrderPdfQuerySchema,
+  }),
   controller.generatePDFHandler,
 );
 

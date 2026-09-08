@@ -28,7 +28,11 @@ export const packageListSchema = z
       .trim()
       .min(1, "Package list number is required")
       .max(50, "Package list number must be 50 characters or less"),
-    PLGFechaRecepcion: z.coerce.date({
+    // z.date, not z.coerce.date: the picker hands over a real Date, and coercion
+    // would turn a missing value into `new Date(undefined)` — an Invalid Date
+    // object, which passes the required check and reports "Invalid date" instead
+    // of the message below.
+    PLGFechaRecepcion: z.date({
       required_error: "Reception date is required",
     }),
     PLGObservaciones: z.string().max(255).nullish(),
@@ -67,3 +71,56 @@ export const packageListSchema = z
 
 export type PackageListFormData = z.infer<typeof packageListSchema>;
 export type PackageListLineFormData = z.infer<typeof packageListLineSchema>;
+
+/** Local-midnight bounds the reception date has to sit between. */
+export interface ReceptionDateBounds {
+  /** Purchase order date, or the start of the active period — whichever is later. */
+  minDate: Date;
+  /** Today, or the end of the active period — whichever is earlier. */
+  maxDate: Date;
+  /** Label of the active period, for the message when the date falls outside it. */
+  periodoLabel: string;
+}
+
+/** Midnight-local copy, so a date is compared as a day and not as an instant. */
+const toDay = (d: Date) => {
+  const copy = new Date(d);
+  copy.setHours(0, 0, 0, 0);
+  return copy;
+};
+
+const formatDay = (d: Date) => toDay(d).toLocaleDateString();
+
+/**
+ * The reception date carries real weight: it is the only date a user types that
+ * ends up on an inventory movement. The calendar already refuses anything
+ * outside these bounds, but the form has to refuse it too — the picker can be
+ * bypassed by a stale default when the active period changes under the form,
+ * and the backend rejects the same three cases in registrarPackageList.
+ */
+export const createPackageListSchema = (bounds: ReceptionDateBounds) =>
+  packageListSchema.superRefine((data, ctx) => {
+    const day = toDay(data.PLGFechaRecepcion).getTime();
+    const min = toDay(bounds.minDate).getTime();
+    const max = toDay(bounds.maxDate).getTime();
+
+    if (day > max) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PLGFechaRecepcion"],
+        message:
+          toDay(bounds.maxDate).getTime() < toDay(new Date()).getTime()
+            ? `Goods can only be received up to ${formatDay(bounds.maxDate)}, the last day of ${bounds.periodoLabel}`
+            : "The reception date cannot be in the future",
+      });
+      return;
+    }
+
+    if (day < min) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["PLGFechaRecepcion"],
+        message: `The reception date cannot be earlier than ${formatDay(bounds.minDate)}`,
+      });
+    }
+  });

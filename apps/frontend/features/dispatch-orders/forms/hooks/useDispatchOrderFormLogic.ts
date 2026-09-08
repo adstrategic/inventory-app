@@ -20,6 +20,7 @@ function transformServerItemToFormItem(serverItem: ServerDispatchOrderItem) {
     DOUVrUnitario: Number(serverItem.DOUVrUnitario),
     DOUDescuento: Number(serverItem.DOUDescuento),
     DOUTieneImpuesto: serverItem.DOUTieneImpuesto,
+    DOUDispatchAsInvcaruniId: serverItem.DOUDispatchAsInvcaruniId ?? null,
     DOULote: serverItem.DOULote,
     DOUNroDocumento: serverItem.DOUNroDocumento,
     DOUReservar: serverItem.DOUReservar,

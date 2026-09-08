@@ -29,10 +29,7 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
-import {
-  resolveInvoiceStatusOnUnvoid,
-  toDateStringInTimezone,
-} from "../../utils/business-dates.js";
+import { resolveInvoiceStatusOnUnvoid } from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
 
@@ -229,6 +226,12 @@ export const getFacturaBySecuencia = async (
               unidadDeMedida: true,
             },
           },
+          dispatchAsInvcaruni: {
+            include: {
+              grupo: true,
+              unidadDeMedida: true,
+            },
+          },
         },
         orderBy: [{ invcaruni: { CKDescripcion: "asc" } }, { FULote: "asc" }],
       },
@@ -325,6 +328,12 @@ const facturaDetailInclude = {
   facturau: {
     include: {
       invcaruni: {
+        include: {
+          grupo: true,
+          unidadDeMedida: true,
+        },
+      },
+      dispatchAsInvcaruni: {
         include: {
           grupo: true,
           unidadDeMedida: true,
@@ -852,6 +861,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         FUOrganizationId: dispatchOrder.DOGOrganizationId,
         FUFacturaId: factura.FGId,
         FUInvcaruniId: item.DOUInvcaruniId,
+        FUDispatchAsInvcaruniId: item.DOUDispatchAsInvcaruniId,
         FUNro: item.DOUNro,
         FUCantidad: cantidadNeta,
         FUVrUnitario: item.DOUVrUnitario,
@@ -1203,14 +1213,10 @@ export const registrarPago = async (
       );
     }
 
-    if (
-      toDateStringInTimezone(data.MCFecha) <
-      toDateStringInTimezone(factura.FGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        `Payment date cannot be before the invoice issue date. Current date: ${data.MCFecha}`,
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     // 5. Calcular balance actual antes del pago
     const balanceActual = Number(factura.FGSaldo);
@@ -1370,15 +1376,10 @@ export const registrarNotaDebito = async (
       );
     }
 
-    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (
-      toDateStringInTimezone(data.MCFecha) <
-      toDateStringInTimezone(factura.FGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        `Movement date cannot be before the invoice issue date.`,
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
@@ -1484,15 +1485,10 @@ export const registrarNotaCredito = async (
       );
     }
 
-    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (
-      toDateStringInTimezone(data.MCFecha) <
-      toDateStringInTimezone(factura.FGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        `Movement date cannot be before the invoice issue date.`,
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     // 5. Obtener siguiente número de movimiento
     const siguienteNumero = await obtenerSiguienteNumeroMovCXC(
@@ -1706,15 +1702,10 @@ export const registrarNotaCreditoConDevolucion = async (
       );
     }
 
-    // 3.1 Validar que la fecha del movimiento no sea anterior a la fecha de creación de la factura
-    if (
-      toDateStringInTimezone(data.MCFecha) <
-      toDateStringInTimezone(factura.FGFechaCreado)
-    ) {
-      throw new EntityValidationError(
-        `Movement date cannot be before the invoice issue date.`,
-      );
-    }
+    // A payment or note is often agreed before the invoice it settles —
+    // negotiated ahead of dispatch or invoicing — so a movement dated before
+    // the invoice is legitimate and is no longer rejected. Future dates stay
+    // blocked in the form.
 
     // 4. Obtener tipo de movimiento de inventario y almacén
     const tipoMovimientoDevolucion =

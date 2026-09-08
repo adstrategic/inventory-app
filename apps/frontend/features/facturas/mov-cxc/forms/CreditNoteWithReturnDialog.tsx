@@ -28,16 +28,9 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { cn } from "@/lib/utils";
-import { format } from "date-fns";
-import { toDateOnly } from "@/lib/dateUtils";
-import { Loader2, CalendarIcon } from "lucide-react";
+import { SingleDatePicker } from "@/components/forms";
+import { disableFutureDates } from "@/lib/dateUtils";
+import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useQuery } from "@tanstack/react-query";
 import { movCxcApi } from "../services/mov-cxc-api";
@@ -234,44 +227,15 @@ export function CreditNoteWithReturnDialog({
                 render={({ field }) => (
                   <FormItem className="flex flex-col">
                     <FormLabel>Date of Registration *</FormLabel>
-                    <Popover>
-                      <PopoverTrigger asChild>
-                        <FormControl>
-                          <Button
-                            variant="outline"
-                            className={cn(
-                              "w-full pl-3 text-left font-normal",
-                              !field.value && "text-muted-foreground",
-                            )}
-                            disabled={isLoading}
-                          >
-                            {field.value ? (
-                              format(field.value, "PPP")
-                            ) : (
-                              <span>Pick a date</span>
-                            )}
-                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                          </Button>
-                        </FormControl>
-                      </PopoverTrigger>
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          selected={field.value}
-                          onSelect={(date) => date && field.onChange(date)}
-                          disabled={(date) => {
-                            const d = toDateOnly(new Date(date));
-                            const today = toDateOnly(new Date());
-                            if (invoiceCreatedAt != null) {
-                              const invDate = toDateOnly(invoiceCreatedAt);
-                              return d < invDate || d > today;
-                            }
-                            return d > today || d < new Date("1900-01-01");
-                          }}
-                          initialFocus
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <FormControl>
+                      <SingleDatePicker
+                        value={field.value}
+                        onChange={field.onChange}
+                        disabled={isLoading}
+                        placeholder="Pick a date"
+                        disabledDates={disableFutureDates}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

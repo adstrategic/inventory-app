@@ -336,7 +336,7 @@ export async function sendInvoiceEmail(
 
 const STATEMENT_EMAIL_SUBJECT_PREFIX = "Your statement from CIMA PRODUCE INC.";
 
-/** Calendar day the statement is sent (America/Bogota), same TZ as the PDF statement date. */
+/** Calendar day the statement is sent (BUSINESS_TZ), same TZ as the PDF statement date. */
 function formatStatementSendDate(sentAt: Date = new Date()): string {
   return sentAt.toLocaleDateString("en-US", {
     month: "2-digit",

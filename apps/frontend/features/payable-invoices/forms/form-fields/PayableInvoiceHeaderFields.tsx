@@ -10,15 +10,7 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import { Calendar as CalendarIcon } from "lucide-react";
-import { cn, formatearFecha } from "@/lib/utils";
+import { SingleDatePicker } from "@/components/forms";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import type { RegisterPayableInvoiceFormData } from "../../schemas/payable-invoice-schema";
 
@@ -71,38 +63,15 @@ export function PayableInvoiceHeaderFields({
         render={({ field }) => (
           <FormItem className="flex flex-col">
             <FormLabel>Invoice date *</FormLabel>
-            <Popover>
-              <PopoverTrigger asChild>
-                <FormControl>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    className={cn(
-                      "w-full pl-3 text-left font-normal",
-                      !field.value && "text-muted-foreground",
-                    )}
-                  >
-                    {field.value ? (
-                      formatearFecha(field.value)
-                    ) : (
-                      <span>Select date</span>
-                    )}
-                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                  </Button>
-                </FormControl>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={field.value}
-                  onSelect={field.onChange}
-                  fromDate={periodoBounds.fromDate}
-                  toDate={periodoBounds.toDate}
-                  defaultMonth={periodoBounds.defaultMonth}
-                  initialFocus
-                />
-              </PopoverContent>
-            </Popover>
+            <FormControl>
+              <SingleDatePicker
+                value={field.value}
+                onChange={field.onChange}
+                fromDate={periodoBounds.fromDate}
+                toDate={periodoBounds.toDate}
+                defaultMonth={periodoBounds.defaultMonth}
+              />
+            </FormControl>
             <FormMessage />
           </FormItem>
         )}
@@ -115,49 +84,18 @@ export function PayableInvoiceHeaderFields({
         render={({ field }) => (
           <FormItem className="flex flex-col">
             <FormLabel>Due date</FormLabel>
-            <Popover>
-              <PopoverTrigger asChild>
-                <FormControl>
-                  <Button
-                    variant="outline"
-                    type="button"
-                    className={cn(
-                      "w-full pl-3 text-left font-normal",
-                      !field.value && "text-muted-foreground",
-                    )}
-                  >
-                    {field.value ? (
-                      formatearFecha(field.value)
-                    ) : (
-                      <span>Optional</span>
-                    )}
-                    <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                  </Button>
-                </FormControl>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={field.value ?? undefined}
-                  onSelect={(date) => field.onChange(date ?? null)}
-                  defaultMonth={periodoBounds.defaultMonth}
-                  initialFocus
-                />
-                {field.value && (
-                  <div className="p-2 border-t">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      type="button"
-                      className="w-full"
-                      onClick={() => field.onChange(null)}
-                    >
-                      Clear due date
-                    </Button>
-                  </div>
-                )}
-              </PopoverContent>
-            </Popover>
+            <FormControl>
+              {/* Optional: the clear button is the way to empty it, so a click
+                  on the selected day re-selects instead of silently clearing. */}
+              <SingleDatePicker
+                value={field.value ?? undefined}
+                onChange={field.onChange}
+                onClear={() => field.onChange(null)}
+                clearLabel="Clear due date"
+                placeholder="Optional"
+                defaultMonth={periodoBounds.defaultMonth}
+              />
+            </FormControl>
             <FormMessage />
           </FormItem>
         )}

@@ -31,8 +31,11 @@ export interface ServerFacturaItem extends FacturaItem {
   FULoteNroDocumento: string;
   creadoOModificado: string;
   usuario: string;
+  FUDispatchAsInvcaruniId: number | null;
   // Relations
   invcaruni: Producto;
+  /** Product whose description the client sees instead of `invcaruni`'s, when substituted. */
+  dispatchAsInvcaruni?: Producto | null;
 }
 
 export enum EstadoFactura {

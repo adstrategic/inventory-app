@@ -22,6 +22,7 @@ const basePayload = (
   expensesSubtotal: 0,
   grandTotal: 100,
   inventorySubtotal: 50,
+  inventorySubtotalIsEstimated: false,
   notes: null,
   purchaseOrderNumber: "1001",
   sales: [],
@@ -65,6 +66,29 @@ describe("buildLiquidationHtml titles", () => {
     assert.match(html, /Closed liquidation/);
     assert.doesNotMatch(html, /Partial liquidation/);
     assert.doesNotMatch(html, /left to arrive/);
+  });
+});
+
+describe("buildLiquidationHtml inventory subtotal", () => {
+  it("flags the subtotal when it is not fully backed by supplier invoices", () => {
+    const html = buildLiquidationHtml(
+      basePayload({ inventorySubtotalIsEstimated: true }),
+    );
+    assert.match(html, /Estimated — awaiting supplier invoice/);
+  });
+
+  it("prints no estimate note once the lot is fully invoiced", () => {
+    const html = buildLiquidationHtml(
+      basePayload({ inventorySubtotalIsEstimated: false }),
+    );
+    assert.doesNotMatch(html, /Estimated/);
+  });
+
+  it("still labels the row Subtotal Inventory when estimated", () => {
+    const html = buildLiquidationHtml(
+      basePayload({ inventorySubtotalIsEstimated: true }),
+    );
+    assert.match(html, /Subtotal Inventory/);
   });
 });
 

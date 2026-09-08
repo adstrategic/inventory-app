@@ -60,6 +60,12 @@ export const getDispatchOrderBySecuenciaSchema = z.object({
     .positive("The sequence must be a positive number"),
 });
 
+// Esquema para elegir qué copia del PDF de dispatch order se genera.
+// La copia del almacén es la predeterminada: es la que se emite y archiva.
+export const dispatchOrderPdfQuerySchema = z.object({
+  variant: z.enum(["warehouse", "client"]).optional().default("warehouse"),
+});
+
 // Esquema para obtener item por ID
 export const getDispatchOrderItemByIdSchema = z.object({
   itemId: z.coerce
@@ -209,6 +215,14 @@ export const actualizarDispatchOrderItemSchema = z
       .optional(),
     DOUTieneImpuesto: z.boolean().optional(),
     DOUDetalle: z.string().optional(),
+    // Producto cuya descripción se imprime al cliente en lugar de la del producto real.
+    // null = quitar la sustitución.
+    DOUDispatchAsInvcaruniId: z
+      .number()
+      .int("Dispatch-as product must be a valid product")
+      .positive("Dispatch-as product must be a valid product")
+      .nullable()
+      .optional(),
     DOUReservar: z.boolean().optional(),
   })
   .refine(
@@ -220,6 +234,7 @@ export const actualizarDispatchOrderItemSchema = z
         data.DOUDescuento !== undefined ||
         data.DOUTieneImpuesto !== undefined ||
         data.DOUDetalle !== undefined ||
+        data.DOUDispatchAsInvcaruniId !== undefined ||
         data.DOUReservar !== undefined
       );
     },
