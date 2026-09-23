@@ -2,7 +2,7 @@ import type { Response } from "express";
 import type { TypedRequest } from "zod-express-middleware";
 import { getContext } from "../../middleware/context.middleware.js";
 import {
-  getLeadGenTestEmail,
+  resolveLeadGenRecipients,
   sendPriceListEmail,
 } from "./lead-generation-email.service.js";
 import * as service from "./lead-generation.service.js";
@@ -46,14 +46,23 @@ export const sendPriceListHandler = async (
   res: Response,
 ) => {
   try {
-    const to = getLeadGenTestEmail();
-    await sendPriceListEmail({
-      to,
+    const { organizationId } = getContext(req);
+    const { mode, recipients } = await resolveLeadGenRecipients(organizationId);
+    const result = await sendPriceListEmail({
+      to: recipients,
       items: req.body.items,
     });
     res.status(202).json({
       message: "Price list email queued for delivery.",
-      to,
+      mode,
+      recipients,
+      sent: result.sent,
+      errors: result.errors,
+      // Kept for older frontend toasts
+      to:
+        mode === "test"
+          ? recipients[0]
+          : `${result.sent} active lead${result.sent === 1 ? "" : "s"}`,
     });
   } catch (error: any) {
     res.status(500).json({

@@ -42,6 +42,10 @@ export interface SendPriceListPayload {
 export interface SendPriceListResponse {
   message: string;
   to: string;
+  mode?: "test" | "leads";
+  recipients?: string[];
+  sent?: number;
+  errors?: number;
 }
 
 export interface LeadServer {

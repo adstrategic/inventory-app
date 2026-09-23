@@ -4,14 +4,15 @@ import { runPresentationEmails } from "../api/lead-generation/presentation-email
 import { getLeadGenTestEmail } from "../api/lead-generation/lead-generation-email.service.js";
 
 /**
- * Cron entrypoint: Monday presentation email (test recipient for now).
+ * Cron entrypoint: Monday presentation email.
+ *
+ * Recipients:
+ *   - LEAD_GEN_TEST_EMAIL set → that address only (dev)
+ *   - unset → active leads for each org (production)
+ *   - --test-email=... / LEAD_GEN_PRESENTATION_TEST_EMAIL → force override
  *
  * Railway schedule suggestion: "0 13 * * 1" UTC ≈ 8am EST / 9am EDT.
  * The Monday gate uses America/New_York so DST does not double-send.
- *
- * Future daily price-list cron will read getCatalog(org) and call
- * sendPriceListEmail with the same React Email template used by the
- * manual "Prepare send" button.
  */
 
 function parseForceSend(): boolean {
@@ -39,11 +40,13 @@ function parseTestEmail(): string | undefined {
 
 async function main() {
   const forceSend = parseForceSend();
-  const toEmail = parseTestEmail() ?? getLeadGenTestEmail();
+  const toEmail = parseTestEmail();
   const startTime = new Date();
+  const testEnv = getLeadGenTestEmail();
 
   console.log(
-    `[CRON] Presentation email starting at ${startTime.toISOString()} to=${toEmail}`,
+    `[CRON] Presentation email starting at ${startTime.toISOString()} ` +
+      `override=${toEmail ?? "(none)"} LEAD_GEN_TEST_EMAIL=${testEnv ?? "(unset → active leads)"}`,
   );
   if (forceSend) {
     console.log(
@@ -52,7 +55,10 @@ async function main() {
   }
 
   try {
-    const stats = await runPresentationEmails({ forceSend, toEmail });
+    const stats = await runPresentationEmails({
+      forceSend,
+      ...(toEmail ? { toEmail } : {}),
+    });
     const endTime = new Date();
     const duration = endTime.getTime() - startTime.getTime();
     console.log(

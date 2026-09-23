@@ -15,12 +15,11 @@ export const envVars = {
    */
   SINGLE_ORG_ID: process.env.SINGLE_ORG_ID ?? "",
   /**
-   * Test recipient for lead-generation emails (presentation cron + manual price list).
-   * Optional — falls back to a default for local/dev.
+   * Optional override for lead-generation emails (presentation cron + price list).
+   * When set (typical for local/dev), all sends go to this address only.
+   * When unset (production), sends go to active leads' emails.
    */
-  LEAD_GEN_TEST_EMAIL:
-    process.env.LEAD_GEN_TEST_EMAIL?.trim() ||
-    "adstrategicbusiness@gmail.com",
+  LEAD_GEN_TEST_EMAIL: process.env.LEAD_GEN_TEST_EMAIL?.trim() || "",
 };
 
 if (!envVars.BETTER_AUTH_SECRET) {

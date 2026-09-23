@@ -114,7 +114,10 @@ export function LeadGenerationContent() {
       });
       toast.success("Price list is being processed", {
         id: toastId,
-        description: `Delivery in progress to ${result.to}.`,
+        description:
+          result.mode === "test"
+            ? `Delivery in progress to ${result.to} (test mode).`
+            : `Delivery in progress to ${result.to}.`,
       });
     } catch (err: any) {
       toast.error(err?.message || "Failed to send price list", {

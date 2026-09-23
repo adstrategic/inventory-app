@@ -4,14 +4,43 @@ import type { CreateLeadDto, UpdateLeadDto } from "./leads.validator.js";
 /**
  * Lead contacts for lead-generation emails.
  *
- * Sends currently go to LEAD_GEN_TEST_EMAIL only. When real sending is enabled,
- * filter with `LDActivo: true` and de-duplicate by email before sending.
+ * When LEAD_GEN_TEST_EMAIL is unset, sends use active leads only
+ * ({@link listActiveLeadEmails}), de-duplicated by email.
  */
 export const listLeads = async (organizationId: string) => {
   return prisma.lead.findMany({
     where: { LDOrganizationId: organizationId },
     orderBy: { LDCompanyName: "asc" },
   });
+};
+
+/**
+ * Active lead emails for outbound sends, de-duplicated case-insensitively
+ * (first company name order wins for duplicate addresses).
+ */
+export const listActiveLeadEmails = async (
+  organizationId: string,
+): Promise<string[]> => {
+  const leads = await prisma.lead.findMany({
+    where: {
+      LDOrganizationId: organizationId,
+      LDActivo: true,
+    },
+    orderBy: { LDCompanyName: "asc" },
+    select: { LDEmail: true },
+  });
+
+  const seen = new Set<string>();
+  const emails: string[] = [];
+  for (const lead of leads) {
+    const email = lead.LDEmail.trim();
+    if (!email) continue;
+    const key = email.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    emails.push(email);
+  }
+  return emails;
 };
 
 export const createLead = async (

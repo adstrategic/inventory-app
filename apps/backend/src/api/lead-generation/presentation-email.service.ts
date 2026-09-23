@@ -9,8 +9,9 @@ import {
   hasEmailSendLog,
 } from "../factura/business-email-send-log.service.js";
 import {
-  getLeadGenTestEmail,
+  resolveLeadGenRecipients,
   sendPresentationEmail,
+  type LeadGenRecipientMode,
 } from "./lead-generation-email.service.js";
 
 export function presentationEmailScopeKey(calendarDateStr: string): string {
@@ -27,7 +28,10 @@ export function parsePresentationEmailDryRun(): boolean {
 export interface PresentationEmailRunOptions {
   /** When true, bypasses the Monday calendar gate. */
   forceSend?: boolean;
-  /** Override recipient (e.g. test mode). Defaults to LEAD_GEN_TEST_EMAIL. */
+  /**
+   * Force a single recipient (e.g. --test-email=...).
+   * When omitted, uses LEAD_GEN_TEST_EMAIL if set, otherwise active leads.
+   */
   toEmail?: string;
 }
 
@@ -37,7 +41,9 @@ export interface PresentationEmailRunStats {
   sent: number;
   skippedAlreadySent: number;
   errors: number;
-  to: string;
+  mode: LeadGenRecipientMode | "override";
+  recipientCount: number;
+  recipients: string[];
 }
 
 export async function runPresentationEmails(
@@ -45,7 +51,6 @@ export async function runPresentationEmails(
 ): Promise<PresentationEmailRunStats> {
   const forceSend = options.forceSend ?? false;
   const dryRun = parsePresentationEmailDryRun();
-  const to = (options.toEmail ?? getLeadGenTestEmail()).trim();
   const now = new Date();
 
   const stats: PresentationEmailRunStats = {
@@ -54,7 +59,9 @@ export async function runPresentationEmails(
     sent: 0,
     skippedAlreadySent: 0,
     errors: 0,
-    to,
+    mode: options.toEmail ? "override" : "leads",
+    recipientCount: 0,
+    recipients: [],
   };
 
   if (!forceSend && !isMondayInBusinessTz(now)) {
@@ -80,24 +87,41 @@ export async function runPresentationEmails(
       continue;
     }
 
+    let mode: LeadGenRecipientMode | "override";
+    let recipients: string[];
+
+    if (options.toEmail?.trim()) {
+      mode = "override";
+      recipients = [options.toEmail.trim()];
+    } else {
+      const resolved = await resolveLeadGenRecipients(organizationId);
+      mode = resolved.mode;
+      recipients = resolved.recipients;
+    }
+
+    stats.mode = mode;
+    stats.recipientCount = recipients.length;
+    stats.recipients = recipients;
+
     if (dryRun) {
       console.log(
-        `[presentation-email] DRY_RUN would send org=${organizationId} to=${to}`,
+        `[presentation-email] DRY_RUN would send org=${organizationId} mode=${mode} count=${recipients.length} to=${recipients.join(",")}`,
       );
-      stats.sent += 1;
+      stats.sent += recipients.length;
       continue;
     }
 
     try {
-      await sendPresentationEmail({ to });
+      const result = await sendPresentationEmail({ to: recipients });
       await createEmailSendLog(organizationId, scopeKey);
-      stats.sent += 1;
+      stats.sent += result.sent;
+      stats.errors += result.errors;
       console.log(
-        `[presentation-email] sent org=${organizationId} to=${to}`,
+        `[presentation-email] sent org=${organizationId} mode=${mode} sent=${result.sent} errors=${result.errors}`,
       );
     } catch (err) {
       console.error(
-        `[presentation-email] failed org=${organizationId} to=${to}:`,
+        `[presentation-email] failed org=${organizationId}:`,
         err,
       );
       stats.errors += 1;
