@@ -6,17 +6,19 @@ import { generateDispatchOrderPdf } from "./dispatch-order-pdf.js";
 import { generateStatementPdf } from "./statement-pdf.js";
 import { generateLiquidationPdf } from "./liquidation-pdf.js";
 import { generatePurchaseOrderPdf } from "./purchase-order-pdf.js";
+import { generateProductQualityPdf } from "./product-quality-pdf.js";
 import {
   dispatchOrderPdfPayloadSchema,
   facturaPdfPayloadSchema,
   liquidationPdfPayloadSchema,
+  productQualityPdfPayloadSchema,
   purchaseOrderPdfPayloadSchema,
   statementPdfPayloadSchema,
 } from "./schema.js";
 import { requirePdfServiceSecret } from "./validate-secret.js";
 
 const app = express();
-app.use(express.json({ limit: "1mb" }));
+app.use(express.json({ limit: "25mb" }));
 
 app.get("/health", (_req: Request, res: Response) => {
   res.json({ status: "ok" });
@@ -169,6 +171,38 @@ app.post(
       res.send(pdfBuffer);
     } catch (err) {
       console.error("Liquidation PDF generation failed:", err);
+      res.status(500).json({
+        error: "Failed to generate PDF",
+        message: err instanceof Error ? err.message : "Unknown error",
+      });
+    }
+  },
+);
+
+app.post(
+  "/generate-product-quality",
+  requirePdfServiceSecret,
+  async (req: Request, res: Response) => {
+    const parsed = productQualityPdfPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        details: parsed.error.flatten(),
+        error: "Invalid payload",
+      });
+      return;
+    }
+
+    try {
+      const pdfBuffer = await generateProductQualityPdf(parsed.data);
+      const safeLot = parsed.data.lot.replace(/[^a-zA-Z0-9_-]/g, "-") || "report";
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="product-quality-${safeLot}.pdf"`,
+      );
+      res.send(pdfBuffer);
+    } catch (err) {
+      console.error("Product quality PDF generation failed:", err);
       res.status(500).json({
         error: "Failed to generate PDF",
         message: err instanceof Error ? err.message : "Unknown error",

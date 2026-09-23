@@ -135,3 +135,9 @@ export async function requestStatementPdf(payload: unknown): Promise<Buffer> {
 export async function requestLiquidationPdf(payload: unknown): Promise<Buffer> {
   return requestPdf({ endpoint: "/generate-liquidation", payload });
 }
+
+export async function requestProductQualityPdf(
+  payload: unknown,
+): Promise<Buffer> {
+  return requestPdf({ endpoint: "/generate-product-quality", payload });
+}

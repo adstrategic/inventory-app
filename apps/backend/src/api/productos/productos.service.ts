@@ -15,6 +15,7 @@ interface ListProductosOptions {
   paisId?: number;
   unidadMedidaId?: number;
   excludeGrupoNro?: number;
+  groupByDescription?: boolean;
   organizationId: string;
 }
 
@@ -57,6 +58,7 @@ export const listProductos = async (options: ListProductosOptions) => {
     paisId,
     unidadMedidaId,
     excludeGrupoNro,
+    groupByDescription = false,
     organizationId,
   } = options;
 
@@ -78,6 +80,25 @@ export const listProductos = async (options: ListProductosOptions) => {
   if (unidadMedidaId) conditions.push({ CKUnidadMedidaId: unidadMedidaId });
 
   const where: Prisma.InvcaruniWhereInput = { AND: conditions };
+
+  if (groupByDescription) {
+    const [productos, grupos] = await prisma.$transaction([
+      prisma.invcaruni.findMany({
+        where,
+        distinct: ["CKDescripcion"],
+        orderBy: [{ CKDescripcion: "asc" }, { CKId: "asc" }],
+        skip,
+        take: limit,
+        include: productoInclude,
+      }),
+      prisma.invcaruni.groupBy({
+        by: ["CKDescripcion"],
+        where,
+        orderBy: { CKDescripcion: "asc" },
+      }),
+    ]);
+    return { productos, total: grupos.length };
+  }
 
   const [productos, total] = await prisma.$transaction([
     prisma.invcaruni.findMany({

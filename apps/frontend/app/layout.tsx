@@ -9,7 +9,7 @@ const inter = Inter({ subsets: ["latin"] });
 
 export const metadata: Metadata = {
   title: "CIMA Software",
-  description: "Software de gestión para CIMA Produce Inc.",
+  description: "Management software for CIMA Produce Inc.",
 };
 
 export default function RootLayout({
@@ -18,7 +18,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="es">
+    <html lang="en">
       <body className={inter.className}>
         <Providers>{children}</Providers>
       </body>

@@ -74,6 +74,10 @@ export function isMondayOrThursdayInBusinessTz(date: Date): boolean {
   return w === "Mon" || w === "Thu";
 }
 
+export function isMondayInBusinessTz(date: Date): boolean {
+  return getWeekdayShortInTimezone(date, BUSINESS_TZ) === "Mon";
+}
+
 /**
  * True when `asOf` falls on a calendar day strictly after the due date's calendar day in
  * `timeZone` (day boundaries at 00:00), so a due timestamp late in the day does not shorten

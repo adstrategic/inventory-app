@@ -42,6 +42,8 @@ import {
   UserPlus,
   UserCog,
   CalendarDays,
+  Camera,
+  Mail,
 } from "lucide-react";
 import {
   Collapsible,
@@ -87,6 +89,16 @@ const sidebarConfig: SidebarGroupConfig[] = [
     items: [
       { path: "/", label: "Shortcuts", icon: Grid },
       { path: "/quick-info", label: "Quick Info", icon: TrendingUp },
+      {
+        path: "/lead-generation",
+        label: "Lead Generation",
+        icon: Mail,
+      },
+      {
+        path: "/product-quality",
+        label: "Product Quality",
+        icon: Camera,
+      },
     ],
   },
   // {

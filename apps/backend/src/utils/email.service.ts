@@ -22,7 +22,8 @@ export function getResendClient(): null | Resend {
   return resendClient;
 }
 
-const resend = {
+/** Shared Resend wrapper used by all transactional and lead-gen email sends. */
+export const resend = {
   emails: {
     send: (...args: Parameters<Resend["emails"]["send"]>) => {
       const client = getResendClient();

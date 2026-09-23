@@ -86,9 +86,11 @@ model Organization {
   statementClientScope      String  @default("overdue")
 
   // Business relations (models defined in business.prisma)
-  invcaruni        Invcaruni[]
-  catalogoGastos   CatalogoGastos[]
-  invgrupos        Invgrupos[]
+  invcaruni           Invcaruni[]
+  catalogoGastos      CatalogoGastos[]
+  leadGenerationItems LeadGenerationItem[]
+  leads               Lead[]
+  invgrupos           Invgrupos[]
   kardex           Kardex[]
   mproved          Mproved[]
   cltemae          Cltemae[]

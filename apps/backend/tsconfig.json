@@ -13,6 +13,7 @@
 
     "moduleResolution": "NodeNext",
     "module": "NodeNext",
+    "jsx": "react-jsx",
     "lib": ["es2022", "DOM", "DOM.Iterable"],
 
     "declaration": true,

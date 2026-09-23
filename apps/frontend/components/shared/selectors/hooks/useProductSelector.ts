@@ -5,13 +5,14 @@ import type { Producto } from "@/features/products";
 
 interface UseProductSelectorOptions {
   paisId?: number;
+  groupByDescription?: boolean;
 }
 
 export const useProductSelector = (
   initialProducto: Producto | null,
   options?: UseProductSelectorOptions
 ) => {
-  const { paisId } = options || {};
+  const { paisId, groupByDescription } = options || {};
   const [productoQuery, setProductoQuery] = useState(
     initialProducto?.CKDescripcion || ""
   );
@@ -44,6 +45,7 @@ export const useProductSelector = (
   } = useProducts({
     search: shouldFetch ? debouncedQuery : undefined,
     paisId,
+    groupByDescription,
     initialData,
   });
 

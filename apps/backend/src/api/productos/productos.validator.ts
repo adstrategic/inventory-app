@@ -8,6 +8,10 @@ export const listProductosSchema = z.object({
   paisId: z.coerce.number().int().positive().optional(),
   unidadMedidaId: z.coerce.number().int().positive().optional(),
   excludeGrupoNro: z.coerce.number().int().positive().optional(),
+  groupByDescription: z
+    .preprocess((v) => v === "true" || v === true, z.boolean())
+    .optional()
+    .default(false),
 });
 
 // Esquema para obtener producto por secuencia

@@ -36,7 +36,7 @@ app.use(
 // (per Better Auth Express integration docs).
 app.all("/api/auth/*", toNodeHandler(auth));
 
-app.use(express.json());
+app.use(express.json({ limit: "25mb" }));
 
 // Rutas públicas (health check)
 app.get("/health", (req, res) => {

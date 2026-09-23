@@ -28,6 +28,7 @@ export const productosApi = {
     paisId?: number;
     unidadId?: number;
     excludeGrupoNro?: number;
+    groupByDescription?: boolean;
   }): Promise<ProductosResponse> {
     const searchParams = new URLSearchParams();
     if (params?.page) searchParams.set("page", params.page.toString());
@@ -40,6 +41,8 @@ export const productosApi = {
       searchParams.set("unidadId", params.unidadId.toString());
     if (params?.excludeGrupoNro)
       searchParams.set("excludeGrupoNro", params.excludeGrupoNro.toString());
+    if (params?.groupByDescription)
+      searchParams.set("groupByDescription", "true");
 
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/productos?${searchParams}`,

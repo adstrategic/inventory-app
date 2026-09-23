@@ -14,6 +14,13 @@ export const envVars = {
    * Used to force `activeOrganizationId` and prevent org switching.
    */
   SINGLE_ORG_ID: process.env.SINGLE_ORG_ID ?? "",
+  /**
+   * Test recipient for lead-generation emails (presentation cron + manual price list).
+   * Optional — falls back to a default for local/dev.
+   */
+  LEAD_GEN_TEST_EMAIL:
+    process.env.LEAD_GEN_TEST_EMAIL?.trim() ||
+    "adstrategicbusiness@gmail.com",
 };
 
 if (!envVars.BETTER_AUTH_SECRET) {

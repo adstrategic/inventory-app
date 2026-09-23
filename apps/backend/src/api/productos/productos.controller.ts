@@ -24,6 +24,7 @@ export const listProductosHandler = async (
       paisId,
       unidadMedidaId,
       excludeGrupoNro,
+      groupByDescription,
     } = req.query;
     const limit = 10;
 
@@ -36,6 +37,7 @@ export const listProductosHandler = async (
       paisId: paisId,
       unidadMedidaId: unidadMedidaId,
       excludeGrupoNro: excludeGrupoNro,
+      groupByDescription: groupByDescription,
       organizationId,
     });
 

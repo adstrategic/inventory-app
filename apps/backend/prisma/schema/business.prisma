@@ -338,24 +338,25 @@ model Invcaruni {
   unidadDeMedida UnidadMedida @relation(fields: [CKUnidadMedidaId], references: [UMId])
   origenPais     Pais         @relation(fields: [CKOrigenId], references: [id])
 
-  proved   Proved[]
-  pclteu   Pclteu[]
-  facturau            Facturau[] @relation("FacturauProduct")
-  dispatchAsFacturau  Facturau[] @relation("FacturauDispatchAs")
-  kardex   Kardex[]
-  pdsucu   Pdsucu[]
+  proved             Proved[]
+  pclteu             Pclteu[]
+  facturau           Facturau[] @relation("FacturauProduct")
+  dispatchAsFacturau Facturau[] @relation("FacturauDispatchAs")
+  kardex             Kardex[]
+  pdsucu             Pdsucu[]
 
   // cambiosPrecios   CTPRECAR[]
-  Movkar                Movkar[]
-  KardexLote            KardexLote[]
-  KardexDet             KardexDet[]
-  dispatchOrderUs       DispatchOrderU[]       @relation("DispatchOrderUProduct")
-  dispatchAsDispatchOrderUs DispatchOrderU[]   @relation("DispatchOrderUDispatchAs")
-  purchaseOrderUs       PurchaseOrderU[]
-  payableInvoiceUs      PayableInvoiceU[]
-  packageListUs         PackageListU[]
-  costVariances         CostVariance[]
-  inventoryReservations InventoryReservation[]
+  Movkar                    Movkar[]
+  KardexLote                KardexLote[]
+  KardexDet                 KardexDet[]
+  dispatchOrderUs           DispatchOrderU[]       @relation("DispatchOrderUProduct")
+  dispatchAsDispatchOrderUs DispatchOrderU[]       @relation("DispatchOrderUDispatchAs")
+  purchaseOrderUs           PurchaseOrderU[]
+  payableInvoiceUs          PayableInvoiceU[]
+  packageListUs             PackageListU[]
+  costVariances             CostVariance[]
+  inventoryReservations     InventoryReservation[]
+  leadGenerationItems       LeadGenerationItem[]
 
   // @@unique([CKGrupo, CKCodigo])
   @@unique([CKOrganizationId, CKGrupoId, CKCodigo])
@@ -1382,11 +1383,11 @@ model DispatchOrderG {
 
 // 24. FACTURAU - Facturas Detalle
 model DispatchOrderU {
-  DOUId               Int        @id @default(autoincrement())
-  DOUOrganizationId   String
-  DOUDispatchOrderGId Int
-  DOUOriginalItemId   Int?
-  DOUInvcaruniId      Int
+  DOUId                    Int        @id @default(autoincrement())
+  DOUOrganizationId        String
+  DOUDispatchOrderGId      Int
+  DOUOriginalItemId        Int?
+  DOUInvcaruniId           Int
   // Producto del catálogo cuya descripción se imprime en los documentos del cliente
   // en lugar de la del producto real (sustitución de despacho). Null = sin sustitución.
   DOUDispatchAsInvcaruniId Int?
@@ -1541,7 +1542,7 @@ model PurchaseOrderU {
   usuario           String   @db.VarChar(50)
 
   // Relaciones
-  organization   Organization   @relation(fields: [POUOrganizationId], references: [id])
+  organization   Organization    @relation(fields: [POUOrganizationId], references: [id])
   purchaseOrderG PurchaseOrderG  @relation(fields: [POUPurchaseOrderGId], references: [POGId], onDelete: Cascade)
   invcaruni      Invcaruni?      @relation(fields: [POUInvcaruniId], references: [CKId])
   catalogoGastos CatalogoGastos? @relation(fields: [POUCatalogoGastosId], references: [CGId])
@@ -1741,8 +1742,8 @@ model CostVariance {
   CVValorGasto      Decimal @db.Decimal(13, 2) // Signed; recorded only, never averaged
 
   // The quantities the split was derived from, kept for auditability.
-  CVCantidadEnMano    Decimal @db.Decimal(9, 2)
-  CVCantidadRecibida  Decimal @db.Decimal(9, 2)
+  CVCantidadEnMano   Decimal @db.Decimal(9, 2)
+  CVCantidadRecibida Decimal @db.Decimal(9, 2)
 
   CVPayableInvoiceUId Int // Source invoice line (unique -> idempotent)
   CVMovkarId          Int // The reception entry being corrected
@@ -2222,11 +2223,11 @@ model CheckPaymentCXP {
 
 // 24. FACTURAU - Facturas Detalle
 model Facturau {
-  FUId             Int    @id @default(autoincrement())
-  FUOrganizationId String
-  FUFacturaId      Int
-  FUOriginalItemId Int?
-  FUInvcaruniId    Int
+  FUId                    Int    @id @default(autoincrement())
+  FUOrganizationId        String
+  FUFacturaId             Int
+  FUOriginalItemId        Int?
+  FUInvcaruniId           Int
   // Copiado de DispatchOrderU.DOUDispatchAsInvcaruniId al facturar. Null = sin sustitución.
   FUDispatchAsInvcaruniId Int?
 
@@ -2679,5 +2680,67 @@ model PeriodoActivo {
 
   @@unique([userId, organizationId])
   @@map("periodos_activos")
+  @@schema("business")
+}
+
+// ============================================
+// MÓDULO: LEAD GENERATION CATALOG
+// ============================================
+
+enum LeadGenPriceMode {
+  FIXED
+  RANGE
+
+  @@schema("business")
+}
+
+model LeadGenerationItem {
+  LGIId             Int              @id @default(autoincrement())
+  LGIOrganizationId String
+  LGIInvcaruniId    Int
+  LGINro            Int // display order (1-based)
+  LGIPriceMode      LeadGenPriceMode @default(FIXED)
+  LGIPrecioFijo     Decimal?         @db.Decimal(9, 2)
+  LGIPrecioMin      Decimal?         @db.Decimal(9, 2)
+  LGIPrecioMax      Decimal?         @db.Decimal(9, 2)
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  organization Organization @relation(fields: [LGIOrganizationId], references: [id])
+  invcaruni    Invcaruni    @relation(fields: [LGIInvcaruniId], references: [CKId])
+
+  @@unique([LGIOrganizationId, LGIInvcaruniId])
+  @@index([LGIOrganizationId, LGINro])
+  @@map("lead_generation_item")
+  @@schema("business")
+}
+
+// Imported lead contacts (e.g. wholesale buyers list) used for lead-generation emails.
+// Org-scoped. BB# is the produce Blue Book number, stored as text to preserve format.
+// The Type/Industry column from the source sheet is intentionally not modeled.
+// Imported lead contacts (e.g. wholesale buyers list) used for lead-generation emails.
+// Org-scoped. BB# is the produce Blue Book number, stored as text to preserve format.
+// Unique on (org, BB#) so import upserts are re-runnable; duplicate emails are allowed.
+// LDActivo gates future real sends (inactive leads are excluded); default true.
+model Lead {
+  LDId             Int     @id @default(autoincrement())
+  LDOrganizationId String
+  LDBlueBookNumber String?
+  LDCompanyName    String
+  LDEmail          String
+  LDLocation       String?
+  LDPhone          String?
+  LDActivo         Boolean @default(true)
+
+  creadoOModificado DateTime @default(now())
+  usuario           String   @db.VarChar(50)
+
+  organization Organization @relation(fields: [LDOrganizationId], references: [id])
+
+  @@unique([LDOrganizationId, LDBlueBookNumber])
+  @@index([LDOrganizationId, LDCompanyName])
+  @@index([LDOrganizationId, LDEmail])
+  @@map("lead")
   @@schema("business")
 }

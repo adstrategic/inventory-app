@@ -329,3 +329,28 @@ export const liquidationPdfPayloadSchema = z.object({
 });
 
 export type LiquidationPdfPayload = z.infer<typeof liquidationPdfPayloadSchema>;
+
+export const productQualityPdfPayloadSchema = z.object({
+  arrivalTime: z.string().optional(),
+  buyer: z.string().default(""),
+  buyerContacted: z.string(),
+  date: z.string(),
+  lot: z.string(),
+  notes: z.string(),
+  photos: z.array(z.string()).max(100),
+  product: z.string(),
+  quality: z.string(),
+  quantity: z.string(),
+  repackAuthorized: z.string(),
+  responsable: z.string(),
+  returnMade: z.string(),
+  returnNumber: z.string(),
+  returnValue: z.string(),
+  reviewedBoxes: z.string(),
+  totalBoxes: z.string(),
+  vendor: z.string().default(""),
+});
+
+export type ProductQualityPdfPayload = z.infer<
+  typeof productQualityPdfPayloadSchema
+>;

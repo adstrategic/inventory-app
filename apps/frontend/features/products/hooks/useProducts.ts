@@ -18,6 +18,7 @@ export function useProducts(params?: {
   grupoNro?: number;
   paisId?: number;
   excludeGrupoNro?: number;
+  groupByDescription?: boolean;
   enabled?: boolean;
   initialData?: ProductosResponse;
 }) {
