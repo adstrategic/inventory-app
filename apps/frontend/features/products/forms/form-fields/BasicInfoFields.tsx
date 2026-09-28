@@ -105,7 +105,7 @@ export function BasicInfoFields({
                 <NumericFormat
                   value={field.value}
                   onValueChange={(values) => {
-                    field.onChange(values.floatValue);
+                    field.onChange(values.value);
                   }}
                   placeholder="0,00"
                   disabled={isLoading}

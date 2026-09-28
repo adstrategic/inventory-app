@@ -1,7 +1,12 @@
 import { getFacturaBySecuencia } from "../factura.service.js";
 import type { FacturaPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestFacturaPdf } from "../../../pdf/pdf-service.client.js";
-import { mergeInvoiceLines } from "./merge-invoice-lines.js";
+import {
+  issuedInvoiceLines,
+  mergeInvoiceLines,
+} from "./merge-invoice-lines.js";
+import { buildInvoiceAdjustments } from "./build-invoice-adjustments.js";
+import { computeAdjustedTotal } from "../compute-adjusted-total.js";
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
@@ -66,8 +71,10 @@ export async function buildFacturaPdfPayload(
     Number(factura.FGValorTotalNeto) + Number(factura.FGTotalDescuento);
   const discount = Number(factura.FGTotalDescuento);
   const total = Number(factura.FGValorTotalNeto);
+  const adjustedTotal = computeAdjustedTotal(total, factura.movCXC);
 
   return {
+    adjustments: buildInvoiceAdjustments(factura.movCXC),
     client: {
       address: clientAddress,
       contact: clientContact,
@@ -86,9 +93,10 @@ export async function buildFacturaPdfPayload(
       number: factura.FGNro.toString().padStart(4, "0"),
       ...(purchaseOrder ? { purchaseOrder } : {}),
     },
-    items: mergeInvoiceLines(factura.facturau),
+    items: mergeInvoiceLines(issuedInvoiceLines(factura.facturau)),
     pacaTerms: PACA_TERMS,
     totals: {
+      adjustedTotal,
       discount,
       subtotal,
       total,

@@ -18,6 +18,17 @@ export interface InvoiceLineSource {
 }
 
 /**
+ * The lines the invoice was issued with. Negative rows written by a credit note
+ * with return carry `FUMovCXCId` and belong to that note, which the PDF lists
+ * separately under the adjustments.
+ */
+export function issuedInvoiceLines<T extends { FUMovCXCId: number | null }>(
+  lines: readonly T[],
+): T[] {
+  return lines.filter((line) => line.FUMovCXCId === null);
+}
+
+/**
  * Resolves each line's printed description (the dispatch-as substitute when set, otherwise
  * the real product) and merges lines that the client should see as one.
  *

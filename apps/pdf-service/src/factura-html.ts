@@ -14,6 +14,41 @@ function formatCurrency(amount: number): string {
   return `$${amount.toFixed(2)}`;
 }
 
+function formatSignedCurrency(amount: number): string {
+  return `${amount < 0 ? "-" : "+"} ${formatCurrency(Math.abs(amount))}`;
+}
+
+function buildTotalsRows(payload: FacturaPdfPayload): string {
+  const baseRows = `
+      <div class="totals-row"><span>Sub total:</span><span>${formatCurrency(payload.totals.subtotal)}</span></div>
+      <div class="totals-row"><span>Discount:</span><span>${formatCurrency(payload.totals.discount)}</span></div>`;
+
+  if (payload.adjustments.length === 0) {
+    return `${baseRows}
+      <div class="totals-row"><strong>Invoice total:</strong><strong>${formatCurrency(payload.totals.total)}</strong></div>`;
+  }
+
+  const adjustedTotal =
+    payload.totals.adjustedTotal ??
+    payload.adjustments.reduce((sum, a) => sum + a.amount, payload.totals.total);
+
+  const adjustmentRows = payload.adjustments
+    .map((adjustment) => {
+      const label = adjustment.type === "CREDIT_NOTE" ? "Credit note" : "Debit note";
+      const description = adjustment.description
+        ? `<span class="adjustment-description">${escapeHtml(adjustment.description)}</span>`
+        : "";
+      return `
+      <div class="totals-row"><span>${label} ${escapeHtml(adjustment.documentNumber)}${description}</span><span>${formatSignedCurrency(adjustment.amount)}</span></div>`;
+    })
+    .join("");
+
+  return `${baseRows}
+      <div class="totals-row"><span>Invoice total:</span><span>${formatCurrency(payload.totals.total)}</span></div>
+      ${adjustmentRows}
+      <div class="totals-row totals-adjusted"><strong>Adjusted total:</strong><strong>${formatCurrency(adjustedTotal)}</strong></div>`;
+}
+
 export function buildFacturaHtml(payload: FacturaPdfPayload): string {
   const rows = payload.items
     .map(
@@ -132,6 +167,18 @@ export function buildFacturaHtml(payload: FacturaPdfPayload): string {
       .totals-row strong {
         font-weight: 700;
       }
+      .totals-wide {
+        width: 340px;
+      }
+      .totals-adjusted {
+        border-top: 1px solid #aaa;
+        padding-top: 8px;
+      }
+      .adjustment-description {
+        display: block;
+        color: #666;
+        font-size: 10px;
+      }
       .remarks-title {
         margin: 0 0 5px;
         
@@ -197,10 +244,8 @@ export function buildFacturaHtml(payload: FacturaPdfPayload): string {
       </tbody>
     </table>
 
-    <div class="totals">
-      <div class="totals-row"><span>Sub total:</span><span>${formatCurrency(payload.totals.subtotal)}</span></div>
-      <div class="totals-row"><span>Discount:</span><span>${formatCurrency(payload.totals.discount)}</span></div>
-      <div class="totals-row"><strong>Invoice total:</strong><strong>${formatCurrency(payload.totals.total)}</strong></div>
+    <div class="totals${payload.adjustments.length > 0 ? " totals-wide" : ""}">
+      ${buildTotalsRows(payload)}
     </div>
 
     <p class="remarks-title">REMARKS:</p>

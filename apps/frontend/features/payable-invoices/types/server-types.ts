@@ -59,6 +59,8 @@ export interface ServerPayableInvoice {
   // Direct PO link (SECONDARY invoices); null for package-list (MAIN) invoices.
   PIGPurchaseOrderGId: number | null;
   PIGValorTotalNeto: string | number;
+  /** PIGValorTotalNeto - credit notes + debit notes. */
+  PIGValorTotalAjustado: string | number;
   PIGValorTotalBruto: string | number;
   PIGTotalIVA: string | number;
   PIGSaldo: string | number;

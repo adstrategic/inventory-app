@@ -1569,6 +1569,8 @@ model PayableInvoiceG {
   PIGNroFactura   String? @db.VarChar(50) // Supplier's own invoice number
 
   PIGValorTotalNeto  Decimal @db.Decimal(9, 2)
+  // Neto - credit notes + debit notes. PIGValorTotalNeto stays as issued.
+  PIGValorTotalAjustado Decimal @db.Decimal(9, 2)
   PIGValorTotalBruto Decimal @db.Decimal(9, 2)
   PIGTotalIVA        Decimal @default(0) @db.Decimal(9, 2)
   PIGSaldo           Decimal @db.Decimal(9, 2)
@@ -1887,6 +1889,9 @@ model Facturag {
   // FGZona            Int      @db.SmallInt
   FGPago            TipoPago
   FGValorTotalNeto  Decimal  @db.Decimal(9, 2)
+  // Neto - notas crédito (con y sin devolución) + notas débito. FGValorTotalNeto
+  // queda como se emitió.
+  FGValorTotalAjustado Decimal @db.Decimal(9, 2)
   FGValorTotalBruto Decimal  @db.Decimal(9, 2)
   FGTotalDescuento  Decimal  @db.Decimal(9, 2)
   FGTotalIVA        Decimal  @db.Decimal(9, 2)

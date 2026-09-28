@@ -411,6 +411,7 @@ export const registrarPayableInvoice = async (
         PIGOrgSecuencia: siguienteSecuencia,
         PIGNroFactura: data.PIGNroFactura,
         PIGValorTotalNeto: total,
+        PIGValorTotalAjustado: total,
         PIGValorTotalBruto: total,
         PIGTotalIVA: 0,
         PIGSaldo: total,
@@ -619,6 +620,7 @@ export const registrarPayableInvoiceFromPackageLists = async (
           PIGOrgSecuencia: siguienteSecuencia,
           PIGNroFactura: data.PIGNroFactura,
           PIGValorTotalNeto: total,
+          PIGValorTotalAjustado: total,
           PIGValorTotalBruto: total,
           PIGTotalIVA: 0,
           PIGSaldo: total,
@@ -1064,7 +1066,10 @@ export const registrarNotaCreditoPayable = async (
 
     return tx.payableInvoiceG.update({
       where: { PIGId: inv.PIGId },
-      data: { PIGSaldo: nuevoSaldo },
+      data: {
+        PIGSaldo: nuevoSaldo,
+        PIGValorTotalAjustado: { decrement: data.MCPValor },
+      },
       include: headerInclude,
     });
   });
@@ -1127,7 +1132,10 @@ export const registrarNotaDebitoPayable = async (
 
     return tx.payableInvoiceG.update({
       where: { PIGId: inv.PIGId },
-      data: { PIGSaldo: nuevoSaldo },
+      data: {
+        PIGSaldo: nuevoSaldo,
+        PIGValorTotalAjustado: { increment: data.MCPValor },
+      },
       include: headerInclude,
     });
   });

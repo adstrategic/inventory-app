@@ -301,6 +301,17 @@ export function SaldosFacturasDetails({
                       {formatearMoneda(factura.FGValorTotalBruto)}
                     </span>
                   </div>
+                  {Number(factura.FGValorTotalAjustado) !==
+                    Number(factura.FGValorTotalNeto) && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">
+                        Adjusted Total:
+                      </span>
+                      <span className="font-medium">
+                        {formatearMoneda(factura.FGValorTotalAjustado)}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex justify-between border-t pt-2">
                     <span className="font-semibold">Balance:</span>
                     <span className="font-bold text-lg">

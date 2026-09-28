@@ -805,7 +805,7 @@ export const getBillingDashboard = async (
   const rows: BillingDashboardRow[] = invoicesPage.map((invoice) => {
     const latestPaymentType = invoice.movCXC[0]?.MCTipoPago;
     const paymentMethod = latestPaymentType ? (dbPaymentToUi[latestPaymentType] ?? null) : null;
-    const total = Number(invoice.FGValorTotalNeto);
+    const total = Number(invoice.FGValorTotalAjustado);
     const balance = Number(invoice.FGSaldo);
 
     let status: BillingDashboardRow["status"] = "pending";
@@ -827,7 +827,7 @@ export const getBillingDashboard = async (
   });
 
   const totalRevenue = roundTo(
-    invoicesForAggregation.reduce((sum, invoice) => sum + Number(invoice.FGValorTotalNeto), 0),
+    invoicesForAggregation.reduce((sum, invoice) => sum + Number(invoice.FGValorTotalAjustado), 0),
     2,
   );
   const outstandingAmount = roundTo(
@@ -859,7 +859,7 @@ export const getBillingDashboard = async (
   for (const invoice of invoicesForAggregation) {
     const month = toMonthLabel(invoice.FGFechaCreado);
     const monthValue = monthlyRevenueMap.get(month) ?? { revenue: 0, paid: 0 };
-    monthValue.revenue += Number(invoice.FGValorTotalNeto);
+    monthValue.revenue += Number(invoice.FGValorTotalAjustado);
 
     for (const payment of invoice.movCXC) {
       const uiMethod = dbPaymentToUi[payment.MCTipoPago];
@@ -1175,7 +1175,7 @@ export const getPayablesDashboard = async (
     const paymentMethod = latestPaymentType
       ? (cxpPaymentToUi[latestPaymentType] ?? null)
       : null;
-    const total = Number(invoice.PIGValorTotalNeto);
+    const total = Number(invoice.PIGValorTotalAjustado);
     const balance = Number(invoice.PIGSaldo);
 
     // POs come from the join for MAIN invoices, the direct link for SECONDARY.
@@ -1213,7 +1213,7 @@ export const getPayablesDashboard = async (
 
   const totalPayable = roundTo(
     invoicesForAggregation.reduce(
-      (sum, invoice) => sum + Number(invoice.PIGValorTotalNeto),
+      (sum, invoice) => sum + Number(invoice.PIGValorTotalAjustado),
       0,
     ),
     2,
@@ -1246,7 +1246,7 @@ export const getPayablesDashboard = async (
   for (const invoice of invoicesForAggregation) {
     const month = toMonthLabel(invoice.PIGFechaCreado);
     const monthValue = monthlyMap.get(month) ?? { billed: 0, paid: 0 };
-    monthValue.billed += Number(invoice.PIGValorTotalNeto);
+    monthValue.billed += Number(invoice.PIGValorTotalAjustado);
 
     for (const payment of invoice.movCXP) {
       const uiMethod = cxpPaymentToUi[payment.MCPTipoPago];

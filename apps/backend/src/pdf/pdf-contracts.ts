@@ -1,4 +1,13 @@
+export interface FacturaPdfAdjustment {
+  type: "CREDIT_NOTE" | "DEBIT_NOTE";
+  documentNumber: string;
+  description: string;
+  /** Signed: negative for credit notes, positive for debit notes. */
+  amount: number;
+}
+
 export interface FacturaPdfPayload {
+  adjustments: FacturaPdfAdjustment[];
   client: {
     address: string;
     contact: string;
@@ -29,8 +38,11 @@ export interface FacturaPdfPayload {
   }>;
   pacaTerms: string;
   totals: {
+    /** total - credit notes + debit notes. */
+    adjustedTotal: number;
     discount: number;
     subtotal: number;
+    /** The invoice total as issued. */
     total: number;
   };
   wireTransferInstructions: string;

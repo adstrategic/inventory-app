@@ -15,6 +15,7 @@ export type PayableInvoiceSortKey =
   | "PIGNro"
   | "PIGNroFactura"
   | "supplier"
+  | "PIGValorTotalAjustado"
   | "PIGSaldo"
   | "PIGFechaVencimiento"
   | "PIGEstado";

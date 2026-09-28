@@ -105,6 +105,9 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
   const isOverdue = factura?.FGEstado === EstadoFactura.OVERDUE;
   const showRedAmounts =
     !!factura && (isActive || isOverdue) && dueDaysInfo.isOverdue30;
+  const hasAdjustments =
+    !!factura &&
+    Number(factura.FGValorTotalAjustado) !== Number(factura.FGValorTotalNeto);
 
   const sections: EntitySection[] = factura
     ? [
@@ -389,14 +392,30 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                     <span className="font-semibold">Total:</span>
                     <span
                       className={
-                        showRedAmounts
-                          ? "font-bold text-lg text-red-600"
-                          : "font-bold text-lg"
+                        hasAdjustments
+                          ? "font-medium"
+                          : showRedAmounts
+                            ? "font-bold text-lg text-red-600"
+                            : "font-bold text-lg"
                       }
                     >
                       {formatearMoneda(factura.FGValorTotalNeto)}
                     </span>
                   </div>
+                  {hasAdjustments && (
+                    <div className="flex justify-between">
+                      <span className="font-semibold">Adjusted Total:</span>
+                      <span
+                        className={
+                          showRedAmounts
+                            ? "font-bold text-lg text-red-600"
+                            : "font-bold text-lg"
+                        }
+                      >
+                        {formatearMoneda(factura.FGValorTotalAjustado)}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>
@@ -769,10 +788,10 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                           </div>
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">
-                              Total Payments:
+                              Total Credit Notes:
                             </span>
                             <span className="font-medium text-red-600">
-                              - {formatearMoneda(totalPayments)}
+                              - {formatearMoneda(totalCreditNotes)}
                             </span>
                           </div>
                           <div className="flex justify-between">
@@ -783,12 +802,20 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                               + {formatearMoneda(totalDebitNotes)}
                             </span>
                           </div>
+                          <div className="flex justify-between border-t pt-2">
+                            <span className="font-semibold">
+                              Adjusted Total:
+                            </span>
+                            <span className="font-semibold">
+                              {formatearMoneda(factura.FGValorTotalAjustado)}
+                            </span>
+                          </div>
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">
-                              Total Credit Notes:
+                              Total Payments:
                             </span>
                             <span className="font-medium text-red-600">
-                              - {formatearMoneda(totalCreditNotes)}
+                              - {formatearMoneda(totalPayments)}
                             </span>
                           </div>
                           <div className="flex justify-between border-t pt-2">

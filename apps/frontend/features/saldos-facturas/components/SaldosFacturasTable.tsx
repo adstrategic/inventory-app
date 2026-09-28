@@ -141,7 +141,7 @@ export const SaldosFacturasTable = ({
                   <TableCell>{factura.vendedor?.VNombre || "N/A"}</TableCell>
                   <TableCell>
                     <span className="text-muted-foreground">
-                      {formatearMoneda(factura.FGValorTotalBruto)}
+                      {formatearMoneda(factura.FGValorTotalAjustado)}
                     </span>
                   </TableCell>
                   <TableCell>

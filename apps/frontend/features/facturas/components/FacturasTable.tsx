@@ -109,7 +109,7 @@ function getFacturaSortValue(factura: Factura, key: SortKey): string | number {
       return days ?? Number.POSITIVE_INFINITY;
     }
     case "totalAmount":
-      return factura.FGValorTotalNeto;
+      return factura.FGValorTotalAjustado;
     case "balance":
       return factura.FGSaldo;
     case "status":
@@ -409,7 +409,7 @@ export const FacturasTable = ({
                           : "text-muted-foreground"
                       }
                     >
-                      {formatearMoneda(factura.FGValorTotalNeto)}
+                      {formatearMoneda(factura.FGValorTotalAjustado)}
                     </span>
                   </TableCell>
                   <TableCell>

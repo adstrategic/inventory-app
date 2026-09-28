@@ -66,6 +66,8 @@ export interface ServerFactura extends Omit<
 
   // Información comercial (calculated by server)
   FGValorTotalNeto: number;
+  /** FGValorTotalNeto - credit notes + debit notes. */
+  FGValorTotalAjustado: number;
   FGValorTotalBruto: number;
   FGTotalDescuento: number;
   FGTotalIVA: number;

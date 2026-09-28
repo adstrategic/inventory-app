@@ -333,6 +333,7 @@ export const updateSaldosFactura = async (
 
       ...(FGValorTotal && {
         FGValorTotalNeto: FGValorTotal,
+        FGValorTotalAjustado: FGValorTotal,
         FGValorTotalBruto: FGValorTotal,
       }),
     };
@@ -428,6 +429,7 @@ export const createSaldosFacturaHeader = async (
         FGPurchaseOrder: data.FGPurchaseOrder,
         FGPago: data.FGPago,
         FGValorTotalNeto: valorNetoBruto,
+        FGValorTotalAjustado: valorNetoBruto,
         FGValorTotalBruto: valorNetoBruto,
         FGTotalDescuento: 0,
         FGTotalIVA: 0,

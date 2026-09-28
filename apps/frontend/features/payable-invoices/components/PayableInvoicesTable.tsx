@@ -152,6 +152,14 @@ export function PayableInvoicesTable({
                 onSort={onSort}
               />
               <SortableTableHead
+                label="Total Amount"
+                columnKey="PIGValorTotalAjustado"
+                sortBy={sortBy}
+                sortOrder={sortOrder}
+                onSort={onSort}
+                className="text-right"
+              />
+              <SortableTableHead
                 label="Balance"
                 columnKey="PIGSaldo"
                 sortBy={sortBy}
@@ -189,6 +197,9 @@ export function PayableInvoicesTable({
                     {invoice.PIGFechaVencimiento
                       ? formatearFecha(invoice.PIGFechaVencimiento)
                       : "—"}
+                  </TableCell>
+                  <TableCell className="text-right">
+                    {formatearMoneda(Number(invoice.PIGValorTotalAjustado))}
                   </TableCell>
                   <TableCell className="text-right">
                     {formatearMoneda(Number(invoice.PIGSaldo))}

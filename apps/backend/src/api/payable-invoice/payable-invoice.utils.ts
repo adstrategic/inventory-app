@@ -9,6 +9,7 @@ export type PayableInvoiceSortBy =
   | "PIGNro"
   | "PIGNroFactura"
   | "supplier"
+  | "PIGValorTotalAjustado"
   | "PIGSaldo"
   | "PIGFechaVencimiento"
   | "PIGEstado";
@@ -86,6 +87,7 @@ export const buildPayableInvoiceOrderBy = (
     case "PIGFechaCreado":
     case "PIGNro":
     case "PIGNroFactura":
+    case "PIGValorTotalAjustado":
     case "PIGSaldo":
     case "PIGFechaVencimiento":
     case "PIGEstado":

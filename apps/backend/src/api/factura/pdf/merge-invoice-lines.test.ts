@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  issuedInvoiceLines,
   mergeInvoiceLines,
   type InvoiceLineSource,
 } from "./merge-invoice-lines.js";
@@ -36,6 +37,33 @@ const substituted = (
     dispatchAsInvcaruni: { CKDescripcion: "Tahiti Lime" },
     ...overrides,
   });
+
+describe("issuedInvoiceLines", () => {
+  it("drops the negative lines written by a credit note with return", () => {
+    const issued = { ...line(), FUMovCXCId: null };
+    const returned = {
+      ...line({ FUCantidad: -2, FUVrNeto: -24 }),
+      FUMovCXCId: 77,
+    };
+
+    const rows = issuedInvoiceLines([issued, returned]);
+
+    assert.deepEqual(rows, [issued]);
+  });
+
+  it("keeps the issued quantity on the merged PDF line", () => {
+    const rows = mergeInvoiceLines(
+      issuedInvoiceLines([
+        { ...line(), FUMovCXCId: null },
+        { ...line({ FUCantidad: -2, FUVrNeto: -24 }), FUMovCXCId: 77 },
+      ]),
+    );
+
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.quantity, 10);
+    assert.equal(rows[0]!.amount, 120);
+  });
+});
 
 describe("mergeInvoiceLines", () => {
   it("prints the substitute description, not the real product", () => {

@@ -69,7 +69,7 @@ export const getQuickInfoInventory = async (
         PLGEstado: true,
         PLGFechaRecepcion: true,
         purchaseOrderG: { select: { mproved: { select: { MPDescripcion: true } } } },
-        payableInvoice: { select: { PIGValorTotalNeto: true } },
+        payableInvoice: { select: { PIGValorTotalAjustado: true } },
         packageListU: { select: { PLUCantidad: true } },
       },
     }),
@@ -85,7 +85,7 @@ export const getQuickInfoInventory = async (
       2,
     ),
     costUsd: lot.payableInvoice
-      ? roundTo(toNumber(lot.payableInvoice.PIGValorTotalNeto), 2)
+      ? roundTo(toNumber(lot.payableInvoice.PIGValorTotalAjustado), 2)
       : null,
     status:
       lot.PLGEstado === EstadoPackageList.INVOICED ? "costed" : "pendingCost",

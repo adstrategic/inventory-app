@@ -145,6 +145,7 @@ export const listFacturas = async (options: ListFacturasOptions) => {
 
     if (isDecimal) {
       orConditions.push({ FGValorTotalNeto: searchDecimal });
+      orConditions.push({ FGValorTotalAjustado: searchDecimal });
       orConditions.push({ FGSaldo: searchDecimal });
     }
 
@@ -834,6 +835,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
         FGPurchaseOrder: dispatchOrder.DOGPurchaseOrder || null,
         FGPago: data.pago,
         FGValorTotalNeto: valorTotalNeto,
+        FGValorTotalAjustado: valorTotalNeto,
         FGValorTotalBruto: valorTotalBruto,
         FGTotalDescuento: totalDescuento,
         FGTotalIVA: totalIVA,
@@ -1435,6 +1437,7 @@ export const registrarNotaDebito = async (
       where: { FGId: factura.FGId },
       data: {
         FGSaldo: balanceNuevo,
+        FGValorTotalAjustado: { increment: data.MCValor },
       },
       include: {
         cltemae: true,
@@ -1539,10 +1542,13 @@ export const registrarNotaCredito = async (
       }
     }
 
-    // 8. Actualizar balance (no modificar totales)
+    // 8. Actualizar balance y total ajustado (FGValorTotalNeto queda como se emitió)
     const facturaActualizada = await tx.facturag.update({
       where: { FGId: factura.FGId },
-      data: { FGSaldo: nuevoBalance },
+      data: {
+        FGSaldo: nuevoBalance,
+        FGValorTotalAjustado: { decrement: data.MCValor },
+      },
       include: {
         cltemae: true,
         vendedor: true,
@@ -1991,7 +1997,10 @@ export const registrarNotaCreditoConDevolucion = async (
 
     const facturaActualizada = await tx.facturag.update({
       where: { FGId: factura.FGId },
-      data: { FGSaldo: nuevoBalance },
+      data: {
+        FGSaldo: nuevoBalance,
+        FGValorTotalAjustado: { decrement: totalCreditoCalculado },
+      },
       include: {
         cltemae: true,
         vendedor: true,

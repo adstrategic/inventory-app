@@ -149,6 +149,16 @@ export const estimatePdfPayloadSchema = z.object({
 export type EstimatePdfPayload = z.infer<typeof estimatePdfPayloadSchema>;
 
 export const facturaPdfPayloadSchema = z.object({
+  adjustments: z
+    .array(
+      z.object({
+        type: z.enum(["CREDIT_NOTE", "DEBIT_NOTE"]),
+        documentNumber: z.string(),
+        description: z.string(),
+        amount: z.number(),
+      }),
+    )
+    .default([]),
   client: z.object({
     address: z.string(),
     contact: z.string(),
@@ -181,6 +191,7 @@ export const facturaPdfPayloadSchema = z.object({
   ),
   pacaTerms: z.string(),
   totals: z.object({
+    adjustedTotal: z.number().optional(),
     discount: z.number(),
     subtotal: z.number(),
     total: z.number(),

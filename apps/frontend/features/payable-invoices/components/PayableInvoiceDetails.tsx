@@ -245,6 +245,18 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
             <p className="font-medium">{formatDate(inv.PIGFechaVencimiento)}</p>
           </div>
           <div>
+            <p className="text-muted-foreground">Invoice total</p>
+            <p className="font-medium">
+              {formatearMoneda(Number(inv.PIGValorTotalNeto))}
+            </p>
+          </div>
+          <div>
+            <p className="text-muted-foreground">Adjusted total</p>
+            <p className="font-medium">
+              {formatearMoneda(Number(inv.PIGValorTotalAjustado))}
+            </p>
+          </div>
+          <div>
             <p className="text-muted-foreground">Balance</p>
             <p className="font-medium">
               {formatearMoneda(Number(inv.PIGSaldo))}
@@ -279,6 +291,12 @@ export function PayableInvoiceDetails({ secuencia }: { secuencia: number }) {
         <span>Total</span>
         <span>{formatearMoneda(Number(inv.PIGValorTotalBruto))}</span>
       </div>
+      {Number(inv.PIGValorTotalAjustado) !== Number(inv.PIGValorTotalNeto) && (
+        <div className="flex justify-end gap-6 text-lg font-bold">
+          <span>Adjusted total</span>
+          <span>{formatearMoneda(Number(inv.PIGValorTotalAjustado))}</span>
+        </div>
+      )}
 
       <Card>
         <CardHeader>

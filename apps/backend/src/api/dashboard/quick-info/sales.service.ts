@@ -49,7 +49,7 @@ export const getQuickInfoSales = async (
           FGId: true,
           FGClienteId: true,
           FGVendedorId: true,
-          FGValorTotalNeto: true,
+          FGValorTotalAjustado: true,
           FGSaldo: true,
           FGFechaCreado: true,
           FGFechaPago: true,
@@ -105,7 +105,7 @@ export const getQuickInfoSales = async (
   }) => client.CNombreCliente || client.CRazonSocial;
 
   const totalSales = invoices.reduce(
-    (sum, invoice) => sum + toNumber(invoice.FGValorTotalNeto),
+    (sum, invoice) => sum + toNumber(invoice.FGValorTotalAjustado),
     0,
   );
 
@@ -120,7 +120,7 @@ export const getQuickInfoSales = async (
       amount: 0,
       invoiceCount: 0,
     };
-    entry.amount += toNumber(invoice.FGValorTotalNeto);
+    entry.amount += toNumber(invoice.FGValorTotalAjustado);
     entry.invoiceCount += 1;
     byClient.set(invoice.FGClienteId, entry);
   }
@@ -143,7 +143,7 @@ export const getQuickInfoSales = async (
   for (const invoice of invoices) {
     const regionName = invoice.ciudad.estado.nombre || invoice.ciudad.nombre;
     const entry = byRegion.get(regionName) ?? { amount: 0, clients: new Set() };
-    entry.amount += toNumber(invoice.FGValorTotalNeto);
+    entry.amount += toNumber(invoice.FGValorTotalAjustado);
     entry.clients.add(clientNameOf(invoice.cltemae));
     byRegion.set(regionName, entry);
   }
@@ -177,7 +177,7 @@ export const getQuickInfoSales = async (
       paymentDays: [],
       clients: new Set<string>(),
     };
-    const total = toNumber(invoice.FGValorTotalNeto);
+    const total = toNumber(invoice.FGValorTotalAjustado);
     entry.billed += total;
     // What has actually come in on this vendor's period invoices.
     entry.collected += total - toNumber(invoice.FGSaldo);

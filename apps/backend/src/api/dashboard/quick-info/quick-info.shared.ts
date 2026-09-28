@@ -93,7 +93,7 @@ export const loadOpenReceivables = async (
       FGClienteId: true,
       FGNro: true,
       FGSaldo: true,
-      FGValorTotalNeto: true,
+      FGValorTotalAjustado: true,
       FGFechaVencimiento: true,
     },
   });
@@ -105,7 +105,7 @@ export const loadOpenReceivables = async (
       clientId: invoice.FGClienteId,
       invoiceNumber: invoice.FGNro,
       balance: toNumber(invoice.FGSaldo),
-      total: toNumber(invoice.FGValorTotalNeto),
+      total: toNumber(invoice.FGValorTotalAjustado),
       dueDate: invoice.FGFechaVencimiento,
       isOverdue: overdue,
       daysOverdue: overdue

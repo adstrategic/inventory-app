@@ -67,7 +67,7 @@ export const getQuickInfoOverview = async (
     loadOpenReceivables(organizationId, now),
     loadOpenPayables(organizationId, now),
     prisma.facturag.aggregate({
-      _sum: { FGValorTotalNeto: true },
+      _sum: { FGValorTotalAjustado: true },
       where: {
         FGOrganizationId: organizationId,
         FGEstado: { not: EstadoFactura.VOIDED },
@@ -75,7 +75,7 @@ export const getQuickInfoOverview = async (
       },
     }),
     prisma.facturag.aggregate({
-      _sum: { FGValorTotalNeto: true },
+      _sum: { FGValorTotalAjustado: true },
       where: {
         FGOrganizationId: organizationId,
         FGEstado: { not: EstadoFactura.VOIDED },
@@ -100,7 +100,7 @@ export const getQuickInfoOverview = async (
       },
       select: {
         FGClienteId: true,
-        FGValorTotalNeto: true,
+        FGValorTotalAjustado: true,
         FGFechaCreado: true,
         FGFechaVencimiento: true,
         FGFechaPago: true,
@@ -154,8 +154,8 @@ export const getQuickInfoOverview = async (
   const payablesTotal = openPayables.reduce((sum, p) => sum + p.balance, 0);
   const activeSupplierCount = new Set(openPayables.map((p) => p.supplierId)).size;
 
-  const salesThisMonth = toNumber(salesThisMonthAgg._sum.FGValorTotalNeto);
-  const salesPreviousMonth = toNumber(salesPreviousMonthAgg._sum.FGValorTotalNeto);
+  const salesThisMonth = toNumber(salesThisMonthAgg._sum.FGValorTotalAjustado);
+  const salesPreviousMonth = toNumber(salesPreviousMonthAgg._sum.FGValorTotalAjustado);
   const salesDeltaPct =
     salesPreviousMonth > 0
       ? roundTo(((salesThisMonth - salesPreviousMonth) / salesPreviousMonth) * 100, 1)
@@ -188,7 +188,7 @@ export const getQuickInfoOverview = async (
       invoiceCount: 0,
       paymentDays: [],
     };
-    entry.amount += toNumber(invoice.FGValorTotalNeto);
+    entry.amount += toNumber(invoice.FGValorTotalAjustado);
     entry.invoiceCount += 1;
     if (invoice.FGFechaPago) {
       entry.paymentDays.push(

@@ -15,6 +15,7 @@ export const listPayableInvoicesSchema = z.object({
       "PIGNro",
       "PIGNroFactura",
       "supplier",
+      "PIGValorTotalAjustado",
       "PIGSaldo",
       "PIGFechaVencimiento",
       "PIGEstado",

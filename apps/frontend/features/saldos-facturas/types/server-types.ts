@@ -63,6 +63,8 @@ export interface ServerFactura
 
   // Información comercial (calculated by server)
   FGValorTotalNeto: number;
+  /** FGValorTotalNeto - credit notes + debit notes. */
+  FGValorTotalAjustado: number;
   FGValorTotalBruto: number;
   FGSaldo: number;
 
