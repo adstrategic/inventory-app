@@ -335,8 +335,6 @@ export async function sendInvoiceEmail(
   });
 }
 
-const STATEMENT_EMAIL_SUBJECT_PREFIX = "Your statement from CIMA PRODUCE INC.";
-
 /** Calendar day the statement is sent (BUSINESS_TZ), same TZ as the PDF statement date. */
 function formatStatementSendDate(sentAt: Date = new Date()): string {
   return sentAt.toLocaleDateString("en-US", {
@@ -347,8 +345,12 @@ function formatStatementSendDate(sentAt: Date = new Date()): string {
   });
 }
 
-function buildStatementEmailSubject(sentAt: Date = new Date()): string {
-  return `${STATEMENT_EMAIL_SUBJECT_PREFIX} - ${formatStatementSendDate(sentAt)}`;
+function buildStatementEmailSubject(
+  clientName: string,
+  sentAt: Date = new Date(),
+): string {
+  const name = clientName.trim() || "Customer";
+  return `${name} - ${formatStatementSendDate(sentAt)}`;
 }
 
 /** Resend `amount` template variable (string, en-US, max 2 decimal places). */
@@ -400,7 +402,7 @@ async function sendStatementEmailWithTemplate(options: {
 
   const { toEmail, clientName, amount, pdfBuffer, bcc } = options;
   const sentAt = new Date();
-  const subject = buildStatementEmailSubject(sentAt);
+  const subject = buildStatementEmailSubject(clientName, sentAt);
 
   if (!toEmail || toEmail === "N/A") {
     console.log(`No valid email address for statement to ${clientName}`);
