@@ -1,10 +1,7 @@
 import { Worker } from "bullmq";
 
 import { processSingleOutboxEvent } from "../workers/outbox-worker.js";
-import {
-  clientHasOutstandingBalanceInvoices,
-  getStatementData,
-} from "../api/factura/factura.service.js";
+import { getStatementData } from "../api/factura/factura.service.js";
 import { generateStatementPDF } from "../api/factura/pdf/statement-pdf.service.js";
 import { sendStatementEmail } from "../utils/email.service.js";
 import { notifyClientDispatchedWithClientPdf } from "../api/dispatch-order/dispatch-order.service.js";
@@ -47,16 +44,6 @@ export function startStatementEmailWorker(): Worker<EmailStatementJobData> {
     "email-statement",
     async (job) => {
       const { clienteId, organizationId, email } = job.data;
-
-      const hasOutstandingBalance = await clientHasOutstandingBalanceInvoices(
-        clienteId,
-        organizationId,
-      );
-      if (!hasOutstandingBalance) {
-        throw new Error(
-          `Statement skipped: clienteId=${clienteId} has no invoices with outstanding balance`,
-        );
-      }
 
       const { clientName, total } = await getStatementData(
         clienteId,

@@ -12,7 +12,7 @@ const DEFAULT_TEST_EMAIL = "adstrategicbusiness@gmail.com";
  * each org's own DB setting (`statementClientScope`) takes effect instead.
  * - "overdue": only clients with at least one overdue invoice.
  * - "balance": any client with outstanding balance.
- * - "all": all clients (use with caution; clients without balance will fail statement generation).
+ * - "all": all clients. Clients with no open invoices receive a zero-balance statement.
  */
 function parseClientScope(): "overdue" | "balance" | "all" | undefined {
   const raw = (process.env.STATEMENT_SCHEDULED_CLIENT_SCOPE ?? "")

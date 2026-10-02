@@ -270,13 +270,22 @@ export const getFacturaBySecuencia = async (
 };
 
 /**
- * Obtiene los datos para el statement de un cliente: facturas con saldo > 0 (excluye voided).
- * Usado para generar el PDF de statement y enviarlo por email.
+ * Statement rows are open invoices (balance > 0, not voided). A client with
+ * no open invoices still gets a statement: empty rows and a zero total.
  */
 export const getStatementData = async (
   clienteId: number,
   organizationId: string,
 ) => {
+  const client = await prisma.cltemae.findFirst({
+    where: { CId: clienteId, COrganizationId: organizationId },
+    select: { CRazonSocial: true, CNombreCliente: true },
+  });
+
+  if (!client) {
+    throw new EntityNotFoundError("Client not found");
+  }
+
   const facturas = await prisma.facturag.findMany({
     where: {
       FGOrganizationId: organizationId,
@@ -285,13 +294,10 @@ export const getStatementData = async (
       FGEstado: { not: EstadoFactura.VOIDED },
     },
     orderBy: { FGFechaCreado: "asc" },
-    include: { cltemae: true },
   });
 
   const clientName =
-    facturas[0]?.cltemae?.CRazonSocial ||
-    facturas[0]?.cltemae?.CNombreCliente ||
-    "N/A";
+    client.CRazonSocial?.trim() || client.CNombreCliente?.trim() || "N/A";
 
   const rows = facturas.map((f) => ({
     issueDate: f.FGFechaCreado,

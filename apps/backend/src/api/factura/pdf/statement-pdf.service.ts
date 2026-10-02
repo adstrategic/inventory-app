@@ -37,9 +37,6 @@ export async function buildStatementPdfPayload(
     clienteId,
     organizationId,
   );
-  if (rows.length === 0) {
-    throw new Error("No invoices with balance found for this client");
-  }
 
   return {
     clientName,

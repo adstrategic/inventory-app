@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
 import {
   Dialog,
   DialogContent,
@@ -30,7 +29,7 @@ import { cn } from "@/lib/utils";
 import { useClienteSelector } from "@/components/shared/selectors/hooks/useClienteSelector";
 import type { Cliente } from "@/features/clients";
 import { useToast } from "@/hooks/use-toast";
-import { facturaApi, useFacturaQueries } from "../services/factura-api";
+import { facturaApi } from "../services/factura-api";
 
 interface RemindStatementDialogProps {
   open: boolean;
@@ -44,14 +43,6 @@ export function RemindStatementDialog({
   const [email, setEmail] = useState("");
   const [isSending, setIsSending] = useState(false);
   const { toast } = useToast();
-  const queries = useFacturaQueries();
-
-  const { data: outstandingClienteIds = [], isFetching: isOutstandingLoading } =
-    useQuery({
-      queryKey: queries.keys.statementOutstandingClients(),
-      queryFn: () => facturaApi.obtenerClienteIdsConSaldoPendiente(),
-      enabled: open,
-    });
 
   const {
     openClientes,
@@ -65,10 +56,6 @@ export function RemindStatementDialog({
     toggleClientePopover,
     clienteQuery,
   } = useClienteSelector(null);
-
-  const filteredClientes = clientes.filter((c) =>
-    (outstandingClienteIds ?? []).includes(c.CId),
-  );
 
   useEffect(() => {
     if (!open) {
@@ -140,8 +127,8 @@ export function RemindStatementDialog({
         <DialogHeader>
           <DialogTitle>Remind statement</DialogTitle>
           <DialogDescription>
-            Select a customer with at least one invoice in overdue status and
-            enter the email address to send the account statement.
+            Select a customer and enter the email address to send the account
+            statement.
           </DialogDescription>
         </DialogHeader>
 
@@ -174,18 +161,15 @@ export function RemindStatementDialog({
                     onValueChange={handleClienteSearch}
                   />
                   {(loadingClientes ||
-                    isOutstandingLoading ||
-                    (isFetched && filteredClientes.length === 0)) && (
+                    (isFetched && clientes.length === 0)) && (
                     <CommandEmpty>
-                      {loadingClientes || isOutstandingLoading ? (
+                      {loadingClientes ? (
                         <div className="flex items-center justify-center py-4">
                           <Loader2 className="h-4 w-4 animate-spin" />
                           <span className="ml-2">Loading...</span>
                         </div>
-                      ) : clientes.length === 0 ? (
-                        "No customers found."
                       ) : (
-                        "No customers with invoices in overdue status."
+                        "No customers found."
                       )}
                     </CommandEmpty>
                   )}
@@ -196,8 +180,7 @@ export function RemindStatementDialog({
                       </CommandItem>
                     )}
                     {!loadingClientes &&
-                      !isOutstandingLoading &&
-                      filteredClientes.map((cliente: Cliente) => (
+                      clientes.map((cliente: Cliente) => (
                         <CommandItem
                           key={cliente.CId}
                           value={cliente.CId.toString()}

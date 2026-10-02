@@ -401,7 +401,8 @@ export const downloadStatementPDFHandler = async (
 };
 
 /**
- * Handler para enviar statement por email a un cliente
+ * Queues a statement email for any client in the organization.
+ * Clients with no open invoices receive a zero-balance statement.
  */
 export const sendStatementHandler = async (
   req: TypedRequest<any, any, typeof sendStatementSchema>,
@@ -410,23 +411,7 @@ export const sendStatementHandler = async (
   const { organizationId } = getContext(req);
   const { clienteId, email } = req.body;
 
-  const hasOutstandingBalance = await service.clientHasOutstandingBalanceInvoices(
-    clienteId,
-    organizationId,
-  );
-  if (!hasOutstandingBalance) {
-    return res.status(400).json({
-      message:
-        "Statement cannot be sent: this customer has no invoices with outstanding balance.",
-    });
-  }
-
-  const { rows } = await service.getStatementData(clienteId, organizationId);
-  if (rows.length === 0) {
-    return res.status(400).json({
-      message: "No invoices with balance found for this client.",
-    });
-  }
+  await service.getStatementData(clienteId, organizationId);
 
   // Enqueue is awaited here so a Redis failure surfaces as a 500, not a silent drop.
   await emailStatementQueue.add("send-statement", {
