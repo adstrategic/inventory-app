@@ -23,7 +23,7 @@ function ProductThumb({ product }: { product: SelectedProduct }) {
       }}
       aria-hidden
     >
-      {product.name.slice(0, 1).toUpperCase()}
+      {(product.name || "?").slice(0, 1).toUpperCase()}
     </div>
   );
 }
@@ -38,6 +38,7 @@ interface SelectedProductRowProps {
   onDrop: () => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  onUpdateName: (name: string) => void;
   onUpdatePrice: (key: keyof PriceConfig, value: string) => void;
 }
 
@@ -51,6 +52,7 @@ export function SelectedProductRow({
   onDrop,
   onMove,
   onRemove,
+  onUpdateName,
   onUpdatePrice,
 }: SelectedProductRowProps) {
   const mode = price?.mode ?? "fixed";
@@ -58,7 +60,7 @@ export function SelectedProductRow({
   return (
     <div
       className={cn(
-        "relative flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3 transition-opacity",
+        "relative flex min-w-0 flex-wrap items-center gap-3 rounded-lg border bg-card p-3 transition-opacity",
         isDragging && "opacity-50",
       )}
       draggable
@@ -72,12 +74,13 @@ export function SelectedProductRow({
       />
       <ProductThumb product={product} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold">{product.name}</p>
-        <p className="text-xs text-muted-foreground">
-          {product.sku}
-          <span className="mx-1.5 inline-block h-1 w-1 rounded-full bg-muted-foreground/40 align-middle" />
-          {product.category}
-        </p>
+        <Input
+          className="h-8 text-sm font-semibold"
+          value={product.name}
+          onChange={(event) => onUpdateName(event.target.value)}
+          maxLength={200}
+          aria-label={`Product name ${index + 1}`}
+        />
       </div>
 
       <div className="flex w-full flex-wrap items-end gap-2 pl-7 sm:w-auto sm:pl-0 lg:min-w-[220px]">
@@ -95,7 +98,7 @@ export function SelectedProductRow({
                 onUpdatePrice("mode", value);
               }
             }}
-            aria-label={`Price type for ${product.name}`}
+            aria-label={`Price type for ${product.name || `item ${index + 1}`}`}
           >
             <ToggleGroupItem value="fixed" className="px-2.5 text-xs">
               Fixed
@@ -120,7 +123,7 @@ export function SelectedProductRow({
                   onChange={(event) => onUpdatePrice("min", event.target.value)}
                   inputMode="decimal"
                   placeholder="0.00"
-                  aria-label={`Minimum price for ${product.name}`}
+                  aria-label={`Minimum price for ${product.name || `item ${index + 1}`}`}
                 />
               </div>
             </label>
@@ -136,7 +139,7 @@ export function SelectedProductRow({
                   onChange={(event) => onUpdatePrice("max", event.target.value)}
                   inputMode="decimal"
                   placeholder="0.00"
-                  aria-label={`Maximum price for ${product.name}`}
+                  aria-label={`Maximum price for ${product.name || `item ${index + 1}`}`}
                 />
               </div>
             </label>
@@ -155,7 +158,7 @@ export function SelectedProductRow({
                   onUpdatePrice("fixed", event.target.value)
                 }
                 inputMode="decimal"
-                aria-label={`Price for ${product.name}`}
+                aria-label={`Price for ${product.name || `item ${index + 1}`}`}
               />
             </div>
           </label>
@@ -191,7 +194,7 @@ export function SelectedProductRow({
           size="icon"
           className="h-7 w-7 text-destructive hover:text-destructive"
           onClick={onRemove}
-          aria-label={`Remove ${product.name}`}
+          aria-label={`Remove ${product.name || `item ${index + 1}`}`}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </Button>

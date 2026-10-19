@@ -25,11 +25,10 @@ export type {
 } from "./types";
 export {
   buildSavePayload,
+  createFreeTextItem,
   defaultPriceConfig,
   hydrateCatalogFromServer,
   mapLeadToRecipient,
-  mapProductoToSelected,
-  mapServerItemToSelected,
   priceConfigFromServer,
   priceLabel,
   thumbColorFromId,

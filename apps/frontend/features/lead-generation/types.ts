@@ -1,4 +1,3 @@
-import type { Producto } from "@/features/products";
 import type {
   LeadGenItemServer,
   LeadServer,
@@ -35,11 +34,7 @@ export type PreviewTab = "intro" | "prices";
 export type SelectedProduct = {
   id: number;
   name: string;
-  sku: string;
-  category: string;
   color: string;
-  defaultPrice: string;
-  product: Producto;
 };
 
 export function thumbColorFromId(id: number): string {
@@ -56,19 +51,15 @@ export function thumbColorFromId(id: number): string {
   return palette[Math.abs(id) % palette.length];
 }
 
-export function mapProductoToSelected(product: Producto): SelectedProduct {
+export function createFreeTextItem(id: number, name: string): SelectedProduct {
   return {
-    id: product.CKId,
-    name: product.CKDescripcion,
-    sku: String(product.CKCodigo),
-    category: product.grupo?.GDescripcion || "Ungrouped",
-    color: thumbColorFromId(product.CKId),
-    defaultPrice: Number(product.CKPrecioPublico).toFixed(2),
-    product,
+    id,
+    name,
+    color: thumbColorFromId(id),
   };
 }
 
-export function defaultPriceConfig(price: string): PriceConfig {
+export function defaultPriceConfig(price: string = ""): PriceConfig {
   return { mode: "fixed", fixed: price, min: "", max: "" };
 }
 
@@ -77,12 +68,6 @@ function formatPriceValue(value: number | string | null | undefined): string {
   const num = Number(value);
   if (Number.isNaN(num)) return "";
   return num.toFixed(2);
-}
-
-export function mapServerItemToSelected(
-  item: LeadGenItemServer,
-): SelectedProduct {
-  return mapProductoToSelected(item.invcaruni);
 }
 
 export function priceConfigFromServer(item: LeadGenItemServer): PriceConfig {
@@ -106,10 +91,12 @@ export function hydrateCatalogFromServer(items: LeadGenItemServer[]): {
   selected: SelectedProduct[];
   prices: Record<number, PriceConfig>;
 } {
-  const selected = items.map(mapServerItemToSelected);
+  const selected = items.map((item) =>
+    createFreeTextItem(item.LGIId, item.LGINombre),
+  );
   const prices: Record<number, PriceConfig> = {};
   for (const item of items) {
-    prices[item.LGIInvcaruniId] = priceConfigFromServer(item);
+    prices[item.LGIId] = priceConfigFromServer(item);
   }
   return { selected, prices };
 }
@@ -123,7 +110,7 @@ export function buildSavePayload(
       const price = productPrices[item.id] ?? defaultPriceConfig("");
       if (price.mode === "range") {
         return {
-          productId: item.id,
+          name: item.name.trim(),
           priceMode: "RANGE" as const,
           fixed: null,
           min: price.min ? Number(price.min) : null,
@@ -131,7 +118,7 @@ export function buildSavePayload(
         };
       }
       return {
-        productId: item.id,
+        name: item.name.trim(),
         priceMode: "FIXED" as const,
         fixed: price.fixed ? Number(price.fixed) : null,
         min: null,

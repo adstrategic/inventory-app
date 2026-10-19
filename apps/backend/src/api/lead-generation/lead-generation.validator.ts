@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const priceItemSchema = z.object({
-  productId: z.number().int().positive(),
+  name: z.string().min(1).max(200),
   priceMode: z.enum(["FIXED", "RANGE"]),
   fixed: z.number().nonnegative().nullable().optional(),
   min: z.number().nonnegative().nullable().optional(),

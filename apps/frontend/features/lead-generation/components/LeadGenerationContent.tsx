@@ -76,8 +76,8 @@ export function LeadGenerationContent() {
     setNewEmail,
     newLabel,
     setNewLabel,
-    selectedIds,
-    addProduct,
+    addItem,
+    updateItemName,
     removeProduct,
     moveItem,
     dropItem,
@@ -89,6 +89,10 @@ export function LeadGenerationContent() {
   });
 
   const handleSave = async () => {
+    if (items.some((item) => !item.name.trim())) {
+      toast.error("Every product needs a name");
+      return;
+    }
     try {
       await saveMutation.mutateAsync(
         buildSavePayload(items, productPrices),
@@ -101,14 +105,18 @@ export function LeadGenerationContent() {
 
   const handleSendPriceList = async () => {
     if (items.length === 0) {
-      toast.error("Select at least one product before sending");
+      toast.error("Add at least one product before sending");
+      return;
+    }
+    if (items.some((item) => !item.name.trim())) {
+      toast.error("Every product needs a name");
       return;
     }
     const toastId = toast.loading("Sending price list…");
     try {
       const result = await sendMutation.mutateAsync({
         items: items.map((item) => ({
-          name: item.name,
+          name: item.name.trim(),
           price: priceLabel(productPrices[item.id]),
         })),
       });
@@ -182,7 +190,7 @@ export function LeadGenerationContent() {
   }
 
   return (
-    <div className="flex flex-col gap-4 p-4 md:p-8">
+    <div className="flex min-w-0 flex-col gap-4 overflow-x-hidden p-4 md:p-8">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
           Communications{" "}
@@ -196,25 +204,27 @@ export function LeadGenerationContent() {
         </p>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(280px,0.85fr)]">
-        <ProductComposer
-          items={items}
-          productPrices={productPrices}
-          selectedIds={selectedIds}
-          draggedId={draggedId}
-          isSaving={saveMutation.isPending}
-          isSending={sendMutation.isPending}
-          onAdd={addProduct}
-          onRemove={removeProduct}
-          onMove={moveItem}
-          onDrop={dropItem}
-          onDragStart={setDraggedId}
-          onUpdatePrice={updateProductPrice}
-          onSave={handleSave}
-          onSendPriceList={handleSendPriceList}
-        />
+      <div className="grid min-w-0 items-start gap-5 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,0.85fr)]">
+        <div className="min-w-0">
+          <ProductComposer
+            items={items}
+            productPrices={productPrices}
+            draggedId={draggedId}
+            isSaving={saveMutation.isPending}
+            isSending={sendMutation.isPending}
+            onAdd={addItem}
+            onRemove={removeProduct}
+            onMove={moveItem}
+            onDrop={dropItem}
+            onDragStart={setDraggedId}
+            onUpdateName={updateItemName}
+            onUpdatePrice={updateProductPrice}
+            onSave={handleSave}
+            onSendPriceList={handleSendPriceList}
+          />
+        </div>
 
-        <aside className="grid gap-4">
+        <aside className="grid min-w-0 gap-4">
           <PreviewPanel onOpenPreview={setPreview} />
           <RecipientsPanel
             recipients={recipients}

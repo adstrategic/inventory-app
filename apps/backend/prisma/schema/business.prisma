@@ -356,7 +356,6 @@ model Invcaruni {
   packageListUs             PackageListU[]
   costVariances             CostVariance[]
   inventoryReservations     InventoryReservation[]
-  leadGenerationItems       LeadGenerationItem[]
 
   // @@unique([CKGrupo, CKCodigo])
   @@unique([CKOrganizationId, CKGrupoId, CKCodigo])
@@ -2702,7 +2701,7 @@ enum LeadGenPriceMode {
 model LeadGenerationItem {
   LGIId             Int              @id @default(autoincrement())
   LGIOrganizationId String
-  LGIInvcaruniId    Int
+  LGINombre         String           @db.VarChar(200)
   LGINro            Int // display order (1-based)
   LGIPriceMode      LeadGenPriceMode @default(FIXED)
   LGIPrecioFijo     Decimal?         @db.Decimal(9, 2)
@@ -2713,9 +2712,7 @@ model LeadGenerationItem {
   usuario           String   @db.VarChar(50)
 
   organization Organization @relation(fields: [LGIOrganizationId], references: [id])
-  invcaruni    Invcaruni    @relation(fields: [LGIInvcaruniId], references: [CKId])
 
-  @@unique([LGIOrganizationId, LGIInvcaruniId])
   @@index([LGIOrganizationId, LGINro])
   @@map("lead_generation_item")
   @@schema("business")

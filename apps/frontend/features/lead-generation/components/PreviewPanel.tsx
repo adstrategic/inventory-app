@@ -17,9 +17,9 @@ interface PreviewPanelProps {
 
 export function PreviewPanel({ onOpenPreview }: PreviewPanelProps) {
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <CardHeader className="pb-2">
-        <div className="flex items-start justify-between gap-2">
+        <div className="flex min-w-0 items-start justify-between gap-2">
           <div>
             <p className="text-[10px] font-bold uppercase tracking-widest text-primary">
               Preview

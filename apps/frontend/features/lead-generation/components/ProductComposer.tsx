@@ -1,10 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Copy,
   GripVertical,
   LayoutTemplate,
+  Plus,
   Save,
   Send,
   Sparkles,
@@ -18,23 +20,22 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import type { Producto } from "@/features/products";
+import { Input } from "@/components/ui/input";
 import type { PriceConfig, SelectedProduct } from "../types";
-import { LeadGenProductPicker } from "./LeadGenProductPicker";
 import { SelectedProductRow } from "./SelectedProductRow";
 
 interface ProductComposerProps {
   items: SelectedProduct[];
   productPrices: Record<number, PriceConfig>;
-  selectedIds: Set<number>;
   draggedId: number | null;
   isSaving?: boolean;
   isSending?: boolean;
-  onAdd: (product: Producto) => void;
+  onAdd: (name: string) => void;
   onRemove: (id: number) => void;
   onMove: (id: number, direction: -1 | 1) => void;
   onDrop: (targetId: number) => void;
   onDragStart: (id: number) => void;
+  onUpdateName: (id: number, name: string) => void;
   onUpdatePrice: (id: number, key: keyof PriceConfig, value: string) => void;
   onSave: () => void;
   onSendPriceList: () => void;
@@ -43,7 +44,6 @@ interface ProductComposerProps {
 export function ProductComposer({
   items,
   productPrices,
-  selectedIds,
   draggedId,
   isSaving = false,
   isSending = false,
@@ -52,19 +52,28 @@ export function ProductComposer({
   onMove,
   onDrop,
   onDragStart,
+  onUpdateName,
   onUpdatePrice,
   onSave,
   onSendPriceList,
 }: ProductComposerProps) {
   const router = useRouter();
+  const [draftName, setDraftName] = useState("");
+
+  const handleAdd = () => {
+    const trimmed = draftName.trim();
+    if (!trimmed) return;
+    onAdd(trimmed);
+    setDraftName("");
+  };
 
   return (
-    <Card>
+    <Card className="min-w-0 overflow-hidden">
       <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 border-b pb-4">
         <div>
           <CardTitle className="text-base">Send content</CardTitle>
           <p className="mt-1 text-sm text-muted-foreground">
-            Select and order the products for this catalog.
+            Enter and order the products for this price list.
           </p>
         </div>
         <Button
@@ -80,18 +89,44 @@ export function ProductComposer({
 
       <CardContent className="space-y-4 pt-6">
         <div className="flex items-center justify-between">
-          <span className="text-sm font-semibold">Product catalog</span>
+          <span className="text-sm font-semibold">Products</span>
           <span className="text-xs text-muted-foreground">
             {items.length} selected
           </span>
         </div>
 
-        <LeadGenProductPicker selectedIds={selectedIds} onAdd={onAdd} />
+        <div className="flex gap-2">
+          <Input
+            value={draftName}
+            onChange={(event) => setDraftName(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                event.preventDefault();
+                handleAdd();
+              }
+            }}
+            placeholder="Product name…"
+            aria-label="Product name"
+            maxLength={200}
+            className="flex-1"
+          />
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            className="shrink-0"
+            disabled={!draftName.trim()}
+            onClick={handleAdd}
+          >
+            <Plus className="mr-1.5 h-4 w-4" />
+            Add
+          </Button>
+        </div>
 
         <div className="grid gap-2">
           {items.length === 0 ? (
             <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-              No products selected yet. Search the catalog to add products.
+              No products yet. Type a product name above to add it.
             </p>
           ) : (
             items.map((product, index) => (
@@ -106,6 +141,7 @@ export function ProductComposer({
                 onDrop={() => onDrop(product.id)}
                 onMove={(direction) => onMove(product.id, direction)}
                 onRemove={() => onRemove(product.id)}
+                onUpdateName={(name) => onUpdateName(product.id, name)}
                 onUpdatePrice={(key, value) =>
                   onUpdatePrice(product.id, key, value)
                 }

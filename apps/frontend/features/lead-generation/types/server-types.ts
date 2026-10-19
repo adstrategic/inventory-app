@@ -1,17 +1,14 @@
-import type { Producto } from "@/features/products";
-
 export type LeadGenPriceModeServer = "FIXED" | "RANGE";
 
 export interface LeadGenItemServer {
   LGIId: number;
   LGIOrganizationId: string;
-  LGIInvcaruniId: number;
+  LGINombre: string;
   LGINro: number;
   LGIPriceMode: LeadGenPriceModeServer;
   LGIPrecioFijo: number | string | null;
   LGIPrecioMin: number | string | null;
   LGIPrecioMax: number | string | null;
-  invcaruni: Producto;
 }
 
 export interface LeadGenCatalogResponse {
@@ -19,7 +16,7 @@ export interface LeadGenCatalogResponse {
 }
 
 export interface SaveLeadGenCatalogItem {
-  productId: number;
+  name: string;
   priceMode: LeadGenPriceModeServer;
   fixed?: number | null;
   min?: number | null;

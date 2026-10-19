@@ -67,20 +67,21 @@ function RecipientList({
         <div
           key={recipient.id}
           className={cn(
-            "flex items-center gap-3 py-3 first:pt-0 last:pb-0",
+            "flex min-w-0 items-center gap-2 py-3 first:pt-0 last:pb-0 sm:gap-3",
             !recipient.active && "opacity-60",
           )}
         >
           <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-bold text-muted-foreground">
             {recipient.label.slice(0, 1).toUpperCase()}
           </div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 overflow-hidden">
             <p className="truncate text-xs font-medium">{recipient.email}</p>
             <p className="truncate text-[10px] text-muted-foreground">
               {recipient.label}
             </p>
           </div>
           <Switch
+            className="shrink-0"
             checked={recipient.active}
             disabled={togglingId === recipient.id}
             onCheckedChange={(checked) =>
@@ -92,7 +93,7 @@ function RecipientList({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-7 w-7 text-muted-foreground hover:text-destructive"
+            className="h-7 w-7 shrink-0 text-muted-foreground hover:text-destructive"
             disabled={deletingId === recipient.id}
             onClick={() => onRemove(recipient.id)}
             aria-label={`Remove ${recipient.email}`}
@@ -261,26 +262,26 @@ export function RecipientsPanel({
 
   return (
     <>
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0 p-4">
+      <Card className="min-w-0 overflow-hidden">
+        <CardHeader className="flex flex-row items-center gap-1 space-y-0 overflow-hidden p-4">
           <button
             type="button"
-            className="flex flex-1 items-center gap-2 text-left"
+            className="flex min-w-0 flex-1 items-center gap-2 text-left"
             onClick={onToggleOpen}
             aria-expanded={recipientsOpen}
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Mail className="h-4 w-4" />
             </span>
-            <span className="min-w-0 flex-1">
-              <strong className="block text-sm">Emails</strong>
-              <small className="text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 overflow-hidden">
+              <strong className="block truncate text-sm">Emails</strong>
+              <small className="block truncate text-xs text-muted-foreground">
                 {recipients.length} recipients · {activeCount} active
               </small>
             </span>
             <ChevronDown
               className={cn(
-                "h-4 w-4 text-muted-foreground transition-transform",
+                "h-4 w-4 shrink-0 text-muted-foreground transition-transform",
                 !recipientsOpen && "-rotate-90",
               )}
             />
@@ -289,7 +290,7 @@ export function RecipientsPanel({
             type="button"
             variant="ghost"
             size="icon"
-            className="h-8 w-8"
+            className="h-8 w-8 shrink-0"
             onClick={() => onToggleFull(true)}
             aria-label="Expand emails"
           >
@@ -297,7 +298,7 @@ export function RecipientsPanel({
           </Button>
         </CardHeader>
         {recipientsOpen && (
-          <CardContent className="border-t pt-4">
+          <CardContent className="min-w-0 overflow-hidden border-t pt-4">
             <RecipientsBody {...bodyProps} />
           </CardContent>
         )}

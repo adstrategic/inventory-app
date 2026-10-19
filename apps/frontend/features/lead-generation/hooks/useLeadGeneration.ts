@@ -1,10 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Producto } from "@/features/products";
 import {
+  createFreeTextItem,
   defaultPriceConfig,
-  mapProductoToSelected,
   type PriceConfig,
   type PreviewTab,
   type SelectedProduct,
@@ -33,6 +32,8 @@ export function useLeadGeneration(options: UseLeadGenerationOptions = {}) {
   const [newEmail, setNewEmail] = useState("");
   const [newLabel, setNewLabel] = useState("");
   const didHydrate = useRef(false);
+  // Negative client ids avoid clashing with hydrated server LGIId values.
+  const nextClientId = useRef(-1);
 
   useEffect(() => {
     if (!hydrated || didHydrate.current) return;
@@ -41,18 +42,25 @@ export function useLeadGeneration(options: UseLeadGenerationOptions = {}) {
     didHydrate.current = true;
   }, [hydrated, initialItems, initialPrices]);
 
-  const selectedIds = new Set(items.map((item) => item.id));
+  const addItem = useCallback((name: string) => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const id = nextClientId.current;
+    nextClientId.current -= 1;
+    const selected = createFreeTextItem(id, trimmed);
+    setItems((current) => [...current, selected]);
+    setProductPrices((prices) => ({
+      ...prices,
+      [selected.id]: defaultPriceConfig(""),
+    }));
+  }, []);
 
-  const addProduct = useCallback((product: Producto) => {
-    setItems((current) => {
-      if (current.some((item) => item.id === product.CKId)) return current;
-      const selected = mapProductoToSelected(product);
-      setProductPrices((prices) => ({
-        ...prices,
-        [selected.id]: defaultPriceConfig(selected.defaultPrice),
-      }));
-      return [...current, selected];
-    });
+  const updateItemName = useCallback((id: number, name: string) => {
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, name } : item,
+      ),
+    );
   }, []);
 
   const removeProduct = useCallback((id: number) => {
@@ -123,8 +131,8 @@ export function useLeadGeneration(options: UseLeadGenerationOptions = {}) {
     setNewEmail,
     newLabel,
     setNewLabel,
-    selectedIds,
-    addProduct,
+    addItem,
+    updateItemName,
     removeProduct,
     moveItem,
     dropItem,
