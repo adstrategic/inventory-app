@@ -39,6 +39,7 @@ interface SelectedProductRowProps {
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
   onUpdateName: (name: string) => void;
+  onUpdateQuantity: (quantity: string) => void;
   onUpdatePrice: (key: keyof PriceConfig, value: string) => void;
 }
 
@@ -53,6 +54,7 @@ export function SelectedProductRow({
   onMove,
   onRemove,
   onUpdateName,
+  onUpdateQuantity,
   onUpdatePrice,
 }: SelectedProductRowProps) {
   const mode = price?.mode ?? "fixed";
@@ -73,7 +75,7 @@ export function SelectedProductRow({
         aria-hidden
       />
       <ProductThumb product={product} />
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0 flex-[1.2] basis-28">
         <Input
           className="h-8 text-sm font-semibold"
           value={product.name}
@@ -82,6 +84,19 @@ export function SelectedProductRow({
           aria-label={`Product name ${index + 1}`}
         />
       </div>
+      <label className="shrink-0 space-y-1">
+        <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+          Boxes/pallets
+        </span>
+        <Input
+          className="h-8 w-20 text-sm"
+          value={product.quantity}
+          onChange={(event) => onUpdateQuantity(event.target.value)}
+          inputMode="numeric"
+          placeholder="—"
+          aria-label={`Boxes/pallets for ${product.name || `item ${index + 1}`}`}
+        />
+      </label>
 
       <div className="flex w-full flex-wrap items-end gap-2 pl-7 sm:w-auto sm:pl-0 lg:min-w-[220px]">
         <div className="space-y-1">

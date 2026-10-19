@@ -35,6 +35,7 @@ export type SelectedProduct = {
   id: number;
   name: string;
   color: string;
+  quantity: string;
 };
 
 export function thumbColorFromId(id: number): string {
@@ -51,11 +52,16 @@ export function thumbColorFromId(id: number): string {
   return palette[Math.abs(id) % palette.length];
 }
 
-export function createFreeTextItem(id: number, name: string): SelectedProduct {
+export function createFreeTextItem(
+  id: number,
+  name: string,
+  quantity: string = "",
+): SelectedProduct {
   return {
     id,
     name,
     color: thumbColorFromId(id),
+    quantity,
   };
 }
 
@@ -68,6 +74,13 @@ function formatPriceValue(value: number | string | null | undefined): string {
   const num = Number(value);
   if (Number.isNaN(num)) return "";
   return num.toFixed(2);
+}
+
+export function parseQuantity(value: string | undefined): number | null {
+  if (!value?.trim()) return null;
+  const num = Number(value);
+  if (!Number.isInteger(num) || num <= 0) return null;
+  return num;
 }
 
 export function priceConfigFromServer(item: LeadGenItemServer): PriceConfig {
@@ -92,7 +105,13 @@ export function hydrateCatalogFromServer(items: LeadGenItemServer[]): {
   prices: Record<number, PriceConfig>;
 } {
   const selected = items.map((item) =>
-    createFreeTextItem(item.LGIId, item.LGINombre),
+    createFreeTextItem(
+      item.LGIId,
+      item.LGINombre,
+      item.LGICantidad != null && item.LGICantidad > 0
+        ? String(item.LGICantidad)
+        : "",
+    ),
   );
   const prices: Record<number, PriceConfig> = {};
   for (const item of items) {
@@ -108,9 +127,11 @@ export function buildSavePayload(
   return {
     items: items.map((item) => {
       const price = productPrices[item.id] ?? defaultPriceConfig("");
+      const quantity = parseQuantity(item.quantity);
       if (price.mode === "range") {
         return {
           name: item.name.trim(),
+          quantity,
           priceMode: "RANGE" as const,
           fixed: null,
           min: price.min ? Number(price.min) : null,
@@ -119,6 +140,7 @@ export function buildSavePayload(
       }
       return {
         name: item.name.trim(),
+        quantity,
         priceMode: "FIXED" as const,
         fixed: price.fixed ? Number(price.fixed) : null,
         min: null,

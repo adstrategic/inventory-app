@@ -63,6 +63,15 @@ export function useLeadGeneration(options: UseLeadGenerationOptions = {}) {
     );
   }, []);
 
+  const updateItemQuantity = useCallback((id: number, value: string) => {
+    const cleaned = value.replace(/[^0-9]/g, "");
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id ? { ...item, quantity: cleaned } : item,
+      ),
+    );
+  }, []);
+
   const removeProduct = useCallback((id: number) => {
     setItems((current) => current.filter((item) => item.id !== id));
     setProductPrices((current) => {
@@ -133,6 +142,7 @@ export function useLeadGeneration(options: UseLeadGenerationOptions = {}) {
     setNewLabel,
     addItem,
     updateItemName,
+    updateItemQuantity,
     removeProduct,
     moveItem,
     dropItem,

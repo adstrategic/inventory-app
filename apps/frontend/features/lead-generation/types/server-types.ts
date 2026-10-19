@@ -4,6 +4,7 @@ export interface LeadGenItemServer {
   LGIId: number;
   LGIOrganizationId: string;
   LGINombre: string;
+  LGICantidad: number | null;
   LGINro: number;
   LGIPriceMode: LeadGenPriceModeServer;
   LGIPrecioFijo: number | string | null;
@@ -17,6 +18,7 @@ export interface LeadGenCatalogResponse {
 
 export interface SaveLeadGenCatalogItem {
   name: string;
+  quantity?: number | null;
   priceMode: LeadGenPriceModeServer;
   fixed?: number | null;
   min?: number | null;
@@ -30,6 +32,7 @@ export interface SaveLeadGenCatalogPayload {
 export interface SendPriceListItem {
   name: string;
   price: string;
+  quantity?: number | null;
 }
 
 export interface SendPriceListPayload {

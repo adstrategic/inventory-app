@@ -36,6 +36,7 @@ interface ProductComposerProps {
   onDrop: (targetId: number) => void;
   onDragStart: (id: number) => void;
   onUpdateName: (id: number, name: string) => void;
+  onUpdateQuantity: (id: number, quantity: string) => void;
   onUpdatePrice: (id: number, key: keyof PriceConfig, value: string) => void;
   onSave: () => void;
   onSendPriceList: () => void;
@@ -53,6 +54,7 @@ export function ProductComposer({
   onDrop,
   onDragStart,
   onUpdateName,
+  onUpdateQuantity,
   onUpdatePrice,
   onSave,
   onSendPriceList,
@@ -142,6 +144,9 @@ export function ProductComposer({
                 onMove={(direction) => onMove(product.id, direction)}
                 onRemove={() => onRemove(product.id)}
                 onUpdateName={(name) => onUpdateName(product.id, name)}
+                onUpdateQuantity={(quantity) =>
+                  onUpdateQuantity(product.id, quantity)
+                }
                 onUpdatePrice={(key, value) =>
                   onUpdatePrice(product.id, key, value)
                 }

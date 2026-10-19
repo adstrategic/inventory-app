@@ -27,6 +27,7 @@ export const saveCatalog = async (
         return {
           LGIOrganizationId: organizationId,
           LGINombre: item.name,
+          LGICantidad: item.quantity ?? null,
           LGINro: index + 1,
           LGIPriceMode: isFixed
             ? LeadGenPriceMode.FIXED

@@ -92,6 +92,11 @@ export function EmailPreviewDialog({
               ? "We are CIMA Produce Inc., a leading wholesale supplier of Tahiti Lime and fresh produce. With more than 8 years in the North American market, we deliver certified quality from the field to your warehouse. We are available and ready to quote your next order."
               : "Here are today's reference prices for our available produce. Prices are for wholesale and may vary by volume, size, and destination — contact us for a firm quote."}
           </p>
+          {activeTab === "prices" && (
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Fob Doral, Fl
+            </p>
+          )}
 
           {activeTab === "intro" && (
             <ul className="mt-4 space-y-1.5 text-sm text-muted-foreground">
@@ -108,20 +113,30 @@ export function EmailPreviewDialog({
                   No products selected.
                 </p>
               ) : (
-                items.map((item) => (
-                  <div
-                    key={item.id}
-                    className="flex items-center gap-3 py-2.5"
-                  >
-                    <ProductThumb product={item} />
-                    <span className="min-w-0 flex-1 truncate text-sm">
-                      {item.name}
-                    </span>
-                    <strong className="text-xs font-semibold text-primary">
-                      {priceLabel(productPrices[item.id])}
-                    </strong>
-                  </div>
-                ))
+                items.map((item) => {
+                  const qty = item.quantity.trim();
+                  return (
+                    <div
+                      key={item.id}
+                      className="flex items-center gap-3 py-2.5"
+                    >
+                      <ProductThumb product={item} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm">
+                          {item.name}
+                        </span>
+                        {qty ? (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {qty} boxes/pallets
+                          </span>
+                        ) : null}
+                      </span>
+                      <strong className="text-xs font-semibold text-primary">
+                        {priceLabel(productPrices[item.id])}
+                      </strong>
+                    </div>
+                  );
+                })
               )}
             </div>
           )}

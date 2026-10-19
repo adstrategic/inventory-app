@@ -22,6 +22,7 @@ import {
 export type PriceListItem = {
   name: string;
   price: string;
+  quantity?: number | null;
 };
 
 export type PriceListEmailProps = {
@@ -79,6 +80,10 @@ export function PriceListEmail({ dateLabel, items }: PriceListEmailProps) {
             for wholesale and may vary by volume, size, and destination — contact us for a firm quote.
           </Text>
 
+          <Text style={{ color: brand.muted, fontSize: "14px", lineHeight: "1.6", margin: "0 0 12px" }}>
+            Fob Doral, Fl
+          </Text>
+
           <Section
             style={{
               borderTop: `1px solid ${brand.border}`,
@@ -117,6 +122,17 @@ export function PriceListEmail({ dateLabel, items }: PriceListEmailProps) {
                     >
                       {item.name}
                     </Text>
+                    {item.quantity != null && item.quantity > 0 ? (
+                      <Text
+                        style={{
+                          color: brand.muted,
+                          fontSize: "12px",
+                          margin: "2px 0 0",
+                        }}
+                      >
+                        {item.quantity} boxes/pallets
+                      </Text>
+                    ) : null}
                   </Column>
                   <Column
                     align="right"

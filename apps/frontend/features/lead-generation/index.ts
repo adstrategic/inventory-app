@@ -29,6 +29,7 @@ export {
   defaultPriceConfig,
   hydrateCatalogFromServer,
   mapLeadToRecipient,
+  parseQuantity,
   priceConfigFromServer,
   priceLabel,
   thumbColorFromId,

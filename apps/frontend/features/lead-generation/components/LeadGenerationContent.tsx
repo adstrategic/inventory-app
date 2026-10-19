@@ -20,6 +20,7 @@ import {
   buildSavePayload,
   hydrateCatalogFromServer,
   mapLeadToRecipient,
+  parseQuantity,
   priceLabel,
 } from "../types";
 import { EmailPreviewDialog } from "./EmailPreviewDialog";
@@ -78,6 +79,7 @@ export function LeadGenerationContent() {
     setNewLabel,
     addItem,
     updateItemName,
+    updateItemQuantity,
     removeProduct,
     moveItem,
     dropItem,
@@ -118,6 +120,7 @@ export function LeadGenerationContent() {
         items: items.map((item) => ({
           name: item.name.trim(),
           price: priceLabel(productPrices[item.id]),
+          quantity: parseQuantity(item.quantity),
         })),
       });
       toast.success("Price list is being processed", {
@@ -217,8 +220,9 @@ export function LeadGenerationContent() {
             onMove={moveItem}
             onDrop={dropItem}
             onDragStart={setDraggedId}
-            onUpdateName={updateItemName}
-            onUpdatePrice={updateProductPrice}
+          onUpdateName={updateItemName}
+          onUpdateQuantity={updateItemQuantity}
+          onUpdatePrice={updateProductPrice}
             onSave={handleSave}
             onSendPriceList={handleSendPriceList}
           />

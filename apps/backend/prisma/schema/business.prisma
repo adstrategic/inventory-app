@@ -2702,6 +2702,7 @@ model LeadGenerationItem {
   LGIId             Int              @id @default(autoincrement())
   LGIOrganizationId String
   LGINombre         String           @db.VarChar(200)
+  LGICantidad       Int?
   LGINro            Int // display order (1-based)
   LGIPriceMode      LeadGenPriceMode @default(FIXED)
   LGIPrecioFijo     Decimal?         @db.Decimal(9, 2)
