@@ -365,3 +365,17 @@ export const productQualityPdfPayloadSchema = z.object({
 export type ProductQualityPdfPayload = z.infer<
   typeof productQualityPdfPayloadSchema
 >;
+
+export const priceListPdfPayloadSchema = z.object({
+  dateLabel: z.string(),
+  logoDataUrl: z.string(),
+  items: z.array(
+    z.object({
+      name: z.string(),
+      price: z.string(),
+      quantity: z.number().nullable().optional(),
+    }),
+  ),
+});
+
+export type PriceListPdfPayload = z.infer<typeof priceListPdfPayloadSchema>;

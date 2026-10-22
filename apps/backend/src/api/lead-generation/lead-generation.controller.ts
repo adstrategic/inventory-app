@@ -1,10 +1,12 @@
 import type { Response } from "express";
 import type { TypedRequest } from "zod-express-middleware";
 import { getContext } from "../../middleware/context.middleware.js";
+import { toDateStringInTimezone } from "../../utils/business-dates.js";
 import {
   resolveLeadGenRecipients,
   sendPriceListEmail,
 } from "./lead-generation-email.service.js";
+import { generatePriceListPdfBuffer } from "./price-list-pdf.service.js";
 import * as service from "./lead-generation.service.js";
 import {
   saveLeadGenCatalogSchema,
@@ -38,6 +40,26 @@ export const saveCatalogHandler = async (
     res.status(200).json({ data: items });
   } catch (error: any) {
     res.status(400).json({ message: error.message });
+  }
+};
+
+export const downloadPriceListHandler = async (
+  req: TypedRequest<any, any, typeof sendPriceListSchema>,
+  res: Response,
+) => {
+  try {
+    const pdfBuffer = await generatePriceListPdfBuffer({
+      items: req.body.items,
+    });
+    const filename = `cima-price-list-${toDateStringInTimezone(new Date())}.pdf`;
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${filename}"`);
+    res.send(pdfBuffer);
+  } catch (error: any) {
+    console.error("Price list PDF download failed:", error);
+    res.status(500).json({
+      message: error?.message || "Failed to generate price list PDF.",
+    });
   }
 };
 

@@ -180,3 +180,13 @@ export interface StatementPdfPayload {
   statementDate: string;
   total: number;
 }
+
+export interface PriceListPdfPayload {
+  dateLabel: string;
+  logoDataUrl: string;
+  items: Array<{
+    name: string;
+    price: string;
+    quantity?: number | null;
+  }>;
+}

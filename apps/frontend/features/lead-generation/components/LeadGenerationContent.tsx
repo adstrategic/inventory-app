@@ -6,6 +6,7 @@ import { SuspenseFallback } from "@/components/loading-component";
 import { ErrorBoundary } from "@/components/error-boundary";
 import { useLeadGeneration } from "../hooks/useLeadGeneration";
 import {
+  useDownloadPriceList,
   useLeadGenerationCatalog,
   useSaveLeadGenerationCatalog,
   useSendPriceList,
@@ -41,6 +42,7 @@ export function LeadGenerationContent() {
   } = useLeads();
   const saveMutation = useSaveLeadGenerationCatalog();
   const sendMutation = useSendPriceList();
+  const downloadMutation = useDownloadPriceList();
   const createLeadMutation = useCreateLead();
   const updateLeadMutation = useUpdateLead();
   const deleteLeadMutation = useDeleteLead();
@@ -105,24 +107,50 @@ export function LeadGenerationContent() {
     }
   };
 
-  const handleSendPriceList = async () => {
+  const buildPriceListPayload = (): {
+    items: { name: string; price: string; quantity: number | null }[];
+  } => ({
+    items: items.map((item) => ({
+      name: item.name.trim(),
+      price: priceLabel(productPrices[item.id]),
+      quantity: parseQuantity(item.quantity),
+    })),
+  });
+
+  const validatePriceListItems = (action: "sending" | "downloading") => {
     if (items.length === 0) {
-      toast.error("Add at least one product before sending");
-      return;
+      toast.error(
+        action === "sending"
+          ? "Add at least one product before sending"
+          : "Add at least one product before downloading",
+      );
+      return false;
     }
     if (items.some((item) => !item.name.trim())) {
       toast.error("Every product needs a name");
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const handleDownloadPriceList = async () => {
+    if (!validatePriceListItems("downloading")) return;
+    const toastId = toast.loading("Generating price list PDF…");
+    try {
+      await downloadMutation.mutateAsync(buildPriceListPayload());
+      toast.success("Price list PDF downloaded", { id: toastId });
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to generate price list PDF", {
+        id: toastId,
+      });
+    }
+  };
+
+  const handleSendPriceList = async () => {
+    if (!validatePriceListItems("sending")) return;
     const toastId = toast.loading("Sending price list…");
     try {
-      const result = await sendMutation.mutateAsync({
-        items: items.map((item) => ({
-          name: item.name.trim(),
-          price: priceLabel(productPrices[item.id]),
-          quantity: parseQuantity(item.quantity),
-        })),
-      });
+      const result = await sendMutation.mutateAsync(buildPriceListPayload());
       toast.success("Price list is being processed", {
         id: toastId,
         description:
@@ -215,6 +243,7 @@ export function LeadGenerationContent() {
             draggedId={draggedId}
             isSaving={saveMutation.isPending}
             isSending={sendMutation.isPending}
+            isDownloading={downloadMutation.isPending}
             onAdd={addItem}
             onRemove={removeProduct}
             onMove={moveItem}
@@ -225,6 +254,7 @@ export function LeadGenerationContent() {
           onUpdatePrice={updateProductPrice}
             onSave={handleSave}
             onSendPriceList={handleSendPriceList}
+            onDownloadPriceList={handleDownloadPriceList}
           />
         </div>
 

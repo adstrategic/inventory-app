@@ -141,3 +141,7 @@ export async function requestProductQualityPdf(
 ): Promise<Buffer> {
   return requestPdf({ endpoint: "/generate-product-quality", payload });
 }
+
+export async function requestPriceListPdf(payload: unknown): Promise<Buffer> {
+  return requestPdf({ endpoint: "/generate-price-list", payload });
+}

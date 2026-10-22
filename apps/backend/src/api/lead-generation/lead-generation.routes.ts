@@ -25,4 +25,11 @@ router.post(
   controller.sendPriceListHandler,
 );
 
+// POST /api/inventario/lead-generation/download-price-list - Download current catalog prices as PDF
+router.post(
+  "/download-price-list",
+  processRequest({ body: sendPriceListSchema }),
+  controller.downloadPriceListHandler,
+);
+
 export default router;

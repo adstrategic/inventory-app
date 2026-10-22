@@ -7,10 +7,12 @@ import { generateStatementPdf } from "./statement-pdf.js";
 import { generateLiquidationPdf } from "./liquidation-pdf.js";
 import { generatePurchaseOrderPdf } from "./purchase-order-pdf.js";
 import { generateProductQualityPdf } from "./product-quality-pdf.js";
+import { generatePriceListPdf } from "./price-list-pdf.js";
 import {
   dispatchOrderPdfPayloadSchema,
   facturaPdfPayloadSchema,
   liquidationPdfPayloadSchema,
+  priceListPdfPayloadSchema,
   productQualityPdfPayloadSchema,
   purchaseOrderPdfPayloadSchema,
   statementPdfPayloadSchema,
@@ -203,6 +205,37 @@ app.post(
       res.send(pdfBuffer);
     } catch (err) {
       console.error("Product quality PDF generation failed:", err);
+      res.status(500).json({
+        error: "Failed to generate PDF",
+        message: err instanceof Error ? err.message : "Unknown error",
+      });
+    }
+  },
+);
+
+app.post(
+  "/generate-price-list",
+  requirePdfServiceSecret,
+  async (req: Request, res: Response) => {
+    const parsed = priceListPdfPayloadSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        details: parsed.error.flatten(),
+        error: "Invalid payload",
+      });
+      return;
+    }
+
+    try {
+      const pdfBuffer = await generatePriceListPdf(parsed.data);
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="price-list.pdf"`,
+      );
+      res.send(pdfBuffer);
+    } catch (err) {
+      console.error("Price list PDF generation failed:", err);
       res.status(500).json({
         error: "Failed to generate PDF",
         message: err instanceof Error ? err.message : "Unknown error",

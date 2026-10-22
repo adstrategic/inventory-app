@@ -42,7 +42,7 @@ function getLogoAttachment() {
   };
 }
 
-function formatPriceListDateLabel(date: Date = new Date()): string {
+export function formatPriceListDateLabel(date: Date = new Date()): string {
   return date.toLocaleDateString("en-US", {
     timeZone: BUSINESS_TZ,
     weekday: "long",

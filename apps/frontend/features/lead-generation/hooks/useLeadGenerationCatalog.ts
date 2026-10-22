@@ -36,3 +36,10 @@ export function useSendPriceList() {
       leadGenerationApi.sendPriceList(payload),
   });
 }
+
+export function useDownloadPriceList() {
+  return useMutation({
+    mutationFn: (payload: SendPriceListPayload) =>
+      leadGenerationApi.downloadPriceList(payload),
+  });
+}

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   Copy,
+  Download,
   GripVertical,
   LayoutTemplate,
   Plus,
@@ -30,6 +30,7 @@ interface ProductComposerProps {
   draggedId: number | null;
   isSaving?: boolean;
   isSending?: boolean;
+  isDownloading?: boolean;
   onAdd: (name: string) => void;
   onRemove: (id: number) => void;
   onMove: (id: number, direction: -1 | 1) => void;
@@ -40,6 +41,7 @@ interface ProductComposerProps {
   onUpdatePrice: (id: number, key: keyof PriceConfig, value: string) => void;
   onSave: () => void;
   onSendPriceList: () => void;
+  onDownloadPriceList: () => void;
 }
 
 export function ProductComposer({
@@ -48,6 +50,7 @@ export function ProductComposer({
   draggedId,
   isSaving = false,
   isSending = false,
+  isDownloading = false,
   onAdd,
   onRemove,
   onMove,
@@ -58,8 +61,8 @@ export function ProductComposer({
   onUpdatePrice,
   onSave,
   onSendPriceList,
+  onDownloadPriceList,
 }: ProductComposerProps) {
-  const router = useRouter();
   const [draftName, setDraftName] = useState("");
 
   const handleAdd = () => {
@@ -177,20 +180,12 @@ export function ProductComposer({
         </div>
       </CardContent>
 
-      <CardFooter className="flex flex-col gap-3 border-t sm:flex-row sm:items-center sm:justify-between">
+      <CardFooter className="flex flex-col gap-3 border-t pt-5 sm:flex-row sm:items-center sm:justify-between">
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <Copy className="h-3.5 w-3.5" />
           Save to store order and prices
         </span>
         <div className="flex flex-wrap gap-2 self-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/")}
-          >
-            Cancel
-          </Button>
           <Button
             type="button"
             variant="secondary"
@@ -200,6 +195,16 @@ export function ProductComposer({
           >
             <Save className="mr-1.5 h-4 w-4" />
             {isSaving ? "Saving…" : "Save catalog"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={isDownloading || isSending || items.length === 0}
+            onClick={onDownloadPriceList}
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            {isDownloading ? "Generating…" : "Download PDF"}
           </Button>
           <Button
             type="button"
