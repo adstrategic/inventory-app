@@ -24,14 +24,10 @@ import {
   dispatchOrderEmittedAutoPdfWhere,
   putDispatchOrderEmittedAutoPdfBufferToS3,
   deleteS3ObjectsBestEffort,
-  getObjectBuffer,
-  uploadDocumentBuffer,
-  dispatchOrderClientAutoPdfFileName,
-  findLatestDispatchOrderClientAutoPdf,
 } from "../documents/documents.service.js";
 import {
   sendDispatchOrderEmailBatch,
-  sendDispatchOrderDispatchedClientEmailBatch,
+  sendDispatchOrderIssuedClientEmailBatch,
 } from "../../utils/email.service.js";
 import {
   filterPendingEmails,
@@ -41,15 +37,12 @@ import {
   getReservedQuantityByLote,
   consumeReservationsForDispatchOrder,
 } from "../reservations/reservations.service.js";
-import { generateDispatchOrderPDF } from "./pdf/dispatch-order-pdf.service.js";
+import { generateDispatchOrderDocument } from "./pdf/dispatch-order-pdf.service.js";
 import {
   calculateRequestedTotalForLot,
   sumReturnsByOriginalItemId,
 } from "./dispatch-order.utils.js";
-import {
-  outboxProcessQueue,
-  emailDispatchDispatchedQueue,
-} from "../../queue/queues.js";
+import { outboxProcessQueue } from "../../queue/queues.js";
 
 // ===== INTERFACES =====
 
@@ -1250,109 +1243,6 @@ export const emitInvoice = async (
 };
 
 /**
- * Generates, archives and emails the client-facing copy of a dispatch order.
- *
- * This is deliberately a fresh render rather than a re-send of the warehouse PDF stored at
- * emit time: the client copy hides substituted products behind the description they were
- * promised, and merges the rows that resolve to the same product.
- */
-export async function notifyClientDispatchedWithClientPdf(params: {
-  DOGId: number;
-  DOGNro: number;
-  DOGCorreo1: string;
-  DOGCorreo2: string | null;
-  clientDisplayName: string;
-  organizationId: string;
-  usuario?: string;
-}): Promise<void> {
-  const {
-    DOGId,
-    DOGNro,
-    DOGCorreo1,
-    DOGCorreo2,
-    clientDisplayName,
-    organizationId,
-    usuario,
-  } = params;
-
-  // Checked before rendering anything — generating a PDF nobody will receive is waste.
-  const clientEmails = normalizeDispatchRecipientEmails([
-    DOGCorreo1,
-    DOGCorreo2,
-  ]);
-  if (clientEmails.length === 0) {
-    console.log(
-      `[dispatchOrder] No valid client emails for DOGId=${DOGId}; client dispatch email skipped.`,
-    );
-    return;
-  }
-
-  // The BullMQ job carries DOGId, not the org sequence the PDF builder needs. Looking it
-  // up here keeps jobs enqueued before this change working.
-  const dispatchOrder = await prisma.dispatchOrderG.findFirst({
-    where: { DOGId, DOGOrganizationId: organizationId },
-    select: { DOGOrgSecuencia: true, usuario: true },
-  });
-  if (!dispatchOrder) {
-    console.warn(
-      `[dispatchOrder] Dispatch order DOGId=${DOGId} not found; client dispatch email skipped.`,
-    );
-    return;
-  }
-
-  // This job retries up to 3 times. Archive exactly one client copy: on a retry, re-send
-  // the bytes already stored rather than generating and archiving a second document.
-  const archived = await findLatestDispatchOrderClientAutoPdf(
-    DOGId,
-    DOGNro,
-    organizationId,
-  );
-
-  let pdfBuffer: Buffer;
-  if (archived) {
-    pdfBuffer = await getObjectBuffer(archived.DOCFileKey);
-  } else {
-    pdfBuffer = await generateDispatchOrderPDF(
-      dispatchOrder.DOGOrgSecuencia,
-      organizationId,
-      "client",
-    );
-
-    await uploadDocumentBuffer(
-      pdfBuffer,
-      dispatchOrderClientAutoPdfFileName(DOGNro),
-      DocumentType.DISPATCH_ORDER,
-      DOGId,
-      organizationId,
-      usuario ?? dispatchOrder.usuario,
-    );
-  }
-
-  const organization = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { name: true },
-  });
-
-  const emailResult = await sendDispatchOrderDispatchedClientEmailBatch(
-    clientEmails,
-    DOGNro,
-    organization?.name,
-    clientDisplayName,
-    pdfBuffer,
-  );
-
-  if (
-    emailResult.permanentFailures.length > 0 ||
-    emailResult.transientFailures.length > 0
-  ) {
-    console.warn(
-      `[dispatchOrder] Client dispatch email partial failure DOGId=${DOGId} DOGNro=${DOGNro}:`,
-      { permanentFailures: emailResult.permanentFailures, transientFailures: emailResult.transientFailures },
-    );
-  }
-}
-
-/**
  * Despacha una dispatch order (EMITTED -> DISPATCHED)
  * Sube documentos firmados y cambia el estado
  */
@@ -1441,26 +1331,6 @@ export const dispatchOrder = async (
     };
   });
 
-  const { dispatchOrder: d } = result;
-  const clientDisplayName =
-    d.cltemae.CRazonSocial?.trim() || d.cltemae.CNombreCliente;
-
-  emailDispatchDispatchedQueue
-    .add("notify-client-dispatched", {
-      dispatchOrderGId: d.DOGId,
-      DOGNro: d.DOGNro,
-      organizationId,
-      clienteEmail1: d.DOGCorreo1,
-      clienteEmail2: d.DOGCorreo2,
-      clientDisplayName,
-    })
-    .catch((err) =>
-      console.error(
-        `[queue] Failed to enqueue dispatch client notification for DOGId=${d.DOGId}:`,
-        err,
-      ),
-    );
-
   return result;
 };
 
@@ -1480,6 +1350,7 @@ export const regenerateEmittedDispatchOrderPdf = async (
         DOGOrgSecuencia: sequence,
       },
     },
+    include: { cltemae: true },
   });
 
   if (!dispatchOrder) {
@@ -1508,7 +1379,10 @@ export const regenerateEmittedDispatchOrderPdf = async (
     });
   });
 
-  const pdfBuffer = await generateDispatchOrderPDF(sequence, organizationId);
+  const { pdfBuffer, pickList } = await generateDispatchOrderDocument(
+    sequence,
+    organizationId,
+  );
 
   const autoPdfWhere = dispatchOrderEmittedAutoPdfWhere(
     dispatchOrder.DOGId,
@@ -1575,26 +1449,55 @@ export const regenerateEmittedDispatchOrderPdf = async (
   const warehouseManagerEmails = normalizeDispatchRecipientEmails(
     warehouseManagers.map((m) => m.user?.email),
   );
-  const emails = filterPendingEmails(warehouseManagerEmails, {});
+  const warehouseEmails = filterPendingEmails(warehouseManagerEmails, {});
+  const clientEmails = normalizeDispatchRecipientEmails([
+    dispatchOrder.DOGCorreo1,
+    dispatchOrder.DOGCorreo2,
+  ]);
 
-  if (emails.length > 0) {
-    const organization = await prisma.organization.findUnique({
-      where: { id: organizationId },
-      select: { name: true },
-    });
-    const result = await sendDispatchOrderEmailBatch(
-      emails,
-      dispatchOrder.DOGNro,
-      organization?.name,
-      pdfBuffer,
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { name: true },
+  });
+  const clientName =
+    dispatchOrder.cltemae.CRazonSocial?.trim() ||
+    dispatchOrder.cltemae.CNombreCliente;
+
+  // Same document to both; warehouse also gets the pick list in the body. Send to both
+  // before failing so a problem with one side doesn't leave the other uninformed.
+  const [warehouseResult, clientResult] = await Promise.all([
+    warehouseEmails.length > 0
+      ? sendDispatchOrderEmailBatch(
+          warehouseEmails,
+          dispatchOrder.DOGNro,
+          organization?.name,
+          pdfBuffer,
+          { ...pickList, clientName },
+          true,
+        )
+      : null,
+    clientEmails.length > 0
+      ? sendDispatchOrderIssuedClientEmailBatch(
+          clientEmails,
+          dispatchOrder.DOGNro,
+          organization?.name,
+          clientName,
+          pdfBuffer,
+          true,
+        )
+      : null,
+  ]);
+
+  const transientFailures = [
+    ...(warehouseResult?.transientFailures ?? []),
+    ...(clientResult?.transientFailures ?? []),
+  ];
+  if (transientFailures.length > 0) {
+    throw new Error(
+      `Email delivery had transient failures: ${transientFailures
+        .map((f) => `${f.email} (${f.error})`)
+        .join(", ")}`,
     );
-    if (result.transientFailures.length > 0) {
-      throw new Error(
-        `Email delivery had transient failures: ${result.transientFailures
-          .map((f) => `${f.email} (${f.error})`)
-          .join(", ")}`,
-      );
-    }
   }
 
   await prisma.dispatchOrderG.update({
@@ -1641,6 +1544,16 @@ export const createDispatchOrderHeader = async (
     });
     const siguienteSecuencial = (ultimoSecuencial?.DOGOrgSecuencia || 0) + 1;
 
+    // Pickup por defecto: dirección del almacén si no se envió uno
+    let pickup = data.DOGPickup?.trim() || null;
+    if (!pickup) {
+      const almacen = await tx.almacen.findFirst({
+        where: { ALOrganizationId: organizationId },
+        orderBy: { ALOrgSecuencia: "asc" },
+      });
+      pickup = almacen?.ALDireccion?.slice(0, 100) || null;
+    }
+
     // 5. Crear dispatch order header
     const dispatchOrder = await tx.dispatchOrderG.create({
       data: {
@@ -1664,6 +1577,7 @@ export const createDispatchOrderHeader = async (
         DOGCorreo1: data.DOGCorreo1,
         DOGCorreo2: data.DOGCorreo2 || null,
         DOGDireccionEntrega: data.DOGDireccionEntrega,
+        DOGPickup: pickup,
         DOGCiudadId: data.DOGCiudadId,
         DOGCondicion1: data.DOGCondicion1 || null,
         DOGCondicion2: data.DOGCondicion2 || null,

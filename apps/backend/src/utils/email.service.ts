@@ -806,76 +806,208 @@ export async function sendInvoiceEmailBatch(
 }
 
 /**
- * Builds HTML content for dispatch order email
+ * What the warehouse email body needs to list the order. Structurally a subset of
+ * `DispatchOrderPdfPayload` (the warehouse variant) plus the client's display name, so the
+ * email and the attached PDF always show the same lines.
  */
-function buildDispatchOrderEmailHtml(
+export interface DispatchOrderEmailSummary {
+  clientName: string;
+  issueDate: string;
+  cityInfo: string;
+  pickUpAddress: string;
+  vendorName: string;
+  purchaseOrderRef?: string;
+  totalQuantity: number;
+  totalWeightKg: number;
+  items: Array<{
+    product: string;
+    dispatchAsDescription?: string;
+    lot: string;
+    quantity: number;
+    totalWeightKg: number;
+  }>;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function formatKg(value: number): string {
+  return `${value.toLocaleString("en-US", { maximumFractionDigits: 2 })} kg`;
+}
+
+/**
+ * Builds HTML content for the warehouse dispatch order email: the pick list in the body
+ * plus the instruction to get the attached document signed.
+ */
+export function buildDispatchOrderEmailHtml(
   dispatchOrderNumber: number,
-  organizationName?: string,
+  organizationName: string | undefined,
+  summary: DispatchOrderEmailSummary,
+  revised = false,
 ): string {
   const organizationText = organizationName
-    ? ` from organization ${organizationName}`
+    ? ` (${escapeHtml(organizationName)})`
     : "";
+  const cell = "padding: 8px 10px; border-bottom: 1px solid #e5e7eb;";
+  const head = "padding: 8px 10px; background: #f3f4f6; text-align: left; font-size: 12px; text-transform: uppercase; color: #4b5563;";
+
+  const rows = summary.items
+    .map((item) => {
+      const substituted = item.dispatchAsDescription
+        ? `<div style="font-size: 12px; color: #b45309;">Dispatch as: ${escapeHtml(item.dispatchAsDescription)}</div>`
+        : "";
+      return `<tr>
+        <td style="${cell}">${escapeHtml(item.product)}${substituted}</td>
+        <td style="${cell}">${escapeHtml(item.lot)}</td>
+        <td style="${cell} text-align: right;">${item.quantity}</td>
+        <td style="${cell} text-align: right;">${formatKg(item.totalWeightKg)}</td>
+      </tr>`;
+    })
+    .join("");
+
+  const detail = (label: string, value: string) =>
+    `<tr><td style="padding: 2px 12px 2px 0; color: #6b7280;">${label}</td><td style="padding: 2px 0;"><strong>${escapeHtml(value)}</strong></td></tr>`;
+
   return `
-    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">New Dispatch Order Issued</h2>
-      <p>Hello,</p>
-      <p>A new dispatch order${organizationText} has been issued that requires your review.</p>
-      <p><strong>Dispatch Order Number:</strong> #${dispatchOrderNumber}</p>
-      <p>Please review the dispatch order document attached.</p>
+    <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; color: #111827;">
+      <h2 style="margin-bottom: 4px;">Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated, ready to pick" : "Ready to pick"}</h2>
+      <p style="margin-top: 0; color: #6b7280;">${revised ? "Updated after a return" : "Issued"}${organizationText}</p>
+
+      <table style="font-size: 14px; margin: 16px 0;">
+        ${detail("Client", summary.clientName)}
+        ${detail("Issue date", summary.issueDate)}
+        ${detail("Pick-up address", summary.pickUpAddress || "N/A")}
+        ${detail("City", summary.cityInfo)}
+        ${detail("Salesperson", summary.vendorName)}
+        ${summary.purchaseOrderRef ? detail("PO reference", summary.purchaseOrderRef) : ""}
+      </table>
+
+      <table style="width: 100%; border-collapse: collapse; font-size: 14px;">
+        <thead>
+          <tr>
+            <th style="${head}">Product</th>
+            <th style="${head}">Lot</th>
+            <th style="${head} text-align: right;">Qty</th>
+            <th style="${head} text-align: right;">Weight</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+        <tfoot>
+          <tr>
+            <td style="${cell} font-weight: bold;" colspan="2">Total</td>
+            <td style="${cell} text-align: right; font-weight: bold;">${summary.totalQuantity}</td>
+            <td style="${cell} text-align: right; font-weight: bold;">${formatKg(summary.totalWeightKg)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div style="margin: 24px 0; padding: 12px 16px; background: #fffbeb; border-left: 4px solid #f59e0b; font-size: 14px;">
+        <strong>What to do:</strong>
+        <ol style="margin: 8px 0 0 18px; padding: 0;">
+          <li>Prepare the order exactly as listed above.</li>
+          <li>Print the attached document and have it signed on delivery.</li>
+          <li>Upload the signed document to the system when you dispatch the order. It is our proof of delivery.</li>
+        </ol>
+      </div>
+
       <p>Regards,<br>Inventory System</p>
     </div>
   `;
 }
 
 /**
- * Builds text content for dispatch order email
+ * Builds text content for the warehouse dispatch order email
  */
-function buildDispatchOrderEmailText(
+export function buildDispatchOrderEmailText(
   dispatchOrderNumber: number,
-  organizationName?: string,
+  organizationName: string | undefined,
+  summary: DispatchOrderEmailSummary,
+  revised = false,
 ): string {
-  const organizationText = organizationName
-    ? ` from organization ${organizationName}`
-    : "";
-  return `A new dispatch order${organizationText} has been issued that requires your review.\n\nDispatch Order Number: #${dispatchOrderNumber}\n\nPlease review the dispatch order document attached.\n\nRegards,\nInventory System`;
+  const organizationText = organizationName ? ` (${organizationName})` : "";
+  const lines = summary.items
+    .map((item, index) => {
+      const substituted = item.dispatchAsDescription
+        ? ` [dispatch as: ${item.dispatchAsDescription}]`
+        : "";
+      return `${index + 1}. ${item.product}${substituted} | Lot: ${item.lot} | Qty: ${item.quantity} | ${formatKg(item.totalWeightKg)}`;
+    })
+    .join("\n");
+
+  return [
+    `DISPATCH ORDER #${dispatchOrderNumber} — ${revised ? "UPDATED, READY TO PICK" : "READY TO PICK"}${organizationText}`,
+    "",
+    `Client: ${summary.clientName}`,
+    `Issue date: ${summary.issueDate}`,
+    `Pick-up address: ${summary.pickUpAddress || "N/A"}`,
+    `City: ${summary.cityInfo}`,
+    `Salesperson: ${summary.vendorName}`,
+    ...(summary.purchaseOrderRef
+      ? [`PO reference: ${summary.purchaseOrderRef}`]
+      : []),
+    "",
+    "ITEMS",
+    lines,
+    "",
+    `Total: ${summary.totalQuantity} units | ${formatKg(summary.totalWeightKg)}`,
+    "",
+    "WHAT TO DO",
+    "1. Prepare the order exactly as listed above.",
+    "2. Print the attached document and have it signed on delivery.",
+    "3. Upload the signed document to the system when you dispatch the order. It is our proof of delivery.",
+    "",
+    "Regards,",
+    "Inventory System",
+  ].join("\n");
 }
 
-function buildDispatchOrderDispatchedClientEmailHtml(
+function buildDispatchOrderIssuedClientEmailHtml(
   dispatchOrderNumber: number,
   organizationName: string | undefined,
   clientName: string,
+  revised: boolean,
 ): string {
-  const organizationText = organizationName ? ` (${organizationName})` : "";
+  const organizationText = organizationName
+    ? ` (${escapeHtml(organizationName)})`
+    : "";
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
       <h2 style="color: #333;">Dispatch Order #${dispatchOrderNumber}</h2>
-      <p>Dear ${clientName},</p>
-      <p>Your dispatch order #${dispatchOrderNumber}${organizationText} has been dispatched.</p>
-      <p>Please find the dispatch order document attached.</p>
+      <p>Dear ${escapeHtml(clientName)},</p>
+      <p>Your dispatch order #${dispatchOrderNumber}${organizationText} ${revised ? "has been updated after a return and is being prepared." : "has been issued and is being prepared."}</p>
+      <p>Please find ${revised ? "the updated" : "a"} copy of the dispatch order document attached.</p>
       <p>If you have any questions, please don't hesitate to contact us.</p>
       <p>Regards,<br>CIMA PRODUCE INC.</p>
     </div>
   `;
 }
 
-function buildDispatchOrderDispatchedClientEmailText(
+function buildDispatchOrderIssuedClientEmailText(
   dispatchOrderNumber: number,
   organizationName: string | undefined,
   clientName: string,
+  revised: boolean,
 ): string {
   const organizationText = organizationName ? ` (${organizationName})` : "";
-  return `Dear ${clientName},\n\nYour dispatch order #${dispatchOrderNumber}${organizationText} has been dispatched.\n\nPlease find the dispatch order document attached.\n\nIf you have any questions, please don't hesitate to contact us.\n\nRegards,\nCIMA PRODUCE INC.`;
+  return `Dear ${clientName},\n\nYour dispatch order #${dispatchOrderNumber}${organizationText} ${revised ? "has been updated after a return and is being prepared." : "has been issued and is being prepared."}\n\nPlease find ${revised ? "the updated" : "a"} copy of the dispatch order document attached.\n\nIf you have any questions, please don't hesitate to contact us.\n\nRegards,\nCIMA PRODUCE INC.`;
 }
 
 /**
- * Sends dispatched dispatch-order emails to the client (Resend, same attachment to each address).
+ * Sends the issued dispatch-order copy to the client (Resend, same attachment to each address).
  */
-export async function sendDispatchOrderDispatchedClientEmailBatch(
+export async function sendDispatchOrderIssuedClientEmailBatch(
   emails: string[],
   dispatchOrderNumber: number,
   organizationName: string | undefined,
   clientName: string,
   pdfBuffer: Buffer,
+  revised = false,
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
@@ -902,16 +1034,18 @@ export async function sendDispatchOrderDispatchedClientEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Dispatch Order #${dispatchOrderNumber} — Dispatched`;
-  const htmlContent = buildDispatchOrderDispatchedClientEmailHtml(
+  const subject = `Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated" : "Issued"}`;
+  const htmlContent = buildDispatchOrderIssuedClientEmailHtml(
     dispatchOrderNumber,
     organizationName,
     clientName,
+    revised,
   );
-  const textContent = buildDispatchOrderDispatchedClientEmailText(
+  const textContent = buildDispatchOrderIssuedClientEmailText(
     dispatchOrderNumber,
     organizationName,
     clientName,
+    revised,
   );
   const attachment = {
     content: pdfBuffer.toString("base64"),
@@ -1018,6 +1152,8 @@ export async function sendDispatchOrderEmailBatch(
   dispatchOrderNumber: number,
   organizationName: string | undefined,
   pdfBuffer: Buffer,
+  summary: DispatchOrderEmailSummary,
+  revised = false,
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
@@ -1045,14 +1181,20 @@ export async function sendDispatchOrderEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `New Dispatch Order Issued - #${dispatchOrderNumber}`;
+  const subject = revised
+    ? `Dispatch Order #${dispatchOrderNumber} — Updated`
+    : `New Dispatch Order Issued - #${dispatchOrderNumber}`;
   const htmlContent = buildDispatchOrderEmailHtml(
     dispatchOrderNumber,
     organizationName,
+    summary,
+    revised,
   );
   const textContent = buildDispatchOrderEmailText(
     dispatchOrderNumber,
     organizationName,
+    summary,
+    revised,
   );
   const attachment = {
     content: pdfBuffer.toString("base64"),

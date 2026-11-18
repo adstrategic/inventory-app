@@ -81,7 +81,8 @@ export async function buildDispatchOrderPdfPayload(
         ? buildWarehouseLines(dispatchOrder.dispatchOrderU)
         : buildClientLines(dispatchOrder.dispatchOrderU),
     pacaTerms: PACA_TERMS,
-    pickUpAddress: dispatchOrder.DOGDireccionEntrega || "",
+    pickUpAddress:
+      dispatchOrder.DOGPickup || dispatchOrder.DOGDireccionEntrega || "",
     ...(dispatchOrder.DOGPurchaseOrderId
       ? { purchaseOrderRef: String(dispatchOrder.DOGPurchaseOrderId) }
       : {}),
@@ -91,10 +92,14 @@ export async function buildDispatchOrderPdfPayload(
   };
 }
 
+/**
+ * On-demand PDF of the dispatch order. There is a single document, so this is the client
+ * variant by default: the same one that is emailed to the client and the warehouse.
+ */
 export async function generateDispatchOrderPDF(
   secuencia: number,
   organizationId: string,
-  variant: DispatchOrderPdfVariant = "warehouse",
+  variant: DispatchOrderPdfVariant = "client",
 ): Promise<Buffer> {
   const payload = await buildDispatchOrderPdfPayload(
     secuencia,
@@ -102,4 +107,28 @@ export async function generateDispatchOrderPDF(
     variant,
   );
   return requestDispatchOrderPdf(payload);
+}
+
+/**
+ * The single dispatch-order document: the client variant of the PDF, sent to both the
+ * client and the warehouse (who gets the pick instructions in the email body, not in a
+ * separate document).
+ *
+ * `pickList` is the warehouse variant of the payload (real product to pick, lot, and the
+ * description a substituted line is dispatched under). It is for the email body only and
+ * must never be sent to the client.
+ */
+export async function generateDispatchOrderDocument(
+  secuencia: number,
+  organizationId: string,
+): Promise<{
+  pdfBuffer: Buffer;
+  pickList: DispatchOrderPdfPayload;
+}> {
+  const [clientPayload, pickList] = await Promise.all([
+    buildDispatchOrderPdfPayload(secuencia, organizationId, "client"),
+    buildDispatchOrderPdfPayload(secuencia, organizationId, "warehouse"),
+  ]);
+  const pdfBuffer = await requestDispatchOrderPdf(clientPayload);
+  return { pdfBuffer, pickList };
 }

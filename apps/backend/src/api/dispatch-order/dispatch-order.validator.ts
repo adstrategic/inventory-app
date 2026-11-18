@@ -119,6 +119,10 @@ const baseDispatchOrderSchema = z.object({
     z.string().email("Email 2 must be a valid email"),
   ),
   DOGPurchaseOrder: z.string().nullish(),
+  DOGPickup: z
+    .string()
+    .max(100, "Pick-up address must be 100 characters or less")
+    .nullish(),
   DOGDireccionEntrega: z
     .string()
     .max(100, "Delivery address must be 100 characters or less")

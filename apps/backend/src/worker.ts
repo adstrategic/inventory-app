@@ -19,7 +19,6 @@ const {
   authEmailWorker,
   outboxWorker,
   statementEmailWorker,
-  dispatchDispatchedEmailWorker,
 } = startWorkers();
 
 async function shutdown(): Promise<void> {
@@ -28,7 +27,6 @@ async function shutdown(): Promise<void> {
     authEmailWorker.close(),
     outboxWorker.close(),
     statementEmailWorker.close(),
-    dispatchDispatchedEmailWorker.close(),
   ]);
   console.log("[worker] Workers closed.");
   process.exit(0);

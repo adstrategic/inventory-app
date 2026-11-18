@@ -1351,6 +1351,7 @@ model DispatchOrderG {
   DOGCorreo1          String
   DOGCorreo2          String?
   DOGDireccionEntrega String  @db.VarChar(50)
+  DOGPickup           String? @db.VarChar(100)
 
   // Condiciones comerciales
   DOGCondicion1 String? @db.VarChar(40)

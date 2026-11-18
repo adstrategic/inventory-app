@@ -257,47 +257,6 @@ export function dispatchOrderEmittedAutoPdfWhere(
   };
 }
 
-/**
- * DB filter for the client-facing dispatch-order PDF, generated at dispatch time.
- * Distinguished from the warehouse copy by filename, matching the convention above.
- */
-export function dispatchOrderClientAutoPdfWhere(
-  dispatchOrderGId: number,
-  dispatchOrderNro: number,
-  organizationId: string,
-): Prisma.DocumentWhereInput {
-  return {
-    DOCDocumentType: DocumentType.DISPATCH_ORDER,
-    DOCDocumentId: dispatchOrderGId,
-    DOCOrganizationId: organizationId,
-    DOCMimeType: "application/pdf",
-    DOCOriginalFileName: dispatchOrderClientAutoPdfFileName(dispatchOrderNro),
-  };
-}
-
-/** Filename that identifies the client copy of a dispatch order PDF. */
-export function dispatchOrderClientAutoPdfFileName(
-  dispatchOrderNro: number,
-): string {
-  return `dispatch-order-${dispatchOrderNro}-client.pdf`;
-}
-
-/** Latest client-facing dispatch PDF row for this order. */
-export async function findLatestDispatchOrderClientAutoPdf(
-  dispatchOrderGId: number,
-  dispatchOrderNro: number,
-  organizationId: string,
-) {
-  return prisma.document.findFirst({
-    where: dispatchOrderClientAutoPdfWhere(
-      dispatchOrderGId,
-      dispatchOrderNro,
-      organizationId,
-    ),
-    orderBy: { DOCUploadedAt: "desc" },
-  });
-}
-
 /** Latest programmatic dispatch PDF row for this order (emit / regenerate). */
 export async function findLatestDispatchOrderEmittedAutoPdf(
   dispatchOrderGId: number,

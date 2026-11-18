@@ -504,7 +504,9 @@ function PackageListFormContent({
                                           : (field.value ?? "")
                                       }
                                       onValueChange={(values) => {
-                                        field.onChange(values.floatValue);
+                                        // null, not undefined: RHF falls back to
+                                        // the line's default (restante) on undefined.
+                                        field.onChange(values.floatValue ?? null);
                                       }}
                                       disabled={!included || receiveRemaining}
                                       placeholder="0,00"

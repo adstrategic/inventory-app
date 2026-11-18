@@ -1,11 +1,12 @@
 import { prisma } from "../core/db.js";
 import { generateFacturaPDF } from "../api/factura/pdf/factura-pdf.service.js";
-import { generateDispatchOrderPDF } from "../api/dispatch-order/pdf/dispatch-order-pdf.service.js";
+import { generateDispatchOrderDocument } from "../api/dispatch-order/pdf/dispatch-order-pdf.service.js";
 import { generatePurchaseOrderPDF } from "../api/purchase-order/pdf/purchase-order-pdf.service.js";
 import { uploadDocumentBuffer } from "../api/documents/documents.service.js";
 import {
   sendInvoiceEmailBatch,
   sendDispatchOrderEmailBatch,
+  sendDispatchOrderIssuedClientEmailBatch,
   sendPurchaseOrderEmailBatch,
   sendAdminInvoiceFailureNotification,
   type BatchEmailResult,
@@ -21,11 +22,17 @@ import {
 } from "../generated/prisma/client.js";
 
 // Type for email results stored in outbox event
-interface EmailResults {
+type EmailResults = {
   sent?: string[];
   permanentFailed?: Array<{ email: string; error: string }>;
   adminNotified?: boolean;
-}
+  /** Dispatch order emitted only: client copy tracked apart from the warehouse emails. */
+  client?: {
+    sent?: string[];
+    permanentFailed?: Array<{ email: string; error: string }>;
+    done?: boolean;
+  };
+};
 
 /**
  * Helper function to send admin notification if there are permanent failures
@@ -290,7 +297,6 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
 }
 
 async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
-  console.log("processDispatchOrderEmitted", event);
   const { secuencia, nro, usuario } = event.payload as {
     secuencia: number;
     nro: number;
@@ -298,13 +304,12 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
     organizationId: string;
   };
 
-  // Step 1: Generate PDF
-  const pdfBuffer: Buffer = await generateDispatchOrderPDF(
+  // Step 1: Generate the single document (client variant) and the pick list that goes
+  // in the warehouse email body only
+  const { pdfBuffer, pickList } = await generateDispatchOrderDocument(
     secuencia,
     event.organizationId,
   );
-
-  console.log("pdfBuffer", pdfBuffer);
 
   // Step 2: Upload to S3 (if not done)
   if (!event.s3Uploaded) {
@@ -322,106 +327,239 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
     });
   }
 
-  // Step 3: Send emails in batch (if not done and not skipped)
-  if (!event.emailSent && !event.emailSkipped) {
-    const warehouseManagers = await prisma.member.findMany({
-      where: {
-        organizationId: event.organizationId,
-        role: "warehouse_manager",
-      },
-      select: {
-        user: {
-          select: {
-            email: true,
-          },
+  const dispatchOrder = await prisma.dispatchOrderG.findUnique({
+    where: { DOGId: event.aggregateId },
+    select: {
+      DOGNro: true,
+      DOGCorreo1: true,
+      DOGCorreo2: true,
+      cltemae: { select: { CRazonSocial: true, CNombreCliente: true } },
+    },
+  });
+  const clientName =
+    dispatchOrder?.cltemae.CRazonSocial?.trim() ||
+    dispatchOrder?.cltemae.CNombreCliente ||
+    "Client";
+
+  const organization = await prisma.organization.findUnique({
+    where: { id: event.organizationId },
+    select: { name: true },
+  });
+
+  // Steps 3 and 4 send the same document and are independent: a failing client email must not stop the warehouse
+  // from getting its document (and vice versa). Both run, then any error triggers a retry.
+  const errors: unknown[] = [];
+
+  try {
+    await sendWarehouseEmails(event, {
+      nro,
+      organizationName: organization?.name,
+      pdfBuffer,
+      summary: { ...pickList, clientName },
+    });
+  } catch (err) {
+    errors.push(err);
+  }
+
+  try {
+    await sendClientCopy(event, {
+      nro,
+      pdfBuffer,
+      organizationName: organization?.name,
+      clientName,
+      clientEmails: normalizeDispatchRecipientEmails([
+        dispatchOrder?.DOGCorreo1,
+        dispatchOrder?.DOGCorreo2,
+      ]),
+    });
+  } catch (err) {
+    errors.push(err);
+  }
+
+  if (errors.length > 0) {
+    throw errors[0];
+  }
+}
+
+/** Step 3: emails the warehouse managers the pick list + document to be signed. */
+async function sendWarehouseEmails(
+  event: Prisma.OutboxEventModel,
+  params: {
+    nro: number;
+    organizationName: string | undefined;
+    pdfBuffer: Buffer;
+    summary: Parameters<typeof sendDispatchOrderEmailBatch>[4];
+  },
+) {
+  if (event.emailSent || event.emailSkipped) return;
+
+  const warehouseManagers = await prisma.member.findMany({
+    where: {
+      organizationId: event.organizationId,
+      role: "warehouse_manager",
+    },
+    select: { user: { select: { email: true } } },
+  });
+
+  const warehouseManagerEmails = normalizeDispatchRecipientEmails(
+    warehouseManagers.map((member) => member.user?.email),
+  );
+
+  const existingResults: EmailResults =
+    (event.emailResults as EmailResults) || {};
+  const emails = filterPendingEmails(warehouseManagerEmails, existingResults);
+
+  if (emails.length === 0) {
+    // No emails to send (either no managers or all already processed)
+    const hasNoWarehouseManagers = warehouseManagerEmails.length === 0;
+    const allPermanentlyFailed =
+      (existingResults.permanentFailed?.length || 0) > 0 &&
+      (existingResults.sent?.length || 0) === 0;
+
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: {
+        emailSent: (existingResults.sent?.length || 0) > 0,
+        emailSkipped: hasNoWarehouseManagers || allPermanentlyFailed,
+        emailResults: {
+          ...existingResults,
+          adminNotified: existingResults.adminNotified || false,
         },
       },
     });
-    console.log("warehouseManagers", warehouseManagers);
+    return;
+  }
 
-    const warehouseManagerEmails = normalizeDispatchRecipientEmails(
-      warehouseManagers.map((member) => member.user?.email),
+  const result: BatchEmailResult = await sendDispatchOrderEmailBatch(
+    emails,
+    params.nro,
+    params.organizationName,
+    params.pdfBuffer,
+    params.summary,
+  );
+
+  const mergedSent = [...(existingResults.sent || []), ...result.success];
+  const mergedPermanentFailed = [
+    ...(existingResults.permanentFailed || []),
+    ...result.permanentFailures,
+  ];
+
+  // Re-read so the client results saved by the other step are not overwritten.
+  const latest = await prisma.outboxEvent.findUnique({
+    where: { id: event.id },
+    select: { emailResults: true },
+  });
+  const latestResults: EmailResults =
+    (latest?.emailResults as EmailResults) || {};
+
+  const nextResults: EmailResults = {
+    ...latestResults,
+    sent: mergedSent,
+    permanentFailed: mergedPermanentFailed,
+    adminNotified: existingResults.adminNotified || false,
+  };
+
+  if (result.transientFailures.length > 0) {
+    // Store partial progress, then throw to trigger a retry for the transient failures
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: { emailResults: nextResults },
+    });
+    throw new Error(
+      `Transient email failures: ${result.transientFailures
+        .map((f) => `${f.email} (${f.error})`)
+        .join(", ")}`,
     );
+  }
 
-    const organization = await prisma.organization.findUnique({
-      where: { id: event.organizationId },
-      select: { name: true },
+  await prisma.outboxEvent.update({
+    where: { id: event.id },
+    data: {
+      emailSent: mergedSent.length > 0,
+      emailSkipped: mergedSent.length === 0 && mergedPermanentFailed.length > 0,
+      emailResults: nextResults,
+    },
+  });
+}
+
+/**
+ * Step 4: sends the client the dispatch order document (the same one the warehouse gets).
+ *
+ * Retried up to maxAttempts, so recipients are tracked in `emailResults.client`, apart
+ * from the warehouse results, and a retry only emails whoever is still pending.
+ */
+async function sendClientCopy(
+  event: Prisma.OutboxEventModel,
+  params: {
+    nro: number;
+    pdfBuffer: Buffer;
+    organizationName: string | undefined;
+    clientName: string;
+    clientEmails: string[];
+  },
+) {
+  const fresh = await prisma.outboxEvent.findUnique({
+    where: { id: event.id },
+    select: { emailResults: true },
+  });
+  const existingResults: EmailResults =
+    (fresh?.emailResults as EmailResults) || {};
+  const clientResults = existingResults.client ?? {};
+
+  if (clientResults.done) return;
+
+  const pending = filterPendingEmails(params.clientEmails, clientResults);
+  if (pending.length === 0) {
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: {
+        emailResults: {
+          ...existingResults,
+          client: { ...clientResults, done: true },
+        },
+      },
     });
+    return;
+  }
 
-    const existingResults: EmailResults =
-      (event.emailResults as EmailResults) || {};
-    console.log("existingResults", existingResults);
-    const emails = filterPendingEmails(warehouseManagerEmails, existingResults);
-    console.log("emails", emails);
-    if (emails.length > 0) {
-      const result: BatchEmailResult = await sendDispatchOrderEmailBatch(
-        emails,
-        nro,
-        organization?.name,
-        pdfBuffer,
-      );
+  const result = await sendDispatchOrderIssuedClientEmailBatch(
+    pending,
+    params.nro,
+    params.organizationName,
+    params.clientName,
+    params.pdfBuffer,
+  );
 
-      // Merge new results with existing results
-      const mergedSent = [...(existingResults.sent || []), ...result.success];
-      const mergedPermanentFailed = [
-        ...(existingResults.permanentFailed || []),
-        ...result.permanentFailures,
-      ];
+  const nextClient = {
+    sent: [...(clientResults.sent || []), ...result.success],
+    permanentFailed: [
+      ...(clientResults.permanentFailed || []),
+      ...result.permanentFailures,
+    ],
+    done: result.transientFailures.length === 0,
+  };
 
-      // Check if there are transient failures - these should trigger retry
-      if (result.transientFailures.length > 0) {
-        // Store partial progress before throwing
-        await prisma.outboxEvent.update({
-          where: { id: event.id },
-          data: {
-            emailResults: {
-              sent: mergedSent,
-              permanentFailed: mergedPermanentFailed,
-              adminNotified: existingResults.adminNotified || false,
-            },
-          },
-        });
+  // Re-read once more: the warehouse step may have written while we were sending.
+  const latest = await prisma.outboxEvent.findUnique({
+    where: { id: event.id },
+    select: { emailResults: true },
+  });
+  await prisma.outboxEvent.update({
+    where: { id: event.id },
+    data: {
+      emailResults: {
+        ...((latest?.emailResults as EmailResults) || {}),
+        client: nextClient,
+      },
+    },
+  });
 
-        // Throw error to trigger retry for transient failures
-        throw new Error(
-          `Transient email failures: ${result.transientFailures
-            .map((f) => `${f.email} (${f.error})`)
-            .join(", ")}`,
-        );
-      }
-
-      await prisma.outboxEvent.update({
-        where: { id: event.id },
-        data: {
-          emailSent: mergedSent.length > 0,
-          emailSkipped:
-            mergedSent.length === 0 && mergedPermanentFailed.length > 0,
-          emailResults: {
-            sent: mergedSent,
-            permanentFailed: mergedPermanentFailed,
-            adminNotified: existingResults.adminNotified || false,
-          },
-        },
-      });
-    } else {
-      // No emails to send (either no managers or all already processed)
-      const hasNoWarehouseManagers = warehouseManagerEmails.length === 0;
-      const allPermanentlyFailed =
-        (existingResults.permanentFailed?.length || 0) > 0 &&
-        (existingResults.sent?.length || 0) === 0;
-
-      await prisma.outboxEvent.update({
-        where: { id: event.id },
-        data: {
-          emailSent: (existingResults.sent?.length || 0) > 0,
-          emailSkipped: hasNoWarehouseManagers || allPermanentlyFailed,
-          emailResults: {
-            ...existingResults,
-            adminNotified: existingResults.adminNotified || false,
-          },
-        },
-      });
-    }
+  if (result.transientFailures.length > 0) {
+    throw new Error(
+      `Transient client email failures: ${result.transientFailures
+        .map((f) => `${f.email} (${f.error})`)
+        .join(", ")}`,
+    );
   }
 }
 

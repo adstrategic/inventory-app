@@ -36,8 +36,8 @@ export function DispatchOrderDialog({
     if (files.length === 0) {
       toast({
         variant: "destructive",
-        title: "Documents required",
-        description: "Please upload at least one document to dispatch the order",
+        title: "Signed document required",
+        description: "Please upload the signed document to dispatch the order",
       });
       return;
     }
@@ -50,7 +50,7 @@ export function DispatchOrderDialog({
 
       toast({
         title: "Dispatch order dispatched successfully",
-        description: "The order has been marked as dispatched with uploaded documents",
+        description: "The order has been marked as dispatched with the signed document",
       });
 
       setFiles([]);
@@ -76,8 +76,8 @@ export function DispatchOrderDialog({
         <DialogHeader>
           <DialogTitle>Dispatch Order</DialogTitle>
           <DialogDescription>
-            Upload signed documents to mark this order as dispatched. At least
-            one document is required.
+            Upload the signed dispatch order document. It is the proof of
+            delivery and is required to mark this order as dispatched.
           </DialogDescription>
         </DialogHeader>
 

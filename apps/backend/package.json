@@ -25,7 +25,7 @@
     "cron:mark-overdue": "node dist/scripts/mark-invoices-overdue.js",
     "cron:presentation-email": "node dist/scripts/send-presentation-email.js",
     "cron:presentation-email:force": "node dist/scripts/send-presentation-email.js --force",
-    "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/api/movkar/movkar-costed-average.test.ts src/api/liquidation/liquidation-boxes-left-to-arrive.test.ts src/api/liquidation/compute-inventory-subtotal.test.ts src/api/factura/compute-invoice-balance.test.ts src/api/factura/compute-adjusted-total.test.ts src/api/factura/pdf/build-invoice-adjustments.test.ts src/api/liquidation/sum-notes-by-invoice.test.ts src/api/dispatch-order/pdf/build-dispatch-order-lines.test.ts src/api/factura/pdf/merge-invoice-lines.test.ts src/api/package-list/reception-date.test.ts"
+    "test": "tsx --test src/api/dashboard/dio.test.ts src/workers/outbox-worker.test.ts src/utils/dispatch-order-email.test.ts src/api/movkar/movkar-costed-average.test.ts src/api/liquidation/liquidation-boxes-left-to-arrive.test.ts src/api/liquidation/compute-inventory-subtotal.test.ts src/api/factura/compute-invoice-balance.test.ts src/api/factura/compute-adjusted-total.test.ts src/api/factura/pdf/build-invoice-adjustments.test.ts src/api/liquidation/sum-notes-by-invoice.test.ts src/api/dispatch-order/pdf/build-dispatch-order-lines.test.ts src/api/factura/pdf/merge-invoice-lines.test.ts src/api/package-list/reception-date.test.ts"
   },
   "keywords": [],
   "author": "",

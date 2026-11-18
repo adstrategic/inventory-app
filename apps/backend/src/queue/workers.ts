@@ -4,7 +4,6 @@ import { processSingleOutboxEvent } from "../workers/outbox-worker.js";
 import { getStatementData } from "../api/factura/factura.service.js";
 import { generateStatementPDF } from "../api/factura/pdf/statement-pdf.service.js";
 import { sendStatementEmail } from "../utils/email.service.js";
-import { notifyClientDispatchedWithClientPdf } from "../api/dispatch-order/dispatch-order.service.js";
 import {
   sendAuthOrganizationInvitationEmail,
   sendAuthResetPasswordEmail,
@@ -14,7 +13,6 @@ import { getWorkerConnectionOptions } from "./connection.js";
 import type {
   OutboxProcessJobData,
   EmailStatementJobData,
-  EmailDispatchDispatchedJobData,
 } from "./queues.js";
 import { type AuthEmailJobData } from "./queues.js";
 
@@ -67,41 +65,6 @@ export function startStatementEmailWorker(): Worker<EmailStatementJobData> {
   return worker;
 }
 
-export function startDispatchDispatchedEmailWorker(): Worker<EmailDispatchDispatchedJobData> {
-  const worker = new Worker<EmailDispatchDispatchedJobData>(
-    "email-dispatch-dispatched",
-    async (job) => {
-      const {
-        dispatchOrderGId,
-        DOGNro,
-        organizationId,
-        clienteEmail1,
-        clienteEmail2,
-        clientDisplayName,
-      } = job.data;
-
-      await notifyClientDispatchedWithClientPdf({
-        DOGId: dispatchOrderGId,
-        DOGNro,
-        DOGCorreo1: clienteEmail1,
-        DOGCorreo2: clienteEmail2,
-        clientDisplayName,
-        organizationId,
-      });
-    },
-    { connection },
-  );
-
-  worker.on("failed", (job, err) => {
-    console.error(
-      `[queue] email-dispatch-dispatched job ${String(job?.id)} (DOGId=${String(job?.data.dispatchOrderGId)}) failed:`,
-      err instanceof Error ? err.message : err,
-    );
-  });
-
-  return worker;
-}
-
 const processAuthEmailJob = createAuthEmailJobProcessor({
   sendInvitation: sendAuthOrganizationInvitationEmail,
   sendResetPassword: sendAuthResetPasswordEmail,
@@ -138,20 +101,17 @@ export function startWorkers(): {
   authEmailWorker: Worker<AuthEmailJobData>;
   outboxWorker: Worker<OutboxProcessJobData>;
   statementEmailWorker: Worker<EmailStatementJobData>;
-  dispatchDispatchedEmailWorker: Worker<EmailDispatchDispatchedJobData>;
 } {
   const authEmailWorker = startAuthEmailWorker();
   const outboxWorker = startOutboxWorker();
   const statementEmailWorker = startStatementEmailWorker();
-  const dispatchDispatchedEmailWorker = startDispatchDispatchedEmailWorker();
 
   console.log(
-    "[queue] Workers started: auth-email, outbox-process, email-statement, email-dispatch-dispatched",
+    "[queue] Workers started: auth-email, outbox-process, email-statement",
   );
   return {
     authEmailWorker,
     outboxWorker,
     statementEmailWorker,
-    dispatchDispatchedEmailWorker,
   };
 }

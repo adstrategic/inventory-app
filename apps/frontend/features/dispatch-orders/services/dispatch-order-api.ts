@@ -244,7 +244,7 @@ export const dispatchOrderApi = {
   // dispatch-as substitutions) or the client copy (merged, substitutions hidden).
   async downloadDispatchOrderPDF(
     secuencia: number,
-    variant: "warehouse" | "client" = "warehouse",
+    variant: "warehouse" | "client" = "client",
   ): Promise<void> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/pdf?variant=${variant}`,

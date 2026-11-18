@@ -203,6 +203,11 @@ export function DispatchOrderDetails({
           icon: <MapPin className="h-5 w-5" />,
           fields: [
             {
+              label: "Pick-up Address",
+              value: dispatchOrder.DOGPickup || "N/A",
+              icon: <MapPin className="h-4 w-4 text-muted-foreground" />,
+            },
+            {
               label: "Delivery Address",
               value: dispatchOrder.DOGDireccionEntrega || "N/A",
               icon: <MapPin className="h-4 w-4 text-muted-foreground" />,
@@ -501,7 +506,7 @@ export function DispatchOrderDetails({
         ...(documentsData?.documents
           ? [
               {
-                title: "Dispatch Documents",
+                title: "Dispatch Documents (signed proof of delivery)",
                 icon: <Package className="h-5 w-5" />,
                 fields: [],
                 customContent: (

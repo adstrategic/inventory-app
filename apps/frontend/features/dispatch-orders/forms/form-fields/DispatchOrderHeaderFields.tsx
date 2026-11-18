@@ -1,7 +1,7 @@
 "use client";
 
 import { Control, useFormContext } from "react-hook-form";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import {
   FormField,
@@ -23,6 +23,7 @@ import { CiudadSelector } from "@/components/shared/selectors/ciudad-selector";
 import type { DispatchOrder } from "../../types/server-types";
 import type { Cliente } from "@/features/clients";
 import { useDispatchClienteAutofill } from "../../hooks/useDispatchClienteAutofill";
+import { useFirstAlmacen } from "../../hooks/useFirstAlmacen";
 
 interface DispatchOrderHeaderFieldsProps {
   control: Control<DispatchOrderFormData>;
@@ -33,7 +34,16 @@ export function DispatchOrderHeaderFields({
   control,
   dispatchOrder,
 }: DispatchOrderHeaderFieldsProps) {
-  const { setValue } = useFormContext<DispatchOrderFormData>();
+  const { setValue, getValues } = useFormContext<DispatchOrderFormData>();
+
+  // Default pickup from the first warehouse (create mode only, if still empty)
+  const { almacen } = useFirstAlmacen();
+  useEffect(() => {
+    if (dispatchOrder || !almacen?.ALDireccion) return;
+    if (!getValues("DOGPickup")) {
+      setValue("DOGPickup", almacen.ALDireccion.slice(0, 100));
+    }
+  }, [dispatchOrder, almacen, getValues, setValue]);
 
   // Período activo — used to bound the date picker
   const { mes: periodoMes, ano: periodoAno } = usePeriodo();
@@ -109,6 +119,25 @@ export function DispatchOrderHeaderFields({
                   fromDate={periodoBounds.fromDate}
                   toDate={periodoBounds.toDate}
                   defaultMonth={periodoBounds.defaultMonth}
+                />
+              </FormControl>
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+
+        {/* Pick-up Address */}
+        <FormField
+          control={control}
+          name="DOGPickup"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Pick-up Address</FormLabel>
+              <FormControl>
+                <Input
+                  {...field}
+                  value={field.value ?? ""}
+                  placeholder="Pick-up address..."
                 />
               </FormControl>
               <FormMessage />
