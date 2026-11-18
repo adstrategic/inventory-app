@@ -12,6 +12,7 @@ import {
   type BatchEmailResult,
 } from "../utils/email.service.js";
 import {
+  buildDispatchWarehouseRecipients,
   filterPendingEmails,
   normalizeDispatchRecipientEmails,
 } from "./outbox-worker.helpers.js";
@@ -401,7 +402,7 @@ async function sendWarehouseEmails(
     select: { user: { select: { email: true } } },
   });
 
-  const warehouseManagerEmails = normalizeDispatchRecipientEmails(
+  const warehouseManagerEmails = buildDispatchWarehouseRecipients(
     warehouseManagers.map((member) => member.user?.email),
   );
 

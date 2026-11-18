@@ -30,6 +30,7 @@ import {
   sendDispatchOrderIssuedClientEmailBatch,
 } from "../../utils/email.service.js";
 import {
+  buildDispatchWarehouseRecipients,
   filterPendingEmails,
   normalizeDispatchRecipientEmails,
 } from "../../workers/outbox-worker.helpers.js";
@@ -1446,7 +1447,7 @@ export const regenerateEmittedDispatchOrderPdf = async (
     },
   });
 
-  const warehouseManagerEmails = normalizeDispatchRecipientEmails(
+  const warehouseManagerEmails = buildDispatchWarehouseRecipients(
     warehouseManagers.map((m) => m.user?.email),
   );
   const warehouseEmails = filterPendingEmails(warehouseManagerEmails, {});

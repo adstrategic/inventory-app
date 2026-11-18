@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildDispatchWarehouseRecipients,
   filterPendingEmails,
   normalizeDispatchRecipientEmails,
 } from "./outbox-worker.helpers.js";
@@ -30,4 +31,25 @@ test("filterPendingEmails excludes already sent and permanent failures", () => {
   );
 
   assert.deepEqual(result, ["three@example.com"]);
+});
+
+test("buildDispatchWarehouseRecipients adds sales and admin copies without duplicates", () => {
+  const result = buildDispatchWarehouseRecipients([
+    "manager@example.com",
+    null,
+    "admin@cimaproduceinc.com",
+  ]);
+
+  assert.deepEqual(result, [
+    "manager@example.com",
+    "admin@cimaproduceinc.com",
+    "sales@cimaproduceinc.com",
+  ]);
+});
+
+test("buildDispatchWarehouseRecipients still copies sales and admin when there are no managers", () => {
+  assert.deepEqual(buildDispatchWarehouseRecipients([]), [
+    "sales@cimaproduceinc.com",
+    "admin@cimaproduceinc.com",
+  ]);
 });

@@ -29,3 +29,22 @@ export function filterPendingEmails(
 
   return pending;
 }
+
+/**
+ * Internal addresses that receive a copy of everything the warehouse managers get for a
+ * dispatch order (same email, same attachment).
+ */
+export const DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS: readonly string[] = [
+  "sales@cimaproduceinc.com",
+  "admin@cimaproduceinc.com",
+];
+
+/** Warehouse managers plus the fixed copy recipients, deduplicated. */
+export function buildDispatchWarehouseRecipients(
+  warehouseManagerEmails: Array<string | null | undefined>,
+): string[] {
+  return normalizeDispatchRecipientEmails([
+    ...warehouseManagerEmails,
+    ...DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS,
+  ]);
+}
