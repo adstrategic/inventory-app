@@ -24,6 +24,7 @@ import {
   dispatchOrderEmittedAutoPdfWhere,
   putDispatchOrderEmittedAutoPdfBufferToS3,
   deleteS3ObjectsBestEffort,
+  findDispatchOrderIdsWithSignedDocument,
 } from "../documents/documents.service.js";
 import {
   sendDispatchOrderEmailBatch,
@@ -151,7 +152,19 @@ export const listDispatchOrders = async (
     prisma.dispatchOrderG.count({ where }),
   ]);
 
-  return { dispatchOrders, total };
+  // Only meaningful once dispatched, but cheap: one query for the whole page.
+  const withSignedDocument = await findDispatchOrderIdsWithSignedDocument(
+    organizationId,
+    dispatchOrders.map((d) => d.DOGId),
+  );
+
+  return {
+    dispatchOrders: dispatchOrders.map((d) => ({
+      ...d,
+      hasSignedDocument: withSignedDocument.has(d.DOGId),
+    })),
+    total,
+  };
 };
 
 /**
@@ -283,10 +296,16 @@ export const getDispatchOrderBySecuencia = async (
 
   // 6. Retornar dispatch order con items ajustados (solo items originales con cantidades netas)
   // y items de devolución para mostrar en el frontend
+  const withSignedDocument = await findDispatchOrderIdsWithSignedDocument(
+    organizationId,
+    [dispatchOrder.DOGId],
+  );
+
   return {
     ...dispatchOrder,
     dispatchOrderU: itemsAjustados,
     dispatchOrderReturns: itemsDevolucion, // Return items for informational display
+    hasSignedDocument: withSignedDocument.has(dispatchOrder.DOGId),
   };
 };
 
@@ -1281,21 +1300,22 @@ export const dispatchOrder = async (
       );
     }
 
-    // 3. Validar que haya al menos un documento
-    if (!files || files.length === 0) {
-      throw new Error("At least one document is required to dispatch");
-    }
+    // 3. The signed document is optional: it can be uploaded later (see
+    // uploadSignedDocument). The controller makes skipping explicit.
 
     // 4. Subir documentos a S3 y guardar metadata
     // Note: This happens outside the transaction since S3 operations are not transactional
     // If S3 upload fails, the transaction will rollback
-    const uploadedDocuments = await uploadDocument(
-      files,
-      DocumentType.DISPATCH_ORDER,
-      dispatchOrder.DOGId,
-      organizationId,
-      usuario,
-    );
+    const uploadedDocuments =
+      files && files.length > 0
+        ? await uploadDocument(
+            files,
+            DocumentType.DISPATCH_ORDER,
+            dispatchOrder.DOGId,
+            organizationId,
+            usuario,
+          )
+        : [];
 
     // 5. Cambiar estado a DISPATCHED y actualizar fecha de despacho
     const fechaDespacho = new Date();
@@ -1333,6 +1353,52 @@ export const dispatchOrder = async (
   });
 
   return result;
+};
+
+/**
+ * Uploads the signed document of an order that was already dispatched without it.
+ * Does not change the state.
+ */
+export const uploadSignedDocument = async (
+  sequence: number,
+  files: Express.Multer.File[],
+  organizationId: string,
+  usuario: string,
+) => {
+  const dispatchOrder = await prisma.dispatchOrderG.findUnique({
+    where: {
+      DOGOrganizationId_DOGOrgSecuencia: {
+        DOGOrganizationId: organizationId,
+        DOGOrgSecuencia: sequence,
+      },
+    },
+    select: { DOGId: true, DOGEstado: true },
+  });
+
+  if (!dispatchOrder) {
+    throw new Error("Dispatch order not found");
+  }
+
+  if (
+    dispatchOrder.DOGEstado !== EstadoDispatchOrder.DISPATCHED &&
+    dispatchOrder.DOGEstado !== EstadoDispatchOrder.INVOICED
+  ) {
+    throw new Error(
+      `Cannot upload the signed document for an order in ${dispatchOrder.DOGEstado} state. Order must be DISPATCHED or INVOICED.`,
+    );
+  }
+
+  if (!files || files.length === 0) {
+    throw new Error("At least one document is required");
+  }
+
+  return uploadDocument(
+    files,
+    DocumentType.DISPATCH_ORDER,
+    dispatchOrder.DOGId,
+    organizationId,
+    usuario,
+  );
 };
 
 /**

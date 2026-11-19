@@ -99,7 +99,7 @@ export function LotDetailTable({
           />
           <input
             type="text"
-            placeholder="Search by lot or document #..."
+            placeholder="Search by lot or package list #..."
             className="pl-8 pr-3 py-1.5 text-[12px] border border-[#D1EDE0] bg-white rounded-md focus:outline-none focus:ring-1 focus:ring-[#4CAF80] w-full"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
@@ -137,7 +137,7 @@ export function LotDetailTable({
                 onClick={() => handleSort("documento")}
               >
                 <div className="flex items-center">
-                  Document # <SortIcon columnKey="documento" />
+                  Package list # <SortIcon columnKey="documento" />
                 </div>
               </th>
               <th

@@ -11,6 +11,11 @@ import { DispatchOrderEmitModal } from "./DispatchOrderEmitModal";
 import { DispatchOrderDocumentList } from "./DispatchOrderDocumentList";
 import { DispatchOrderReturnDialog } from "./DispatchOrderReturnDialog";
 import { DispatchOrderDialog } from "./DispatchOrderDialog";
+import { DispatchOrderSignedDocumentDialog } from "./DispatchOrderSignedDocumentDialog";
+import {
+  SignedDocumentReminder,
+  isSignedDocumentMissing,
+} from "./SignedDocumentReminder";
 import { DispatchOrderToInvoiceModal } from "./DispatchOrderToInvoiceModal";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
 import {
@@ -37,6 +42,7 @@ import {
   Truck,
   XCircle,
   RefreshCw,
+  Upload,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { dispatchOrderUtils } from "../services/dispatch-order-api";
@@ -77,6 +83,10 @@ export function DispatchOrderDetails({
   const isDraft = dispatchOrder?.DOGEstado === "DRAFT";
   const isEmitted = dispatchOrder?.DOGEstado === "EMITTED";
   const isDispatched = dispatchOrder?.DOGEstado === "DISPATCHED";
+  const isInvoiced = dispatchOrder?.DOGEstado === "INVOICED";
+  const signedDocumentMissing = dispatchOrder
+    ? isSignedDocumentMissing(dispatchOrder)
+    : false;
   const isVoided = dispatchOrder?.DOGEstado === "VOIDED";
   const needsPdfRefresh =
     Boolean(isEmitted) &&
@@ -89,17 +99,21 @@ export function DispatchOrderDetails({
   const [isReturnDialogOpen, setIsReturnDialogOpen] = useState(false);
   // State for dispatch dialog
   const [isDispatchDialogOpen, setIsDispatchDialogOpen] = useState(false);
+  // State for the "upload signed document" dialog
+  const [isSignedDocumentDialogOpen, setIsSignedDocumentDialogOpen] =
+    useState(false);
 
   // Hook for invoice conversion
   const invoiceConversion = useDispatchOrderToInvoice();
   // Hook for annulment
   const annulment = useDispatchOrderAnnulment();
 
-  // Fetch documents if dispatched
+  // Fetch documents as soon as the order is emitted (the PDF is generated on emit)
   const { data: documentsData, isLoading: isLoadingDocuments } =
     useDispatchOrderDocuments(
       parseInt(dispatchOrderSequence),
-      isDispatched && !!dispatchOrder,
+      (isEmitted || isDispatched || isInvoiced) && !!dispatchOrder,
+      isEmitted,
     );
 
   // Prepare information sections
@@ -250,7 +264,7 @@ export function DispatchOrderDetails({
                   <TableRow>
                     <TableHead>Product</TableHead>
                     <TableHead>Lot #</TableHead>
-                    <TableHead>Lot Document #</TableHead>
+                    <TableHead>Package list #</TableHead>
                     <TableHead>Quantity</TableHead>
                     {canViewPrices && (
                       <>
@@ -409,7 +423,7 @@ export function DispatchOrderDetails({
                                 <TableHead>Date</TableHead>
                                 <TableHead>Product</TableHead>
                                 <TableHead>Lot #</TableHead>
-                                <TableHead>Lot Document #</TableHead>
+                                <TableHead>Package list #</TableHead>
                                 <TableHead>Quantity</TableHead>
                                 {canViewPrices && (
                                   <>
@@ -503,10 +517,26 @@ export function DispatchOrderDetails({
               },
             ]
           : []),
+        ...(signedDocumentMissing
+          ? [
+              {
+                title: "Signed document pending",
+                icon: <Upload className="h-5 w-5" />,
+                fields: [],
+                customContent: (
+                  <SignedDocumentReminder
+                    onUpload={() => setIsSignedDocumentDialogOpen(true)}
+                  />
+                ),
+              },
+            ]
+          : []),
         ...(documentsData?.documents
           ? [
               {
-                title: "Dispatch Documents (signed proof of delivery)",
+                title: isDispatched || isInvoiced
+                  ? "Dispatch Documents (signed proof of delivery)"
+                  : "Dispatch Documents",
                 icon: <Package className="h-5 w-5" />,
                 fields: [],
                 customContent: (
@@ -635,6 +665,15 @@ export function DispatchOrderDetails({
               },
             ]
           : []),
+        ...((isDispatched || isInvoiced) && dispatchOrder
+          ? [
+              {
+                label: "Upload signed document",
+                icon: <Upload className="h-6 w-6" />,
+                onClick: () => setIsSignedDocumentDialogOpen(true),
+              },
+            ]
+          : []),
       ];
 
   return (
@@ -686,6 +725,15 @@ export function DispatchOrderDetails({
           onSuccess={() => {
             // Optionally refresh or navigate
           }}
+        />
+      )}
+
+      {/* Upload signed document Dialog */}
+      {dispatchOrder && (isDispatched || isInvoiced) && (
+        <DispatchOrderSignedDocumentDialog
+          open={isSignedDocumentDialogOpen}
+          onOpenChange={setIsSignedDocumentDialogOpen}
+          dispatchOrderSequence={dispatchOrder.DOGOrgSecuencia}
         />
       )}
 

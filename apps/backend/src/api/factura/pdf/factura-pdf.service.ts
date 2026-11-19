@@ -29,7 +29,7 @@ function getLogoDataUrl(): string {
 }
 
 const FACTURA_COMPANY = {
-  address: "15967 SW 2nd St Pembroke Pines FL, 33027",
+  address: "7850 Nw 25 St Suit 102 Doral Fl 33122",
   email: "admin@cimaproduceinc.com",
   name: "CIMA PRODUCE INC.",
   phone: "+1 786 641 3347",

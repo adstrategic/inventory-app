@@ -222,7 +222,7 @@ export function TransactionLogTable({
                 onClick={() => handleSort("documentNumber")}
               >
                 <div className="flex items-center">
-                  Document # <SortIcon columnKey="documentNumber" />
+                  Package list # <SortIcon columnKey="documentNumber" />
                 </div>
               </th>
               <th

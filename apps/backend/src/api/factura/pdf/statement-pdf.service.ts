@@ -21,7 +21,7 @@ function getLogoDataUrl(): string {
 }
 
 const STATEMENT_COMPANY = {
-  address: "15967 SW 2nd St, Pembroke Pines Fl, 33027",
+  address: "7850 Nw 25 St Suit 102 Doral Fl 33122",
   dumsNo: "041467388",
   email: "admin@cimaproduceinc.com",
   name: "CIMA PRODUCE INC.",

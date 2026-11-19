@@ -207,7 +207,7 @@ export function DispatchOrderReturnDialog({
                     <TableRow>
                       <TableHead>Product</TableHead>
                       <TableHead>Lot</TableHead>
-                      <TableHead>Lot Document #</TableHead>
+                      <TableHead>Package list #</TableHead>
                       <TableHead className="text-right">
                         Original Quantity
                       </TableHead>

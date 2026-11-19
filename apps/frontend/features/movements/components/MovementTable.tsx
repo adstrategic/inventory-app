@@ -106,7 +106,7 @@ export const MovementTable = ({
               <TableHead className="w-24">Type</TableHead>
               <TableHead>Product</TableHead>
               <TableHead className="w-24">Lot</TableHead>
-              <TableHead className="w-24">Lot Document #</TableHead>
+              <TableHead className="w-24">Package list #</TableHead>
               <TableHead className="w-28">Date</TableHead>
               <TableHead className="w-20 text-right">Qty.</TableHead>
               <TableHead className="w-28 text-right">Cost/Price</TableHead>

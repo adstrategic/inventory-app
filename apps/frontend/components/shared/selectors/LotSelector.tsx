@@ -67,7 +67,7 @@ export const LotSelector = ({
   // Get button text based on state
   const getButtonText = () => {
     if (selectedLoteDetails) {
-      return `Lot ${selectedLoteDetails.KLLote} (Doc: ${selectedLoteDetails.KLNroDocumento}) · ${Number(
+      return `Lot ${selectedLoteDetails.KLLote} (PL: ${selectedLoteDetails.KLNroDocumento}) · ${Number(
         selectedLoteDetails.KLExistenciaFin
       ).toFixed(2)} available`;
     }
@@ -111,7 +111,7 @@ export const LotSelector = ({
         <PopoverContent className="w-full p-0" align="start">
           <Command shouldFilter={false}>
             <CommandInput
-              placeholder="Search lot or document..."
+              placeholder="Search lot or package list..."
               value={searchQuery}
               onValueChange={handleSearch}
             />
@@ -145,7 +145,7 @@ export const LotSelector = ({
                   />
                   <div className="flex flex-col">
                     <span className="font-medium">
-                      Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
+                      Lot {lote.KLLote} (PL: {lote.KLNroDocumento})
                     </span>
                     <span className="text-xs text-muted-foreground">
                       Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·

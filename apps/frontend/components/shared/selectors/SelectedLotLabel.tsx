@@ -48,7 +48,7 @@ export const SelectedLotLabel = ({
   return (
     <span className={cn("text-sm text-muted-foreground", className)}>
       Lot {String(lote)}
-      {nroDocumento ? ` (Doc: ${nroDocumento})` : ""}
+      {nroDocumento ? ` (PL: ${nroDocumento})` : ""}
       {isLoading ? (
         <span className="text-xs"> · …</span>
       ) : disponible != null ? (

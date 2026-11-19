@@ -257,6 +257,43 @@ export function dispatchOrderEmittedAutoPdfWhere(
   };
 }
 
+/**
+ * True when `originalFileName` is one of the PDFs the system generates for a dispatch order
+ * (`dispatch-order-{nro}.pdf`, plus the legacy `dispatch-order-{nro}-client.pdf`), as
+ * opposed to a document a user uploaded, such as the signed copy.
+ */
+export function isDispatchOrderAutoPdfName(
+  originalFileName: string | null | undefined,
+): boolean {
+  return /^dispatch-order-\d+(-client)?\.pdf$/.test(originalFileName ?? "");
+}
+
+/**
+ * Of the given dispatch orders, the ids that have at least one user-uploaded document
+ * (the signed copy). One query for the whole page; auto-generated PDFs don't count.
+ */
+export async function findDispatchOrderIdsWithSignedDocument(
+  organizationId: string,
+  dispatchOrderGIds: number[],
+): Promise<Set<number>> {
+  if (dispatchOrderGIds.length === 0) return new Set();
+
+  const documents = await prisma.document.findMany({
+    where: {
+      DOCOrganizationId: organizationId,
+      DOCDocumentType: DocumentType.DISPATCH_ORDER,
+      DOCDocumentId: { in: dispatchOrderGIds },
+    },
+    select: { DOCDocumentId: true, DOCOriginalFileName: true },
+  });
+
+  return new Set(
+    documents
+      .filter((d) => !isDispatchOrderAutoPdfName(d.DOCOriginalFileName))
+      .map((d) => d.DOCDocumentId),
+  );
+}
+
 /** Latest programmatic dispatch PDF row for this order (emit / regenerate). */
 export async function findLatestDispatchOrderEmittedAutoPdf(
   dispatchOrderGId: number,

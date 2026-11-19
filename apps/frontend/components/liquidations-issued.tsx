@@ -75,7 +75,7 @@ export function IssuedLiquidationContent() {
         <body>
           <div class="header">
             <h1>CIMA PRODUCE INC.</h1>
-            <p>15967 SW 2nd St Pembroke Pines FL, 33027</p>
+            <p>7850 Nw 25 St Suit 102 Doral Fl 33122</p>
             <p>admin@cimaproduceinc.com | Phone +1 786 641 3347</p>
             <p>DUMS No 041467388 | PACA No 20240487</p>
           </div>

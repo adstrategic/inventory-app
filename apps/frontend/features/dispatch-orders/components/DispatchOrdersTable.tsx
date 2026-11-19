@@ -30,6 +30,7 @@ import {
   XCircle,
   Download,
   RefreshCw,
+  Upload,
 } from "lucide-react";
 import dispatchOrderApi, {
   dispatchOrderUtils,
@@ -37,6 +38,11 @@ import dispatchOrderApi, {
 import { TablePagination } from "@/components/shared/TablePagination";
 import { DispatchOrder } from "../types/server-types";
 import { DispatchOrderDialog } from "./DispatchOrderDialog";
+import { DispatchOrderSignedDocumentDialog } from "./DispatchOrderSignedDocumentDialog";
+import {
+  SignedDocumentMissingBadge,
+  isSignedDocumentMissing,
+} from "./SignedDocumentReminder";
 import { DispatchOrderReturnDialog } from "./DispatchOrderReturnDialog";
 import { DispatchOrderToInvoiceModal } from "./DispatchOrderToInvoiceModal";
 import { DispatchOrderAnnulModal } from "./DispatchOrderAnnulModal";
@@ -83,6 +89,9 @@ export const DispatchOrdersTable = ({
     useState<number | null>(null);
   const [selectedDispatchOrderSequence, setSelectedDispatchOrderSequence] =
     useState<number | null>(null);
+  const [signedDocumentSequence, setSignedDocumentSequence] = useState<
+    number | null
+  >(null);
   const [returnDialogOpen, setReturnDialogOpen] = useState(false);
   const [selectedDispatchOrderForReturn, setSelectedDispatchOrderForReturn] =
     useState<DispatchOrder | null>(null);
@@ -146,6 +155,8 @@ export const DispatchOrdersTable = ({
               const isEmitted = dispatchOrder.DOGEstado === "EMITTED";
               const isDispatched = dispatchOrder.DOGEstado === "DISPATCHED";
               const isVoided = dispatchOrder.DOGEstado === "VOIDED";
+              const signedDocumentMissing =
+                isSignedDocumentMissing(dispatchOrder);
 
               const getStatusBadgeVariant = () => {
                 if (isDraft) return "outline";
@@ -188,14 +199,17 @@ export const DispatchOrdersTable = ({
                     </TableCell>
                   )}
                   <TableCell>
-                    <Badge
-                      variant={getStatusBadgeVariant()}
-                      className={getStatusBadgeClassName()}
-                    >
-                      {dispatchOrderUtils.obtenerEstadoLabel(
-                        dispatchOrder.DOGEstado,
-                      )}
-                    </Badge>
+                    <div className="flex flex-col items-start gap-1">
+                      <Badge
+                        variant={getStatusBadgeVariant()}
+                        className={getStatusBadgeClassName()}
+                      >
+                        {dispatchOrderUtils.obtenerEstadoLabel(
+                          dispatchOrder.DOGEstado,
+                        )}
+                      </Badge>
+                      {signedDocumentMissing && <SignedDocumentMissingBadge />}
+                    </div>
                   </TableCell>
                   <TableCell>
                     <DropdownMenu>
@@ -334,6 +348,19 @@ export const DispatchOrdersTable = ({
                                   Regenerate PDF & notify warehouse
                                 </DropdownMenuItem>
                               )}
+                            {signedDocumentMissing && (
+                              <DropdownMenuItem
+                                className="text-amber-700"
+                                onClick={() => {
+                                  setSignedDocumentSequence(
+                                    dispatchOrder.DOGOrgSecuencia,
+                                  );
+                                }}
+                              >
+                                <Upload className="h-4 w-4 mr-2" />
+                                Upload signed document
+                              </DropdownMenuItem>
+                            )}
                             {isDispatched && (
                               <DropdownMenuItem
                                 className="text-blue-600"
@@ -420,6 +447,17 @@ export const DispatchOrdersTable = ({
           onSuccess={() => {
             onDispatch?.();
           }}
+        />
+      )}
+
+      {/* Upload signed document Dialog */}
+      {signedDocumentSequence !== null && (
+        <DispatchOrderSignedDocumentDialog
+          open
+          onOpenChange={(open) => {
+            if (!open) setSignedDocumentSequence(null);
+          }}
+          dispatchOrderSequence={signedDocumentSequence}
         />
       )}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useState } from "react";
+import { useCallback, useId, useState } from "react";
 import { Upload, X, FileText, Image, File } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -29,6 +29,7 @@ export function DispatchOrderDocumentUpload({
   onFilesChange,
   disabled = false,
 }: DispatchOrderDocumentUploadProps) {
+  const inputId = useId();
   const [isDragging, setIsDragging] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
 
@@ -151,7 +152,7 @@ export function DispatchOrderDocumentUpload({
       >
         <input
           type="file"
-          id="file-upload"
+          id={inputId}
           className="hidden"
           multiple
           accept=".pdf,.jpg,.jpeg,.png"
@@ -159,7 +160,7 @@ export function DispatchOrderDocumentUpload({
           disabled={disabled}
         />
         <label
-          htmlFor="file-upload"
+          htmlFor={inputId}
           className={cn(
             "cursor-pointer flex flex-col items-center gap-2",
             disabled && "cursor-not-allowed"

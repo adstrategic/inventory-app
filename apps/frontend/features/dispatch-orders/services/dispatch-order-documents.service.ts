@@ -39,13 +39,17 @@ export const dispatchOrderDocumentsApi = {
   // Dispatch order with documents (EMITTED -> DISPATCHED)
   async dispatchOrderWithDocuments(
     sequence: number,
-    files: File[]
+    files: File[],
+    skipSignedDocument: boolean = false
   ): Promise<DispatchOrderResponse> {
     const formData = new FormData();
 
     files.forEach((file) => {
       formData.append("documents", file);
     });
+    if (skipSignedDocument) {
+      formData.append("skipSignedDocument", "true");
+    }
 
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/dispatch`,
@@ -56,6 +60,30 @@ export const dispatchOrderDocumentsApi = {
     );
 
     return handleApiResponse<DispatchOrderResponse>(response);
+  },
+
+  // Upload the signed document of an order that is already DISPATCHED or INVOICED
+  async uploadSignedDocument(
+    sequence: number,
+    files: File[]
+  ): Promise<{ message: string; documents: DispatchOrderDocument[] }> {
+    const formData = new FormData();
+    files.forEach((file) => {
+      formData.append("documents", file);
+    });
+
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${sequence}/signed-document`,
+      {
+        method: "POST",
+        body: formData,
+      }
+    );
+
+    return handleApiResponse<{
+      message: string;
+      documents: DispatchOrderDocument[];
+    }>(response);
   },
 
   // Get all documents for a dispatch order

@@ -296,7 +296,7 @@ export function CreateLiquidationContent() {
   <img src="/logocimaognbg.png" style="height: 180px;" />
   <div style="text-align: right; margin-left: 20px; font-size: 12px;">
     <h1 style="margin: 0; font-size: 22px; color:#0a8111;">CIMA PRODUCE INC.</h1>
-    <div class="info-line">15967 SW 2nd St Pembroke Pines FL, 33027</div>
+    <div class="info-line">7850 Nw 25 St Suit 102 Doral Fl 33122</div>
     <div class="info-line">admin@cimaproduceinc.com | Phone +1 786 641 3347</div>
     <div class="info-line">DUMS No 041467388 | PACA No 20240487</div>
   </div>
@@ -752,8 +752,7 @@ export function CreateLiquidationContent() {
                 <div>
                   <h2 className="text-2xl font-bold mb-2">CIMA PRODUCE INC</h2>
                   <div className="text-sm space-y-1">
-                    <p>15967 sw 2nd St</p>
-                    <p>Pembroke Pines Fl, 33027</p>
+                    <p>7850 Nw 25 St Suit 102 Doral Fl 33122</p>
                     <p>admin@cimaproduceinc.com</p>
                     <p>Phone +1 786 6413347</p>
                     <p>DUMS No 041467388</p>

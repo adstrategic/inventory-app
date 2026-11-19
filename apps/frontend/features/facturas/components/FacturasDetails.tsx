@@ -436,7 +436,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
                           <TableHead>Document #</TableHead>
                           <TableHead>Product</TableHead>
                           <TableHead>Lot #</TableHead>
-                          <TableHead>Lot Document #</TableHead>
+                          <TableHead>Package list #</TableHead>
                           <TableHead>Quantity</TableHead>
                           <TableHead>Unit Price</TableHead>
                           <TableHead>Total</TableHead>

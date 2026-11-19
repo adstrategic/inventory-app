@@ -1,5 +1,33 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
 import { BUSINESS_TZ } from "./business-dates.js";
+
+const CIMA_LOGO_CONTENT_ID = "logo-cima";
+const CIMA_LOGO_PATH = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../assets/logo-cima.png",
+);
+
+let cimaLogoBase64: null | string = null;
+
+/** Inline (CID) logo attachment shared by the branded transactional emails. */
+export function getCimaLogoAttachment() {
+  if (cimaLogoBase64 === null) {
+    cimaLogoBase64 = readFileSync(CIMA_LOGO_PATH).toString("base64");
+  }
+  return {
+    filename: "logo-cima.png",
+    content: cimaLogoBase64,
+    contentId: CIMA_LOGO_CONTENT_ID,
+  };
+}
+
+/** HTML logo block placed at the very top of branded transactional emails. */
+export function cimaEmailHeaderHtml(): string {
+  return `<img src="cid:${CIMA_LOGO_CONTENT_ID}" alt="CIMA Produce Inc." width="140" style="display: block; width: 140px; height: auto; margin-bottom: 24px;" />`;
+}
 
 const STATEMENT_TEMPLATE_ALIAS =
   process.env.RESEND_STATEMENT_TEMPLATE_ALIAS ?? "statement-oficial";
@@ -242,7 +270,7 @@ export async function sendDispatchOrderNotification(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `New Dispatch Order Issued - #${dispatchOrderNumber}`;
+  const subject = `CIMA New Dispatch Order Issued - #${dispatchOrderNumber}`;
 
   const organizationText = organizationName
     ? ` from organization ${organizationName}`
@@ -250,7 +278,8 @@ export async function sendDispatchOrderNotification(
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">New Dispatch Order Issued</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="color: #333;">CIMA New Dispatch Order Issued</h2>
       <p>Hello,</p>
       <p>A new dispatch order${organizationText} has been issued that requires your review.</p>
       <p><strong>Dispatch Order Number:</strong> #${dispatchOrderNumber}</p>
@@ -278,7 +307,7 @@ export async function sendDispatchOrderNotification(
       subject: subject,
       html: htmlContent,
       text: textContent,
-      ...(attachments && { attachments }),
+      attachments: [...(attachments ?? []), getCimaLogoAttachment()],
     }),
   );
 
@@ -306,11 +335,12 @@ export async function sendInvoiceEmail(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Invoice #${invoiceNumber} - ${clienteNombre}`;
+  const subject = `CIMA Invoice #${invoiceNumber} - ${clienteNombre}`;
 
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Invoice #${invoiceNumber}</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="color: #333;">CIMA Invoice #${invoiceNumber}</h2>
       <p>Dear ${clienteNombre},</p>
       <p>Please find attached your invoice #${invoiceNumber}.</p>
       <p>If you have any questions, please don't hesitate to contact us.</p>
@@ -331,6 +361,7 @@ export async function sendInvoiceEmail(
         content: pdfBuffer.toString("base64"),
         filename: `invoice-${invoiceNumber}.pdf`,
       },
+      getCimaLogoAttachment(),
     ],
   });
 }
@@ -483,7 +514,8 @@ function buildInvoiceEmailHtml(
 ): string {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Invoice #${invoiceNumber}</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="color: #333;">CIMA Invoice #${invoiceNumber}</h2>
       <p>Dear ${clienteNombre},</p>
       <p>Please find attached your invoice #${invoiceNumber}.</p>
       <p>If you have any questions, please don't hesitate to contact us.</p>
@@ -508,7 +540,8 @@ function buildInvoiceDueTodayEmailHtml(
 ): string {
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Invoice #${invoiceNumber} — payment due today</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="color: #333;">CIMA Invoice #${invoiceNumber} — payment due today</h2>
       <p>Dear ${clienteNombre},</p>
       <p>This invoice is <strong>due for payment today</strong>. Please find your invoice #${invoiceNumber} attached.</p>
       <p>If you have any questions, please don't hesitate to contact us.</p>
@@ -558,7 +591,7 @@ export async function sendInvoiceDueTodayEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Invoice #${invoiceNumber} — due today - ${clienteNombre}`;
+  const subject = `CIMA Invoice #${invoiceNumber} — due today - ${clienteNombre}`;
   const htmlContent = buildInvoiceDueTodayEmailHtml(
     invoiceNumber,
     clienteNombre,
@@ -578,7 +611,7 @@ export async function sendInvoiceDueTodayEmailBatch(
     subject,
     html: htmlContent,
     text: textContent,
-    attachments: [attachment],
+    attachments: [attachment, getCimaLogoAttachment()],
   }));
 
   try {
@@ -697,7 +730,7 @@ export async function sendInvoiceEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Invoice #${invoiceNumber} - ${clienteNombre}`;
+  const subject = `CIMA Invoice #${invoiceNumber} - ${clienteNombre}`;
   const htmlContent = buildInvoiceEmailHtml(invoiceNumber, clienteNombre);
   const textContent = buildInvoiceEmailText(invoiceNumber, clienteNombre);
   const attachment = {
@@ -712,7 +745,7 @@ export async function sendInvoiceEmailBatch(
     subject: subject,
     html: htmlContent,
     text: textContent,
-    attachments: [attachment],
+    attachments: [attachment, getCimaLogoAttachment()],
   }));
 
   try {
@@ -876,7 +909,8 @@ export function buildDispatchOrderEmailHtml(
 
   return `
     <div style="font-family: Arial, sans-serif; max-width: 640px; margin: 0 auto; color: #111827;">
-      <h2 style="margin-bottom: 4px;">Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated, ready to pick" : "Ready to pick"}</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="margin-bottom: 4px;">CIMA Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated, ready to pick" : "Ready to pick"}</h2>
       <p style="margin-top: 0; color: #6b7280;">${revised ? "Updated after a return" : "Issued"}${organizationText}</p>
 
       <table style="font-size: 14px; margin: 16px 0;">
@@ -978,7 +1012,8 @@ function buildDispatchOrderIssuedClientEmailHtml(
     : "";
   return `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2 style="color: #333;">Dispatch Order #${dispatchOrderNumber}</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2 style="color: #333;">CIMA Dispatch Order #${dispatchOrderNumber}</h2>
       <p>Dear ${escapeHtml(clientName)},</p>
       <p>Your dispatch order #${dispatchOrderNumber}${organizationText} ${revised ? "has been updated after a return and is being prepared." : "has been issued and is being prepared."}</p>
       <p>Please find ${revised ? "the updated" : "a"} copy of the dispatch order document attached.</p>
@@ -1034,7 +1069,7 @@ export async function sendDispatchOrderIssuedClientEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated" : "Issued"}`;
+  const subject = `CIMA Dispatch Order #${dispatchOrderNumber} — ${revised ? "Updated" : "Issued"}`;
   const htmlContent = buildDispatchOrderIssuedClientEmailHtml(
     dispatchOrderNumber,
     organizationName,
@@ -1058,7 +1093,7 @@ export async function sendDispatchOrderIssuedClientEmailBatch(
     subject,
     html: htmlContent,
     text: textContent,
-    attachments: [attachment],
+    attachments: [attachment, getCimaLogoAttachment()],
   }));
 
   try {
@@ -1182,8 +1217,8 @@ export async function sendDispatchOrderEmailBatch(
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
   const subject = revised
-    ? `Dispatch Order #${dispatchOrderNumber} — Updated`
-    : `New Dispatch Order Issued - #${dispatchOrderNumber}`;
+    ? `CIMA Dispatch Order #${dispatchOrderNumber} — Updated`
+    : `CIMA New Dispatch Order Issued - #${dispatchOrderNumber}`;
   const htmlContent = buildDispatchOrderEmailHtml(
     dispatchOrderNumber,
     organizationName,
@@ -1208,7 +1243,7 @@ export async function sendDispatchOrderEmailBatch(
     subject: subject,
     html: htmlContent,
     text: textContent,
-    attachments: [attachment],
+    attachments: [attachment, getCimaLogoAttachment()],
   }));
 
   try {
@@ -1331,16 +1366,17 @@ export async function sendPurchaseOrderEmailBatch(
   }
 
   const fromEmail = process.env.RESEND_FROM_EMAIL;
-  const subject = `New Purchase Order Issued - #${purchaseOrderNumber}`;
+  const subject = `CIMA New Purchase Order Issued - #${purchaseOrderNumber}`;
   const orgLine = organizationName ? ` from ${organizationName}` : "";
   const htmlContent = `
     <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
-      <h2>New Purchase Order #${purchaseOrderNumber}</h2>
+      ${cimaEmailHeaderHtml()}
+      <h2>CIMA New Purchase Order #${purchaseOrderNumber}</h2>
       <p>Hello,</p>
       <p>A new purchase order${orgLine} has been issued. The details are attached as a PDF.</p>
       <p>Thank you.</p>
     </div>`;
-  const textContent = `New Purchase Order #${purchaseOrderNumber}\n\nA new purchase order${orgLine} has been issued. The details are attached as a PDF.`;
+  const textContent = `CIMA New Purchase Order #${purchaseOrderNumber}\n\nA new purchase order${orgLine} has been issued. The details are attached as a PDF.`;
   const attachment = {
     content: pdfBuffer.toString("base64"),
     filename: `purchase-order-${purchaseOrderNumber}.pdf`,
@@ -1352,7 +1388,7 @@ export async function sendPurchaseOrderEmailBatch(
     subject,
     html: htmlContent,
     text: textContent,
-    attachments: [attachment],
+    attachments: [attachment, getCimaLogoAttachment()],
   }));
 
   try {

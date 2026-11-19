@@ -201,7 +201,7 @@ export const emitDispatchOrderHandler = async (
 
 /**
  * Handler para despachar una dispatch order (EMITTED -> DISPATCHED)
- * Requiere documentos firmados
+ * El documento firmado es opcional (skipSignedDocument=true) y se puede subir despues
  */
 export const dispatchOrderHandler = async (
   req: TypedRequest<typeof getDispatchOrderBySecuenciaSchema, any, any>,
@@ -212,9 +212,14 @@ export const dispatchOrderHandler = async (
     const { secuencia } = req.params;
     const files = req.files as Express.Multer.File[];
 
-    if (!files || files.length === 0) {
+    // multipart/form-data sends booleans as strings
+    const skipSignedDocument =
+      (req.body as any)?.skipSignedDocument === "true";
+
+    if ((!files || files.length === 0) && !skipSignedDocument) {
       return res.status(400).json({
-        message: "At least one document is required to dispatch",
+        message:
+          "Upload the signed document, or choose to continue without it",
       });
     }
 
@@ -234,6 +239,37 @@ export const dispatchOrderHandler = async (
     console.error("Error dispatching order:", error);
     res.status(400).json({
       message: error.message || "Error dispatching order",
+    });
+  }
+};
+
+/**
+ * Uploads the signed document of an order that is already DISPATCHED or INVOICED.
+ */
+export const uploadSignedDocumentHandler = async (
+  req: TypedRequest<typeof getDispatchOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  try {
+    const { organizationId, usuario } = getContext(req);
+    const { secuencia } = req.params;
+    const files = req.files as Express.Multer.File[];
+
+    const documents = await service.uploadSignedDocument(
+      secuencia,
+      files,
+      organizationId,
+      usuario,
+    );
+
+    res.status(200).json({
+      message: "Signed document uploaded successfully",
+      documents,
+    });
+  } catch (error: any) {
+    console.error("Error uploading signed document:", error);
+    res.status(400).json({
+      message: error.message || "Error uploading signed document",
     });
   }
 };

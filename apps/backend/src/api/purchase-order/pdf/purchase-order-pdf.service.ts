@@ -22,7 +22,7 @@ function getLogoDataUrl(): string {
 // Same header the statement and liquidation PDFs print — Organization only
 // stores a name, so the rest of the letterhead lives here.
 const PURCHASE_ORDER_COMPANY = {
-  address: "15967 SW 2ND ST, PEMBROKE PINES FL, 33027",
+  address: "7850 Nw 25 St Suit 102 Doral Fl 33122",
   contact: "Pablo Alzate",
   dumsNo: "041467388",
   email: "ADMIN@CIMAPRODUCEINC.COM",

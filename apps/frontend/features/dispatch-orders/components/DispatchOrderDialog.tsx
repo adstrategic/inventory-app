@@ -10,10 +10,12 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
+import { Label } from "@/components/ui/label";
 import { DispatchOrderDocumentUpload } from "./DispatchOrderDocumentUpload";
 import { useDispatchOrder } from "../hooks/useDispatchOrderDocuments";
 import { useToast } from "@/hooks/use-toast";
-import { Loader2 } from "lucide-react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 interface DispatchOrderDialogProps {
   open: boolean;
@@ -30,14 +32,16 @@ export function DispatchOrderDialog({
 }: DispatchOrderDialogProps) {
   const { toast } = useToast();
   const [files, setFiles] = useState<File[]>([]);
+  const [skipSignedDocument, setSkipSignedDocument] = useState(false);
   const dispatchMutation = useDispatchOrder();
 
   const handleSubmit = async () => {
-    if (files.length === 0) {
+    if (!skipSignedDocument && files.length === 0) {
       toast({
         variant: "destructive",
         title: "Signed document required",
-        description: "Please upload the signed document to dispatch the order",
+        description:
+          "Upload the signed document, or turn on \"Continue without uploading\" to add it later",
       });
       return;
     }
@@ -45,15 +49,19 @@ export function DispatchOrderDialog({
     try {
       await dispatchMutation.mutateAsync({
         sequence: dispatchOrderSequence,
-        files,
+        files: skipSignedDocument ? [] : files,
+        skipSignedDocument,
       });
 
       toast({
         title: "Dispatch order dispatched successfully",
-        description: "The order has been marked as dispatched with the signed document",
+        description: skipSignedDocument
+          ? "The order has been marked as dispatched. Remember to upload the signed document."
+          : "The order has been marked as dispatched with the signed document",
       });
 
       setFiles([]);
+      setSkipSignedDocument(false);
       onOpenChange(false);
       onSuccess?.();
     } catch (error: any) {
@@ -67,6 +75,7 @@ export function DispatchOrderDialog({
 
   const handleCancel = () => {
     setFiles([]);
+    setSkipSignedDocument(false);
     onOpenChange(false);
   };
 
@@ -77,16 +86,39 @@ export function DispatchOrderDialog({
           <DialogTitle>Dispatch Order</DialogTitle>
           <DialogDescription>
             Upload the signed dispatch order document. It is the proof of
-            delivery and is required to mark this order as dispatched.
+            delivery. If you don't have it yet, you can continue without it and
+            upload it later.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="py-4">
-          <DispatchOrderDocumentUpload
-            files={files}
-            onFilesChange={setFiles}
-            disabled={dispatchMutation.isPending}
-          />
+        <div className="space-y-4 py-4">
+          <div className="flex items-center justify-between gap-4 rounded-md border p-3">
+            <Label htmlFor="skip-signed-document" className="cursor-pointer">
+              Continue without uploading the signed document
+            </Label>
+            <Switch
+              id="skip-signed-document"
+              checked={skipSignedDocument}
+              onCheckedChange={setSkipSignedDocument}
+              disabled={dispatchMutation.isPending}
+            />
+          </div>
+
+          {skipSignedDocument ? (
+            <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-800">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <p>
+                The signed document is still pending. You can upload it later
+                from the dispatch orders list or the order details.
+              </p>
+            </div>
+          ) : (
+            <DispatchOrderDocumentUpload
+              files={files}
+              onFilesChange={setFiles}
+              disabled={dispatchMutation.isPending}
+            />
+          )}
         </div>
 
         <DialogFooter>
@@ -101,7 +133,10 @@ export function DispatchOrderDialog({
           <Button
             type="button"
             onClick={handleSubmit}
-            disabled={dispatchMutation.isPending || files.length === 0}
+            disabled={
+              dispatchMutation.isPending ||
+              (!skipSignedDocument && files.length === 0)
+            }
           >
             {dispatchMutation.isPending ? (
               <>

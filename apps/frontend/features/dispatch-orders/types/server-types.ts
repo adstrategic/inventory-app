@@ -76,6 +76,8 @@ export interface ServerDispatchOrder
   DOGDespachado: string;
   /** True after a return on EMITTED until PDF is regenerated and warehouse emailed */
   DOGEmittedPdfNeedsWarehouseRefresh: boolean;
+  /** True when a user-uploaded (signed) document exists; the auto-generated PDF doesn't count */
+  hasSignedDocument?: boolean;
 
   // Fechas del ciclo de vida (server returns as strings)
   DOGFechaCreado: string;

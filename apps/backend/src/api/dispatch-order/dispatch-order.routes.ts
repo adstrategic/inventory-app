@@ -68,6 +68,15 @@ router.post(
   controller.dispatchOrderHandler,
 );
 
+// POST /api/inventario/dispatch-orders/:secuencia/signed-document - Subir el documento firmado despues de despachar (DISPATCHED/INVOICED)
+router.post(
+  "/:secuencia/signed-document",
+  requirePermission({ dispatchOrder: ["dispatch"] }) as any,
+  uploadMultiple as any,
+  processRequest({ params: getDispatchOrderBySecuenciaSchema }),
+  controller.uploadSignedDocumentHandler,
+);
+
 // POST /api/inventario/dispatch-orders/:secuencia/regenerate-emitted-pdf - After EMITTED return: new PDF, S3, email warehouse
 router.post(
   "/:secuencia/regenerate-emitted-pdf",

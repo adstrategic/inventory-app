@@ -156,7 +156,7 @@ export function LoteSelector({
                   >
                     <div className="flex-1">
                       <div className="font-medium">
-                        Lot {lote.KLLote} (Doc: {lote.KLNroDocumento})
+                        Lot {lote.KLLote} (PL: {lote.KLNroDocumento})
                       </div>
                       <div className="text-xs text-gray-500">
                         Available: {Number(lote.KLExistenciaFin).toFixed(2)} ·
@@ -186,7 +186,7 @@ export function LoteSelector({
                 >
                   <div className="flex-1">
                     <div className="font-medium">
-                      Lot {lote.lote} (Doc: {lote.nroDocumento})
+                      Lot {lote.lote} (PL: {lote.nroDocumento})
                     </div>
                     <div className="text-xs text-gray-500">
                       Available: {lote.existenciaDisponible.toFixed(2)}
