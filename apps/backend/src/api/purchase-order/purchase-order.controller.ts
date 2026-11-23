@@ -283,6 +283,7 @@ export const resendPurchaseOrderEmailHandler = async (
     purchaseOrder.POGNro,
     organization?.name,
     pdfBuffer,
+    { skipInternalCopy: true },
   );
   assertEmailDelivered(result, email);
 

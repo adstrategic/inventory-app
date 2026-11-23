@@ -48,8 +48,13 @@ export const INTERNAL_COPY_BCC: readonly string[] = [
   "admin@cimaproduceinc.com",
 ];
 
-function internalCopyBcc(index: number): { bcc?: string[] } {
-  return index === 0 ? { bcc: [...INTERNAL_COPY_BCC] } : {};
+function internalCopyBcc(
+  index: number,
+  skipInternalCopy = false,
+): { bcc?: string[] } {
+  return index === 0 && !skipInternalCopy
+    ? { bcc: [...INTERNAL_COPY_BCC] }
+    : {};
 }
 
 let resendClient: null | Resend = null;
@@ -732,6 +737,7 @@ export async function sendInvoiceEmailBatch(
   invoiceNumber: number,
   clienteNombre: string,
   pdfBuffer: Buffer,
+  options?: { skipInternalCopy?: boolean },
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Invoice emails not sent.");
@@ -769,7 +775,7 @@ export async function sendInvoiceEmailBatch(
   const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
-    ...internalCopyBcc(index),
+    ...internalCopyBcc(index, options?.skipInternalCopy),
     subject: subject,
     html: htmlContent,
     text: textContent,
@@ -1373,6 +1379,7 @@ export async function sendPurchaseOrderEmailBatch(
   purchaseOrderNumber: number,
   organizationName: string | undefined,
   pdfBuffer: Buffer,
+  options?: { skipInternalCopy?: boolean },
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
@@ -1413,7 +1420,7 @@ export async function sendPurchaseOrderEmailBatch(
   const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
-    ...internalCopyBcc(index),
+    ...internalCopyBcc(index, options?.skipInternalCopy),
     subject,
     html: htmlContent,
     text: textContent,

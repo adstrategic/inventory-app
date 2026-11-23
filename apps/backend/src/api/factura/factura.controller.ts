@@ -457,6 +457,7 @@ export const resendInvoiceEmailHandler = async (
       factura.cltemae?.CNombreCliente ||
       "Valued Customer",
     pdfBuffer,
+    { skipInternalCopy: true },
   );
   assertEmailDelivered(result, email);
 
