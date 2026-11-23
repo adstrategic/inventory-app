@@ -86,6 +86,16 @@ export function buildDispatchOrderHtml(
         font-size: 16px;
         font-weight: 700;
       }
+      .locations {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        column-gap: 50px;
+        row-gap: 0;
+        margin-bottom: 30px;
+      }
+      .client-block {
+        grid-column: 2;
+      }
       .section-line {
         margin: 0 0 5px;
         font-size: 14px;
@@ -150,9 +160,22 @@ export function buildDispatchOrderHtml(
       </div>
     </div>
 
-    <p class="section-title">Pick up information:</p>
-    <p class="section-line">${escapeHtml(payload.pickUpAddress || "N/A")}</p>
-    <p class="section-line" style="margin-bottom: 30px;">${escapeHtml(payload.cityInfo || "")}</p>
+    <div class="locations">
+      <div class="client-block">
+        <p class="meta"><strong>REF:</strong> ${escapeHtml(payload.businessName || "N/A")}</p>
+        ${payload.clientName ? `<p class="meta">${escapeHtml(payload.clientName)}</p>` : ""}
+        ${payload.poNumber ? `<p class="meta"><strong>P.O:</strong> ${escapeHtml(payload.poNumber)}</p>` : ""}
+      </div>
+      <div>
+        <p class="section-title">Pick up information:</p>
+        <p class="section-line">${escapeHtml(payload.pickUpAddress || "N/A")}</p>
+        <p class="section-line">${escapeHtml(payload.cityInfo || "")}</p>
+      </div>
+      <div>
+        <p class="section-title">Drop off information:</p>
+        <p class="section-line">${escapeHtml(payload.dropOffAddress || "N/A")}</p>
+      </div>
+    </div>
 
     <table>
       <thead>

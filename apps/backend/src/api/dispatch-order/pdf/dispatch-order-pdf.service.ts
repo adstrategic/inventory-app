@@ -68,12 +68,19 @@ export async function buildDispatchOrderPdfPayload(
   );
   const totalWeightKg = Number((dispatchOrder as any).DOGPesoTotalKg ?? 0);
 
+  const clientName = dispatchOrder.cltemae?.CNombreCliente?.trim() || "";
+  const businessName =
+    dispatchOrder.cltemae?.CRazonSocial?.trim() || clientName || "N/A";
+
   return {
+    businessName,
     cityInfo,
+    clientName,
     company: {
       logoDataUrl: getLogoDataUrl(),
     },
     dispatchOrderNumber: String(dispatchOrder.DOGNro),
+    dropOffAddress: dispatchOrder.DOGDireccionEntrega || "",
     issueDate,
     ...(variant === "warehouse" ? { copyLabel: "WAREHOUSE COPY" } : {}),
     items:
@@ -83,6 +90,9 @@ export async function buildDispatchOrderPdfPayload(
     pacaTerms: PACA_TERMS,
     pickUpAddress:
       dispatchOrder.DOGPickup || dispatchOrder.DOGDireccionEntrega || "",
+    ...(dispatchOrder.DOGPurchaseOrder?.trim()
+      ? { poNumber: dispatchOrder.DOGPurchaseOrder.trim() }
+      : {}),
     ...(dispatchOrder.DOGPurchaseOrderId
       ? { purchaseOrderRef: String(dispatchOrder.DOGPurchaseOrderId) }
       : {}),

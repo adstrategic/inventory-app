@@ -50,12 +50,18 @@ export interface FacturaPdfPayload {
 
 export interface DispatchOrderPdfPayload {
   cityInfo: string;
+  /** Business name of the customer the inventory is sent to. */
+  businessName: string;
+  /** Name of the client (person) on the customer record. */
+  clientName: string;
   company: {
     logoDataUrl: string;
   };
   /** Marks an internal variant of the document, e.g. "WAREHOUSE COPY". */
   copyLabel?: string;
   dispatchOrderNumber: string;
+  /** Customer's delivery address from the dispatch order header. */
+  dropOffAddress: string;
   issueDate: string;
   items: Array<{
     /**
@@ -70,6 +76,8 @@ export interface DispatchOrderPdfPayload {
   }>;
   pacaTerms: string;
   pickUpAddress: string;
+  /** Free-text P.O. typed in the dispatch order header. Omitted when empty. */
+  poNumber?: string;
   purchaseOrderRef?: string;
   totalQuantity: number;
   totalWeightKg: number;

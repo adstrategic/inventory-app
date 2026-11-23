@@ -202,13 +202,16 @@ export const facturaPdfPayloadSchema = z.object({
 export type FacturaPdfPayload = z.infer<typeof facturaPdfPayloadSchema>;
 
 export const dispatchOrderPdfPayloadSchema = z.object({
+  businessName: z.string(),
   cityInfo: z.string(),
+  clientName: z.string(),
   company: z.object({
     logoDataUrl: z.string(),
   }),
   // Marks an internal variant of the document, e.g. "WAREHOUSE COPY".
   copyLabel: z.string().optional(),
   dispatchOrderNumber: z.string(),
+  dropOffAddress: z.string(),
   issueDate: z.string(),
   items: z.array(
     z.object({
@@ -223,6 +226,7 @@ export const dispatchOrderPdfPayloadSchema = z.object({
   ),
   pacaTerms: z.string(),
   pickUpAddress: z.string(),
+  poNumber: z.string().optional(),
   purchaseOrderRef: z.string().optional(),
   totalQuantity: z.number(),
   totalWeightKg: z.number(),
