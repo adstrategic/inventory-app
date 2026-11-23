@@ -91,6 +91,7 @@ export function buildDispatchOrderHtml(
         grid-template-columns: 1fr 1fr;
         column-gap: 50px;
         row-gap: 0;
+        align-items: end;
         margin-bottom: 30px;
       }
       .client-block {
