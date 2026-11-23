@@ -30,6 +30,8 @@ export interface EntityAction {
   /** Shown as native tooltip when disabled (or always if set) */
   disabledReason?: string;
   isLoading?: boolean;
+  /** Renders this node in place of the default button (e.g. a trigger with its own popover). */
+  customRender?: React.ReactNode;
 }
 
 export interface EntityDetailsProps {
@@ -176,7 +178,7 @@ export function EntityDetails({
                   </div>
                 </CardContent>
               </Card>
-            )
+            ),
         )}
       </div>
       <div className="grid grid-cols-1 gap-6">
@@ -196,7 +198,7 @@ export function EntityDetails({
                   </div>
                 </CardContent>
               </Card>
-            )
+            ),
         )}
       </div>
 
@@ -208,23 +210,29 @@ export function EntityDetails({
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              {quickActions.map((action, index) => (
-                <Button
-                  key={index}
-                  variant={action.variant || "outline"}
-                  className="h-auto p-4 flex flex-col items-center space-y-2"
-                  onClick={action.onClick}
-                  disabled={action.disabled || action.isLoading}
-                  title={
-                    action.disabled && action.disabledReason
-                      ? action.disabledReason
-                      : undefined
-                  }
-                >
-                  {action.icon}
-                  <span>{action.label}</span>
-                </Button>
-              ))}
+              {quickActions.map((action, index) =>
+                action.customRender ? (
+                  <div key={index} className="contents">
+                    {action.customRender}
+                  </div>
+                ) : (
+                  <Button
+                    key={index}
+                    variant={action.variant || "outline"}
+                    className="h-auto p-4 flex flex-col items-center space-y-2"
+                    onClick={action.onClick}
+                    disabled={action.disabled || action.isLoading}
+                    title={
+                      action.disabled && action.disabledReason
+                        ? action.disabledReason
+                        : undefined
+                    }
+                  >
+                    {action.icon}
+                    <span>{action.label}</span>
+                  </Button>
+                ),
+              )}
             </div>
           </CardContent>
         </Card>

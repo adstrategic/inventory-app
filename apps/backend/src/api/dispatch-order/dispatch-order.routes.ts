@@ -1,3 +1,5 @@
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
+import asyncHandler from "../../middleware/async-handler.js";
 import { Router } from "express";
 import * as controller from "./dispatch-order.controller.js";
 import {
@@ -196,6 +198,17 @@ router.get(
     query: dispatchOrderPdfQuerySchema,
   }),
   controller.generatePDFHandler,
+);
+
+// POST /api/inventario/dispatch-orders/:secuencia/resend - Reenviar por email
+router.post(
+  "/:secuencia/resend",
+  requirePermission({ dispatchOrder: ["read"] }) as any,
+  processRequest({
+    params: getDispatchOrderBySecuenciaSchema,
+    body: resendDocumentBodySchema,
+  }),
+  asyncHandler(controller.resendDispatchOrderEmailHandler),
 );
 
 // GET /api/inventario/dispatch-orders/:secuencia/devoluciones/items-disponibles - Obtener items disponibles para devolución

@@ -289,6 +289,15 @@ export const facturaApi = {
     document.body.removeChild(a);
   },
 
+  // Resend an invoice PDF to an email chosen by the user
+  async resendInvoice(secuencia: number, email: string): Promise<void> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/facturas/${secuencia}/resend`,
+      { method: "POST", body: JSON.stringify({ email }) },
+    );
+    return handleApiResponse<void>(response);
+  },
+
   // Send statement by email for a client
   async enviarStatement(clienteId: number, email: string): Promise<void> {
     const response = await apiFetch(

@@ -45,7 +45,11 @@ import {
   Upload,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { dispatchOrderUtils } from "../services/dispatch-order-api";
+import {
+  dispatchOrderApi,
+  dispatchOrderUtils,
+} from "../services/dispatch-order-api";
+import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
 import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
 import { DispatchOrderAnnulModal } from "./DispatchOrderAnnulModal";
@@ -662,6 +666,27 @@ export function DispatchOrderDetails({
                   dispatchOrder && annulment.openModal(dispatchOrder);
                 },
                 variant: "destructive" as const,
+              },
+            ]
+          : []),
+        ...((isEmitted || isDispatched || isInvoiced) && dispatchOrder
+          ? [
+              {
+                label: "Resend by email",
+                icon: null,
+                onClick: () => {},
+                customRender: (
+                  <ResendDocumentPopover
+                    documentLabel="dispatch order"
+                    defaultEmail={dispatchOrder.DOGCorreo1}
+                    onSend={(email) =>
+                      dispatchOrderApi.resendDispatchOrder(
+                        dispatchOrder.DOGOrgSecuencia,
+                        email,
+                      )
+                    }
+                  />
+                ),
               },
             ]
           : []),

@@ -1,6 +1,14 @@
 import type { Request, Response } from "express";
 import * as service from "./purchase-order.service.js";
 import { generatePurchaseOrderPDF } from "./pdf/purchase-order-pdf.service.js";
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
+import {
+  assertEmailDelivered,
+  sendPurchaseOrderEmailBatch,
+} from "../../utils/email.service.js";
+import { prisma } from "../../core/db.js";
+import { EntityValidationError } from "../../errors/EntityErrors.js";
+import { EstadoPurchaseOrder } from "../../generated/prisma/enums.js";
 import { getContext } from "../../middleware/context.middleware.js";
 import { type TypedRequest } from "zod-express-middleware";
 import {
@@ -240,4 +248,43 @@ export const generatePDFHandler = async (
     `inline; filename="purchase-order-${secuencia}.pdf"`,
   );
   res.status(200).send(pdfBuffer);
+};
+
+/** Reenvía el PDF de una purchase order emitida a un correo elegido por el usuario. */
+export const resendPurchaseOrderEmailHandler = async (
+  req: TypedRequest<
+    typeof getPurchaseOrderBySecuenciaSchema,
+    any,
+    typeof resendDocumentBodySchema
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const { email } = req.body;
+
+  const purchaseOrder = await service.getPurchaseOrderBySecuencia(
+    secuencia,
+    organizationId,
+  );
+  if (purchaseOrder.POGEstado === EstadoPurchaseOrder.DRAFT) {
+    throw new EntityValidationError(
+      "A draft purchase order cannot be sent. Issue it first.",
+    );
+  }
+
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { name: true },
+  });
+  const pdfBuffer = await generatePurchaseOrderPDF(secuencia, organizationId);
+  const result = await sendPurchaseOrderEmailBatch(
+    [email],
+    purchaseOrder.POGNro,
+    organization?.name,
+    pdfBuffer,
+  );
+  assertEmailDelivered(result, email);
+
+  res.status(200).json({ message: `Purchase order sent to ${email}.` });
 };

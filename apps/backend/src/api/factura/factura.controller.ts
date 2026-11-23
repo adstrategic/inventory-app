@@ -21,6 +21,12 @@ import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 import { generateFacturaPDF } from "./pdf/factura-pdf.service.js";
 import { generateStatementPDF } from "./pdf/statement-pdf.service.js";
 import { emailStatementQueue } from "../../queue/queues.js";
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
+import {
+  assertEmailDelivered,
+  sendInvoiceEmailBatch,
+} from "../../utils/email.service.js";
+import { EntityNotFoundError } from "../../errors/EntityErrors.js";
 
 /**
  * Handler para listar facturas con paginación y filtros
@@ -421,4 +427,38 @@ export const sendStatementHandler = async (
   });
 
   return res.status(202).json({ message: "Statement queued for delivery." });
+};
+
+/**
+ * Handler para reenviar el PDF de una factura a un correo elegido por el usuario
+ */
+export const resendInvoiceEmailHandler = async (
+  req: TypedRequest<
+    typeof getFacturaBySecuenciaSchema,
+    any,
+    typeof resendDocumentBodySchema
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const { email } = req.body;
+
+  const factura = await service.getFacturaBySecuencia(secuencia, organizationId);
+  if (!factura) {
+    throw new EntityNotFoundError("Invoice not found");
+  }
+
+  const pdfBuffer = await generateFacturaPDF(secuencia, organizationId);
+  const result = await sendInvoiceEmailBatch(
+    [email],
+    factura.FGNro,
+    factura.cltemae?.CRazonSocial?.trim() ||
+      factura.cltemae?.CNombreCliente ||
+      "Valued Customer",
+    pdfBuffer,
+  );
+  assertEmailDelivered(result, email);
+
+  return res.status(200).json({ message: `Invoice sent to ${email}.` });
 };

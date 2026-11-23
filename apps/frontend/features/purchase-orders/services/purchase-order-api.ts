@@ -183,6 +183,15 @@ export const purchaseOrderApi = {
     return result.purchaseOrder;
   },
 
+  // Resends the issued PDF to an email chosen by the user.
+  async resend(secuencia: number, email: string): Promise<void> {
+    const response = await apiFetch(`${BASE}/${secuencia}/resend`, {
+      method: "POST",
+      body: JSON.stringify({ email }),
+    });
+    return handleApiResponse<void>(response);
+  },
+
   async downloadPDF(secuencia: number): Promise<void> {
     const response = await apiFetch(`${BASE}/${secuencia}/pdf`, {
       method: "GET",

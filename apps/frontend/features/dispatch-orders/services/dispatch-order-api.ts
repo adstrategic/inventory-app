@@ -345,6 +345,15 @@ export const dispatchOrderApi = {
     return result.items;
   },
 
+  // Resend the dispatch order document (client copy) to an email chosen by the user
+  async resendDispatchOrder(secuencia: number, email: string): Promise<void> {
+    const response = await apiFetch(
+      `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/resend`,
+      { method: "POST", body: JSON.stringify({ email }) },
+    );
+    return handleApiResponse<void>(response);
+  },
+
   // Regenerate emitted dispatch PDF and notify warehouse (EMITTED + flag only)
   async regenerarPdfEmitidoDispatchOrder(
     secuencia: number,

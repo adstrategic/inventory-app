@@ -299,7 +299,20 @@ export const getStatementData = async (
   const clientName =
     client.CRazonSocial?.trim() || client.CNombreCliente?.trim() || "N/A";
 
-  const rows = facturas.map((f) => ({
+  // The same invoice number can exist twice: the regular invoice (from the
+  // dispatch/billing flow) and a balance invoice (FGFacturaDeSaldo = true).
+  // Keep the regular one; fall back to the balance invoice only when no
+  // regular invoice has that number.
+  const byNro = new Map<number, (typeof facturas)[number]>();
+  for (const f of facturas) {
+    const current = byNro.get(f.FGNro);
+    if (!current || (current.FGFacturaDeSaldo && !f.FGFacturaDeSaldo)) {
+      byNro.set(f.FGNro, f);
+    }
+  }
+  const uniqueFacturas = facturas.filter((f) => byNro.get(f.FGNro) === f);
+
+  const rows = uniqueFacturas.map((f) => ({
     issueDate: f.FGFechaCreado,
     dueDate: f.FGFechaVencimiento,
     invoiceNumber: f.FGNro,

@@ -18,6 +18,7 @@ import {
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
+import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
 import {
   EntityDetails,
   type EntityAction,
@@ -713,6 +714,18 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   disabled: busy,
                 },
               ]),
+          {
+            label: "Resend by email",
+            icon: null,
+            onClick: () => {},
+            customRender: (
+              <ResendDocumentPopover
+                documentLabel="purchase order"
+                defaultEmail={po.POGCorreo1}
+                onSend={(email) => purchaseOrderApi.resend(secuencia, email)}
+              />
+            ),
+          },
           // Re-issue is hidden once the first package list is registered
           // (received goods reference the current PO lines).
           ...(hasReceptions

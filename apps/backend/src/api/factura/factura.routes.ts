@@ -1,3 +1,4 @@
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
 import { Router } from "express";
 import * as controller from "./factura.controller.js";
 import {
@@ -140,6 +141,17 @@ router.get(
   requirePermission({ invoice: ["read"] }) as any,
   processRequest({ params: getFacturaBySecuenciaSchema }),
   asyncHandler(controller.generatePDFHandler),
+);
+
+// POST /api/inventario/facturas/:secuencia/resend - Reenviar factura por email
+router.post(
+  "/:secuencia/resend",
+  requirePermission({ invoice: ["read"] }) as any,
+  processRequest({
+    params: getFacturaBySecuenciaSchema,
+    body: resendDocumentBodySchema,
+  }),
+  asyncHandler(controller.resendInvoiceEmailHandler),
 );
 
 // GET /api/inventario/facturas/:secuencia - Obtener una factura por su secuencia

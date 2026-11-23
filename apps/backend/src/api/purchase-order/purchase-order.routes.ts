@@ -10,6 +10,7 @@ import {
   actualizarPurchaseOrderItemSchema,
   issuePurchaseOrderSchema,
 } from "./purchase-order.validator.js";
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
 import { processRequest } from "zod-express-middleware";
 import { requirePermission } from "../../middleware/authMiddleware.js";
 import asyncHandler from "../../middleware/async-handler.js";
@@ -53,6 +54,17 @@ router.get(
   requirePermission({ purchaseOrder: ["read"] }) as any,
   processRequest({ params: getPurchaseOrderBySecuenciaSchema }),
   asyncHandler(controller.generatePDFHandler),
+);
+
+// POST /api/inventario/purchase-orders/:secuencia/resend - Reenviar por email
+router.post(
+  "/:secuencia/resend",
+  requirePermission({ purchaseOrder: ["read"] }) as any,
+  processRequest({
+    params: getPurchaseOrderBySecuenciaSchema,
+    body: resendDocumentBodySchema,
+  }),
+  asyncHandler(controller.resendPurchaseOrderEmailHandler),
 );
 
 // POST /api/inventario/purchase-orders/headers - Crear header

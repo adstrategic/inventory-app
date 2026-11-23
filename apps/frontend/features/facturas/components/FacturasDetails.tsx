@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useFactura } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useDocumentsForDocument } from "@/features/documents/hooks/useDocuments";
-import { facturaUtils } from "../services/factura-api";
+import { facturaApi, facturaUtils } from "../services/factura-api";
+import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
 import { FacturasDocumentList } from "./FacturasDocumentList";
 // import { FacturasReturnDialog } from "./FacturasReturnDialog";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
@@ -950,8 +951,28 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
         ]
       : [];
 
+  const resendActions: EntityAction[] = factura
+    ? [
+        {
+          label: "Resend by email",
+          icon: null,
+          onClick: () => {},
+          customRender: (
+            <ResendDocumentPopover
+              documentLabel="invoice"
+              defaultEmail={factura.FGCorreo1}
+              onSend={(email) =>
+                facturaApi.resendInvoice(factura.FGOrgSecuencia, email)
+              }
+            />
+          ),
+        },
+      ]
+    : [];
+
   const quickActions: EntityAction[] = [
     ...baseActions,
+    ...resendActions,
     ...voidActions,
     ...unvoidActions,
     ...transactionActions,

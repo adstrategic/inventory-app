@@ -38,6 +38,20 @@ const STATEMENT_EMAIL_BCC = [
   "accounting@cimaproduceinc.com",
 ];
 
+/**
+ * Internal addresses that receive a copy of invoices, due-today reminders and purchase
+ * orders. Applied as BCC on the first recipient's email only, so a send to several
+ * recipients delivers a single copy.
+ */
+export const INTERNAL_COPY_BCC: readonly string[] = [
+  "sales@cimaproduceinc.com",
+  "admin@cimaproduceinc.com",
+];
+
+function internalCopyBcc(index: number): { bcc?: string[] } {
+  return index === 0 ? { bcc: [...INTERNAL_COPY_BCC] } : {};
+}
+
 let resendClient: null | Resend = null;
 
 export function getResendClient(): null | Resend {
@@ -68,6 +82,18 @@ export interface BatchEmailResult {
   success: string[];
   permanentFailures: Array<{ email: string; error: string }>;
   transientFailures: Array<{ email: string; error: string }>;
+}
+
+/** Throws when a single-recipient resend did not get delivered. */
+export function assertEmailDelivered(
+  result: BatchEmailResult,
+  email: string,
+): void {
+  if (result.success.length > 0) return;
+  const failure = [...result.permanentFailures, ...result.transientFailures][0];
+  throw new Error(
+    `Could not send the email to ${email}${failure ? `: ${failure.error}` : "."}`,
+  );
 }
 
 // Error classification helper
@@ -605,9 +631,10 @@ export async function sendInvoiceDueTodayEmailBatch(
     filename: `invoice-${invoiceNumber}.pdf`,
   };
 
-  const emailPayloads = validEmails.map((email) => ({
+  const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
+    ...internalCopyBcc(index),
     subject,
     html: htmlContent,
     text: textContent,
@@ -739,9 +766,10 @@ export async function sendInvoiceEmailBatch(
   };
 
   // Prepare batch email payloads
-  const emailPayloads = validEmails.map((email) => ({
+  const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
+    ...internalCopyBcc(index),
     subject: subject,
     html: htmlContent,
     text: textContent,
@@ -1382,9 +1410,10 @@ export async function sendPurchaseOrderEmailBatch(
     filename: `purchase-order-${purchaseOrderNumber}.pdf`,
   };
 
-  const emailPayloads = validEmails.map((email) => ({
+  const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
+    ...internalCopyBcc(index),
     subject,
     html: htmlContent,
     text: textContent,

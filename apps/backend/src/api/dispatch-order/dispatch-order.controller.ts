@@ -22,6 +22,17 @@ import {
 } from "./dispatch-order.validator.js";
 import { getDocumentByIdSchema } from "../documents/documents.validator.js";
 import { generateDispatchOrderPDF } from "./pdf/dispatch-order-pdf.service.js";
+import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
+import {
+  assertEmailDelivered,
+  sendDispatchOrderIssuedClientEmailBatch,
+} from "../../utils/email.service.js";
+import { prisma } from "../../core/db.js";
+import { EstadoDispatchOrder } from "../../generated/prisma/client.js";
+import {
+  EntityNotFoundError,
+  EntityValidationError,
+} from "../../errors/EntityErrors.js";
 
 /**
  * Maps known error messages to field-specific errors for frontend display
@@ -801,4 +812,58 @@ export const anularDispatchOrderHandler = async (
       message: error.message || "Error annulling dispatch order",
     });
   }
+};
+
+/** Reenvía el documento de una dispatch order (copia del cliente) a un correo elegido por el usuario. */
+export const resendDispatchOrderEmailHandler = async (
+  req: TypedRequest<
+    typeof getDispatchOrderBySecuenciaSchema,
+    any,
+    typeof resendDocumentBodySchema
+  >,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const { email } = req.body;
+
+  const dispatchOrder = await service.getDispatchOrderBySecuencia(
+    secuencia,
+    organizationId,
+  );
+  if (!dispatchOrder) {
+    throw new EntityNotFoundError("Dispatch order not found");
+  }
+  if (
+    dispatchOrder.DOGEstado === EstadoDispatchOrder.DRAFT ||
+    dispatchOrder.DOGEstado === EstadoDispatchOrder.VOIDED
+  ) {
+    throw new EntityValidationError(
+      "Only emitted dispatch orders can be sent by email.",
+    );
+  }
+
+  const organization = await prisma.organization.findUnique({
+    where: { id: organizationId },
+    select: { name: true },
+  });
+  const clientName =
+    dispatchOrder.cltemae?.CRazonSocial?.trim() ||
+    dispatchOrder.cltemae?.CNombreCliente ||
+    "Client";
+  const pdfBuffer = await generateDispatchOrderPDF(
+    secuencia,
+    organizationId,
+    "client",
+  );
+  const result = await sendDispatchOrderIssuedClientEmailBatch(
+    [email],
+    dispatchOrder.DOGNro,
+    organization?.name,
+    clientName,
+    pdfBuffer,
+  );
+  assertEmailDelivered(result, email);
+
+  res.status(200).json({ message: `Dispatch order sent to ${email}.` });
 };
