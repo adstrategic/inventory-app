@@ -998,9 +998,10 @@ export const updateDispatchOrder = async (
 export const emitInvoice = async (
   sequence: number,
   organizationId: string,
-  data: EmitirDispatchOrderDto,
+  data: Omit<EmitirDispatchOrderDto, "emails">,
   mes: number,
   ano: number,
+  emails?: string[],
 ) => {
   const { dispatchOrderEmitida, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -1241,6 +1242,7 @@ export const emitInvoice = async (
           nro: dispatchOrderEmitida.DOGNro,
           usuario: dispatchOrderEmitida.usuario,
           organizationId: organizationId,
+          ...(emails?.length ? { emails } : {}),
         },
         status: "PENDING",
         maxAttempts: 3,

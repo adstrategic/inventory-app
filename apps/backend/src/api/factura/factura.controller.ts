@@ -442,7 +442,7 @@ export const resendInvoiceEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { email } = req.body;
+  const { emails } = req.body;
 
   const factura = await service.getFacturaBySecuencia(secuencia, organizationId);
   if (!factura) {
@@ -451,7 +451,7 @@ export const resendInvoiceEmailHandler = async (
 
   const pdfBuffer = await generateFacturaPDF(secuencia, organizationId);
   const result = await sendInvoiceEmailBatch(
-    [email],
+    emails,
     factura.FGNro,
     factura.cltemae?.CRazonSocial?.trim() ||
       factura.cltemae?.CNombreCliente ||
@@ -459,7 +459,9 @@ export const resendInvoiceEmailHandler = async (
     pdfBuffer,
     { skipInternalCopy: true },
   );
-  assertEmailDelivered(result, email);
+  assertEmailDelivered(result, emails);
 
-  return res.status(200).json({ message: `Invoice sent to ${email}.` });
+  return res
+    .status(200)
+    .json({ message: `Invoice sent to ${emails.join(", ")}.` });
 };

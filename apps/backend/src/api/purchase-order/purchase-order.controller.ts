@@ -208,10 +208,12 @@ export const issuePurchaseOrderHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
+  const { emails, ...headerOverrides } = req.body ?? {};
   const purchaseOrder = await service.issuePurchaseOrder(
     secuencia,
     organizationId,
-    req.body ?? {},
+    headerOverrides,
+    emails,
   );
   res
     .status(200)
@@ -227,6 +229,7 @@ export const reissuePurchaseOrderHandler = async (
   const purchaseOrder = await service.reissuePurchaseOrder(
     secuencia,
     organizationId,
+    req.body?.emails,
   );
   res.status(200).json({
     message: "Purchase order re-issued and re-sent to the supplier",
@@ -261,7 +264,7 @@ export const resendPurchaseOrderEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { email } = req.body;
+  const { emails } = req.body;
 
   const purchaseOrder = await service.getPurchaseOrderBySecuencia(
     secuencia,
@@ -279,13 +282,15 @@ export const resendPurchaseOrderEmailHandler = async (
   });
   const pdfBuffer = await generatePurchaseOrderPDF(secuencia, organizationId);
   const result = await sendPurchaseOrderEmailBatch(
-    [email],
+    emails,
     purchaseOrder.POGNro,
     organization?.name,
     pdfBuffer,
     { skipInternalCopy: true },
   );
-  assertEmailDelivered(result, email);
+  assertEmailDelivered(result, emails);
 
-  res.status(200).json({ message: `Purchase order sent to ${email}.` });
+  res
+    .status(200)
+    .json({ message: `Purchase order sent to ${emails.join(", ")}.` });
 };

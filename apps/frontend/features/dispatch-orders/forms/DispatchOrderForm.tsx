@@ -18,6 +18,7 @@ import {
   DispatchOrderItemsFlushProvider,
   useDispatchOrderItemsFlush,
 } from "./context/DispatchOrderItemsFlushContext";
+import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
 import type { DispatchOrder } from "../types/server-types";
 
 interface DispatchOrderFormProps {
@@ -133,6 +134,7 @@ function DispatchOrderFormContent({
     append,
     remove,
     handleSubmit,
+    emailDialog,
     isDirty,
     rootError,
     isSubmitting,
@@ -242,6 +244,13 @@ function DispatchOrderFormContent({
           showDirtyIndicator={mode === "edit"}
         />
       </form>
+      <EmailRecipientsDialog
+        {...emailDialog}
+        title="Emit dispatch order"
+        description="The dispatch order will be emitted and the client copy sent to the recipients below."
+        documentLabel="dispatch order"
+        confirmLabel="Emit & send"
+      />
     </Form>
   );
 }

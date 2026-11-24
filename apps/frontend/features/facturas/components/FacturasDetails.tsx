@@ -5,7 +5,7 @@ import { useFactura } from "../hooks/useFacturas";
 import { useFacturaModal } from "../hooks/useFacturasModal";
 import { useDocumentsForDocument } from "@/features/documents/hooks/useDocuments";
 import { facturaApi, facturaUtils } from "../services/factura-api";
-import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
+import { ResendDocumentButton } from "@/components/shared/resend-document-button";
 import { FacturasDocumentList } from "./FacturasDocumentList";
 // import { FacturasReturnDialog } from "./FacturasReturnDialog";
 import { EntityDeleteModal } from "@/components/shared/entity-delete-modal";
@@ -958,11 +958,11 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
           icon: null,
           onClick: () => {},
           customRender: (
-            <ResendDocumentPopover
+            <ResendDocumentButton
               documentLabel="invoice"
-              defaultEmail={factura.FGCorreo1}
-              onSend={(email) =>
-                facturaApi.resendInvoice(factura.FGOrgSecuencia, email)
+              defaultEmails={[factura.FGCorreo1, factura.FGCorreo2]}
+              onSend={(emails) =>
+                facturaApi.resendInvoice(factura.FGOrgSecuencia, emails)
               }
             />
           ),

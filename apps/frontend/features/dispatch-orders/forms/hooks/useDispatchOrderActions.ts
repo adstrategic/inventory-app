@@ -43,7 +43,8 @@ export function useDispatchOrderActions({
    * - EMIT mode: Emits the dispatch order
    */
   const handleSubmit = async (
-    data: UpdateDispatchOrderData | CreateDispatchOrderHeaderData
+    data: UpdateDispatchOrderData | CreateDispatchOrderHeaderData,
+    emails?: string[],
   ) => {
     if (mode === "create") {
       // Create header (data is already validated as CreateDispatchOrderHeaderData)
@@ -87,6 +88,7 @@ export function useDispatchOrderActions({
       await emitMutation.mutateAsync({
         sequence: dispatchOrder.DOGOrgSecuencia,
         data: data as UpdateDispatchOrderData,
+        emails,
       });
 
       toast({

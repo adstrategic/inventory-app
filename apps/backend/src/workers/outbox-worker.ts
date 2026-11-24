@@ -157,6 +157,7 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
     secuencia,
     clienteEmail,
     clienteEmail2,
+    emails: chosenEmails,
     nro,
     clienteNombre,
     usuario,
@@ -164,6 +165,8 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
     secuencia: number;
     clienteEmail: string;
     clienteEmail2: string;
+    /** Recipients picked in the dialog; falls back to clienteEmail/clienteEmail2. */
+    emails?: string[];
     nro: number;
     clienteNombre: string;
     usuario: string;
@@ -194,9 +197,9 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
   // Step 3: Send emails in batch (if not done and not skipped)
   if (!event.emailSent && !event.emailSkipped) {
     // Collect all valid emails
-    let emails = [clienteEmail, clienteEmail2].filter(
-      (email) => email && email !== "N/A",
-    );
+    let emails = (
+      chosenEmails?.length ? chosenEmails : [clienteEmail, clienteEmail2]
+    ).filter((email) => email && email !== "N/A");
 
     // Filter out emails that already permanently failed or were successfully sent
     const existingResults: EmailResults =
@@ -298,11 +301,13 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
 }
 
 async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
-  const { secuencia, nro, usuario } = event.payload as {
+  const { secuencia, nro, usuario, emails: chosenEmails } = event.payload as {
     secuencia: number;
     nro: number;
     usuario: string;
     organizationId: string;
+    /** Client-copy recipients picked in the emit dialog; falls back to DOGCorreo1/2. */
+    emails?: string[];
   };
 
   // Step 1: Generate the single document (client variant) and the pick list that goes
@@ -368,10 +373,11 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
       pdfBuffer,
       organizationName: organization?.name,
       clientName,
-      clientEmails: normalizeDispatchRecipientEmails([
-        dispatchOrder?.DOGCorreo1,
-        dispatchOrder?.DOGCorreo2,
-      ]),
+      clientEmails: normalizeDispatchRecipientEmails(
+        chosenEmails?.length
+          ? chosenEmails
+          : [dispatchOrder?.DOGCorreo1, dispatchOrder?.DOGCorreo2],
+      ),
     });
   } catch (err) {
     errors.push(err);
@@ -565,11 +571,13 @@ async function sendClientCopy(
 }
 
 async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
-  const { secuencia, nro, usuario } = event.payload as {
+  const { secuencia, nro, usuario, emails: chosenEmails } = event.payload as {
     secuencia: number;
     nro: number;
     usuario: string;
     organizationId: string;
+    /** Supplier recipients picked in the issue dialog; falls back to POGCorreo1/2. */
+    emails?: string[];
   };
 
   // Step 1: Generate PDF
@@ -602,10 +610,11 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
       select: { POGCorreo1: true, POGCorreo2: true },
     });
 
-    const supplierEmails = normalizeDispatchRecipientEmails([
-      purchaseOrder?.POGCorreo1,
-      purchaseOrder?.POGCorreo2,
-    ]);
+    const supplierEmails = normalizeDispatchRecipientEmails(
+      chosenEmails?.length
+        ? chosenEmails
+        : [purchaseOrder?.POGCorreo1, purchaseOrder?.POGCorreo2],
+    );
 
     const organization = await prisma.organization.findUnique({
       where: { id: event.organizationId },

@@ -49,7 +49,7 @@ import {
   dispatchOrderApi,
   dispatchOrderUtils,
 } from "../services/dispatch-order-api";
-import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
+import { ResendDocumentButton } from "@/components/shared/resend-document-button";
 import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
 import { DispatchOrderAnnulModal } from "./DispatchOrderAnnulModal";
@@ -676,13 +676,16 @@ export function DispatchOrderDetails({
                 icon: null,
                 onClick: () => {},
                 customRender: (
-                  <ResendDocumentPopover
+                  <ResendDocumentButton
                     documentLabel="dispatch order"
-                    defaultEmail={dispatchOrder.DOGCorreo1}
-                    onSend={(email) =>
+                    defaultEmails={[
+                      dispatchOrder.DOGCorreo1,
+                      dispatchOrder.DOGCorreo2,
+                    ]}
+                    onSend={(emails) =>
                       dispatchOrderApi.resendDispatchOrder(
                         dispatchOrder.DOGOrgSecuencia,
-                        email,
+                        emails,
                       )
                     }
                   />

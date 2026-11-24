@@ -61,7 +61,7 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
       return;
     }
     try {
-      await reissue.mutateAsync(secuencia);
+      await reissue.mutateAsync({ secuencia });
       toast.success("Purchase order re-issued and re-sent to the supplier");
       router.push(`/purchase-orders/${secuencia}`);
     } catch (err: any) {

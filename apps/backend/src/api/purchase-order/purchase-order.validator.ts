@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { emailRecipientsSchema } from "../../utils/resend-document.validator.js";
 import { nullableOptional } from "../../utils/fns.js";
 import {
   EstadoPurchaseOrder,
@@ -160,7 +161,14 @@ export const actualizarPurchaseOrderItemSchema = z.object({
 });
 
 // Issue (DRAFT -> ISSUED). No body needed beyond optional header overrides.
-export const issuePurchaseOrderSchema = z.object({}).passthrough();
+export const issuePurchaseOrderSchema = z
+  .object({ emails: emailRecipientsSchema.optional() })
+  .passthrough();
+
+// Re-issue: optional recipients override (defaults to the order's supplier emails).
+export const reissuePurchaseOrderSchema = z.object({
+  emails: emailRecipientsSchema.optional(),
+});
 
 // ===== TIPOS =====
 

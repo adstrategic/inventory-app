@@ -561,6 +561,7 @@ export const issuePurchaseOrder = async (
   secuencia: number,
   organizationId: string,
   data: ActualizarPurchaseOrderDto,
+  emails?: string[],
 ) => {
   const { purchaseOrderIssued, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -618,6 +619,7 @@ export const issuePurchaseOrder = async (
             nro: purchaseOrderIssued.POGNro,
             usuario: purchaseOrderIssued.usuario,
             organizationId,
+            ...(emails?.length ? { emails } : {}),
           },
           status: "PENDING",
           maxAttempts: 3,
@@ -650,6 +652,7 @@ export const issuePurchaseOrder = async (
 export const reissuePurchaseOrder = async (
   secuencia: number,
   organizationId: string,
+  emails?: string[],
 ) => {
   const { purchaseOrder, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -690,6 +693,7 @@ export const reissuePurchaseOrder = async (
             usuario: purchaseOrder.usuario,
             organizationId,
             reissue: true,
+            ...(emails?.length ? { emails } : {}),
           },
           status: "PENDING",
           maxAttempts: 3,

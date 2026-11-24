@@ -21,12 +21,21 @@ import {
 } from "@/components/ui/select";
 import { FileText, Loader2 } from "lucide-react";
 import type { TipoPago } from "@/features/facturas/types/server-types";
+import {
+  EmailRecipientsFields,
+  initialRecipients,
+  validateRecipients,
+} from "@/components/shared/email-recipients-dialog";
 import { DispatchOrder } from "../types/server-types";
 
 interface DispatchOrderToInvoiceModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onConfirm: (diasParaVencimiento: number, pago: TipoPago) => Promise<void>;
+  onConfirm: (
+    diasParaVencimiento: number,
+    pago: TipoPago,
+    emails: string[],
+  ) => Promise<void>;
   dispatchOrder: DispatchOrder | null;
   isCreating: boolean;
 }
@@ -44,6 +53,8 @@ export function DispatchOrderToInvoiceModal({
   >(defaultDays);
   const [pago, setPago] = useState<TipoPago>("CONTADO");
   const [error, setError] = useState<string>("");
+  const [emails, setEmails] = useState<string[]>([""]);
+  const validEmails = validateRecipients(emails);
 
   // Reset to default when modal opens or dispatch order changes
   useEffect(() => {
@@ -52,6 +63,9 @@ export function DispatchOrderToInvoiceModal({
       setDiasParaVencimiento(defaultDays);
       setPago("CONTADO");
       setError("");
+      setEmails(
+        initialRecipients([dispatchOrder.DOGCorreo1, dispatchOrder.DOGCorreo2]),
+      );
     }
   }, [isOpen, dispatchOrder]);
 
@@ -104,9 +118,11 @@ export function DispatchOrderToInvoiceModal({
       return;
     }
 
+    if (!validEmails) return;
+
     // Clear any previous errors
     setError("");
-    await onConfirm(numValue, pago);
+    await onConfirm(numValue, pago, validEmails);
   };
 
   return (
@@ -181,6 +197,11 @@ export function DispatchOrderToInvoiceModal({
               </p>
             )}
           </div>
+          <EmailRecipientsFields
+            emails={emails}
+            onChange={setEmails}
+            disabled={isCreating}
+          />
         </div>
 
         <DialogFooter className="flex space-x-2">
@@ -190,7 +211,9 @@ export function DispatchOrderToInvoiceModal({
           <Button
             variant="default"
             onClick={handleConfirm}
-            disabled={isCreating || !!error || diasParaVencimiento === ""}
+            disabled={
+              isCreating || !!error || diasParaVencimiento === "" || !validEmails
+            }
             className="flex items-center space-x-2"
           >
             {isCreating ? (

@@ -159,10 +159,13 @@ export const purchaseOrderApi = {
     return result.items;
   },
 
-  async issue(secuencia: number): Promise<ServerPurchaseOrder> {
+  async issue(
+    secuencia: number,
+    emails?: string[],
+  ): Promise<ServerPurchaseOrder> {
     const response = await apiFetch(`${BASE}/${secuencia}/issue`, {
       method: "PATCH",
-      body: JSON.stringify({}),
+      body: JSON.stringify(emails?.length ? { emails } : {}),
     });
     const result = await handleApiResponse<{
       purchaseOrder: ServerPurchaseOrder;
@@ -172,10 +175,13 @@ export const purchaseOrderApi = {
 
   // Re-generates the PDF from the current items and re-sends it to the
   // supplier through the same outbox path as the initial issue.
-  async reissue(secuencia: number): Promise<ServerPurchaseOrder> {
+  async reissue(
+    secuencia: number,
+    emails?: string[],
+  ): Promise<ServerPurchaseOrder> {
     const response = await apiFetch(`${BASE}/${secuencia}/reissue`, {
       method: "PATCH",
-      body: JSON.stringify({}),
+      body: JSON.stringify(emails?.length ? { emails } : {}),
     });
     const result = await handleApiResponse<{
       purchaseOrder: ServerPurchaseOrder;
@@ -183,11 +189,11 @@ export const purchaseOrderApi = {
     return result.purchaseOrder;
   },
 
-  // Resends the issued PDF to an email chosen by the user.
-  async resend(secuencia: number, email: string): Promise<void> {
+  // Resends the issued PDF to the emails chosen by the user.
+  async resend(secuencia: number, emails: string[]): Promise<void> {
     const response = await apiFetch(`${BASE}/${secuencia}/resend`, {
       method: "POST",
-      body: JSON.stringify({ email }),
+      body: JSON.stringify({ emails }),
     });
     return handleApiResponse<void>(response);
   },

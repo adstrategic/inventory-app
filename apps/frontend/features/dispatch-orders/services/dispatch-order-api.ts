@@ -115,12 +115,13 @@ export const dispatchOrderApi = {
   async emitirDispatchOrder(
     id: number,
     data: UpdateDispatchOrderData,
+    emails?: string[],
   ): Promise<ServerEmitDispatchOrderResponse> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}/emit`,
       {
         method: "PATCH",
-        body: JSON.stringify(data),
+        body: JSON.stringify(emails?.length ? { ...data, emails } : data),
       },
     );
 
@@ -345,11 +346,14 @@ export const dispatchOrderApi = {
     return result.items;
   },
 
-  // Resend the dispatch order document (client copy) to an email chosen by the user
-  async resendDispatchOrder(secuencia: number, email: string): Promise<void> {
+  // Resend the dispatch order document (client copy) to the emails chosen by the user
+  async resendDispatchOrder(
+    secuencia: number,
+    emails: string[],
+  ): Promise<void> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/resend`,
-      { method: "POST", body: JSON.stringify({ email }) },
+      { method: "POST", body: JSON.stringify({ emails }) },
     );
     return handleApiResponse<void>(response);
   },
@@ -396,6 +400,7 @@ export const dispatchOrderApi = {
     dispatchOrderId: number,
     diasParaVencimiento: number,
     pago: TipoPago,
+    emails?: string[],
   ): Promise<{ FGOrgSecuencia: number }> {
     const response = await apiFetch(`${API_BASE_URL}/api/inventario/facturas`, {
       method: "POST",
@@ -403,6 +408,7 @@ export const dispatchOrderApi = {
         dispatchOrderId,
         diasParaVencimiento,
         pago,
+        ...(emails?.length ? { emails } : {}),
       }),
     });
 

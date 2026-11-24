@@ -1,3 +1,4 @@
+import { emailRecipientsSchema } from "../../utils/resend-document.validator.js";
 import type { Response } from "express";
 import * as service from "./dispatch-order.service.js";
 import * as documentService from "../documents/documents.service.js";
@@ -194,9 +195,17 @@ export const emitDispatchOrderHandler = async (
   try {
     const { organizationId, mes, ano } = getContext(req);
     const { id } = req.params;
-    const data = req.body;
+    const { emails: rawEmails, ...data } = req.body ?? {};
+    const emails = emailRecipientsSchema.optional().parse(rawEmails);
 
-    const factura = await service.emitInvoice(id, organizationId, data, mes, ano);
+    const factura = await service.emitInvoice(
+      id,
+      organizationId,
+      data,
+      mes,
+      ano,
+      emails,
+    );
 
     res.status(200).json({
       message: "Invoice emitted successfully",
@@ -825,7 +834,7 @@ export const resendDispatchOrderEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { email } = req.body;
+  const { emails } = req.body;
 
   const dispatchOrder = await service.getDispatchOrderBySecuencia(
     secuencia,
@@ -857,13 +866,15 @@ export const resendDispatchOrderEmailHandler = async (
     "client",
   );
   const result = await sendDispatchOrderIssuedClientEmailBatch(
-    [email],
+    emails,
     dispatchOrder.DOGNro,
     organization?.name,
     clientName,
     pdfBuffer,
   );
-  assertEmailDelivered(result, email);
+  assertEmailDelivered(result, emails);
 
-  res.status(200).json({ message: `Dispatch order sent to ${email}.` });
+  res
+    .status(200)
+    .json({ message: `Dispatch order sent to ${emails.join(", ")}.` });
 };

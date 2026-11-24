@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment } from "react";
+import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Calendar,
@@ -18,7 +18,8 @@ import {
   Truck,
 } from "lucide-react";
 import { toast } from "sonner";
-import { ResendDocumentPopover } from "@/components/shared/resend-document-popover";
+import { ResendDocumentButton } from "@/components/shared/resend-document-button";
+import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
 import {
   EntityDetails,
   type EntityAction,
@@ -96,33 +97,31 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   const itemsById = new Map(items.map((it) => [it.POUId, it]));
   const supplierOrigin = po?.mproved?.ciudad?.estado?.pais?.nombre ?? null;
 
-  const handleIssue = async () => {
+  // Which recipients dialog is open (issue / re-issue); both send to the chosen emails.
+  const [emailDialog, setEmailDialog] = useState<"issue" | "reissue" | null>(
+    null,
+  );
+
+  const handleIssue = () => {
     if (items.length === 0) {
       toast.error("Add at least one item before issuing");
       return;
     }
-    try {
-      await issue.mutateAsync(secuencia);
-      toast.success("Purchase order issued and sent to the supplier");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to issue purchase order");
-    }
+    setEmailDialog("issue");
   };
 
-  const handleReissue = async () => {
-    if (
-      !window.confirm(
-        "Re-issue this purchase order? The PDF will be regenerated with the current items and re-sent to the supplier.",
-      )
-    ) {
-      return;
-    }
-    try {
-      await reissue.mutateAsync(secuencia);
-      toast.success("Purchase order re-issued and re-sent to the supplier");
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to re-issue purchase order");
-    }
+  const handleReissue = () => setEmailDialog("reissue");
+
+  const confirmIssue = async (emails: string[]) => {
+    await issue.mutateAsync({ secuencia, emails });
+    toast.success(`Purchase order issued and sent to ${emails.join(", ")}`);
+  };
+
+  const confirmReissue = async (emails: string[]) => {
+    await reissue.mutateAsync({ secuencia, emails });
+    toast.success(
+      `Purchase order re-issued and re-sent to ${emails.join(", ")}`,
+    );
   };
 
   const handleDelete = async () => {
@@ -719,10 +718,10 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
             icon: null,
             onClick: () => {},
             customRender: (
-              <ResendDocumentPopover
+              <ResendDocumentButton
                 documentLabel="purchase order"
-                defaultEmail={po.POGCorreo1}
-                onSend={(email) => purchaseOrderApi.resend(secuencia, email)}
+                defaultEmails={[po.POGCorreo1, po.POGCorreo2]}
+                onSend={(emails) => purchaseOrderApi.resend(secuencia, emails)}
               />
             ),
           },
@@ -743,6 +742,7 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
     : [];
 
   return (
+    <>
     <EntityDetails
       title={po ? `Purchase Order #${po.POGNro}` : "Purchase Order Details"}
       subtitle={po?.mproved ? `Supplier: ${po.mproved.MPDescripcion}` : ""}
@@ -758,5 +758,24 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
       notFoundIcon={<FileText className="h-12 w-12 text-muted-foreground" />}
       onBack={() => router.push("/purchase-orders")}
     />
+    <EmailRecipientsDialog
+      open={emailDialog !== null}
+      onOpenChange={(open) => !open && setEmailDialog(null)}
+      title={
+        emailDialog === "reissue"
+          ? "Re-issue purchase order"
+          : "Issue purchase order"
+      }
+      description={
+        emailDialog === "reissue"
+          ? "The PDF will be regenerated with the current items and sent to the recipients below."
+          : "The purchase order will be issued and sent to the recipients below."
+      }
+      defaultEmails={[po?.POGCorreo1, po?.POGCorreo2]}
+      documentLabel="purchase order"
+      confirmLabel={emailDialog === "reissue" ? "Re-issue & send" : "Issue & send"}
+      onConfirm={emailDialog === "reissue" ? confirmReissue : confirmIssue}
+    />
+    </>
   );
 }

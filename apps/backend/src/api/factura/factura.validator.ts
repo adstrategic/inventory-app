@@ -1,3 +1,4 @@
+import { emailRecipientsSchema } from "../../utils/resend-document.validator.js";
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns.js";
 import { TipoPago } from "../../generated/prisma/client.js";
@@ -56,6 +57,8 @@ export const crearFacturaSchema = z.object({
   pago: z.nativeEnum(TipoPago, {
     required_error: "Payment type is required",
   }),
+  /** Recipients picked in the dialog; defaults to the dispatch order's DOGCorreo1/2. */
+  emails: emailRecipientsSchema.optional(),
 });
 
 // Esquema para crear devoluciones

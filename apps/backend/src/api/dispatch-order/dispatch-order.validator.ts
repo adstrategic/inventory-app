@@ -1,3 +1,4 @@
+import { emailRecipientsSchema } from "../../utils/resend-document.validator.js";
 import { z } from "zod";
 import { nullableOptional } from "../../utils/fns.js";
 
@@ -158,6 +159,8 @@ export const emitirDispatchOrderSchema = baseDispatchOrderSchema
       .min(1, "At least one item is required")
       .max(999, "Cannot exceed 999 items")
       .optional(),
+    /** Recipients picked in the emit dialog for the client copy; defaults to DOGCorreo1/2. */
+    emails: emailRecipientsSchema.optional(),
   });
 
 // ===== NUEVOS ESQUEMAS PARA PERSISTENCIA EN TIEMPO REAL =====

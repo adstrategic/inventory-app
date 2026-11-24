@@ -5,7 +5,7 @@ import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { DispatchOrder } from "../../types/server-types";
 import type { ServerDispatchOrderItem } from "../../types/server-types";
 import { useDispatchOrderActions } from "./useDispatchOrderActions";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
 import {
   DispatchOrderItemUpdateError,
@@ -118,6 +118,26 @@ export function useDispatchOrderFormLogic({
     entityName: "dispatch order",
   });
 
+  // EMIT mode: after validation, ask who receives the client copy before emitting.
+  const [pendingEmitData, setPendingEmitData] = useState<ReturnType<
+    typeof processFormData
+  > | null>(null);
+
+  const emailDialog = {
+    open: pendingEmitData !== null,
+    onOpenChange: (open: boolean) => {
+      if (!open) setPendingEmitData(null);
+    },
+    defaultEmails: [
+      form.getValues("DOGCorreo1"),
+      form.getValues("DOGCorreo2"),
+    ] as Array<string | null | undefined>,
+    onConfirm: async (emails: string[]) => {
+      if (!pendingEmitData) return;
+      await dispatchOrderActions.handleSubmit(pendingEmitData, emails);
+    },
+  };
+
   // Form submission with validation and auto-scroll
   // Used in all modes: CREATE (creates header), EDIT (updates header), EMIT (emits order)
   const handleSubmit = form.handleSubmit(
@@ -129,6 +149,10 @@ export function useDispatchOrderFormLogic({
         }
 
         const apiData = processFormData(data);
+        if (mode === "emit") {
+          setPendingEmitData(apiData);
+          return;
+        }
         await dispatchOrderActions.handleSubmit(apiData);
       } catch (error) {
         if (error instanceof DispatchOrderItemUpdateError) {
@@ -163,6 +187,7 @@ export function useDispatchOrderFormLogic({
     remove,
     watchedItems,
     handleSubmit,
+    emailDialog,
     isDirty,
     rootError: form.formState.errors.root,
     handleErrorWithToast, // Expose for use in header creation error handling

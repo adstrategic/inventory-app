@@ -47,12 +47,14 @@ export function useDispatchOrderToInvoice() {
     dispatchOrderId: number,
     diasParaVencimiento: number,
     pago: TipoPago,
+    emails?: string[],
   ): Promise<{ success: boolean }> => {
     try {
       const result = await createFacturaMutation.mutateAsync({
         dispatchOrderId,
         diasParaVencimiento,
         pago,
+        emails,
       });
 
       toast({
@@ -89,13 +91,18 @@ export function useDispatchOrderToInvoice() {
     }, 200);
   };
 
-  const handleConfirm = async (diasParaVencimiento: number, pago: TipoPago) => {
+  const handleConfirm = async (
+    diasParaVencimiento: number,
+    pago: TipoPago,
+    emails?: string[],
+  ) => {
     if (!selectedDispatchOrder) return;
 
     const result = await handleCreateInvoice(
       selectedDispatchOrder.DOGId,
       diasParaVencimiento,
       pago,
+      emails,
     );
 
     if (result.success) {

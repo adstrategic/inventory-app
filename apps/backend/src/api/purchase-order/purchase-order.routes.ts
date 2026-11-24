@@ -9,6 +9,7 @@ import {
   agregarPurchaseOrderItemSchema,
   actualizarPurchaseOrderItemSchema,
   issuePurchaseOrderSchema,
+  reissuePurchaseOrderSchema,
 } from "./purchase-order.validator.js";
 import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
 import { processRequest } from "zod-express-middleware";
@@ -109,7 +110,10 @@ router.patch(
 router.patch(
   "/:secuencia/reissue",
   requirePermission({ purchaseOrder: ["issue"] }) as any,
-  processRequest({ params: getPurchaseOrderBySecuenciaSchema }),
+  processRequest({
+    params: getPurchaseOrderBySecuenciaSchema,
+    body: reissuePurchaseOrderSchema,
+  }),
   asyncHandler(controller.reissuePurchaseOrderHandler),
 );
 
