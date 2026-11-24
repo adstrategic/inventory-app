@@ -89,15 +89,21 @@ export interface BatchEmailResult {
   transientFailures: Array<{ email: string; error: string }>;
 }
 
-/** Throws when a single-recipient resend did not get delivered. */
+/** Throws when any recipient of a resend did not get the email delivered. */
 export function assertEmailDelivered(
   result: BatchEmailResult,
-  email: string,
+  emails: string | string[],
 ): void {
-  if (result.success.length > 0) return;
-  const failure = [...result.permanentFailures, ...result.transientFailures][0];
+  const failures = [...result.permanentFailures, ...result.transientFailures];
+  if (failures.length === 0 && result.success.length > 0) return;
+  const target = Array.isArray(emails) ? emails.join(", ") : emails;
+  if (failures.length === 0) {
+    throw new Error(`Could not send the email to ${target}.`);
+  }
   throw new Error(
-    `Could not send the email to ${email}${failure ? `: ${failure.error}` : "."}`,
+    `Could not send the email to ${failures
+      .map((f) => `${f.email} (${f.error})`)
+      .join(", ")}`,
   );
 }
 
