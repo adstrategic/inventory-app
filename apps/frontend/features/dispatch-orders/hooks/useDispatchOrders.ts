@@ -251,15 +251,20 @@ export function useCreateFacturaFromDispatchOrder() {
   });
 }
 
-// Hook to regenerate emitted dispatch PDF after returns (EMITTED)
+// Hook to regenerate emitted dispatch PDF after item edits (EMITTED)
 export function useRegenerateEmittedDispatchPdf() {
   const queryClient = useQueryClient();
   const queries = useDispatchOrderQueries();
 
   return useMutation({
-    mutationFn: (secuencia: number) =>
-      dispatchOrderApi.regenerarPdfEmitidoDispatchOrder(secuencia),
-    onSuccess: (_, secuencia) => {
+    mutationFn: ({
+      secuencia,
+      emails,
+    }: {
+      secuencia: number;
+      emails?: string[];
+    }) => dispatchOrderApi.regenerarPdfEmitidoDispatchOrder(secuencia, emails),
+    onSuccess: (_, { secuencia }) => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.invalidateQueries({
         queryKey: queries.keys.detail(secuencia),

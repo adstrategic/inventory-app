@@ -228,7 +228,7 @@ export const dispatchOrderHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { secuencia } = req.params;
     const files = req.files as Express.Multer.File[];
 
@@ -248,6 +248,8 @@ export const dispatchOrderHandler = async (
       files,
       organizationId,
       usuario,
+      mes,
+      ano,
     );
 
     res.status(200).json({
@@ -295,7 +297,8 @@ export const uploadSignedDocumentHandler = async (
 };
 
 /**
- * Regenerates emitted dispatch PDF, replaces S3 auto PDF, emails warehouse managers.
+ * Regenerates emitted dispatch PDF, replaces S3 auto PDF, emails warehouse managers
+ * and the client (recipients from the dialog, or DOGCorreo1/2 as fallback).
  */
 export const regenerateEmittedDispatchOrderPdfHandler = async (
   req: TypedRequest<typeof getDispatchOrderBySecuenciaSchema, any, any>,
@@ -304,11 +307,13 @@ export const regenerateEmittedDispatchOrderPdfHandler = async (
   try {
     const { organizationId, usuario } = getContext(req);
     const { secuencia } = req.params;
+    const emails = emailRecipientsSchema.optional().parse(req.body?.emails);
 
     const dispatchOrder = await service.regenerateEmittedDispatchOrderPdf(
       secuencia,
       organizationId,
       usuario,
+      emails,
     );
 
     res.status(200).json({
@@ -571,10 +576,10 @@ export const deleteDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId } = getContext(req);
+    const { organizationId, usuario } = getContext(req);
     const { id, itemId } = req.params;
 
-    await service.deleteDispatchOrderItem(id, itemId, organizationId);
+    await service.deleteDispatchOrderItem(id, itemId, organizationId, usuario);
 
     res.status(204).send();
   } catch (error: any) {

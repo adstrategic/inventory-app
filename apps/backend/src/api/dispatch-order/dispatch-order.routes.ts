@@ -1,4 +1,7 @@
-import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
+import {
+  emailRecipientsSchema,
+  resendDocumentBodySchema,
+} from "../../utils/resend-document.validator.js";
 import asyncHandler from "../../middleware/async-handler.js";
 import { Router } from "express";
 import * as controller from "./dispatch-order.controller.js";
@@ -79,11 +82,17 @@ router.post(
   controller.uploadSignedDocumentHandler,
 );
 
-// POST /api/inventario/dispatch-orders/:secuencia/regenerate-emitted-pdf - After EMITTED return: new PDF, S3, email warehouse
+// POST /api/inventario/dispatch-orders/:secuencia/regenerate-emitted-pdf - After EMITTED edit: new PDF, S3, email warehouse + client
 router.post(
   "/:secuencia/regenerate-emitted-pdf",
   requirePermission({ dispatchOrder: ["create"] }) as any,
-  processRequest({ params: getDispatchOrderBySecuenciaSchema }),
+  processRequest({
+    params: getDispatchOrderBySecuenciaSchema,
+    body: z
+      .object({ emails: emailRecipientsSchema.optional() })
+      .optional()
+      .default({}),
+  }),
   controller.regenerateEmittedDispatchOrderPdfHandler,
 );
 

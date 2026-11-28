@@ -30,7 +30,7 @@ export const publicRegistrarClienteBodySchema = z.object({
   CDireccion: z
     .string()
     .min(1, "Address is required")
-    .max(30, "Address cannot exceed 30 characters"),
+    .max(200, "Address cannot exceed 200 characters"),
 
   CCiudadId: z.coerce
     .number({ required_error: "City ID is required" })
@@ -63,7 +63,7 @@ export const publicRegistrarClienteBodySchema = z.object({
   CCupoAutorizado: z.coerce.number().int().nonnegative().default(0),
 
   // Extended optional fields from Customer Registration PDF
-  CFacturaDireccion: z.string().max(50).optional().nullable(),
+  CFacturaDireccion: z.string().max(200).optional().nullable(),
   CCuentasPagaNombre: z.string().max(50).optional().nullable(),
   CAgenteNombre: z.string().max(50).optional().nullable(),
   CAgenteTelefono: nullableOptional(

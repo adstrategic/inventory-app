@@ -50,6 +50,7 @@ import {
   dispatchOrderUtils,
 } from "../services/dispatch-order-api";
 import { ResendDocumentButton } from "@/components/shared/resend-document-button";
+import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
 import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
 import { DispatchOrderAnnulModal } from "./DispatchOrderAnnulModal";
@@ -106,6 +107,8 @@ export function DispatchOrderDetails({
   // State for the "upload signed document" dialog
   const [isSignedDocumentDialogOpen, setIsSignedDocumentDialogOpen] =
     useState(false);
+  // State for re-emit recipient dialog
+  const [isReemitDialogOpen, setIsReemitDialogOpen] = useState(false);
 
   // Hook for invoice conversion
   const invoiceConversion = useDispatchOrderToInvoice();
@@ -592,6 +595,13 @@ export function DispatchOrderDetails({
         ...(isEmitted && dispatchOrder
           ? [
               {
+                label: "Edit Items",
+                icon: <Edit className="h-6 w-6" />,
+                onClick: () => {
+                  router.push(`/dispatch-orders/edit/${dispatchOrderSequence}`);
+                },
+              },
+              {
                 label: "Dispatch",
                 icon: <Truck className="h-6 w-6" />,
                 onClick: () => {
@@ -601,36 +611,15 @@ export function DispatchOrderDetails({
                 },
                 disabled: needsPdfRefresh,
                 disabledReason:
-                  "Regenerate the dispatch PDF and notify the warehouse before dispatching.",
+                  "The items changed after the last emission. Re-emit the order before dispatching.",
               },
               ...(needsPdfRefresh
                 ? [
                     {
-                      label: "Regenerate PDF & notify warehouse",
+                      label: "Re-emit & notify",
                       icon: <RefreshCw className="h-6 w-6" />,
                       onClick: () => {
-                        regenerateEmittedPdf.mutate(
-                          dispatchOrder.DOGOrgSecuencia,
-                          {
-                            onSuccess: () => {
-                              toast({
-                                title: "PDF updated",
-                                description:
-                                  "The warehouse has been sent the updated dispatch PDF.",
-                              });
-                            },
-                            onError: (err: unknown) => {
-                              toast({
-                                title: "Regeneration failed",
-                                description:
-                                  err instanceof Error
-                                    ? err.message
-                                    : "Could not regenerate the dispatch PDF.",
-                                variant: "destructive",
-                              });
-                            },
-                          },
-                        );
+                        setIsReemitDialogOpen(true);
                       },
                       isLoading: regenerateEmittedPdf.isPending,
                     },
@@ -650,15 +639,17 @@ export function DispatchOrderDetails({
                           invoiceConversion.openModal(dispatchOrder);
                       },
                     },
+                    // Inventory only leaves the warehouse on dispatch, so only
+                    // dispatched orders have anything to return.
+                    {
+                      label: "Return Inventory",
+                      icon: <RotateCcw className="h-6 w-6" />,
+                      onClick: () => {
+                        setIsReturnDialogOpen(true);
+                      },
+                    },
                   ]
                 : []),
-              {
-                label: "Return Inventory",
-                icon: <RotateCcw className="h-6 w-6" />,
-                onClick: () => {
-                  setIsReturnDialogOpen(true);
-                },
-              },
               {
                 label: "Void",
                 icon: <XCircle className="h-6 w-6" />,
@@ -801,6 +792,33 @@ export function DispatchOrderDetails({
           onConfirm={annulment.handleConfirm}
           dispatchOrder={annulment.selectedDispatchOrder}
           isAnulling={annulment.isAnulling}
+        />
+      )}
+
+      {/* Re-emit recipient dialog */}
+      {dispatchOrder && (
+        <EmailRecipientsDialog
+          open={isReemitDialogOpen}
+          onOpenChange={setIsReemitDialogOpen}
+          title="Re-emit dispatch order"
+          description="The updated document will be sent to the warehouse and to the client recipients below."
+          defaultEmails={[
+            dispatchOrder.DOGCorreo1,
+            dispatchOrder.DOGCorreo2,
+          ]}
+          documentLabel="dispatch order"
+          confirmLabel="Re-emit & send"
+          onConfirm={async (emails) => {
+            await regenerateEmittedPdf.mutateAsync({
+              secuencia: dispatchOrder.DOGOrgSecuencia,
+              emails,
+            });
+            toast({
+              title: "Dispatch order re-emitted",
+              description:
+                "The updated document was sent to the warehouse and the client.",
+            });
+          }}
         />
       )}
     </>

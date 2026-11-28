@@ -53,3 +53,17 @@ test("buildDispatchWarehouseRecipients still copies sales and admin when there a
     "admin@cimaproduceinc.com",
   ]);
 });
+
+test("buildDispatchWarehouseRecipients leaves out the internal copies locally (NODE_ENV=development)", () => {
+  const previous = process.env.NODE_ENV;
+  process.env.NODE_ENV = "development";
+  try {
+    assert.deepEqual(
+      buildDispatchWarehouseRecipients(["manager@example.com"]),
+      ["manager@example.com"],
+    );
+  } finally {
+    if (previous === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = previous;
+  }
+});

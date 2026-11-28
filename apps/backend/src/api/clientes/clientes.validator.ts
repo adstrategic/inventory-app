@@ -61,7 +61,7 @@ export const crearClienteSchema = z.object({
   CDireccion: z
     .string({ required_error: "Address is required" })
     .min(1, "Address cannot be empty")
-    .max(30, "Address cannot exceed 30 characters"),
+    .max(200, "Address cannot exceed 200 characters"),
 
   CTelefono1: z
     .string()
@@ -105,7 +105,7 @@ export const crearClienteSchema = z.object({
   CAbonos: z.coerce.number().int().nonnegative().default(0),
 
   // Extended registration fields (from Customer Registration PDF)
-  CFacturaDireccion: z.string().max(50).optional().nullable(),
+  CFacturaDireccion: z.string().max(200).optional().nullable(),
   CCuentasPagaNombre: z.string().max(50).optional().nullable(),
   CAgenteNombre: z.string().max(50).optional().nullable(),
   CAgenteTelefono: nullableOptional(

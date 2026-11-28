@@ -47,19 +47,15 @@ export function buildWarehouseLines(
 }
 
 /**
- * Joins the lots behind a merged row, keeping first-appearance order and dropping the
- * "N/A" placeholder unless every source row lacked a lot.
- */
-function joinLots(lots: readonly string[]): string {
-  const distinct = [...new Set(lots)];
-  const real = distinct.filter((lot) => lot !== "N/A");
-  return real.length > 0 ? real.join(", ") : "N/A";
-}
-
-/**
- * Client copy: rows resolving to the same effective product are merged into one, summing
- * quantity and weight and listing the lots they came from. The real product name of a
- * substituted line never appears — only the description the client was promised.
+ * Client copy: rows resolving to the same effective product AND the same lot are merged
+ * into one, summing quantity and weight. Keying on the lot (not just the product) keeps
+ * each lot on its own line, so the client — and the warehouse picking against this copy —
+ * can see how much of each lot ships. The real product name of a substituted line never
+ * appears: only the description the client was promised.
+ *
+ * A substitution that ships under the dispatched product on the same lot still merges
+ * (its real name stays hidden); a substitution on a different lot stays as its own row,
+ * still printed under the promised description.
  *
  * Merging cannot change `totalQuantity` / `totalWeightKg`, which are summed from the raw
  * rows: this only regroups the same numbers.
@@ -67,39 +63,40 @@ function joinLots(lots: readonly string[]): string {
 export function buildClientLines(
   lines: readonly DispatchOrderLineSource[],
 ): DispatchOrderPdfItem[] {
-  const order: number[] = [];
+  const order: string[] = [];
   const groups = new Map<
-    number,
-    { product: string; quantity: number; totalWeightKg: number; lots: string[] }
+    string,
+    { product: string; quantity: number; totalWeightKg: number; lot: string }
   >();
 
   for (const line of lines) {
     const effectiveProductId = line.DOUDispatchAsInvcaruniId ?? line.DOUInvcaruniId;
-    const existing = groups.get(effectiveProductId);
+    const lot = lotOf(line);
+    const key = `${effectiveProductId}|${lot}`;
+    const existing = groups.get(key);
 
     if (existing) {
       existing.quantity += quantityOf(line);
       existing.totalWeightKg += weightOf(line);
-      existing.lots.push(lotOf(line));
       continue;
     }
 
-    order.push(effectiveProductId);
-    groups.set(effectiveProductId, {
+    order.push(key);
+    groups.set(key, {
       product:
         line.dispatchAsInvcaruni?.CKDescripcion ||
         line.invcaruni?.CKDescripcion ||
         "N/A",
       quantity: quantityOf(line),
       totalWeightKg: weightOf(line),
-      lots: [lotOf(line)],
+      lot,
     });
   }
 
-  return order.map((productId) => {
-    const group = groups.get(productId)!;
+  return order.map((key) => {
+    const group = groups.get(key)!;
     return {
-      lot: joinLots(group.lots),
+      lot: group.lot,
       product: group.product,
       quantity: group.quantity,
       totalWeightKg: group.totalWeightKg,

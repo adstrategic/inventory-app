@@ -58,6 +58,8 @@ interface DispatchOrderItemRowProps {
   /** Resolved by DOUId from parent so row order is preserved when form order differs from server order */
   existingItem?: ServerDispatchOrderItem;
   manualLotSelection: "MANUAL" | "AUTOMATICO";
+  /** EMITTED order: every item is reserved automatically, so the Reserve checkbox is hidden. */
+  isEmitted?: boolean;
 }
 
 export function DispatchOrderItemRow({
@@ -71,6 +73,7 @@ export function DispatchOrderItemRow({
   details,
   existingItem: existingItemProp,
   manualLotSelection,
+  isEmitted = false,
 }: DispatchOrderItemRowProps) {
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -415,8 +418,21 @@ export function DispatchOrderItemRow({
         }
       }
 
-      const serverValue = existingItem[fieldName as keyof typeof existingItem];
-      if (serverValue === parsedValue) return;
+      // Compare against what the server really stores (numbers can arrive as strings,
+      // and the reserved flag is DOUReservado on the server) so we never send a PATCH
+      // when nothing actually changed.
+      const serverValue: unknown =
+        fieldName === "DOUReservar"
+          ? existingItem.DOUReservado
+          : existingItem[fieldName as keyof typeof existingItem];
+      const isNumericField =
+        fieldName === "DOUCantidad" ||
+        fieldName === "DOUVrUnitario" ||
+        fieldName === "DOUDescuento";
+      const unchanged = isNumericField
+        ? Number(serverValue) === Number(parsedValue)
+        : (serverValue ?? null) === (parsedValue ?? null);
+      if (unchanged) return;
 
       setUpdatingFields((prev) => new Set(prev).add(fieldName));
 
@@ -954,7 +970,9 @@ export function DispatchOrderItemRow({
 
       {/* Reserve Checkbox - Solo visible si está en DB */}
       <TableCell>
-        {showEditableFields ? (
+        {isEmitted ? (
+          <div className="text-xs text-muted-foreground text-center">Auto</div>
+        ) : showEditableFields ? (
           <FormField
             control={control}
             name={`dispatchOrderU.${index}.DOUReservar`}

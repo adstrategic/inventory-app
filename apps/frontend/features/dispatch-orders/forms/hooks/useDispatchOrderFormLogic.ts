@@ -1,9 +1,11 @@
 import { useFieldArray, useWatch } from "react-hook-form";
-import { useDispatchOrderForm } from "./useDispatchOrderForm";
+import {
+  useDispatchOrderForm,
+  mapServerItemToFormItem as transformServerItemToFormItem,
+} from "./useDispatchOrderForm";
 import { useFormErrorHandler } from "@/lib/hooks/useFormErrorHandler";
 import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { DispatchOrder } from "../../types/server-types";
-import type { ServerDispatchOrderItem } from "../../types/server-types";
 import { useDispatchOrderActions } from "./useDispatchOrderActions";
 import { useEffect, useState } from "react";
 import { useToast } from "@/hooks/use-toast";
@@ -11,21 +13,6 @@ import {
   DispatchOrderItemUpdateError,
   getDispatchOrderItemFieldPath,
 } from "../errors/DispatchOrderItemUpdateError";
-
-function transformServerItemToFormItem(serverItem: ServerDispatchOrderItem) {
-  return {
-    DOUId: serverItem.DOUId,
-    DOUInvcaruniId: serverItem.DOUInvcaruniId,
-    DOUCantidad: Number(serverItem.DOUCantidad),
-    DOUVrUnitario: Number(serverItem.DOUVrUnitario),
-    DOUDescuento: Number(serverItem.DOUDescuento),
-    DOUTieneImpuesto: serverItem.DOUTieneImpuesto,
-    DOUDispatchAsInvcaruniId: serverItem.DOUDispatchAsInvcaruniId ?? null,
-    DOULote: serverItem.DOULote,
-    DOUNroDocumento: serverItem.DOUNroDocumento,
-    DOUReservar: serverItem.DOUReservar,
-  };
-}
 
 interface UseDispatchOrderFormLogicProps {
   initialData?: DispatchOrder;

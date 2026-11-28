@@ -358,14 +358,16 @@ export const dispatchOrderApi = {
     return handleApiResponse<void>(response);
   },
 
-  // Regenerate emitted dispatch PDF and notify warehouse (EMITTED + flag only)
+  // Regenerate emitted dispatch PDF and notify warehouse + client (EMITTED + flag only)
   async regenerarPdfEmitidoDispatchOrder(
     secuencia: number,
+    emails?: string[],
   ): Promise<ServerDispatchOrder> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/regenerate-emitted-pdf`,
       {
         method: "POST",
+        body: JSON.stringify(emails?.length ? { emails } : {}),
       },
     );
 

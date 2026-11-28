@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
 import { BUSINESS_TZ } from "./business-dates.js";
+import { internalEmailCopiesEnabled } from "./internal-email-copies.js";
 
 const CIMA_LOGO_CONTENT_ID = "logo-cima";
 const CIMA_LOGO_PATH = path.join(
@@ -52,7 +53,7 @@ function internalCopyBcc(
   index: number,
   skipInternalCopy = false,
 ): { bcc?: string[] } {
-  return index === 0 && !skipInternalCopy
+  return index === 0 && !skipInternalCopy && internalEmailCopiesEnabled()
     ? { bcc: [...INTERNAL_COPY_BCC] }
     : {};
 }
@@ -521,7 +522,7 @@ export async function sendStatementEmail(
     clientName,
     amount,
     pdfBuffer,
-    bcc: STATEMENT_EMAIL_BCC,
+    ...(internalEmailCopiesEnabled() ? { bcc: STATEMENT_EMAIL_BCC } : {}),
   });
 }
 
@@ -538,7 +539,9 @@ export async function sendStatementScheduledReminderEmail(
     clientName,
     amount,
     pdfBuffer,
-    ...(options?.skipBcc ? {} : { bcc: STATEMENT_EMAIL_BCC }),
+    ...(options?.skipBcc || !internalEmailCopiesEnabled()
+      ? {}
+      : { bcc: STATEMENT_EMAIL_BCC }),
   });
 }
 
@@ -1522,6 +1525,13 @@ export async function sendAdminInvoiceFailureNotification(
 ): Promise<void> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Admin notification not sent.");
+    return;
+  }
+
+  if (!internalEmailCopiesEnabled()) {
+    console.info(
+      `[email] Local environment: admin failure notification for invoice #${invoiceNumber} not sent.`,
+    );
     return;
   }
 

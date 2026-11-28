@@ -22,6 +22,7 @@ interface DispatchOrderItemsSectionProps {
   onAppend: () => void;
   onRemove: (index: number) => void;
   itemsError?: { message?: string };
+  isEmitted?: boolean;
 }
 
 /**
@@ -38,6 +39,7 @@ export function DispatchOrderItemsSection({
   onAppend,
   onRemove,
   itemsError,
+  isEmitted = false,
 }: DispatchOrderItemsSectionProps) {
   // Local state for manual lot selection mode
   // Initialize based on existing items if any are in manual mode, otherwise default to AUTOMATICO
@@ -109,6 +111,7 @@ export function DispatchOrderItemsSection({
           DOGPago={DOGPago}
           details={details}
           manualLotSelection={manualLotSelection}
+          isEmitted={isEmitted}
         />
         {itemsError && (
           <p className="text-sm text-destructive mt-2">{itemsError.message}</p>

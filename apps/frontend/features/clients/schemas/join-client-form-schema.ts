@@ -18,7 +18,7 @@ export const joinClientFormSchema = z.object({
   CDireccion: z
     .string()
     .min(1, "Physical address is required")
-    .max(30, "Max 30 characters (database limit)"),
+    .max(200, "Address must be 200 characters or less"),
 
   CCiudadId: z.coerce.number().int().min(1, "Select a city"),
 
@@ -50,7 +50,7 @@ export const joinClientFormSchema = z.object({
   CAnosEnNegocio: z.coerce.number().int().min(0).max(200).optional().nullable(),
 
   // Step 2 — Contacts
-  CFacturaDireccion: z.string().max(50).optional().nullable(),
+  CFacturaDireccion: z.string().max(200).optional().nullable(),
   CCuentasPagaNombre: z.string().max(50).optional().nullable(),
   CAgenteNombre: z.string().max(50).optional().nullable(),
   CAgenteTelefono: nullableOptional(

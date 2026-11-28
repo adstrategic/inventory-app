@@ -31,7 +31,7 @@ export const crearAlmacenSchema = z.object({
     .positive("The selected city isn't valid"),
   ALNombre: z.string().min(1).max(50),
   ALResponsable: z.string().min(1).max(50),
-  ALDireccion: z.string().min(1).max(50),
+  ALDireccion: z.string().min(1).max(200),
   ALTelefono: z
     .string()
     .min(1, "The phone is required")

@@ -42,10 +42,11 @@ export function DispatchOrderEmitModal({
             <strong>#{dispatchOrder.DOGNro}</strong>? This will:
             <ul className="list-disc list-inside mt-2 space-y-1">
               <li>Change the status from Draft to Issued</li>
-              <li>Deduct inventory from stock</li>
-              <li>Make the dispatch order non-editable</li>
+              <li>Send the document to the warehouse and the client</li>
+              <li>Reserve the stock of every item</li>
+              <li>Lock the header (items can still be edited and re-emitted)</li>
             </ul>
-            This action cannot be undone.
+            Inventory only leaves the warehouse when the order is dispatched.
           </DialogDescription>
         </DialogHeader>
 

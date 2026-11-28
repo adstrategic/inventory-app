@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+
 interface ItemLike {
   DOUInvcaruniId: number;
   DOULote: string;
@@ -192,4 +194,38 @@ export const sumReturnsByOriginalItemId = <
   }
 
   return totalsByOriginalId;
+};
+
+interface SignatureItemLike {
+  DOUInvcaruniId: number;
+  DOUDispatchAsInvcaruniId?: number | null;
+  DOULote: string | null;
+  DOUNroDocumento: string | null;
+  DOUCantidad: unknown;
+  DOUVrUnitario: unknown;
+  DOUDescuento: unknown;
+  DOUTieneImpuesto: boolean;
+}
+
+/**
+ * Deterministic hash of the dispatchable content of an order (outbound items only).
+ * Two orders with the same items (regardless of row order or ids) get the same
+ * signature, so editing a quantity and putting it back is NOT a change.
+ */
+export const computeItemsSignature = (items: SignatureItemLike[]): string => {
+  const rows = items
+    .map((item) =>
+      [
+        item.DOUInvcaruniId,
+        item.DOUDispatchAsInvcaruniId ?? "",
+        item.DOULote ?? "",
+        item.DOUNroDocumento ?? "",
+        Number(item.DOUCantidad),
+        Number(item.DOUVrUnitario),
+        Number(item.DOUDescuento),
+        item.DOUTieneImpuesto ? 1 : 0,
+      ].join("|"),
+    )
+    .sort();
+  return createHash("sha256").update(rows.join("\n")).digest("hex");
 };

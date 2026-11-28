@@ -35,7 +35,7 @@ export const supplierFormSchema = z.object({
   MPDireccion: z
     .string()
     .min(1, "Address is required")
-    .max(50, "Address must be 50 characters or less"),
+    .max(200, "Address must be 200 characters or less"),
 
   MPCiudadId: z
     .number({

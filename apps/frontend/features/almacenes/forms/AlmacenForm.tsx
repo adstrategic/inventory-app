@@ -143,7 +143,7 @@ export function AlmacenForm({
                     id="ALDireccion"
                     type="text"
                     placeholder="Ex: 123 Main St"
-                    maxLength={50}
+                    maxLength={200}
                     {...field}
                   />
                 </div>

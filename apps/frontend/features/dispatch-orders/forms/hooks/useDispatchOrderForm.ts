@@ -6,11 +6,34 @@ import {
   type CreateDispatchOrderHeaderData,
   type DispatchOrderFormData,
 } from "../../schemas/dispatch-order-schema";
-import type { DispatchOrder } from "../../types/server-types";
+import type {
+  DispatchOrder,
+  ServerDispatchOrderItem,
+} from "../../types/server-types";
 import { useDirtyFields } from "@/lib/hooks/useDirtyFields";
 import { useFormReset } from "@/lib/hooks/useFormReset";
 import { parsearFechaSinZonaHoraria } from "@/lib/utils";
 import { combineDateWithCurrentTimeUTC } from "@/lib/dateUtils";
+
+/**
+ * Single server -> form mapping for an item. It MUST be the only one: the form's base
+ * values (`values`) and the field-array sync both use it, otherwise the two shapes
+ * differ (e.g. DOUReservado vs DOUReservar) and React Hook Form reports phantom changes.
+ */
+export function mapServerItemToFormItem(item: ServerDispatchOrderItem) {
+  return {
+    DOUId: item.DOUId,
+    DOUInvcaruniId: item.DOUInvcaruniId,
+    DOUCantidad: Number(item.DOUCantidad),
+    DOUVrUnitario: Number(item.DOUVrUnitario),
+    DOUDescuento: Number(item.DOUDescuento),
+    DOUTieneImpuesto: item.DOUTieneImpuesto,
+    DOUDispatchAsInvcaruniId: item.DOUDispatchAsInvcaruniId ?? null,
+    DOULote: item.DOULote,
+    DOUNroDocumento: item.DOUNroDocumento,
+    DOUReservar: item.DOUReservado, // server DOUReservado -> form DOUReservar
+  };
+}
 
 interface UseDispatchOrderFormProps {
   initialData?: DispatchOrder;
@@ -92,17 +115,9 @@ export function useDispatchOrderForm({
       DOGCondicion2: apiData.DOGCondicion2 || "",
       DOGCondicion3: apiData.DOGCondicion3 || "",
       // DOGModoSalida: apiData.DOGModoSalida ?? "AUTOMATICO",
-      dispatchOrderU: (apiData.dispatchOrderU || []).map((item) => ({
-        DOUId: item.DOUId,
-        DOUInvcaruniId: item.DOUInvcaruniId,
-        DOUCantidad: Number(item.DOUCantidad),
-        DOUVrUnitario: Number(item.DOUVrUnitario), // Use unit price from response
-        DOUDescuento: Number(item.DOUDescuento),
-        DOUTieneImpuesto: item.DOUTieneImpuesto, // Already boolean in server response
-        DOULote: item.DOULote, // Include DOULote if present in API response
-        DOUNroDocumento: item.DOUNroDocumento, // Include DOUNroDocumento if present
-        DOUReservar: item.DOUReservado, // Map DOUReservado from API to DOUReservar in form
-      })),
+      dispatchOrderU: (apiData.dispatchOrderU || []).map(
+        mapServerItemToFormItem,
+      ),
     };
   };
 
@@ -178,7 +193,12 @@ export function useDispatchOrderForm({
   };
 
   // Computed states
-  const isDirty = form.formState.isDirty;
+  // Items are persisted in real time (server is their source of truth), so they must
+  // never count as "unsaved changes". Only header fields can be dirty.
+  const dirtyFields = form.formState.dirtyFields;
+  const isDirty = Object.keys(dirtyFields).some(
+    (key) => key !== "dispatchOrderU",
+  );
   const isValid = form.formState.isValid;
   const errors = form.formState.errors;
 

@@ -1,3 +1,5 @@
+import { internalEmailCopiesEnabled } from "../utils/internal-email-copies.js";
+
 interface EmailResults {
   sent?: string[];
   permanentFailed?: Array<{ email: string; error: string }>;
@@ -39,12 +41,15 @@ export const DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS: readonly string[] = [
   "admin@cimaproduceinc.com",
 ];
 
-/** Warehouse managers plus the fixed copy recipients, deduplicated. */
+/**
+ * Warehouse managers plus the fixed copy recipients, deduplicated.
+ * Locally (NODE_ENV=development) the fixed copies are left out.
+ */
 export function buildDispatchWarehouseRecipients(
   warehouseManagerEmails: Array<string | null | undefined>,
 ): string[] {
   return normalizeDispatchRecipientEmails([
     ...warehouseManagerEmails,
-    ...DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS,
+    ...(internalEmailCopiesEnabled() ? DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS : []),
   ]);
 }

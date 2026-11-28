@@ -20,6 +20,10 @@ async function releaseExpiredReservations() {
         where: {
           IREstado: "ACTIVE",
           IRFechaReserva: { lte: twentyFourHoursAgo },
+          // Emitted orders hold their stock until they are dispatched or voided.
+          dispatchOrderU: {
+            dispatchOrderG: { DOGEstado: { not: "EMITTED" } },
+          },
         },
         include: {
           dispatchOrderU: true,

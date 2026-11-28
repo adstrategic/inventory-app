@@ -421,7 +421,7 @@ export async function consumeReservationsForDispatchOrder(
       data: {
         IREstado: EstadoReserva.CONSUMED,
         IRFechaLiberacion: new Date(),
-        IRMotivo: "Consumida al emitir dispatch order",
+        IRMotivo: "Consumida al despachar dispatch order",
       },
     });
 

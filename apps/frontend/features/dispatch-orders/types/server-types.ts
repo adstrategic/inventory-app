@@ -74,7 +74,7 @@ export interface ServerDispatchOrder
   DOGModoSalida: "MANUAL" | "AUTOMATICO";
   DOGAprobado: string;
   DOGDespachado: string;
-  /** True after a return on EMITTED until PDF is regenerated and warehouse emailed */
+  /** True when an EMITTED order's items differ from the last emission; it must be re-emitted before dispatch */
   DOGEmittedPdfNeedsWarehouseRefresh: boolean;
   /** True when a user-uploaded (signed) document exists; the auto-generated PDF doesn't count */
   hasSignedDocument?: boolean;

@@ -786,7 +786,7 @@ model Mproved {
   MPNro          String   @db.VarChar(13)
   MPDescripcion  String   @db.VarChar(40)
   MPResponsable  String   @db.VarChar(30)
-  MPDireccion    String   @db.VarChar(50)
+  MPDireccion    String   @db.VarChar(200)
   MPTelefono1    String
   MPTelefono2    String?
   MPCorreo1      String
@@ -940,7 +940,7 @@ model Pclteg {
   PGPago             Decimal  @db.Decimal(1, 0)
   PGComprador        String   @db.VarChar(30)
   PGNitCedula        Decimal  @db.Decimal(10, 0)
-  PGDireccion        String   @db.VarChar(30)
+  PGDireccion        String   @db.VarChar(200)
   PGTipo             Decimal  @db.Decimal(1, 0)
   PGZona             Decimal  @db.Decimal(2, 0)
   PGAprobado         String   @db.VarChar(5)
@@ -1026,7 +1026,7 @@ model Cltemae {
   CNitCedula               String
   CRazonSocial             String  @db.VarChar(30)
   CNombreCliente           String
-  CDireccion               String  @db.VarChar(30)
+  CDireccion               String  @db.VarChar(200)
   CTelefono1               String
   CTelefono2               String?
   CCorreo1                 String
@@ -1037,7 +1037,7 @@ model Cltemae {
   CAbonos                  Int     @default(0)
 
   // Extended registration fields (from Customer Registration PDF)
-  CFacturaDireccion   String?  @db.VarChar(50)
+  CFacturaDireccion   String?  @db.VarChar(200)
   CCuentasPagaNombre  String?  @db.VarChar(50)
   CAgenteNombre       String?  @db.VarChar(50)
   CAgenteTelefono     String?
@@ -1180,7 +1180,7 @@ model KardexFacturacion {
 // Enum for invoice state
 enum EstadoDispatchOrder {
   DRAFT // Borrador
-  EMITTED // Emitido (inventario descargado, mercancía en tránsito)
+  EMITTED // Emitido (documento enviado, stock reservado; el inventario sale al despachar)
   INVOICED // Facturado (se convirtió en factura, ya no es dispatch order)
   DISPATCHED
   VOIDED // Voided (was ANULATED)
@@ -1336,8 +1336,10 @@ model DispatchOrderG {
   DOGEstado                          EstadoDispatchOrder @default(DRAFT)
   DOGAprobado                        String              @db.VarChar(5)
   DOGDespachado                      String              @db.VarChar(5)
-  /// After a return on EMITTED, warehouse PDF/email must be refreshed before dispatch.
+  /// After items are edited on EMITTED (content differs from the last emission), the order must be re-emitted before dispatch.
   DOGEmittedPdfNeedsWarehouseRefresh Boolean             @default(false)
+  /// Hash of the items as of the last (re-)emission. Used to detect real changes.
+  DOGEmittedItemsSignature           String?             @db.VarChar(64)
 
   // Fechas del ciclo de vida
   DOGFechaCreado      DateTime
@@ -1350,8 +1352,8 @@ model DispatchOrderG {
   DOGTelefono2        String?
   DOGCorreo1          String
   DOGCorreo2          String?
-  DOGDireccionEntrega String  @db.VarChar(50)
-  DOGPickup           String? @db.VarChar(100)
+  DOGDireccionEntrega String  @db.VarChar(200)
+  DOGPickup           String? @db.VarChar(200)
 
   // Condiciones comerciales
   DOGCondicion1 String? @db.VarChar(40)
@@ -1914,7 +1916,7 @@ model Facturag {
   FGTelefono2        String?
   FGCorreo1          String
   FGCorreo2          String?
-  FGDireccionEntrega String  @db.VarChar(50)
+  FGDireccionEntrega String  @db.VarChar(200)
 
   // Condiciones comerciales
   FGCondicion1 String? @db.VarChar(40)
@@ -2279,7 +2281,7 @@ model Rclteg {
   RGPago             Int      @db.SmallInt
   RGComprador        String   @db.VarChar(30)
   RGNitCedula        Decimal  @db.Decimal(10, 3)
-  RGDireccion        String   @db.VarChar(30)
+  RGDireccion        String   @db.VarChar(200)
   RGTipo             Int      @db.SmallInt
   RGZona             Int      @db.SmallInt
   RGAprobado         String   @db.VarChar(5)

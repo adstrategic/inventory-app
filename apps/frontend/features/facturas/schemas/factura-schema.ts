@@ -78,7 +78,7 @@ const facturaBaseSchema = z.object({
   ),
   FGDireccionEntrega: z
     .string()
-    .max(100, "Delivery address must be 100 characters or less")
+    .max(200, "Delivery address must be 200 characters or less")
     .default(""),
   FGCiudadId: z
     .number({

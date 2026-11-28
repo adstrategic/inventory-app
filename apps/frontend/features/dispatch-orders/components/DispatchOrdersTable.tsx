@@ -51,6 +51,7 @@ import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
 import { useRegenerateEmittedDispatchPdf } from "../hooks/useDispatchOrders";
+import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
 import { useRole } from "@/hooks/useRole";
 import { useToast } from "@/hooks/use-toast";
 
@@ -98,6 +99,7 @@ export const DispatchOrdersTable = ({
   const [regeneratingPdfSecuencia, setRegeneratingPdfSecuencia] = useState<
     number | null
   >(null);
+  const [reemitOrder, setReemitOrder] = useState<DispatchOrder | null>(null);
 
   const invoiceConversion = useDispatchOrderToInvoice();
   const annulment = useDispatchOrderAnnulment();
@@ -278,6 +280,16 @@ export const DispatchOrdersTable = ({
                               </DropdownMenuItem>
                             )}
                             {isEmitted && (
+                              <DropdownMenuItem asChild>
+                                <Link
+                                  href={`/dispatch-orders/edit/${dispatchOrder.DOGOrgSecuencia}`}
+                                >
+                                  <Edit className="h-4 w-4 mr-2" />
+                                  Edit items
+                                </Link>
+                              </DropdownMenuItem>
+                            )}
+                            {isEmitted && (
                               <DropdownMenuItem
                                 className="text-purple-600"
                                 disabled={
@@ -285,7 +297,7 @@ export const DispatchOrdersTable = ({
                                 }
                                 title={
                                   dispatchOrder.DOGEmittedPdfNeedsWarehouseRefresh
-                                    ? "Regenerate the dispatch PDF and notify the warehouse before dispatching."
+                                    ? "The items changed after the last emission. Re-emit the order before dispatching."
                                     : undefined
                                 }
                                 onClick={() => {
@@ -314,38 +326,11 @@ export const DispatchOrdersTable = ({
                                       dispatchOrder.DOGOrgSecuencia
                                   }
                                   onClick={() => {
-                                    setRegeneratingPdfSecuencia(
-                                      dispatchOrder.DOGOrgSecuencia,
-                                    );
-                                    regenerateEmittedPdf.mutate(
-                                      dispatchOrder.DOGOrgSecuencia,
-                                      {
-                                        onSuccess: () => {
-                                          toast({
-                                            title: "PDF updated",
-                                            description:
-                                              "The warehouse has been sent the updated dispatch PDF.",
-                                          });
-                                        },
-                                        onError: (err: unknown) => {
-                                          toast({
-                                            title: "Regeneration failed",
-                                            description:
-                                              err instanceof Error
-                                                ? err.message
-                                                : "Could not regenerate the dispatch PDF.",
-                                            variant: "destructive",
-                                          });
-                                        },
-                                        onSettled: () => {
-                                          setRegeneratingPdfSecuencia(null);
-                                        },
-                                      },
-                                    );
+                                    setReemitOrder(dispatchOrder);
                                   }}
                                 >
                                   <RefreshCw className="h-4 w-4 mr-2" />
-                                  Regenerate PDF & notify warehouse
+                                  Re-emit & notify
                                 </DropdownMenuItem>
                               )}
                             {signedDocumentMissing && (
@@ -372,7 +357,7 @@ export const DispatchOrdersTable = ({
                                 Convert to Invoice
                               </DropdownMenuItem>
                             )}
-                            {(isDispatched || isEmitted) && (
+                            {isDispatched && (
                               <DropdownMenuItem
                                 className="text-orange-600"
                                 onClick={() => {
@@ -496,6 +481,40 @@ export const DispatchOrdersTable = ({
           isAnulling={annulment.isAnulling}
         />
       )}
+
+      {/* Re-emit recipient dialog */}
+      <EmailRecipientsDialog
+        open={reemitOrder !== null}
+        onOpenChange={(open) => {
+          if (!open) setReemitOrder(null);
+        }}
+        title="Re-emit dispatch order"
+        description="The updated document will be sent to the warehouse and to the client recipients below."
+        defaultEmails={
+          reemitOrder
+            ? [reemitOrder.DOGCorreo1, reemitOrder.DOGCorreo2]
+            : []
+        }
+        documentLabel="dispatch order"
+        confirmLabel="Re-emit & send"
+        onConfirm={async (emails) => {
+          if (!reemitOrder) return;
+          setRegeneratingPdfSecuencia(reemitOrder.DOGOrgSecuencia);
+          try {
+            await regenerateEmittedPdf.mutateAsync({
+              secuencia: reemitOrder.DOGOrgSecuencia,
+              emails,
+            });
+            toast({
+              title: "Dispatch order re-emitted",
+              description:
+                "The updated document was sent to the warehouse and the client.",
+            });
+          } finally {
+            setRegeneratingPdfSecuencia(null);
+          }
+        }}
+      />
     </div>
   );
 };

@@ -60,19 +60,63 @@ describe("buildWarehouseLines", () => {
 });
 
 describe("buildClientLines", () => {
-  it("merges rows that resolve to the same effective product", () => {
-    const rows = buildClientLines(substitutionScenario);
+  it("merges rows sharing both effective product and lot", () => {
+    const rows = buildClientLines([
+      line({ DOUCantidad: 10, DOUPesoTotalKg: 180 }),
+      line({ DOUCantidad: 5, DOUPesoTotalKg: 90 }),
+    ]);
 
     assert.equal(rows.length, 1);
     assert.equal(rows[0]!.product, "Tahiti Lime");
+    assert.equal(rows[0]!.lot, "881");
     assert.equal(rows[0]!.quantity, 15);
     assert.equal(rows[0]!.totalWeightKg, 270);
   });
 
-  it("lists the lots a merged row came from", () => {
+  it("keeps the same product on different lots as separate rows", () => {
+    const rows = buildClientLines([
+      line({ DOULote: "1368", DOUCantidad: 4 }),
+      line({ DOULote: "1373", DOUCantidad: 66 }),
+    ]);
+
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((r) => r.lot),
+      ["1368", "1373"],
+    );
+    assert.deepEqual(
+      rows.map((r) => r.quantity),
+      [4, 66],
+    );
+  });
+
+  it("keeps a substituted line on a different lot as its own row", () => {
     const rows = buildClientLines(substitutionScenario);
 
-    assert.equal(rows[0]!.lot, "881, 903");
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((r) => r.lot),
+      ["881", "903"],
+    );
+  });
+
+  it("still merges a substituted line sharing the dispatched product and lot", () => {
+    const rows = buildClientLines([
+      line(),
+      line({
+        DOUInvcaruniId: MANDARINE,
+        DOUDispatchAsInvcaruniId: TAHITI,
+        DOULote: "881",
+        DOUCantidad: 5,
+        DOUPesoTotalKg: 90,
+        invcaruni: { CKDescripcion: "Mandarine Lime" },
+        dispatchAsInvcaruni: { CKDescripcion: "Tahiti Lime" },
+      }),
+    ]);
+
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.product, "Tahiti Lime");
+    assert.equal(rows[0]!.quantity, 15);
   });
 
   it("never leaks the real product name of a substituted line", () => {
@@ -126,23 +170,28 @@ describe("buildClientLines", () => {
     );
   });
 
-  it("deduplicates repeated lots instead of repeating them", () => {
+  it("merges repeated lines of the same product and lot", () => {
     const rows = buildClientLines([
       line({ DOUCantidad: 4 }),
       line({ DOUCantidad: 6 }),
     ]);
 
+    assert.equal(rows.length, 1);
     assert.equal(rows[0]!.lot, "881");
     assert.equal(rows[0]!.quantity, 10);
   });
 
-  it("drops the N/A placeholder when at least one row has a real lot", () => {
+  it("keeps a line without a lot separate from one with a real lot", () => {
     const rows = buildClientLines([line({ DOULote: null }), line()]);
 
-    assert.equal(rows[0]!.lot, "881");
+    assert.equal(rows.length, 2);
+    assert.deepEqual(
+      rows.map((r) => r.lot),
+      ["N/A", "881"],
+    );
   });
 
-  it("keeps N/A when no row has a lot", () => {
+  it("keeps N/A when a row has no lot", () => {
     const rows = buildClientLines([line({ DOULote: null })]);
 
     assert.equal(rows[0]!.lot, "N/A");

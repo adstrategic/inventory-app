@@ -85,8 +85,8 @@ export function DispatchOrderDialog({
         <DialogHeader>
           <DialogTitle>Dispatch Order</DialogTitle>
           <DialogDescription>
-            Upload the signed dispatch order document. It is the proof of
-            delivery. If you don't have it yet, you can continue without it and
+            Dispatching takes the inventory out of the warehouse. Upload the
+            signed dispatch order document. It is the proof of delivery. If you don't have it yet, you can continue without it and
             upload it later.
           </DialogDescription>
         </DialogHeader>

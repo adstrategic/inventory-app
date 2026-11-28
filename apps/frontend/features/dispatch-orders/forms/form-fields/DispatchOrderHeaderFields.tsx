@@ -41,7 +41,7 @@ export function DispatchOrderHeaderFields({
   useEffect(() => {
     if (dispatchOrder || !almacen?.ALDireccion) return;
     if (!getValues("DOGPickup")) {
-      setValue("DOGPickup", almacen.ALDireccion.slice(0, 100));
+      setValue("DOGPickup", almacen.ALDireccion.slice(0, 200));
     }
   }, [dispatchOrder, almacen, getValues, setValue]);
 

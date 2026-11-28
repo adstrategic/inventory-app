@@ -85,8 +85,7 @@ export function DispatchOrderReturnDialog({
       ),
     enabled:
       open &&
-      (dispatchOrder.DOGEstado === "DISPATCHED" ||
-        dispatchOrder.DOGEstado === "EMITTED"),
+      dispatchOrder.DOGEstado === "DISPATCHED",
   });
 
   // Reset when dialog closes

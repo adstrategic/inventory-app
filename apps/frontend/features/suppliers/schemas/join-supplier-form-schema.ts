@@ -4,7 +4,7 @@ import { nullableOptional } from "@/lib/utils";
 export const joinSupplierFormSchema = z.object({
   MPDescripcion: z.string().min(1, "The description is required").max(40),
   MPResponsable: z.string().min(1, "The responsible is required").max(30),
-  MPDireccion: z.string().min(1, "The address is required").max(50),
+  MPDireccion: z.string().min(1, "The address is required").max(200),
   MPCiudadId: z
     .number({
       required_error: "You need to assign a city",

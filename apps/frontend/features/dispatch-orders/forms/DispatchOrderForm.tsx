@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Form } from "@/components/ui/form";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
-import { Loader2 } from "lucide-react";
+import { Loader2, RefreshCw, AlertTriangle } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { useRouter } from "next/navigation";
 import { useToast } from "@/hooks/use-toast";
 import { useDispatchOrderFormLogic } from "./hooks/useDispatchOrderFormLogic";
@@ -19,6 +20,7 @@ import {
   useDispatchOrderItemsFlush,
 } from "./context/DispatchOrderItemsFlushContext";
 import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
+import { useRegenerateEmittedDispatchPdf } from "../hooks/useDispatchOrders";
 import type { DispatchOrder } from "../types/server-types";
 
 interface DispatchOrderFormProps {
@@ -53,11 +55,15 @@ export function DispatchOrderForm({ mode, sequence }: DispatchOrderFormProps) {
     initialEstadoRef.current = currentDispatchOrder.DOGEstado;
   }
 
+  // Emit is only for DRAFT orders. Edit is for DRAFT (header + items) and EMITTED
+  // (items only; the header is locked and the order must be re-emitted).
+  const allowedStates: Array<string> =
+    mode === "edit" ? ["DRAFT", "EMITTED"] : ["DRAFT"];
   const shouldRedirect =
     (mode === "edit" || mode === "emit") &&
     currentDispatchOrder &&
     initialEstadoRef.current !== null &&
-    initialEstadoRef.current !== "DRAFT";
+    !allowedStates.includes(initialEstadoRef.current);
 
   useEffect(() => {
     if (!shouldRedirect) return;
@@ -125,8 +131,35 @@ function DispatchOrderFormContent({
   currentOrderId,
 }: DispatchOrderFormContentProps) {
   const router = useRouter();
+  const { toast } = useToast();
   const { flushAllPendingItemUpdates, isFlushingItems } =
     useDispatchOrderItemsFlush();
+  const regenerateEmittedPdf = useRegenerateEmittedDispatchPdf();
+  const [reemitDialogOpen, setReemitDialogOpen] = useState(false);
+
+  // EMITTED order opened in edit mode: header locked, only items can change.
+  const isEmittedEdit =
+    mode === "edit" && currentDispatchOrder?.DOGEstado === "EMITTED";
+  // Server-computed: true only when the items really differ from the last emission.
+  const needsReemit =
+    isEmittedEdit &&
+    Boolean(currentDispatchOrder?.DOGEmittedPdfNeedsWarehouseRefresh);
+
+  const handleReemitConfirm = async (emails: string[]) => {
+    if (!currentDispatchOrder || !needsReemit) return;
+    // Make sure every pending item edit reached the server before re-emitting.
+    await flushAllPendingItemUpdates();
+    await regenerateEmittedPdf.mutateAsync({
+      secuencia: currentDispatchOrder.DOGOrgSecuencia,
+      emails,
+    });
+    toast({
+      title: "Dispatch order re-emitted",
+      description:
+        "The updated document was sent to the warehouse and the client.",
+    });
+    router.push(`/dispatch-orders/${currentDispatchOrder.DOGOrgSecuencia}`);
+  };
 
   const {
     form,
@@ -149,14 +182,18 @@ function DispatchOrderFormContent({
       ? "Create Dispatch Order"
       : mode === "emit"
         ? "Emit Dispatch Order"
-        : "Edit Dispatch Order";
+        : isEmittedEdit
+          ? "Edit Items of Emitted Dispatch Order"
+          : "Edit Dispatch Order";
 
   const formDescription =
     mode === "create"
       ? "Fill in the information below to create a new dispatch order. After creating the header, you can add items."
       : mode === "emit"
         ? "Review and update the dispatch order. All products must have a cost greater than 0 to emit."
-        : "Update the dispatch order header information below. Items are saved automatically in real-time.";
+        : isEmittedEdit
+          ? "Only the items can be edited. Changes are saved automatically; re-emit the order to send the updated document before dispatching."
+          : "Update the dispatch order header information below. Items are saved automatically in real-time.";
 
   const submitButtonText =
     mode === "create"
@@ -167,7 +204,10 @@ function DispatchOrderFormContent({
 
   return (
     <Form {...form}>
-      <form onSubmit={handleSubmit} className="m-12 space-y-6">
+      <form
+        onSubmit={isEmittedEdit ? (e) => e.preventDefault() : handleSubmit}
+        className="m-12 space-y-6"
+      >
         <FormHeader
           title={formTitle}
           description={formDescription}
@@ -184,10 +224,20 @@ function DispatchOrderFormContent({
             <CardTitle>Dispatch Order Information</CardTitle>
           </CardHeader>
           <CardContent>
-            <DispatchOrderHeaderFields
-              control={form.control}
-              dispatchOrder={currentDispatchOrder}
-            />
+            {/* Header is read-only once emitted */}
+            <fieldset
+              disabled={isEmittedEdit}
+              className={
+                isEmittedEdit
+                  ? "min-w-0 border-0 p-0 opacity-70 pointer-events-none"
+                  : "min-w-0 border-0 p-0"
+              }
+            >
+              <DispatchOrderHeaderFields
+                control={form.control}
+                dispatchOrder={currentDispatchOrder}
+              />
+            </fieldset>
           </CardContent>
         </Card>
 
@@ -222,6 +272,7 @@ function DispatchOrderFormContent({
             }
             onRemove={remove}
             itemsError={form.formState.errors.dispatchOrderU}
+            isEmitted={isEmittedEdit}
           />
         )}
 
@@ -234,15 +285,58 @@ function DispatchOrderFormContent({
           </CardContent>
         </Card>
 
-        <FormActions
-          isSubmitting={isSubmitting}
-          submitDisabled={isFlushingItems}
-          submitLabel={submitButtonText}
-          submittingLabel={isFlushingItems ? "Saving items..." : undefined}
-          onCancel={() => router.back()}
-          isDirty={isDirty}
-          showDirtyIndicator={mode === "edit"}
-        />
+        {isEmittedEdit ? (
+          <div className="space-y-3 pt-4">
+            {needsReemit && (
+              <div className="flex items-start gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>
+                  The items changed since the last emission. Re-emit the order to
+                  send the updated document before it can be dispatched.
+                </span>
+              </div>
+            )}
+            <div className="flex justify-end gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() =>
+                  router.push(
+                    `/dispatch-orders/${currentDispatchOrder?.DOGOrgSecuencia}`,
+                  )
+                }
+              >
+                Back to order
+              </Button>
+              <Button
+                type="button"
+                disabled={
+                  !needsReemit ||
+                  isFlushingItems ||
+                  regenerateEmittedPdf.isPending
+                }
+                onClick={() => setReemitDialogOpen(true)}
+              >
+                {regenerateEmittedPdf.isPending || isFlushingItems ? (
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="mr-2 h-4 w-4" />
+                )}
+                Re-emit & notify
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <FormActions
+            isSubmitting={isSubmitting}
+            submitDisabled={isFlushingItems}
+            submitLabel={submitButtonText}
+            submittingLabel={isFlushingItems ? "Saving items..." : undefined}
+            onCancel={() => router.back()}
+            isDirty={isDirty}
+            showDirtyIndicator={mode === "edit"}
+          />
+        )}
       </form>
       <EmailRecipientsDialog
         {...emailDialog}
@@ -250,6 +344,19 @@ function DispatchOrderFormContent({
         description="The dispatch order will be emitted and the client copy sent to the recipients below."
         documentLabel="dispatch order"
         confirmLabel="Emit & send"
+      />
+      <EmailRecipientsDialog
+        open={reemitDialogOpen}
+        onOpenChange={setReemitDialogOpen}
+        title="Re-emit dispatch order"
+        description="The updated document will be sent to the warehouse and to the client recipients below."
+        defaultEmails={[
+          currentDispatchOrder?.DOGCorreo1,
+          currentDispatchOrder?.DOGCorreo2,
+        ]}
+        documentLabel="dispatch order"
+        confirmLabel="Re-emit & send"
+        onConfirm={handleReemitConfirm}
       />
     </Form>
   );

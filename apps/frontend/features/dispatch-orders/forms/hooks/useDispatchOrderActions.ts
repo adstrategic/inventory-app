@@ -68,6 +68,13 @@ export function useDispatchOrderActions({
     }
 
     if (mode === "edit") {
+      // Nothing changed in the header: do not call the API.
+      if (Object.keys(data).length === 0) {
+        toast({ title: "No changes to save" });
+        router.push(`/dispatch-orders/${dispatchOrder.DOGOrgSecuencia}`);
+        return;
+      }
+
       // Update header fields only (items are managed separately via real-time API)
       await updateMutation.mutateAsync({
         sequence: dispatchOrder.DOGOrgSecuencia,
