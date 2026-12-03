@@ -21,6 +21,7 @@ import {
   crearMovimientoConTx,
   obtenerCostoPromedioProducto,
 } from "../movkar/movkar.service.js";
+import { buscarKardexLoteParaReingreso } from "../movkar/kardex-periodo.js";
 import { FormFieldError } from "../../errors/FormFieldError.js";
 import {
   EntityNotFoundError,
@@ -1917,29 +1918,25 @@ export const registrarNotaCreditoConDevolucion = async (
     for (const movimiento of movimientosACrear) {
       const { itemOriginal, cantidad, lote, loteNroDocumento } = movimiento;
 
-      // Validar kardex y lote
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: itemOriginal.FUInvcaruniId,
-          KAlmacenId: almacen.ALId,
-        },
-      });
+      // The return is posted in the period of the credit note date
+      const fechaDev = fechaDevolucion as Date;
+      const periodo = {
+        mes: fechaDev.getMonth() + 1,
+        ano: fechaDev.getFullYear() % 100,
+      };
 
-      if (!kardex) {
-        throw new EntityValidationError(
-          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
-        );
-      }
-
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: lote,
-          KLNroDocumento: loteNroDocumento,
-          KLOrganizationId: organizationId,
+      // Validar que el lote existe
+      const { referencia: kardexLote } = await buscarKardexLoteParaReingreso(
+        tx,
+        {
+          organizationId,
+          invcaruniId: itemOriginal.FUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: lote!,
+          nroDocumento: loteNroDocumento!,
         },
-      });
+        periodo,
+      );
 
       if (!kardexLote) {
         throw new EntityValidationError(
@@ -1958,10 +1955,11 @@ export const registrarNotaCreditoConDevolucion = async (
         organizationId,
         itemOriginal.FUInvcaruniId,
         almacen.ALId,
+        periodo.mes,
+        periodo.ano,
       );
 
       // Crear movimiento de ENTRADA
-      const fechaDev = fechaDevolucion as Date;
       await crearMovimientoConTx(
         tx,
         {
@@ -1982,8 +1980,8 @@ export const registrarNotaCreditoConDevolucion = async (
           almacenId: almacen.ALId,
           organizationId: organizationId,
           ciudadId: factura.FGCiudadId,
-          mes: fechaDev.getMonth() + 1,
-          ano: fechaDev.getFullYear() % 100,
+          mes: periodo.mes,
+          ano: periodo.ano,
         },
         usuario,
         true, // Activar opción de devolución

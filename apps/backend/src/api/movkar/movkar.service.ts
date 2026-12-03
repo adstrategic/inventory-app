@@ -8,6 +8,11 @@ import type {
 } from "./movkar.validator.js";
 import { getReservedQuantityByLote } from "../reservations/reservations.service.js";
 import { esPeriodoAbierto } from "../periodo/periodo.service.js";
+import {
+  assertPeriodoAbierto,
+  formatPeriodo,
+  type Periodo,
+} from "./kardex-periodo.js";
 
 // ===============================================
 // SERVICIOS DE CONSULTA
@@ -19,15 +24,16 @@ export const obtenerCostoPromedioProducto = async (
   organizationId: string,
   invcaruniId: number,
   almacenId: number,
-  mes?: number,
-  ano?: number,
+  mes: number,
+  ano: number,
 ) => {
   const kardex = await tx.kardex.findFirst({
     where: {
       KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
-      ...(mes !== undefined && ano !== undefined ? { KMes: mes, KAno: ano } : {}),
+      KMes: mes,
+      KAno: ano,
     },
     select: {
       KCostoPromedio: true,
@@ -606,6 +612,8 @@ export const crearMovimientoConTx = async (
       organizationId,
       invcaruniId,
       almacenId,
+      mes,
+      ano,
     );
 
     const dataConCosto = {
@@ -705,12 +713,16 @@ async function obtenerCostosKardex(
   organizationId: string,
   invcaruniId: number,
   almacenId: number,
+  mes: number,
+  ano: number,
 ): Promise<{ costoPromedio: number; costoUltimo: number }> {
   const kardex = await tx.kardex.findFirst({
     where: {
       KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
+      KMes: mes,
+      KAno: ano,
     },
     select: {
       KCostoPromedio: true,
@@ -1639,6 +1651,8 @@ export async function obtenerLotesParaSalida(
   invcaruniId: number,
   almacenId: number,
   cantidadSolicitada: number,
+  /** Active working period: only its lot rows are offered. */
+  periodo: Periodo,
   /**
    * Units this same order already has on each lot (its other lines). They are
    * subtracted from that lot's availability instead of skipping the lot entirely,
@@ -1647,17 +1661,22 @@ export async function obtenerLotesParaSalida(
   committedInOrder?: Array<{ lote: string; nroDocumento: string; cantidad: number }>,
   excludeDispatchOrderGId?: number,
 ): Promise<Array<{ lote: string; nroDocumento: string; cantidad: number }>> {
-  // 1. Obtener o crear kardex padre
-  let kardex = await tx.kardex.findFirst({
+  // 1. Obtener el kardex padre del período activo
+  await assertPeriodoAbierto(organizationId, periodo);
+  const kardex = await tx.kardex.findFirst({
     where: {
       KOrganizationId: organizationId,
       KInvcaruniId: invcaruniId,
       KAlmacenId: almacenId,
+      KMes: periodo.mes,
+      KAno: periodo.ano,
     },
   });
 
   if (!kardex) {
-    throw new Error("Kardex record not found for this product");
+    throw new Error(
+      `Kardex record not found for this product in period ${formatPeriodo(periodo)}`,
+    );
   }
 
   // 2. Validar existencia física total
