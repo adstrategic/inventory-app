@@ -21,6 +21,7 @@ const { prisma } = await import("../../core/db.js");
 
 const MES = new Date().getMonth() + 1;
 const ANO = new Date().getFullYear() % 100;
+const PERIODO = { mes: MES, ano: ANO };
 
 // Reuse the fixtures created by the flow suite (same org).
 const org = await prisma.organization.findFirstOrThrow({ where: { name: "Test Org" } });
@@ -57,7 +58,7 @@ async function draftWith(p: { id: number; lote: string; doc: string }, qty: numb
   await service.addDispatchOrderItem(o.DOGOrgSecuencia, {
     DOUInvcaruniId: p.id, DOUCantidad: qty, DOUVrUnitario: 10, DOUDescuento: 0, DOUTieneImpuesto: false,
     DOULote: p.lote, DOUNroDocumento: p.doc,
-  }, "MANUAL", org.id, "tester");
+  }, "MANUAL", org.id, "tester", PERIODO);
   return o.DOGOrgSecuencia;
 }
 const emit = (seq: number) => service.emitInvoice(seq, org.id, {} as any, MES, ANO, ["adstrategicbusiness@gmail.com"]);
@@ -105,8 +106,8 @@ describe("Concurrency", () => {
     const o = await prisma.dispatchOrderG.findFirstOrThrow({ where: { DOGOrganizationId: org.id, DOGOrgSecuencia: a }, include: { dispatchOrderU: true } });
     const id = o.dispatchOrderU[0]!.DOUId;
     await Promise.allSettled([
-      service.updateDispatchOrderItem(a, id, { DOUCantidad: 9 }, org.id, "tester"),
-      service.updateDispatchOrderItem(a, id, { DOUCantidad: 4 }, org.id, "tester"),
+      service.updateDispatchOrderItem(a, id, { DOUCantidad: 9 }, org.id, "tester", PERIODO),
+      service.updateDispatchOrderItem(a, id, { DOUCantidad: 4 }, org.id, "tester", PERIODO),
     ]);
     const after = await prisma.dispatchOrderU.findUniqueOrThrow({ where: { DOUId: id } });
     const { onHand, reserved } = await reservedOnLot(p.lote);
@@ -170,7 +171,7 @@ describe("Concurrency", () => {
     await emit(a);
     const o = await prisma.dispatchOrderG.findFirstOrThrow({ where: { DOGOrganizationId: org.id, DOGOrgSecuencia: a }, include: { dispatchOrderU: true } });
     const results = await Promise.allSettled([
-      service.updateDispatchOrderItem(a, o.dispatchOrderU[0]!.DOUId, { DOUCantidad: 6 }, org.id, "tester"),
+      service.updateDispatchOrderItem(a, o.dispatchOrderU[0]!.DOUId, { DOUCantidad: 6 }, org.id, "tester", PERIODO),
       service.dispatchOrder(a, [], org.id, "tester", MES, ANO),
     ]);
     const after = await prisma.dispatchOrderG.findFirstOrThrow({ where: { DOGId: o.DOGId }, include: { dispatchOrderU: true } });

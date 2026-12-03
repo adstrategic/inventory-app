@@ -87,6 +87,8 @@ async function carryKardexForward(
   nextMes: number,
   nextAno: number,
   usuario: string,
+  /** Only when really closing the month: ACTIVE reservations move to the new rows. */
+  moverReservas = false,
 ): Promise<{ kardexCreado: boolean; lotesCreados: number }> {
   // Exact closing pool of the period being closed. Carried verbatim so the next
   // period opens on the same value, rather than rebuilding it as
@@ -198,15 +200,26 @@ async function carryKardexForward(
       },
     });
 
+    // Reservations point to a period row; without this the new month would not see
+    // them and the same stock could be sold twice.
+    const moveReservations = async (newKardexLoteId: number) => {
+      if (!moverReservas) return;
+      await tx.inventoryReservation.updateMany({
+        where: { IRKardexLoteId: lote.KLId, IREstado: "ACTIVE" },
+        data: { IRKardexLoteId: newKardexLoteId },
+      });
+    };
+
     if (existingLote) {
       await tx.kardexLote.update({
         where: { KLId: existingLote.KLId },
         data: { ...carriedLote, usuario },
       });
+      await moveReservations(existingLote.KLId);
       continue;
     }
 
-    await tx.kardexLote.create({
+    const nuevoLote = await tx.kardexLote.create({
       data: {
         KLKardexId: targetKardex!.KId,
         KLCiudadId: lote.KLCiudadId,
@@ -224,6 +237,7 @@ async function carryKardexForward(
         usuario,
       },
     });
+    await moveReservations(nuevoLote.KLId);
     lotesCreados += 1;
   }
 
@@ -702,6 +716,7 @@ export async function cerrarMes(
         nextMes,
         nextAno,
         usuario,
+        true,
       );
       if (kardexCreado) kardexCreados++;
       kardexLotesCreados += lotesCreados;

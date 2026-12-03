@@ -20,6 +20,12 @@ import {
   obtenerLotesParaSalida,
 } from "../movkar/movkar.service.js";
 import {
+  buscarKardexLoteParaReingreso,
+  formatPeriodo,
+  obtenerKardexLoteOperativo,
+  type Periodo,
+} from "../movkar/kardex-periodo.js";
+import {
   uploadDocument,
   dispatchOrderEmittedAutoPdfWhere,
   putDispatchOrderEmittedAutoPdfBufferToS3,
@@ -580,87 +586,6 @@ const obtenerTipoMovimientoAnulacion = async (
 // ===== HELPER FUNCTIONS PARA RESERVAS =====
 
 /**
- * Obtiene el KardexLoteId a partir del número de lote
- */
-async function getKardexLoteIdByLoteNumber(
-  lote: string,
-  invcaruniId: number,
-  almacenId: number,
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-): Promise<number> {
-  // 1. Buscar kardex
-  const kardex = await tx.kardex.findFirst({
-    where: {
-      KOrganizationId: organizationId,
-      KInvcaruniId: invcaruniId,
-      KAlmacenId: almacenId,
-    },
-  });
-
-  if (!kardex) {
-    throw new Error("Kardex not found");
-  }
-
-  // 2. Buscar kardexLote por lote number
-  const kardexLote = await tx.kardexLote.findFirst({
-    where: {
-      KLKardexId: kardex.KId,
-      KLLote: lote,
-      KLOrganizationId: organizationId,
-    },
-  });
-
-  if (!kardexLote) {
-    throw new Error(`KardexLote not found for lot ${lote}`);
-  }
-
-  return kardexLote.KLId;
-}
-
-/**
- * Obtiene el KardexLoteId a partir del número de lote y número de documento.
- * KardexLote is uniquely identified by (KLKardexId, KLCiudadId, KLLote, KLNroDocumento, KLMes, KLAno).
- */
-async function getKardexLoteIdByLoteAndDocument(
-  lote: string,
-  nroDocumento: string,
-  invcaruniId: number,
-  almacenId: number,
-  organizationId: string,
-  tx: Prisma.TransactionClient,
-): Promise<number> {
-  const kardex = await tx.kardex.findFirst({
-    where: {
-      KOrganizationId: organizationId,
-      KInvcaruniId: invcaruniId,
-      KAlmacenId: almacenId,
-    },
-  });
-
-  if (!kardex) {
-    throw new Error("Kardex not found");
-  }
-
-  const kardexLote = await tx.kardexLote.findFirst({
-    where: {
-      KLKardexId: kardex.KId,
-      KLLote: lote,
-      KLNroDocumento: nroDocumento,
-      KLOrganizationId: organizationId,
-    },
-  });
-
-  if (!kardexLote) {
-    throw new Error(
-      `KardexLote not found for lot ${lote} (Doc: ${nroDocumento})`,
-    );
-  }
-
-  return kardexLote.KLId;
-}
-
-/**
  * Obtiene o crea la configuración de reservas para una organización
  */
 async function getOrCreateReservationConfig(
@@ -700,15 +625,13 @@ async function createReservationForItem(
   organizationId: string,
   usuario: string,
   tx: Prisma.TransactionClient,
+  periodo: Periodo,
 ) {
-  // 1. Obtener kardexLoteId (lot + document number)
-  const kardexLoteId = await getKardexLoteIdByLoteAndDocument(
-    lote,
-    nroDocumento,
-    invcaruniId,
-    almacenId,
-    organizationId,
+  // 1. Obtener el lote del período activo (lot + document number)
+  const { KLId: kardexLoteId } = await obtenerKardexLoteOperativo(
     tx,
+    { organizationId, invcaruniId, almacenId, lote, nroDocumento },
+    periodo,
   );
 
   await lockKardexLotes(tx, [kardexLoteId]);
@@ -840,6 +763,7 @@ async function syncReservationsWithItems(
   dispatchOrderGId: number,
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) {
   const items = await tx.dispatchOrderU.findMany({
     where: {
@@ -868,13 +792,16 @@ async function syncReservationsWithItems(
         `Item ${item.DOUId} does not have a lot and document number assigned`,
       );
     }
-    const kardexLoteId = await getKardexLoteIdByLoteAndDocument(
-      item.DOULote,
-      item.DOUNroDocumento,
-      item.DOUInvcaruniId,
-      almacen.ALId,
-      organizationId,
+    const { KLId: kardexLoteId } = await obtenerKardexLoteOperativo(
       tx,
+      {
+        organizationId,
+        invcaruniId: item.DOUInvcaruniId,
+        almacenId: almacen.ALId,
+        lote: item.DOULote,
+        nroDocumento: item.DOUNroDocumento,
+      },
+      periodo,
     );
     lotIdByItem.set(item.DOUId, kardexLoteId);
     const mine = active.filter((r) => r.IRDispatchOrderUId === item.DOUId);
@@ -911,6 +838,7 @@ async function syncReservationsWithItems(
       organizationId,
       usuario,
       tx,
+      periodo,
     );
   }
 }
@@ -925,6 +853,7 @@ async function refreshEmittedOrderAfterItemChange(
   dispatchOrderSequence: number,
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) {
   const order = await tx.dispatchOrderG.findUnique({
     where: {
@@ -937,7 +866,13 @@ async function refreshEmittedOrderAfterItemChange(
   });
   if (!order || order.DOGEstado !== EstadoDispatchOrder.EMITTED) return;
 
-  await syncReservationsWithItems(tx, order.DOGId, organizationId, usuario);
+  await syncReservationsWithItems(
+    tx,
+    order.DOGId,
+    organizationId,
+    usuario,
+    periodo,
+  );
 
   const signature = computeItemsSignature(order.dispatchOrderU);
   await tx.dispatchOrderG.update({
@@ -1213,8 +1148,8 @@ export const emitInvoice = async (
   sequence: number,
   organizationId: string,
   data: Omit<EmitirDispatchOrderDto, "emails">,
-  _mes: number,
-  _ano: number,
+  mes: number,
+  ano: number,
   emails?: string[],
 ) => {
   const { dispatchOrderEmitida, outboxEventId } = await prisma.$transaction(
@@ -1302,6 +1237,7 @@ export const emitInvoice = async (
       dispatchOrder.DOGId,
       organizationId,
       dispatchOrderEmitida.usuario,
+      { mes, ano },
     );
 
     // Create outbox event for async processing (PDF, S3, Email)
@@ -1444,16 +1380,19 @@ export const dispatchOrder = async (
     const lotIds: number[] = [];
     for (const item of dispatchOrder.dispatchOrderU) {
       if (item.DOULote && item.DOUNroDocumento) {
-        lotIds.push(
-          await getKardexLoteIdByLoteAndDocument(
-            item.DOULote,
-            item.DOUNroDocumento,
-            item.DOUInvcaruniId,
-            almacen.ALId,
+        const { KLId } = await obtenerKardexLoteOperativo(
+          tx,
+          {
             organizationId,
-            tx,
-          ),
+            invcaruniId: item.DOUInvcaruniId,
+            almacenId: almacen.ALId,
+            lote: item.DOULote,
+            nroDocumento: item.DOUNroDocumento,
+          },
+          { mes, ano },
+          item.invcaruni.CKDescripcion,
         );
+        lotIds.push(KLId);
       }
     }
     await lockKardexLotes(tx, lotIds);
@@ -1487,34 +1426,18 @@ export const dispatchOrder = async (
         ? Number(item.invcaruni.CKIva)
         : 0;
 
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: item.DOUInvcaruniId,
-          KAlmacenId: almacen.ALId,
+      const kardexLote = await obtenerKardexLoteOperativo(
+        tx,
+        {
+          organizationId,
+          invcaruniId: item.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: item.DOULote,
+          nroDocumento: item.DOUNroDocumento ?? "",
         },
-      });
-
-      if (!kardex) {
-        throw new Error(
-          `No kardex found for product ${item.invcaruni.CKDescripcion}`,
-        );
-      }
-
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: item.DOULote,
-          KLNroDocumento: item.DOUNroDocumento,
-          KLOrganizationId: organizationId,
-        },
-      });
-
-      if (!kardexLote) {
-        throw new Error(
-          `Lot ${item.DOULote} (Doc: ${item.DOUNroDocumento}) not found for product ${item.invcaruni.CKDescripcion}`,
-        );
-      }
+        { mes, ano },
+        item.invcaruni.CKDescripcion,
+      );
 
       // Stock available to this order = on hand - reservations of OTHER orders.
       // This order's own reservations are consumed below.
@@ -1537,6 +1460,8 @@ export const dispatchOrder = async (
         organizationId,
         item.DOUInvcaruniId,
         almacen.ALId,
+        mes,
+        ano,
       );
 
       await tx.dispatchOrderU.update({
@@ -1702,6 +1627,7 @@ export const regenerateEmittedDispatchOrderPdf = async (
   sequence: number,
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
   emails?: string[],
 ) => {
   const dispatchOrder = await prisma.dispatchOrderG.findUnique({
@@ -1752,6 +1678,7 @@ export const regenerateEmittedDispatchOrderPdf = async (
       dispatchOrder.DOGId,
       organizationId,
       usuario,
+      periodo,
     );
   });
 
@@ -2002,6 +1929,7 @@ export const addDispatchOrderItem = async (
   modoSalida: "MANUAL" | "AUTOMATICO",
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) =>
   prisma.$transaction(async (tx) => {
     await lockDispatchOrder(tx, organizationId, dispatchOrderId);
@@ -2012,12 +1940,14 @@ export const addDispatchOrderItem = async (
       modoSalida,
       organizationId,
       usuario,
+      periodo,
     );
     await refreshEmittedOrderAfterItemChange(
       tx,
       dispatchOrderId,
       organizationId,
       usuario,
+      periodo,
     );
     return result;
   });
@@ -2038,6 +1968,7 @@ const addDispatchOrderItemInTx = async (
   modoSalida: "MANUAL" | "AUTOMATICO",
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) => {
   return (async () => {
     // 1. Validar que la dispatch order existe y está en DRAFT o EMITTED
@@ -2088,6 +2019,8 @@ const addDispatchOrderItemInTx = async (
       organizationId,
       item.DOUInvcaruniId,
       almacen.ALId,
+      periodo.mes,
+      periodo.ano,
     );
 
     // 5. Procesar según modo
@@ -2120,6 +2053,7 @@ const addDispatchOrderItemInTx = async (
         item.DOUInvcaruniId,
         almacen.ALId,
         item.DOUCantidad,
+        periodo,
         // Units this order already has on each lot (counted instead of skipping the lot).
         dispatchOrder.dispatchOrderU
           .filter(
@@ -2195,32 +2129,18 @@ const addDispatchOrderItemInTx = async (
       // Stock validation below remains the source of truth for availability safety.
 
       // Validar que el lote tiene suficiente stock
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: item.DOUInvcaruniId,
-          KAlmacenId: almacen.ALId,
+      const kardexLote = await obtenerKardexLoteOperativo(
+        tx,
+        {
+          organizationId,
+          invcaruniId: item.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: item.DOULote,
+          nroDocumento: item.DOUNroDocumento,
         },
-      });
-
-      if (!kardex) {
-        throw new Error("No kardex found for this product");
-      }
-
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: item.DOULote,
-          KLNroDocumento: item.DOUNroDocumento,
-          KLOrganizationId: organizationId,
-        },
-      });
-
-      if (!kardexLote) {
-        throw new Error(
-          `Lot ${item.DOULote} (Doc: ${item.DOUNroDocumento}) not found for product ${producto.CKDescripcion}`,
-        );
-      }
+        periodo,
+        producto.CKDescripcion,
+      );
 
       // Available = on hand - reservations of OTHER orders. This order's own lines
       // are counted in requestedTotal below, so counting their reservations here too
@@ -2372,6 +2292,7 @@ export const updateDispatchOrderItem = async (
   updateData: Parameters<typeof updateDispatchOrderItemInTx>[3],
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) =>
   prisma.$transaction(async (tx) => {
     await lockDispatchOrder(tx, organizationId, dispatchOrderId);
@@ -2382,12 +2303,14 @@ export const updateDispatchOrderItem = async (
       updateData,
       organizationId,
       usuario,
+      periodo,
     );
     await refreshEmittedOrderAfterItemChange(
       tx,
       dispatchOrderId,
       organizationId,
       usuario,
+      periodo,
     );
     return result;
   });
@@ -2407,6 +2330,7 @@ const updateDispatchOrderItemInTx = async (
   },
   organizationId: string,
   usuario: string,
+  periodo: Periodo,
 ) => {
   return (async () => {
     // 1. Validar dispatch order
@@ -2558,6 +2482,8 @@ const updateDispatchOrderItemInTx = async (
         organizationId,
         itemActual.DOUInvcaruniId,
         almacen.ALId,
+        periodo.mes,
+        periodo.ano,
       );
       const costoPromedio = costoPromedioData.costoPromedio;
 
@@ -2588,6 +2514,7 @@ const updateDispatchOrderItemInTx = async (
           itemActual.DOUInvcaruniId,
           almacen.ALId,
           nuevaCantidad,
+          periodo,
           // Other lines of this order on the same product still hold their units.
           (
             await tx.dispatchOrderU.findMany({
@@ -2680,6 +2607,8 @@ const updateDispatchOrderItemInTx = async (
               organizationId,
               itemActual.DOUInvcaruniId,
               almacen.ALId,
+              periodo.mes,
+              periodo.ano,
             );
 
           const itemsAdicionalesData = lotesAdicionales.map(
@@ -2755,6 +2684,7 @@ const updateDispatchOrderItemInTx = async (
               organizationId,
               usuario,
               tx,
+              periodo,
             );
           }
         } else if (!quiereReservar && tieneReserva) {
@@ -2875,6 +2805,7 @@ const updateDispatchOrderItemInTx = async (
               organizationId,
               usuario,
               tx,
+              periodo,
             );
           }
         }
@@ -2897,36 +2828,22 @@ const updateDispatchOrderItemInTx = async (
       const nuevoNroDocumento = itemActual.DOUNroDocumento;
 
       // Validar stock del lote
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: itemActual.DOUInvcaruniId,
-          KAlmacenId: almacen.ALId,
-        },
-      });
-
-      if (!kardex) {
-        throw new Error("No kardex found for this product");
-      }
-
       if (!nuevoLote || !nuevoNroDocumento) {
         throw new Error("Lot and document number are required for manual mode");
       }
 
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: nuevoLote,
-          KLNroDocumento: nuevoNroDocumento,
-          KLOrganizationId: organizationId,
+      const kardexLote = await obtenerKardexLoteOperativo(
+        tx,
+        {
+          organizationId,
+          invcaruniId: itemActual.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: nuevoLote,
+          nroDocumento: nuevoNroDocumento,
         },
-      });
-
-      if (!kardexLote) {
-        throw new Error(
-          `Lot ${nuevoLote} (Doc: ${nuevoNroDocumento}) not found for product ${itemActual.invcaruni.CKDescripcion}`,
-        );
-      }
+        periodo,
+        itemActual.invcaruni.CKDescripcion,
+      );
 
       // Available = on hand - reservations of OTHER orders. All of this order's lines
       // on the lot (siblings + this one) are counted in requestedTotal below.
@@ -3099,6 +3016,7 @@ const updateDispatchOrderItemInTx = async (
             organizationId,
             usuario,
             tx,
+            periodo,
           );
         }
       }
@@ -3125,7 +3043,8 @@ export const deleteDispatchOrderItem = async (
   dispatchOrderId: number,
   itemId: number,
   organizationId: string,
-  usuario = "system",
+  usuario: string,
+  periodo: Periodo,
 ) =>
   prisma.$transaction(async (tx) => {
     await lockDispatchOrder(tx, organizationId, dispatchOrderId);
@@ -3140,6 +3059,7 @@ export const deleteDispatchOrderItem = async (
       dispatchOrderId,
       organizationId,
       usuario,
+      periodo,
     );
   });
 
@@ -3774,16 +3694,18 @@ export const crearDevoluciones = async (
     // Lock the lots the returns go back into (same order as everywhere else).
     const returnLotIds: number[] = [];
     for (const { itemOriginal } of movimientosACrear) {
-      returnLotIds.push(
-        await getKardexLoteIdByLoteAndDocument(
-          itemOriginal.DOULote!,
-          itemOriginal.DOUNroDocumento!,
-          itemOriginal.DOUInvcaruniId,
-          almacen.ALId,
+      const { enPeriodo } = await buscarKardexLoteParaReingreso(
+        tx,
+        {
           organizationId,
-          tx,
-        ),
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: itemOriginal.DOULote!,
+          nroDocumento: itemOriginal.DOUNroDocumento!,
+        },
+        { mes, ano },
       );
+      if (enPeriodo) returnLotIds.push(enPeriodo.KLId);
     }
     await lockKardexLotes(tx, returnLotIds);
 
@@ -3792,30 +3714,18 @@ export const crearDevoluciones = async (
     for (const movimiento of movimientosACrear) {
       const { itemOriginal, cantidad, lote } = movimiento;
 
-      // Validar kardex y lote
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: itemOriginal.DOUInvcaruniId,
-          KAlmacenId: almacen.ALId,
+      // Find the lot by lot AND document number (from the original item)
+      const { referencia: kardexLote } = await buscarKardexLoteParaReingreso(
+        tx,
+        {
+          organizationId,
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: itemOriginal.DOULote!,
+          nroDocumento: itemOriginal.DOUNroDocumento!,
         },
-      });
-
-      if (!kardex) {
-        throw new Error(
-          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
-        );
-      }
-
-      // Find KardexLote by lot AND document number (from the original dispatch order item)
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: itemOriginal.DOULote,
-          KLNroDocumento: itemOriginal.DOUNroDocumento, // From original dispatch order item
-          KLOrganizationId: organizationId,
-        },
-      });
+        { mes, ano },
+      );
 
       if (!kardexLote) {
         throw new Error(
@@ -4239,19 +4149,28 @@ export const anularDispatchOrder = async (
       data: itemsACrear,
     });
 
+    // Determinar período activo (usar el pasado por el controller, o fallback a mes actual)
+    const _now = new Date();
+    const periodo: Periodo = {
+      mes: mes ?? _now.getMonth() + 1,
+      ano: ano ?? _now.getFullYear() % 100,
+    };
+
     // Lock the lots the voided units go back into.
     const voidLotIds: number[] = [];
     for (const { itemOriginal } of itemsParaAnularOrdenados) {
-      voidLotIds.push(
-        await getKardexLoteIdByLoteAndDocument(
-          itemOriginal.DOULote!,
-          itemOriginal.DOUNroDocumento!,
-          itemOriginal.DOUInvcaruniId,
-          almacen.ALId,
+      const { enPeriodo } = await buscarKardexLoteParaReingreso(
+        tx,
+        {
           organizationId,
-          tx,
-        ),
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: itemOriginal.DOULote!,
+          nroDocumento: itemOriginal.DOUNroDocumento!,
+        },
+        periodo,
       );
+      if (enPeriodo) voidLotIds.push(enPeriodo.KLId);
     }
     await lockKardexLotes(tx, voidLotIds);
 
@@ -4274,33 +4193,21 @@ export const anularDispatchOrder = async (
         );
       }
 
-      // Validar kardex y lote
-      const kardex = await tx.kardex.findFirst({
-        where: {
-          KOrganizationId: organizationId,
-          KInvcaruniId: itemOriginal.DOUInvcaruniId,
-          KAlmacenId: almacen.ALId,
+      const { referencia: kardexLote } = await buscarKardexLoteParaReingreso(
+        tx,
+        {
+          organizationId,
+          invcaruniId: itemOriginal.DOUInvcaruniId,
+          almacenId: almacen.ALId,
+          lote: itemOriginal.DOULote,
+          nroDocumento: itemOriginal.DOUNroDocumento,
         },
-      });
-
-      if (!kardex) {
-        throw new Error(
-          `No kardex found for product ${itemOriginal.invcaruni.CKDescripcion}`,
-        );
-      }
-
-      const kardexLote = await tx.kardexLote.findFirst({
-        where: {
-          KLKardexId: kardex.KId,
-          KLLote: itemOriginal.DOULote,
-          KLNroDocumento: itemOriginal.DOUNroDocumento,
-          KLOrganizationId: organizationId,
-        },
-      });
+        periodo,
+      );
 
       if (!kardexLote) {
         throw new Error(
-          `Lot ${itemOriginal.DOULote} (Doc: ${itemOriginal.DOUNroDocumento}) not found for product ${itemOriginal.invcaruni.CKDescripcion}`,
+          `Lot ${itemOriginal.DOULote} (Doc: ${itemOriginal.DOUNroDocumento}) not found for product ${itemOriginal.invcaruni.CKDescripcion} in period ${formatPeriodo(periodo)}`,
         );
       }
 
@@ -4312,11 +4219,6 @@ export const anularDispatchOrder = async (
       // Usar el costo de salida original (MVCostoSalida) para la entrada
       // Esto evita recalcular el costo promedio
       const costoSalidaOriginal = Number(movimientoSalida.MVCostoSalida);
-
-      // Determinar período activo (usar el pasado por el controller, o fallback a mes actual)
-      const _now = new Date();
-      const _mes = mes ?? (_now.getMonth() + 1);
-      const _ano = ano ?? (_now.getFullYear() % 100);
 
       // Crear movimiento de ENTRADA usando el mismo costo de salida
       await crearMovimientoConTx(
@@ -4339,8 +4241,8 @@ export const anularDispatchOrder = async (
           almacenId: almacen.ALId,
           organizationId: organizationId,
           ciudadId: kardexLote.KLCiudadId,
-          mes: _mes,
-          ano: _ano,
+          mes: periodo.mes,
+          ano: periodo.ano,
         },
         usuario,
         true, // devolucionDeCliente = true para usar DISPATCH_ORDER_DEVOLUCION

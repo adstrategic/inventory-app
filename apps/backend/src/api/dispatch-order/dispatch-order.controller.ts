@@ -305,7 +305,7 @@ export const regenerateEmittedDispatchOrderPdfHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { secuencia } = req.params;
     const emails = emailRecipientsSchema.optional().parse(req.body?.emails);
 
@@ -313,6 +313,7 @@ export const regenerateEmittedDispatchOrderPdfHandler = async (
       secuencia,
       organizationId,
       usuario,
+      { mes, ano },
       emails,
     );
 
@@ -452,7 +453,7 @@ export const addDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { id } = req.params;
     const itemData = req.body;
 
@@ -478,6 +479,7 @@ export const addDispatchOrderItemHandler = async (
       modoSalida,
       organizationId,
       usuario,
+      { mes, ano },
     );
 
     res.status(201).json({
@@ -515,7 +517,7 @@ export const updateDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { id, itemId } = req.params;
     const updateData = req.body;
 
@@ -539,6 +541,7 @@ export const updateDispatchOrderItemHandler = async (
       updateData,
       organizationId,
       usuario,
+      { mes, ano },
     );
 
     res.status(200).json({
@@ -576,10 +579,13 @@ export const deleteDispatchOrderItemHandler = async (
   res: Response,
 ) => {
   try {
-    const { organizationId, usuario } = getContext(req);
+    const { organizationId, usuario, mes, ano } = getContext(req);
     const { id, itemId } = req.params;
 
-    await service.deleteDispatchOrderItem(id, itemId, organizationId, usuario);
+    await service.deleteDispatchOrderItem(id, itemId, organizationId, usuario, {
+      mes,
+      ano,
+    });
 
     res.status(204).send();
   } catch (error: any) {

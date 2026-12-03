@@ -104,6 +104,7 @@ const { crearMovimientoConTx } = await import("../movkar/movkar.service.js");
 // ---------- fixtures ----------
 const MES = new Date().getMonth() + 1;
 const ANO = new Date().getFullYear() % 100;
+const PERIODO = { mes: MES, ano: ANO };
 const USER = "tester";
 const ctx = {
   org: "",
@@ -312,6 +313,7 @@ const addItem = (
     "MANUAL",
     ctx.org,
     USER,
+    PERIODO,
   );
 
 const emit = (seq: number) =>
@@ -319,11 +321,11 @@ const emit = (seq: number) =>
 const dispatch = (seq: number) =>
   service.dispatchOrder(seq, [], ctx.org, USER, MES, ANO);
 const reemit = (seq: number, emails?: string[]) =>
-  service.regenerateEmittedDispatchOrderPdf(seq, ctx.org, USER, emails);
+  service.regenerateEmittedDispatchOrderPdf(seq, ctx.org, USER, PERIODO, emails);
 const updateItem = (seq: number, itemId: number, data: Record<string, unknown>) =>
-  service.updateDispatchOrderItem(seq, itemId, data as any, ctx.org, USER);
+  service.updateDispatchOrderItem(seq, itemId, data as any, ctx.org, USER, PERIODO);
 const deleteItem = (seq: number, itemId: number) =>
-  service.deleteDispatchOrderItem(seq, itemId, ctx.org, USER);
+  service.deleteDispatchOrderItem(seq, itemId, ctx.org, USER, PERIODO);
 
 /** Manual exit (inventory adjustment) from one lot, like the Kardex screen does. */
 const manualExit = (p: { id: number; lots: Array<{ lote: string; doc: string }> }, qty: number, lotIdx = 0) =>
@@ -764,6 +766,7 @@ describe("Rare cases and edge conditions", () => {
       "AUTOMATICO",
       ctx.org,
       USER,
+      PERIODO,
     );
     const o = await getOrder(seq);
     const lines = o.dispatchOrderU.filter((i) => i.DOUInvcaruniId === p.id);
@@ -783,6 +786,7 @@ describe("Rare cases and edge conditions", () => {
       "AUTOMATICO",
       ctx.org,
       USER,
+      PERIODO,
     );
     const lines = (await getOrder(seq)).dispatchOrderU;
     const perLot = (lote: string) =>
@@ -806,6 +810,7 @@ describe("Rare cases and edge conditions", () => {
         "AUTOMATICO",
         ctx.org,
         USER,
+        PERIODO,
       ),
       /available 2/,
     );
