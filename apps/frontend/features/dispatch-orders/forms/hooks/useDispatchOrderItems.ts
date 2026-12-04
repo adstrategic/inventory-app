@@ -85,6 +85,7 @@ export function useDispatchOrderItems(orderId: number | null) {
         DOUCantidad?: number;
         DOUVrUnitario?: number;
         DOUDescuento?: number;
+        DOUPallets?: number | null;
         DOUTieneImpuesto?: boolean;
         DOULote?: string | null;
         DOUNroDocumento?: string | null;

@@ -70,6 +70,8 @@ export interface DispatchOrderPdfPayload {
      */
     dispatchAsDescription?: string;
     lot: string;
+    /** Typed pallets, or quantity / 70 when left empty. */
+    pallets: number;
     product: string;
     quantity: number;
     totalWeightKg: number;
@@ -79,6 +81,7 @@ export interface DispatchOrderPdfPayload {
   /** Free-text P.O. typed in the dispatch order header. Omitted when empty. */
   poNumber?: string;
   purchaseOrderRef?: string;
+  totalPallets: number;
   totalQuantity: number;
   totalWeightKg: number;
   vendorName: string;

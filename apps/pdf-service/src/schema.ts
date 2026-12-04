@@ -219,6 +219,8 @@ export const dispatchOrderPdfPayloadSchema = z.object({
       // picker must take `product` but the client's paperwork says something else.
       dispatchAsDescription: z.string().optional(),
       lot: z.string(),
+      // Optional: backend and pdf-service are deployed independently.
+      pallets: z.number().optional(),
       product: z.string(),
       quantity: z.number(),
       totalWeightKg: z.number(),
@@ -228,6 +230,7 @@ export const dispatchOrderPdfPayloadSchema = z.object({
   pickUpAddress: z.string(),
   poNumber: z.string().optional(),
   purchaseOrderRef: z.string().optional(),
+  totalPallets: z.number().optional(),
   totalQuantity: z.number(),
   totalWeightKg: z.number(),
   vendorName: z.string(),

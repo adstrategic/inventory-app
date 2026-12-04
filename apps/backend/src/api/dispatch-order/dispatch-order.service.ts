@@ -288,6 +288,7 @@ export const getDispatchOrderBySecuencia = async (
         DOUVrBruto: 0,
         DOUVrNeto: 0,
         DOUPesoTotalKg: 0,
+        DOUPallets: null,
       };
     }
 
@@ -2325,6 +2326,7 @@ const updateDispatchOrderItemInTx = async (
     DOUDescuento?: number;
     DOUTieneImpuesto?: boolean;
     DOUDetalle?: string;
+    DOUPallets?: number | null;
     DOUDispatchAsInvcaruniId?: number | null;
     DOUReservar?: boolean;
   },
@@ -2386,6 +2388,10 @@ const updateDispatchOrderItemInTx = async (
         updateData.DOUTieneImpuesto === itemActual.DOUTieneImpuesto) &&
       (updateData.DOUDetalle === undefined ||
         updateData.DOUDetalle === itemActual.DOUDetalle) &&
+      (updateData.DOUPallets === undefined ||
+        (updateData.DOUPallets === null || itemActual.DOUPallets === null
+          ? updateData.DOUPallets === itemActual.DOUPallets
+          : updateData.DOUPallets === Number(itemActual.DOUPallets))) &&
       (updateData.DOUDispatchAsInvcaruniId === undefined ||
         updateData.DOUDispatchAsInvcaruniId ===
           itemActual.DOUDispatchAsInvcaruniId) &&
@@ -2427,6 +2433,11 @@ const updateDispatchOrderItemInTx = async (
       updateData.DOUTieneImpuesto ?? itemActual.DOUTieneImpuesto;
     const nuevoLote = itemActual.DOULote;
     const nuevoDetalle = updateData.DOUDetalle ?? itemActual.DOUDetalle;
+    // `null` clears the typed pallets, so `??` cannot be used here either.
+    const nuevoPallets =
+      updateData.DOUPallets !== undefined
+        ? updateData.DOUPallets
+        : itemActual.DOUPallets;
     // `null` significa "quitar la sustitución", por eso no se puede usar `??` aquí:
     // colapsaría null con "no enviado" y el usuario nunca podría limpiar el campo.
     const nuevoDispatchAsInvcaruniId =
@@ -2587,6 +2598,7 @@ const updateDispatchOrderItemInTx = async (
           where: { DOUId: itemId },
           data: {
             DOUCantidad: cantidadItemOriginal,
+            DOUPallets: nuevoPallets,
             DOUVrUnitario: nuevoPrecioUnitario,
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
@@ -2760,6 +2772,7 @@ const updateDispatchOrderItemInTx = async (
             DOUId: itemId,
           },
           data: {
+            DOUPallets: nuevoPallets,
             DOUVrUnitario: nuevoPrecioUnitario,
             DOUDescuento: nuevoDescuento,
             DOUTieneImpuesto: nuevoTieneImpuesto,
@@ -2914,6 +2927,7 @@ const updateDispatchOrderItemInTx = async (
       // Preparar datos de actualización
       const updateDataFinal: any = {
         DOUCantidad: nuevaCantidad,
+        DOUPallets: nuevoPallets,
         DOUVrUnitario: nuevoPrecioUnitario,
         DOUDescuento: nuevoDescuento,
         DOUTieneImpuesto: nuevoTieneImpuesto,

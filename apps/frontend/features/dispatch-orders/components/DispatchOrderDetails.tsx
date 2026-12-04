@@ -66,6 +66,7 @@ import { formatearFecha, formatearMoneda } from "@/lib/utils";
 import { TipoPropositoMovkar } from "@/features/movement-types";
 import { useRole } from "@/hooks/useRole";
 import { useToast } from "@/hooks/use-toast";
+import { getItemPallets } from "../utils/pallets";
 
 interface DispatchOrderDetailsProps {
   dispatchOrderSequence: string;
@@ -273,6 +274,7 @@ export function DispatchOrderDetails({
                     <TableHead>Lot #</TableHead>
                     <TableHead>Package list #</TableHead>
                     <TableHead>Quantity</TableHead>
+                    <TableHead>Pallets</TableHead>
                     {canViewPrices && (
                       <>
                         <TableHead>Unit Price</TableHead>
@@ -316,6 +318,7 @@ export function DispatchOrderDetails({
                         <TableCell>{item.DOULote}</TableCell>
                         <TableCell>{item.DOUNroDocumento || "N/A"}</TableCell>
                         <TableCell>{item.DOUCantidad}</TableCell>
+                        <TableCell>{getItemPallets(item).toFixed(2)}</TableCell>
                         {canViewPrices && (
                           <>
                             <TableCell>
@@ -380,6 +383,16 @@ export function DispatchOrderDetails({
               )}
               <div className="mt-4 flex justify-end">
                 <div className="w-64">
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">
+                      Total Pallets:
+                    </span>
+                    <span className="font-medium">
+                      {(dispatchOrder.dispatchOrderU ?? [])
+                        .reduce((sum, item) => sum + getItemPallets(item), 0)
+                        .toFixed(2)}
+                    </span>
+                  </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">
                       Total Weight (KG):

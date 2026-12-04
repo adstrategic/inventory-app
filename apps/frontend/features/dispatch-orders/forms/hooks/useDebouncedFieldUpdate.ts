@@ -2,7 +2,21 @@ import { useEffect, useRef, useCallback } from "react";
 import { Control, useWatch } from "react-hook-form";
 import type { DispatchOrderFormData } from "../../schemas/dispatch-order-schema";
 
-type FieldName = "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento";
+type FieldName =
+  | "DOUCantidad"
+  | "DOUPallets"
+  | "DOUVrUnitario"
+  | "DOUDescuento";
+
+/** Marks "nothing pending": null cannot, since clearing pallets is a real update. */
+const NONE = Symbol("none");
+
+function isSameValue(fieldName: FieldName, a: unknown, b: unknown) {
+  if (fieldName === "DOUPallets" && (a == null || b == null)) {
+    return a == null && b == null;
+  }
+  return Number(a) === Number(b);
+}
 
 interface UseDebouncedFieldUpdateOptions<T = any> {
   control: Control<DispatchOrderFormData>;
@@ -30,7 +44,7 @@ export function useDebouncedFieldUpdate<T = any>({
   delayMs = 600,
 }: UseDebouncedFieldUpdateOptions<T>) {
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
-  const pendingValueRef = useRef<T | null>(null);
+  const pendingValueRef = useRef<T | typeof NONE>(NONE);
   const lastServerValueRef = useRef<T | undefined>(serverValue);
   const isFirstRenderRef = useRef(true);
   const onUpdateRef = useRef(onUpdate);
@@ -46,12 +60,12 @@ export function useDebouncedFieldUpdate<T = any>({
   useEffect(() => {
     lastServerValueRef.current = serverValue;
     if (
-      pendingValueRef.current !== null &&
-      Number(pendingValueRef.current) === Number(serverValue)
+      pendingValueRef.current !== NONE &&
+      isSameValue(fieldName, pendingValueRef.current, serverValue)
     ) {
-      pendingValueRef.current = null;
+      pendingValueRef.current = NONE;
     }
-  }, [serverValue]);
+  }, [serverValue, fieldName]);
 
   useEffect(() => {
     if (isFirstRenderRef.current) {
@@ -65,8 +79,8 @@ export function useDebouncedFieldUpdate<T = any>({
 
     const valueToUpdate = currentValue as T;
 
-    if (Number(valueToUpdate) === Number(lastServerValueRef.current)) {
-      pendingValueRef.current = null;
+    if (isSameValue(fieldName, valueToUpdate, lastServerValueRef.current)) {
+      pendingValueRef.current = NONE;
       return;
     }
 
@@ -78,7 +92,7 @@ export function useDebouncedFieldUpdate<T = any>({
 
     timeoutRef.current = setTimeout(() => {
       timeoutRef.current = null;
-      pendingValueRef.current = null;
+      pendingValueRef.current = NONE;
       void onUpdateRef.current(fieldName, valueToUpdate).then(() => {
         lastServerValueRef.current = valueToUpdate;
       });
@@ -95,11 +109,14 @@ export function useDebouncedFieldUpdate<T = any>({
   const hasPendingUpdate = useCallback(() => {
     return (
       timeoutRef.current !== null ||
-      (pendingValueRef.current !== null &&
-        Number(pendingValueRef.current) !==
-          Number(lastServerValueRef.current))
+      (pendingValueRef.current !== NONE &&
+        !isSameValue(
+          fieldName,
+          pendingValueRef.current,
+          lastServerValueRef.current,
+        ))
     );
-  }, []);
+  }, [fieldName]);
 
   const flushPendingUpdate = useCallback(async () => {
     if (timeoutRef.current) {
@@ -107,19 +124,16 @@ export function useDebouncedFieldUpdate<T = any>({
       timeoutRef.current = null;
     }
 
-    if (pendingValueRef.current === null) {
-      return;
-    }
+    const valueToUpdate = pendingValueRef.current;
+    pendingValueRef.current = NONE;
 
     if (
-      Number(pendingValueRef.current) === Number(lastServerValueRef.current)
+      valueToUpdate === NONE ||
+      (valueToUpdate === null && fieldName !== "DOUPallets") ||
+      isSameValue(fieldName, valueToUpdate, lastServerValueRef.current)
     ) {
-      pendingValueRef.current = null;
       return;
     }
-
-    const valueToUpdate = pendingValueRef.current;
-    pendingValueRef.current = null;
 
     await onFlushUpdateRef.current(fieldName, valueToUpdate);
     lastServerValueRef.current = valueToUpdate;
@@ -130,7 +144,7 @@ export function useDebouncedFieldUpdate<T = any>({
       clearTimeout(timeoutRef.current);
       timeoutRef.current = null;
     }
-    pendingValueRef.current = null;
+    pendingValueRef.current = NONE;
   }, []);
 
   return { cancelPendingUpdate, flushPendingUpdate, hasPendingUpdate };

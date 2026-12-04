@@ -264,6 +264,7 @@ function DispatchOrderFormContent({
                 DOUVrUnitario: 0,
                 DOUDescuento: 0,
                 DOUTieneImpuesto: false,
+                DOUPallets: null,
                 DOUDispatchAsInvcaruniId: null,
                 DOULote: null,
                 DOUNroDocumento: null,

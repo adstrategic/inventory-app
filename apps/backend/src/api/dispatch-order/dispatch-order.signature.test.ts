@@ -22,6 +22,24 @@ describe("computeItemsSignature", () => {
     assert.equal(original, reverted);
   });
 
+  it("keeps old signatures for empty pallets and detects typed ones", () => {
+    const original = computeItemsSignature([base]);
+    assert.equal(
+      original,
+      computeItemsSignature([{ ...base, DOUPallets: null }]),
+    );
+    const typed = computeItemsSignature([{ ...base, DOUPallets: 3 }]);
+    assert.notEqual(original, typed);
+    assert.equal(
+      typed,
+      computeItemsSignature([{ ...base, DOUPallets: "3.00" }]),
+    );
+    assert.notEqual(
+      original,
+      computeItemsSignature([{ ...base, DOUPallets: 0 }]),
+    );
+  });
+
   it("ignores row order and numeric string/number differences", () => {
     const other = { ...base, DOUInvcaruniId: 2, DOULote: "L2" };
     const a = computeItemsSignature([base, other]);
