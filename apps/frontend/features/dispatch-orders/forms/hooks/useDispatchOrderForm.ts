@@ -28,6 +28,7 @@ export function mapServerItemToFormItem(item: ServerDispatchOrderItem) {
     DOUVrUnitario: Number(item.DOUVrUnitario),
     DOUDescuento: Number(item.DOUDescuento),
     DOUTieneImpuesto: item.DOUTieneImpuesto,
+    DOUPallets: item.DOUPallets != null ? Number(item.DOUPallets) : null,
     DOUDispatchAsInvcaruniId: item.DOUDispatchAsInvcaruniId ?? null,
     DOULote: item.DOULote,
     DOUNroDocumento: item.DOUNroDocumento,

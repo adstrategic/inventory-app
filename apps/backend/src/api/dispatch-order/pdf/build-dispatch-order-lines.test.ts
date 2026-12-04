@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildClientLines,
   buildWarehouseLines,
+  sumPallets,
   type DispatchOrderLineSource,
 } from "./build-dispatch-order-lines.js";
 
@@ -195,5 +196,28 @@ describe("buildClientLines", () => {
     const rows = buildClientLines([line({ DOULote: null })]);
 
     assert.equal(rows[0]!.lot, "N/A");
+  });
+});
+
+describe("pallets", () => {
+  it("derives quantity / 70 when left empty and keeps typed values", () => {
+    const rows = buildWarehouseLines([
+      line({ DOUCantidad: 140 }),
+      line({ DOUCantidad: 140, DOUPallets: null }),
+      line({ DOUCantidad: 100, DOUPallets: "3.00" }),
+      line({ DOUCantidad: 100, DOUPallets: 0 }),
+    ]);
+
+    assert.deepEqual(
+      rows.map((row) => row.pallets),
+      [2, 2, 3, 0],
+    );
+  });
+
+  it("sums typed and derived values when the client copy merges rows", () => {
+    const lines = [line({ DOUCantidad: 140 }), line({ DOUPallets: 3.5 })];
+
+    assert.equal(buildClientLines(lines)[0]!.pallets, 5.5);
+    assert.equal(sumPallets(lines), 5.5);
   });
 });

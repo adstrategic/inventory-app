@@ -177,6 +177,7 @@ export const dispatchOrderApi = {
       DOUCantidad?: number;
       DOUVrUnitario?: number;
       DOUDescuento?: number;
+      DOUPallets?: number | null;
       DOUTieneImpuesto?: boolean;
       DOULote?: string | null;
       DOUNroDocumento?: string | null;

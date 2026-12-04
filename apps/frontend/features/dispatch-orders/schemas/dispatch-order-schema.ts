@@ -29,6 +29,13 @@ export const dispatchOrderItemSchema = z.object({
     .max(100, "Discount cannot exceed 100%")
     .default(0),
   DOUTieneImpuesto: z.boolean(),
+  // Pallets typed by the user. null = documents derive them from the quantity.
+  DOUPallets: z
+    .number()
+    .min(0, "Pallets cannot be negative")
+    .max(999999, "Pallets cannot exceed 999999")
+    .nullable()
+    .optional(),
   // Catalog product whose description is printed on client-facing documents instead of
   // the real product's. null = no substitution.
   DOUDispatchAsInvcaruniId: z.coerce

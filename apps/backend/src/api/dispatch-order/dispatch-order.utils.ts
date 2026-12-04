@@ -205,6 +205,7 @@ interface SignatureItemLike {
   DOUVrUnitario: unknown;
   DOUDescuento: unknown;
   DOUTieneImpuesto: boolean;
+  DOUPallets?: unknown;
 }
 
 /**
@@ -224,6 +225,9 @@ export const computeItemsSignature = (items: SignatureItemLike[]): string => {
         Number(item.DOUVrUnitario),
         Number(item.DOUDescuento),
         item.DOUTieneImpuesto ? 1 : 0,
+        // Only typed values take part, so signatures stored before pallets existed
+        // still match.
+        ...(item.DOUPallets != null ? [Number(item.DOUPallets)] : []),
       ].join("|"),
     )
     .sort();

@@ -7,6 +7,7 @@ import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
 import {
   buildClientLines,
   buildWarehouseLines,
+  sumPallets,
 } from "./build-dispatch-order-lines.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -96,6 +97,7 @@ export async function buildDispatchOrderPdfPayload(
     ...(dispatchOrder.DOGPurchaseOrderId
       ? { purchaseOrderRef: String(dispatchOrder.DOGPurchaseOrderId) }
       : {}),
+    totalPallets: sumPallets(dispatchOrder.dispatchOrderU),
     totalQuantity,
     totalWeightKg,
     vendorName: dispatchOrder.vendedor?.VNombre || "N/A",

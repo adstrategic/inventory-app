@@ -222,6 +222,17 @@ export const actualizarDispatchOrderItemSchema = z
       .optional(),
     DOUTieneImpuesto: z.boolean().optional(),
     DOUDetalle: z.string().optional(),
+    // null = clear the typed value, so documents derive it from the quantity again.
+    DOUPallets: z
+      .number()
+      .min(0, "Pallets cannot be negative")
+      .max(999999, "Pallets cannot exceed 999999")
+      .refine(
+        (value) => Number(value.toFixed(2)) === value,
+        "Pallets cannot have more than 2 decimals",
+      )
+      .nullable()
+      .optional(),
     // Producto cuya descripción se imprime al cliente en lugar de la del producto real.
     // null = quitar la sustitución.
     DOUDispatchAsInvcaruniId: z
@@ -241,6 +252,7 @@ export const actualizarDispatchOrderItemSchema = z
         data.DOUDescuento !== undefined ||
         data.DOUTieneImpuesto !== undefined ||
         data.DOUDetalle !== undefined ||
+        data.DOUPallets !== undefined ||
         data.DOUDispatchAsInvcaruniId !== undefined ||
         data.DOUReservar !== undefined
       );

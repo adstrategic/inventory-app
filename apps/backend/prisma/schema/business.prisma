@@ -1398,6 +1398,8 @@ model DispatchOrderU {
 
   DOUNro           Int
   DOUCantidad      Decimal @db.Decimal(9, 2)
+  // Pallets typed by the user. Null = derived from the quantity on documents.
+  DOUPallets       Decimal? @db.Decimal(9, 2)
   DOUDescuento     Decimal @db.Decimal(9, 2)
   DOUVrNeto        Decimal @db.Decimal(9, 2)
   DOUVrBruto       Decimal @db.Decimal(9, 2)

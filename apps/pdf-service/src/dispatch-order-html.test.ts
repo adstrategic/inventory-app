@@ -139,3 +139,31 @@ describe("buildDispatchOrderHtml", () => {
     assert.ok(html.includes("&lt;script&gt;"));
   });
 });
+
+describe("buildDispatchOrderHtml pallets", () => {
+  const items = [
+    { lot: "881", product: "Tahiti Lime", quantity: 140, totalWeightKg: 180 },
+  ];
+
+  it("prints the pallets sent by the backend", () => {
+    const html = buildDispatchOrderHtml(
+      basePayload({
+        items: [{ ...items[0]!, pallets: 3.5 }],
+        totalPallets: 3.5,
+        totalQuantity: 140,
+      }),
+    );
+
+    assert.ok(html.includes('<td class="right">3.50</td>'));
+    assert.ok(html.includes("<strong>3.50</strong>"));
+  });
+
+  it("derives quantity / 70 when the payload has no pallets", () => {
+    const html = buildDispatchOrderHtml(
+      basePayload({ items, totalQuantity: 140 }),
+    );
+
+    assert.ok(html.includes('<td class="right">2.00</td>'));
+    assert.ok(html.includes("<strong>2.00</strong>"));
+  });
+});

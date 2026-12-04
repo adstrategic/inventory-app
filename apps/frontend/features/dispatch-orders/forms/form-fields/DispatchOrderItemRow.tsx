@@ -369,6 +369,7 @@ export function DispatchOrderItemRow({
     async (
       fieldName:
         | "DOUCantidad"
+        | "DOUPallets"
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
@@ -378,8 +379,9 @@ export function DispatchOrderItemRow({
     ) => {
       if (!itemExistsInDb || !existingItem?.DOUId) return;
 
-      // The dispatch-as substitution is optional: null clears it, which is a valid update.
-      const isClearable = fieldName === "DOUDispatchAsInvcaruniId";
+      // Dispatch-as and pallets are optional: null clears them, which is a valid update.
+      const isClearable =
+        fieldName === "DOUDispatchAsInvcaruniId" || fieldName === "DOUPallets";
 
       if (
         !isClearable &&
@@ -426,6 +428,9 @@ export function DispatchOrderItemRow({
           ? existingItem.DOUReservado
           : existingItem[fieldName as keyof typeof existingItem];
       const isNumericField =
+        (fieldName === "DOUPallets" &&
+          serverValue != null &&
+          parsedValue != null) ||
         fieldName === "DOUCantidad" ||
         fieldName === "DOUVrUnitario" ||
         fieldName === "DOUDescuento";
@@ -523,6 +528,7 @@ export function DispatchOrderItemRow({
     async (
       fieldName:
         | "DOUCantidad"
+        | "DOUPallets"
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
@@ -553,6 +559,7 @@ export function DispatchOrderItemRow({
     async (
       fieldName:
         | "DOUCantidad"
+        | "DOUPallets"
         | "DOUVrUnitario"
         | "DOUDescuento"
         | "DOUTieneImpuesto"
@@ -567,7 +574,11 @@ export function DispatchOrderItemRow({
 
   const handleDebouncedUpdate = useCallback(
     async (
-      fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
+      fieldName:
+        | "DOUCantidad"
+        | "DOUPallets"
+        | "DOUVrUnitario"
+        | "DOUDescuento",
       value: any,
     ) => {
       await runFieldUpdate(fieldName, value, { suppressError: true });
@@ -577,7 +588,11 @@ export function DispatchOrderItemRow({
 
   const handleFlushUpdate = useCallback(
     async (
-      fieldName: "DOUCantidad" | "DOUVrUnitario" | "DOUDescuento",
+      fieldName:
+        | "DOUCantidad"
+        | "DOUPallets"
+        | "DOUVrUnitario"
+        | "DOUDescuento",
       value: any,
     ) => {
       await runFieldUpdate(fieldName, value);
@@ -590,6 +605,17 @@ export function DispatchOrderItemRow({
     index,
     fieldName: "DOUCantidad",
     serverValue: existingItem?.DOUCantidad,
+    itemExistsInDb,
+    onUpdate: handleDebouncedUpdate,
+    onFlushUpdate: handleFlushUpdate,
+    delayMs: 1500,
+  });
+
+  const palletsDebounce = useDebouncedFieldUpdate({
+    control,
+    index,
+    fieldName: "DOUPallets",
+    serverValue: existingItem?.DOUPallets,
     itemExistsInDb,
     onUpdate: handleDebouncedUpdate,
     onFlushUpdate: handleFlushUpdate,
@@ -625,19 +651,21 @@ export function DispatchOrderItemRow({
 
     await Promise.all([
       cantidadDebounce.flushPendingUpdate(),
+      palletsDebounce.flushPendingUpdate(),
       precioDebounce.flushPendingUpdate(),
       descuentoDebounce.flushPendingUpdate(),
     ]);
-  }, [cantidadDebounce, precioDebounce, descuentoDebounce]);
+  }, [cantidadDebounce, palletsDebounce, precioDebounce, descuentoDebounce]);
 
   const hasPendingRowUpdates = useCallback(() => {
     return (
       cantidadDebounce.hasPendingUpdate() ||
+      palletsDebounce.hasPendingUpdate() ||
       precioDebounce.hasPendingUpdate() ||
       descuentoDebounce.hasPendingUpdate() ||
       inFlightUpdateRef.current !== null
     );
-  }, [cantidadDebounce, precioDebounce, descuentoDebounce]);
+  }, [cantidadDebounce, palletsDebounce, precioDebounce, descuentoDebounce]);
 
   useEffect(() => {
     if (!itemExistsInDb) {
@@ -845,6 +873,44 @@ export function DispatchOrderItemRow({
                       {...numericFormatSelectAllIfZero(field.value)}
                     />
                     {isFieldUpdating("DOUCantidad") && (
+                      <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
+                    )}
+                  </div>
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+        ) : (
+          <div className="text-sm text-muted-foreground">-</div>
+        )}
+      </TableCell>
+
+      {/* Pallets Input - optional; empty means documents use quantity / 70 */}
+      <TableCell>
+        {showEditableFields ? (
+          <FormField
+            control={control}
+            name={`dispatchOrderU.${index}.DOUPallets`}
+            render={({ field }) => (
+              <FormItem>
+                <FormControl>
+                  <div className="relative">
+                    <NumericFormat
+                      value={field.value ?? ""}
+                      onValueChange={(values) => {
+                        field.onChange(values.floatValue ?? null);
+                      }}
+                      placeholder="Auto"
+                      disabled={isFieldUpdating("DOUPallets")}
+                      thousandSeparator="."
+                      decimalSeparator=","
+                      decimalScale={2}
+                      allowNegative={false}
+                      customInput={Input}
+                      aria-label="Pallets"
+                    />
+                    {isFieldUpdating("DOUPallets") && (
                       <Loader2 className="absolute right-2 top-2 h-4 w-4 animate-spin" />
                     )}
                   </div>

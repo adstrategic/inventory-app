@@ -11,6 +11,7 @@ export interface DispatchOrderLineSource {
   DOUDispatchAsInvcaruniId: number | null;
   DOULote: string | null;
   DOUCantidad: unknown;
+  DOUPallets?: unknown;
   DOUPesoTotalKg?: unknown;
   invcaruni: { CKDescripcion: string } | null;
   dispatchAsInvcaruni: { CKDescripcion: string } | null;
@@ -22,6 +23,19 @@ function lotOf(line: DispatchOrderLineSource): string {
 
 function quantityOf(line: DispatchOrderLineSource): number {
   return Number(line.DOUCantidad);
+}
+
+const UNITS_PER_PALLET = 70;
+
+/** The pallets typed on the line or, when left empty, quantity / 70. */
+function palletsOf(line: DispatchOrderLineSource): number {
+  return line.DOUPallets != null
+    ? Number(line.DOUPallets)
+    : quantityOf(line) / UNITS_PER_PALLET;
+}
+
+export function sumPallets(lines: readonly DispatchOrderLineSource[]): number {
+  return lines.reduce((total, line) => total + palletsOf(line), 0);
 }
 
 function weightOf(line: DispatchOrderLineSource): number {
@@ -39,6 +53,7 @@ export function buildWarehouseLines(
     lot: lotOf(line),
     product: line.invcaruni?.CKDescripcion || "N/A",
     quantity: quantityOf(line),
+    pallets: palletsOf(line),
     totalWeightKg: weightOf(line),
     ...(line.dispatchAsInvcaruni
       ? { dispatchAsDescription: line.dispatchAsInvcaruni.CKDescripcion }
@@ -66,7 +81,13 @@ export function buildClientLines(
   const order: string[] = [];
   const groups = new Map<
     string,
-    { product: string; quantity: number; totalWeightKg: number; lot: string }
+    {
+      product: string;
+      quantity: number;
+      pallets: number;
+      totalWeightKg: number;
+      lot: string;
+    }
   >();
 
   for (const line of lines) {
@@ -77,6 +98,7 @@ export function buildClientLines(
 
     if (existing) {
       existing.quantity += quantityOf(line);
+      existing.pallets += palletsOf(line);
       existing.totalWeightKg += weightOf(line);
       continue;
     }
@@ -88,6 +110,7 @@ export function buildClientLines(
         line.invcaruni?.CKDescripcion ||
         "N/A",
       quantity: quantityOf(line),
+      pallets: palletsOf(line),
       totalWeightKg: weightOf(line),
       lot,
     });
@@ -99,6 +122,7 @@ export function buildClientLines(
       lot: group.lot,
       product: group.product,
       quantity: group.quantity,
+      pallets: group.pallets,
       totalWeightKg: group.totalWeightKg,
     };
   });

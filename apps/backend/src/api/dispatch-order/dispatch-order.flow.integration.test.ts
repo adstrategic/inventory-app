@@ -581,6 +581,35 @@ describe("Common flow", () => {
 });
 
 // =====================================================================
+describe("Manual pallets", () => {
+  it("P1 save -> must re-emit -> re-emit -> clear goes back to empty", async () => {
+    const p = await makeProduct([{ qty: 10 }]);
+    const seq = await newOrder();
+    await addItem(seq, p.id, p.lots[0]!, 5);
+    await emit(seq);
+    const itemId = (await getOrder(seq)).dispatchOrderU[0]!.DOUId;
+    const pallets = async () => {
+      const value = (await getOrder(seq)).dispatchOrderU[0]!.DOUPallets;
+      return value === null ? null : Number(value);
+    };
+    assert.equal(await pallets(), null);
+
+    await updateItem(seq, itemId, { DOUPallets: 3.5 });
+    assert.equal(await pallets(), 3.5);
+    assert.equal((await getOrder(seq)).DOGEmittedPdfNeedsWarehouseRefresh, true);
+    await reemit(seq, [ALLOWED_EMAIL]);
+
+    // Saving the same value is a no-op; changing the quantity keeps the typed value.
+    await updateItem(seq, itemId, { DOUPallets: 3.5 });
+    assert.equal((await getOrder(seq)).DOGEmittedPdfNeedsWarehouseRefresh, false);
+    await updateItem(seq, itemId, { DOUCantidad: 6 });
+    assert.equal(await pallets(), 3.5);
+
+    await updateItem(seq, itemId, { DOUPallets: null });
+    assert.equal(await pallets(), null);
+  });
+});
+
 describe("Rare cases and edge conditions", () => {
   it("R1 two orders competing for the same lot", async () => {
     const p = await makeProduct([{ qty: 10 }]);

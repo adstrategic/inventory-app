@@ -1,7 +1,8 @@
 import type { DispatchOrderPdfPayload } from "./schema.js";
 import { getWatermarkStyles } from "./watermark.js";
 
-const pallet = 70;
+// Fallback for payloads from a backend that does not send pallets yet.
+const UNITS_PER_PALLET = 70;
 
 function escapeHtml(value: string): string {
   return value
@@ -32,7 +33,7 @@ export function buildDispatchOrderHtml(
         <td>${escapeHtml(item.product)}${substitutionNote}</td>
         <td class="right">${escapeHtml(item.lot)}</td>
         <td class="right">${escapeHtml(String(item.quantity))}</td>
-        <td class="right">${escapeHtml((item.quantity / pallet).toFixed(2))}</td>
+        <td class="right">${escapeHtml((item.pallets ?? item.quantity / UNITS_PER_PALLET).toFixed(2))}</td>
         <td class="right">${escapeHtml(item.totalWeightKg.toFixed(2))}</td>
       </tr>
     `;
@@ -194,7 +195,7 @@ export function buildDispatchOrderHtml(
           <td><strong>Total</strong></td>
           <td></td>
           <td class="right"><strong>${escapeHtml(String(payload.totalQuantity))}</strong></td>
-          <td class="right"><strong>${escapeHtml((payload.totalQuantity / pallet).toFixed(2))}</strong></td>
+          <td class="right"><strong>${escapeHtml((payload.totalPallets ?? payload.totalQuantity / UNITS_PER_PALLET).toFixed(2))}</strong></td>
           <td class="right"><strong>${escapeHtml(payload.totalWeightKg.toFixed(2))}</strong></td>
         </tr>
       </tbody>
