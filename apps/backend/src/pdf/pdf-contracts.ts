@@ -49,7 +49,7 @@ export interface FacturaPdfPayload {
 }
 
 export interface DispatchOrderPdfPayload {
-  /** City of the pick-up warehouse. */
+  /** City of the pick-up location (Miami). */
   cityInfo: string;
   /** Business name of the customer the inventory is sent to. */
   businessName: string;
