@@ -960,7 +960,7 @@ export function buildDispatchOrderEmailHtml(
         ${detail("Client", summary.clientName)}
         ${detail("Issue date", summary.issueDate)}
         ${detail("Pick-up address", summary.pickUpAddress || "N/A")}
-        ${detail("City", summary.cityInfo)}
+        ${detail("Pick-up city", summary.cityInfo)}
         ${detail("Salesperson", summary.vendorName)}
         ${summary.purchaseOrderRef ? detail("PO reference", summary.purchaseOrderRef) : ""}
       </table>
@@ -1023,7 +1023,7 @@ export function buildDispatchOrderEmailText(
     `Client: ${summary.clientName}`,
     `Issue date: ${summary.issueDate}`,
     `Pick-up address: ${summary.pickUpAddress || "N/A"}`,
-    `City: ${summary.cityInfo}`,
+    `Pick-up city: ${summary.cityInfo}`,
     `Salesperson: ${summary.vendorName}`,
     ...(summary.purchaseOrderRef
       ? [`PO reference: ${summary.purchaseOrderRef}`]

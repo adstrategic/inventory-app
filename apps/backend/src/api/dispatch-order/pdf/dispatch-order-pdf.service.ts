@@ -9,6 +9,8 @@ import {
   buildWarehouseLines,
   sumPallets,
 } from "./build-dispatch-order-lines.js";
+import { formatCity, resolvePickup } from "./resolve-pickup.js";
+import { prisma } from "../../../core/db.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,7 +64,15 @@ export async function buildDispatchOrderPdfPayload(
   }
 
   const issueDate = formatDate(dispatchOrder.DOGFechaCreado);
-  const cityInfo = `${dispatchOrder.ciudad.nombre}, ${dispatchOrder.ciudad.estado.nombre}, ${dispatchOrder.ciudad.estado.pais.nombre}`;
+  const warehouses = await prisma.almacen.findMany({
+    where: { ALOrganizationId: organizationId },
+    orderBy: { ALOrgSecuencia: "asc" },
+    include: { ciudad: { include: { estado: { include: { pais: true } } } } },
+  });
+  const { pickUpAddress, cityInfo } = resolvePickup(
+    dispatchOrder.DOGPickup,
+    warehouses,
+  );
   const totalQuantity = dispatchOrder.dispatchOrderU.reduce(
     (sum, item) => sum + Number(item.DOUCantidad),
     0,
@@ -82,6 +92,7 @@ export async function buildDispatchOrderPdfPayload(
     },
     dispatchOrderNumber: String(dispatchOrder.DOGNro),
     dropOffAddress: dispatchOrder.DOGDireccionEntrega || "",
+    dropOffCityInfo: formatCity(dispatchOrder.ciudad),
     issueDate,
     ...(variant === "warehouse" ? { copyLabel: "WAREHOUSE COPY" } : {}),
     items:
@@ -89,8 +100,7 @@ export async function buildDispatchOrderPdfPayload(
         ? buildWarehouseLines(dispatchOrder.dispatchOrderU)
         : buildClientLines(dispatchOrder.dispatchOrderU),
     pacaTerms: PACA_TERMS,
-    pickUpAddress:
-      dispatchOrder.DOGPickup || dispatchOrder.DOGDireccionEntrega || "",
+    pickUpAddress,
     ...(dispatchOrder.DOGPurchaseOrder?.trim()
       ? { poNumber: dispatchOrder.DOGPurchaseOrder.trim() }
       : {}),

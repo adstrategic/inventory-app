@@ -47,22 +47,24 @@ export function DispatchOrderItemsTable({
   const formItems = useWatch({ control, name: "dispatchOrderU" });
 
   return (
-    <div className="overflow-x-auto">
-      <Table>
+    // The columns keep a comfortable width and the table scrolls sideways instead of
+    // squeezing them. `table-fixed` keeps long messages from stretching a column.
+    <div className="relative w-full overflow-x-auto pb-3">
+      <Table noWrapper className="table-fixed min-w-[1740px]">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[250px]">Product</TableHead>
-            <TableHead className="w-[180px]">Dispatch as</TableHead>
-            <TableHead className="w-[200px]">Lot</TableHead>
-            <TableHead className="w-[100px]">Quantity</TableHead>
-            <TableHead className="w-[100px]">Pallets</TableHead>
-            <TableHead className="w-[120px]">Unit Price</TableHead>
-            <TableHead className="w-[100px]">Discount (%)</TableHead>
+            <TableHead className="w-[260px]">Product</TableHead>
+            <TableHead className="w-[220px]">Dispatch as</TableHead>
+            <TableHead className="w-[240px]">Lot</TableHead>
+            <TableHead className="w-[150px]">Quantity</TableHead>
+            <TableHead className="w-[140px]">Pallets</TableHead>
+            <TableHead className="w-[180px]">Unit Price</TableHead>
+            <TableHead className="w-[150px]">Discount (%)</TableHead>
             {/* <TableHead className="w-[80px]">Has VAT</TableHead> */}
-            <TableHead className="w-[80px]">Reserve</TableHead>
+            <TableHead className="w-[90px]">Reserve</TableHead>
             <TableHead className="w-[120px]">Avg KG/Unit</TableHead>
             <TableHead className="w-[120px]">Total KG</TableHead>
-            <TableHead className="w-[80px]"></TableHead>
+            <TableHead className="w-[70px]"></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
