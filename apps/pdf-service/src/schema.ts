@@ -212,6 +212,8 @@ export const dispatchOrderPdfPayloadSchema = z.object({
   copyLabel: z.string().optional(),
   dispatchOrderNumber: z.string(),
   dropOffAddress: z.string(),
+  // Optional: backend and pdf-service are deployed independently.
+  dropOffCityInfo: z.string().optional(),
   issueDate: z.string(),
   items: z.array(
     z.object({

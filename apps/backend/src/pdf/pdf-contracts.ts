@@ -49,6 +49,7 @@ export interface FacturaPdfPayload {
 }
 
 export interface DispatchOrderPdfPayload {
+  /** City of the pick-up location (Miami). */
   cityInfo: string;
   /** Business name of the customer the inventory is sent to. */
   businessName: string;
@@ -62,6 +63,8 @@ export interface DispatchOrderPdfPayload {
   dispatchOrderNumber: string;
   /** Customer's delivery address from the dispatch order header. */
   dropOffAddress: string;
+  /** Delivery city of the dispatch order header. */
+  dropOffCityInfo: string;
   issueDate: string;
   items: Array<{
     /**

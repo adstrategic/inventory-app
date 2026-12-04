@@ -176,6 +176,7 @@ export function buildDispatchOrderHtml(
       <div>
         <p class="section-title">Drop off information:</p>
         <p class="section-line">${escapeHtml(payload.dropOffAddress || "N/A")}</p>
+        <p class="section-line">${escapeHtml(payload.dropOffCityInfo || "")}</p>
       </div>
     </div>
 

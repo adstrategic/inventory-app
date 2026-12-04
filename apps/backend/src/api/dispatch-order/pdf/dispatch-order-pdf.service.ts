@@ -9,6 +9,10 @@ import {
   buildWarehouseLines,
   sumPallets,
 } from "./build-dispatch-order-lines.js";
+import { prisma } from "../../../core/db.js";
+
+// Everything is picked up in Miami for now; it never follows the delivery city.
+const PICKUP_CITY = "Miami, Florida, United States";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -62,7 +66,18 @@ export async function buildDispatchOrderPdfPayload(
   }
 
   const issueDate = formatDate(dispatchOrder.DOGFechaCreado);
-  const cityInfo = `${dispatchOrder.ciudad.nombre}, ${dispatchOrder.ciudad.estado.nombre}, ${dispatchOrder.ciudad.estado.pais.nombre}`;
+  // Orders without a pick-up address use the main warehouse one.
+  const pickUpAddress =
+    dispatchOrder.DOGPickup?.trim() ||
+    (
+      await prisma.almacen.findFirst({
+        where: { ALOrganizationId: organizationId },
+        orderBy: { ALOrgSecuencia: "asc" },
+      })
+    )?.ALDireccion ||
+    "";
+  const { ciudad } = dispatchOrder;
+  const deliveryCity = `${ciudad.nombre}, ${ciudad.estado.nombre}, ${ciudad.estado.pais.nombre}`;
   const totalQuantity = dispatchOrder.dispatchOrderU.reduce(
     (sum, item) => sum + Number(item.DOUCantidad),
     0,
@@ -75,13 +90,14 @@ export async function buildDispatchOrderPdfPayload(
 
   return {
     businessName,
-    cityInfo,
+    cityInfo: PICKUP_CITY,
     clientName,
     company: {
       logoDataUrl: getLogoDataUrl(),
     },
     dispatchOrderNumber: String(dispatchOrder.DOGNro),
     dropOffAddress: dispatchOrder.DOGDireccionEntrega || "",
+    dropOffCityInfo: deliveryCity,
     issueDate,
     ...(variant === "warehouse" ? { copyLabel: "WAREHOUSE COPY" } : {}),
     items:
@@ -89,8 +105,7 @@ export async function buildDispatchOrderPdfPayload(
         ? buildWarehouseLines(dispatchOrder.dispatchOrderU)
         : buildClientLines(dispatchOrder.dispatchOrderU),
     pacaTerms: PACA_TERMS,
-    pickUpAddress:
-      dispatchOrder.DOGPickup || dispatchOrder.DOGDireccionEntrega || "",
+    pickUpAddress,
     ...(dispatchOrder.DOGPurchaseOrder?.trim()
       ? { poNumber: dispatchOrder.DOGPurchaseOrder.trim() }
       : {}),
