@@ -34,7 +34,7 @@ function formatDate(date: Date): string {
     date,
     INVOICE_DATE_ONLY_TZ,
   ).split("-");
-  return `${month}/${day}/${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 export async function buildLiquidationPdfPayload(

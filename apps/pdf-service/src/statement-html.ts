@@ -17,25 +17,17 @@ function formatCurrency(amount: number): string {
   })}`;
 }
 
-/** Ensures mm/dd/yyyy for statement dates. */
+/** Ensures dd/mm/yyyy for statement dates. Slash dates are already in that order. */
 function formatStatementDate(value: string): string {
-  const ddMmYyyy = /^(\d{2})-(\d{2})-(\d{4})$/;
-  const dmy = value.match(ddMmYyyy);
+  const dmy = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
   if (dmy) {
     const [, day, month, year] = dmy;
-    return `${month}/${day}/${year}`;
+    return `${day}/${month}/${year}`;
   }
-  const mmDdYyyy = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/;
-  const mdy = value.match(mmDdYyyy);
-  if (mdy) {
-    const [, month, day, year] = mdy;
-    return `${month!.padStart(2, "0")}/${day!.padStart(2, "0")}/${year}`;
-  }
-  const iso = /^(\d{4})-(\d{2})-(\d{2})/;
-  const isoMatch = value.match(iso);
-  if (isoMatch) {
-    const [, year, month, day] = isoMatch;
-    return `${month}/${day}/${year}`;
+  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const [, year, month, day] = iso;
+    return `${day}/${month}/${year}`;
   }
   return value;
 }

@@ -9,7 +9,7 @@ const basePayload = (
   cityInfo: "Miami, FL, USA",
   company: { logoDataUrl: "data:image/png;base64,xx" },
   dispatchOrderNumber: "1042",
-  issueDate: "9/3/2026",
+  issueDate: "03/09/2026",
   items: [
     { lot: "881", product: "Tahiti Lime", quantity: 10, totalWeightKg: 180 },
   ],
