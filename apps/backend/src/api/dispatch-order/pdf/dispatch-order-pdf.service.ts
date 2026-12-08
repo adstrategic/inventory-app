@@ -19,10 +19,10 @@ const __dirname = path.dirname(__filename);
 
 function formatDate(date: Date | string): string {
   const d = typeof date === "string" ? new Date(date) : date;
-  const month = d.getMonth() + 1;
-  const day = d.getDate();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
   const year = d.getFullYear();
-  return `${month}/${day}/${year}`;
+  return `${day}/${month}/${year}`;
 }
 
 function getLogoDataUrl(): string {
