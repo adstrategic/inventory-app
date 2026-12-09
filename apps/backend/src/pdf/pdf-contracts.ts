@@ -154,6 +154,8 @@ export interface PurchaseOrderPdfPayload {
     quantity: number;
     unitPrice: number;
   }>;
+  /** Free-text notes from the purchase order; the section is omitted when blank. */
+  notes?: string;
   /** mm/dd/yyyy. */
   orderDate: string;
   purchaseOrderNumber: string;

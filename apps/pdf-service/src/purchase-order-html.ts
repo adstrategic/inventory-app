@@ -49,6 +49,17 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
     )
     .join("");
 
+  // Dropped entirely when the purchase order has no notes.
+  const notes = payload.notes?.trim() ?? "";
+  const notesSection = notes
+    ? `
+      <div class="box notes">
+        <p class="party-title">NOTES:</p>
+        <p class="notes-text">${escapeHtml(notes)}</p>
+      </div>
+`
+    : "";
+
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -127,6 +138,15 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
       }
       .party-line {
         margin: 0 0 3px;
+      }
+      .notes {
+        padding: 8px 10px;
+        break-inside: avoid;
+      }
+      .notes-text {
+        margin: 0;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
       }
       table {
         width: 100%;
@@ -209,7 +229,7 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
           ${contactLine("Phone:", payload.company.phone)}
         </div>
       </div>
-
+${notesSection}
       <table class="items">
         <thead>
           <tr>

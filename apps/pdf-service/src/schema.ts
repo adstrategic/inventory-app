@@ -263,6 +263,8 @@ export const purchaseOrderPdfPayloadSchema = z.object({
       unitPrice: z.number(),
     }),
   ),
+  // Optional: backend and pdf-service are deployed independently.
+  notes: z.string().optional(),
   orderDate: z.string(),
   purchaseOrderNumber: z.string(),
   terms: z.object({
