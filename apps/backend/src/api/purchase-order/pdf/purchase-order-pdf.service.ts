@@ -74,6 +74,7 @@ export async function buildPurchaseOrderPdfPayload(
     },
     footerNote: FOOTER_NOTE,
     items,
+    notes: purchaseOrder.POGObservaciones?.trim() ?? "",
     orderDate: formatDate(purchaseOrder.POGFechaCreado),
     purchaseOrderNumber: String(purchaseOrder.POGNro),
     terms: {
