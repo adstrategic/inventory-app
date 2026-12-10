@@ -3,6 +3,7 @@
 import { Fragment, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  Ban,
   Calendar,
   ChevronRight,
   DollarSign,
@@ -48,6 +49,11 @@ import {
   purchaseOrderApi,
   purchaseOrderUtils,
 } from "../services/purchase-order-api";
+import { useRole } from "@/hooks/useRole";
+import {
+  VoidPurchaseOrderDialog,
+  type VoidPurchaseOrderTarget,
+} from "./VoidPurchaseOrderDialog";
 
 function formatDate(value?: string | null): string {
   if (!value) return "N/A";
@@ -63,7 +69,7 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   const { data: documentsData } = useDocumentsForDocument(
     "purchase-order",
     secuencia,
-    po?.POGEstado === "ISSUED",
+    po?.POGEstado === "ISSUED" || po?.POGEstado === "VOIDED",
   );
 
   const issue = useIssuePurchaseOrder();
@@ -73,6 +79,13 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
 
   const isDraft = po?.POGEstado === "DRAFT";
   const isIssued = po?.POGEstado === "ISSUED";
+  const isVoided = po?.POGEstado === "VOIDED";
+  const { hasRole } = useRole();
+  // Only admins hold the purchaseOrder "void" permission.
+  const canVoid = hasRole("admin");
+  const [voidTarget, setVoidTarget] = useState<VoidPurchaseOrderTarget | null>(
+    null,
+  );
   const isMain = po?.POGTipo === "MAIN";
   const items = po?.purchaseOrderU ?? [];
   const packageLists = po?.packageLists ?? [];
@@ -81,7 +94,10 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   // Negotiated (pre-invoice) money: this order's own lines, plus the secondary
   // orders (freight, customs...) attached to it.
   const ownTotal = purchaseOrderUtils.itemsTotal(items);
-  const secondaryTotal = secondaryOrders.reduce(
+  const activeSecondaryOrders = secondaryOrders.filter(
+    (child) => child.POGEstado !== "VOIDED",
+  );
+  const secondaryTotal = activeSecondaryOrders.reduce(
     (sum, child) => sum + purchaseOrderUtils.itemsTotal(child.purchaseOrderU),
     0,
   );
@@ -89,6 +105,14 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   // re-issue are hidden entirely once the first package list exists.
   const hasReceptions = packageLists.length > 0;
   const itemsEditable = isIssued && !hasReceptions;
+  // Same rules the backend enforces, to explain the disabled action up front.
+  const voidBlockedReason = hasReceptions
+    ? "It has registered package lists"
+    : payableInvoices.some((invoice) => invoice.PIGEstado !== "VOIDED")
+      ? "It has an active payable invoice"
+      : activeSecondaryOrders.length > 0
+        ? "Void or delete its secondary purchase orders first"
+        : undefined;
   // Ordered / arrived / remaining rollup per line for the MAIN items table.
   const receipts = purchaseOrderUtils.computeItemReceipts(po);
   // Reception lines only store the linked PO line id, so resolve the product
@@ -390,11 +414,9 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                                 · {formatDate(child.POGFechaCreado)}
                               </span>
                               <Badge
-                                variant={
-                                  child.POGEstado === "ISSUED"
-                                    ? "default"
-                                    : "secondary"
-                                }
+                                {...purchaseOrderUtils.estadoBadge(
+                                  child.POGEstado,
+                                )}
                               >
                                 {purchaseOrderUtils.estadoLabel(
                                   child.POGEstado,
@@ -491,7 +513,7 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
               },
             ]
           : []),
-        ...(isMain && !isDraft
+        ...(isMain && isIssued
           ? [
               {
                 title: "Package Lists",
@@ -623,7 +645,7 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
             ]
           : []),
         // PDFs archived to S3 when the order was issued or re-issued.
-        ...(isIssued
+        ...(isIssued || isVoided
           ? [
               {
                 title: "Documents",
@@ -641,7 +663,8 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
       ]
     : [];
 
-  const quickActions: EntityAction[] = po
+  // A voided order is read-only: no actions at all.
+  const quickActions: EntityAction[] = po && !isVoided
     ? isDraft
       ? [
           {
@@ -738,6 +761,23 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   disabled: busy,
                 },
               ]),
+          ...(canVoid
+            ? [
+                {
+                  label: "Void",
+                  icon: <Ban className="h-4 w-4" />,
+                  onClick: () =>
+                    setVoidTarget({
+                      secuencia,
+                      number: po.POGNro,
+                      emails: [po.POGCorreo1, po.POGCorreo2],
+                    }),
+                  variant: "destructive" as const,
+                  disabled: busy || voidBlockedReason !== undefined,
+                  disabledReason: voidBlockedReason,
+                },
+              ]
+            : []),
         ]
     : [];
 
@@ -775,6 +815,10 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
       documentLabel="purchase order"
       confirmLabel={emailDialog === "reissue" ? "Re-issue & send" : "Issue & send"}
       onConfirm={emailDialog === "reissue" ? confirmReissue : confirmIssue}
+    />
+    <VoidPurchaseOrderDialog
+      target={voidTarget}
+      onClose={() => setVoidTarget(null)}
     />
     </>
   );

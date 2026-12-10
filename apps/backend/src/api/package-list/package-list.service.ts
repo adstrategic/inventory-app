@@ -9,6 +9,7 @@ import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
+import { lockPurchaseOrder } from "../purchase-order/purchase-order.void.js";
 import { crearMovimientoConTx } from "../movkar/movkar.service.js";
 import {
   buildPeriodLabel,
@@ -140,6 +141,7 @@ export const registrarPackageList = async (
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Load the purchase order (must be an ISSUED MAIN order).
+    await lockPurchaseOrder(tx, organizationId, purchaseOrderSecuencia);
     const purchaseOrder = await tx.purchaseOrderG.findUnique({
       where: {
         POGOrganizationId_POGOrgSecuencia: {

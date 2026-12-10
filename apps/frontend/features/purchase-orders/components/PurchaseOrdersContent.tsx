@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus } from "lucide-react";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -14,8 +15,13 @@ import { usePurchaseOrderModal } from "../hooks/usePurchaseOrderModal";
 import { PurchaseOrdersTable } from "./PurchaseOrdersTable";
 import { PurchaseOrderFilter } from "./PurchaseOrderFilter";
 import { FeatureTutorialButtons } from "@/components/shared/feature-tutorial-buttons";
+import { useRole } from "@/hooks/useRole";
+import {
+  VoidPurchaseOrderDialog,
+  type VoidPurchaseOrderTarget,
+} from "./VoidPurchaseOrderDialog";
 
-const TABS = ["all", "DRAFT", "ISSUED"] as const;
+const TABS = ["all", "DRAFT", "ISSUED", "VOIDED"] as const;
 
 export function PurchaseOrdersContent() {
   const router = useRouter();
@@ -28,11 +34,16 @@ export function PurchaseOrdersContent() {
   });
 
   const deleteModal = usePurchaseOrderModal();
+  const { hasRole } = useRole();
+  const [voidTarget, setVoidTarget] = useState<VoidPurchaseOrderTarget | null>(
+    null,
+  );
 
   // Lazy loading: only the active tab runs its query.
   const isAllTab = selectedTab === "all";
   const isDraftTab = selectedTab === "DRAFT";
   const isIssuedTab = selectedTab === "ISSUED";
+  const isVoidedTab = selectedTab === "VOIDED";
 
   const {
     data: allData,
@@ -66,17 +77,38 @@ export function PurchaseOrdersContent() {
     enabled: isIssuedTab,
   });
 
-  const activeData = isAllTab ? allData : isDraftTab ? draftData : issuedData;
+  const {
+    data: voidedData,
+    error: voidedError,
+    isFetching: isFetchingVoided,
+  } = usePurchaseOrders({
+    page: currentPage,
+    estado: "VOIDED",
+    search: debouncedSearch || undefined,
+    enabled: isVoidedTab,
+  });
+
+  const activeData = isAllTab
+    ? allData
+    : isDraftTab
+      ? draftData
+      : isVoidedTab
+        ? voidedData
+        : issuedData;
   const activeIsFetching = isAllTab
     ? isFetchingAll
     : isDraftTab
       ? isFetchingDraft
-      : isFetchingIssued;
+      : isVoidedTab
+        ? isFetchingVoided
+        : isFetchingIssued;
   const activeError = isAllTab
     ? allError
     : isDraftTab
       ? draftError
-      : issuedError;
+      : isVoidedTab
+        ? voidedError
+        : issuedError;
 
   if (activeError) {
     return <ErrorBoundary error={activeError} entityName="Purchase Orders" />;
@@ -114,6 +146,7 @@ export function PurchaseOrdersContent() {
                 <TabsTrigger value="all">All</TabsTrigger>
                 <TabsTrigger value="DRAFT">Draft</TabsTrigger>
                 <TabsTrigger value="ISSUED">Issued</TabsTrigger>
+                <TabsTrigger value="VOIDED">Voided</TabsTrigger>
               </TabsList>
             </div>
             {TABS.map((tab) => (
@@ -126,12 +159,18 @@ export function PurchaseOrdersContent() {
                   totalItems={activeData?.pagination.totalItems || 0}
                   onPageChange={setPage}
                   onDelete={deleteModal.openDeleteModal}
+                  onVoid={hasRole("admin") ? setVoidTarget : undefined}
                 />
               </TabsContent>
             ))}
           </Tabs>
         </CardContent>
       </Card>
+
+      <VoidPurchaseOrderDialog
+        target={voidTarget}
+        onClose={() => setVoidTarget(null)}
+      />
 
       <EntityDeleteModal
         isOpen={deleteModal.isDeleteModalOpen}

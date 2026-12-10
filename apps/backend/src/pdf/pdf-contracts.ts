@@ -134,6 +134,8 @@ export interface LiquidationPdfPayload {
 }
 
 export interface PurchaseOrderPdfPayload {
+  /** Stamps the document as VOIDED. */
+  voided?: boolean;
   company: {
     address: string;
     /** Ship-to contact person. */

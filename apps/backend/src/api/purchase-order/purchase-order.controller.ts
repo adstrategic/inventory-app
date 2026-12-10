@@ -237,6 +237,25 @@ export const reissuePurchaseOrderHandler = async (
   });
 };
 
+export const voidPurchaseOrderHandler = async (
+  req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
+  res: Response,
+) => {
+  const { organizationId } = getContext(req);
+  const { secuencia } = req.params;
+  const purchaseOrder = await service.voidPurchaseOrder(
+    secuencia,
+    organizationId,
+    req.body,
+  );
+  res.status(200).json({
+    message: req.body.sendEmail
+      ? "Purchase order voided. The supplier email is on its way."
+      : "Purchase order voided without emailing the supplier",
+    purchaseOrder,
+  });
+};
+
 export const generatePDFHandler = async (
   req: TypedRequest<typeof getPurchaseOrderBySecuenciaSchema, any, any>,
   res: Response,
@@ -274,6 +293,9 @@ export const resendPurchaseOrderEmailHandler = async (
     throw new EntityValidationError(
       "A draft purchase order cannot be sent. Issue it first.",
     );
+  }
+  if (purchaseOrder.POGEstado === EstadoPurchaseOrder.VOIDED) {
+    throw new EntityValidationError("A voided purchase order cannot be re-sent");
   }
 
   const organization = await prisma.organization.findUnique({

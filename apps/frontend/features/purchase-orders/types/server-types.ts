@@ -1,4 +1,4 @@
-export type EstadoPurchaseOrder = "DRAFT" | "ISSUED";
+export type EstadoPurchaseOrder = "DRAFT" | "ISSUED" | "VOIDED";
 export type TipoPurchaseOrder = "MAIN" | "SECONDARY";
 
 export interface ServerProveedor {
@@ -96,7 +96,12 @@ export interface ServerPurchaseOrder {
   purchaseOrderU?: ServerPurchaseOrderItem[];
   // Direct invoices (SECONDARY orders). MAIN orders link to invoices through
   // their package lists.
-  payableInvoices?: { PIGId: number; PIGNro?: number; PIGOrgSecuencia: number }[];
+  payableInvoices?: {
+    PIGId: number;
+    PIGNro?: number;
+    PIGOrgSecuencia: number;
+    PIGEstado: "ACTIVE" | "PAID" | "VOIDED";
+  }[];
   packageLists?: ServerPurchaseOrderPackageList[];
 }
 

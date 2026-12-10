@@ -10,6 +10,7 @@ import {
   actualizarPurchaseOrderItemSchema,
   issuePurchaseOrderSchema,
   reissuePurchaseOrderSchema,
+  voidPurchaseOrderSchema,
 } from "./purchase-order.validator.js";
 import { resendDocumentBodySchema } from "../../utils/resend-document.validator.js";
 import { processRequest } from "zod-express-middleware";
@@ -115,6 +116,17 @@ router.patch(
     body: reissuePurchaseOrderSchema,
   }),
   asyncHandler(controller.reissuePurchaseOrderHandler),
+);
+
+// PATCH /api/inventario/purchase-orders/:secuencia/void - Anular (ISSUED)
+router.patch(
+  "/:secuencia/void",
+  requirePermission({ purchaseOrder: ["void"] }) as any,
+  processRequest({
+    params: getPurchaseOrderBySecuenciaSchema,
+    body: voidPurchaseOrderSchema,
+  }),
+  asyncHandler(controller.voidPurchaseOrderHandler),
 );
 
 // POST /api/inventario/purchase-orders/:secuencia/items - Agregar item

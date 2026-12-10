@@ -5,6 +5,7 @@ import type {
   ServerPurchaseOrdersResponse,
   ServerPurchaseOrderItem,
   ServerMainPurchaseOrdersResponse,
+  EstadoPurchaseOrder,
 } from "../types/server-types";
 
 const BASE = `${API_BASE_URL}/api/inventario/purchase-orders`;
@@ -39,9 +40,9 @@ export const purchaseOrderApi = {
   async list(params?: {
     page?: number;
     search?: string;
-    estado?: "DRAFT" | "ISSUED";
+    estado?: EstadoPurchaseOrder;
     /** Excludes one status; ignored when `estado` pins a specific one. */
-    estadoExcluido?: "DRAFT" | "ISSUED";
+    estadoExcluido?: EstadoPurchaseOrder;
     tipo?: "MAIN" | "SECONDARY";
     proveedorId?: number;
   }): Promise<ServerPurchaseOrdersResponse> {
@@ -189,6 +190,23 @@ export const purchaseOrderApi = {
     return result.purchaseOrder;
   },
 
+  // Voids an issued order; emails the supplier only when asked to.
+  async void(
+    secuencia: number,
+    data:
+      | { sendEmail: true; emails: string[]; message: string }
+      | { sendEmail: false },
+  ): Promise<ServerPurchaseOrder> {
+    const response = await apiFetch(`${BASE}/${secuencia}/void`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+    const result = await handleApiResponse<{
+      purchaseOrder: ServerPurchaseOrder;
+    }>(response);
+    return result.purchaseOrder;
+  },
+
   // Resends the issued PDF to the emails chosen by the user.
   async resend(secuencia: number, emails: string[]): Promise<void> {
     const response = await apiFetch(`${BASE}/${secuencia}/resend`, {
@@ -229,7 +247,7 @@ export function usePurchaseOrderQueries() {
       list: (params?: {
         page?: number;
         search?: string;
-        estado?: "DRAFT" | "ISSUED";
+        estado?: EstadoPurchaseOrder;
         tipo?: "MAIN" | "SECONDARY";
         proveedorId?: number;
       }) => [...lists(), params] as const,
@@ -254,8 +272,17 @@ export interface ItemReceipt {
 }
 
 export const purchaseOrderUtils = {
-  estadoLabel: (estado: "DRAFT" | "ISSUED"): string =>
-    estado === "DRAFT" ? "Draft" : "Issued",
+  estadoLabel: (estado: EstadoPurchaseOrder): string =>
+    ({ DRAFT: "Draft", ISSUED: "Issued", VOIDED: "Voided" })[estado],
+  /** Badge styling per status; voided matches the other voided documents. */
+  estadoBadge: (
+    estado: EstadoPurchaseOrder,
+  ): { variant: "default" | "secondary"; className?: string } => {
+    if (estado === "VOIDED") {
+      return { variant: "secondary", className: "bg-gray-600 text-white" };
+    }
+    return { variant: estado === "ISSUED" ? "default" : "secondary" };
+  },
   tipoLabel: (tipo: "MAIN" | "SECONDARY"): string =>
     tipo === "MAIN" ? "Main" : "Secondary",
 

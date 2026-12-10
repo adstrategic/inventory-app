@@ -11,6 +11,7 @@ import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
+import { lockPurchaseOrder } from "../purchase-order/purchase-order.void.js";
 import {
   actualizarCostoEntradaConTx,
   leerEntradasParaCosteo,
@@ -345,6 +346,7 @@ export const registrarPayableInvoice = async (
 ) => {
   return prisma.$transaction(async (tx) => {
     // 1. Load the purchase order (must be an ISSUED SECONDARY, not invoiced).
+    await lockPurchaseOrder(tx, organizationId, purchaseOrderSecuencia);
     const purchaseOrder = await tx.purchaseOrderG.findUnique({
       where: {
         POGOrganizationId_POGOrgSecuencia: {

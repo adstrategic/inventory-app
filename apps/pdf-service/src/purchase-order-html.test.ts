@@ -26,6 +26,24 @@ const payload = {
   vendor: { contact: "", email: "v@example.com", name: "Vendor", phone: "" },
 };
 
+test("a voided purchase order is stamped and titled VOIDED", () => {
+  const html = buildPurchaseOrderHtml(
+    purchaseOrderPdfPayloadSchema.parse({ ...payload, voided: true }),
+  );
+
+  assert.match(html, /<div class="void-stamp">VOIDED<\/div>/);
+  assert.match(html, /PURCHASE ORDER No 57 - VOIDED/);
+});
+
+test("an issued purchase order carries no void marking", () => {
+  const html = buildPurchaseOrderHtml(
+    purchaseOrderPdfPayloadSchema.parse(payload),
+  );
+
+  assert.doesNotMatch(html, /<div class="void-stamp">/);
+  assert.doesNotMatch(html, /- VOIDED/);
+});
+
 test("notes are printed in a NOTES box, escaped", () => {
   const html = buildPurchaseOrderHtml(
     purchaseOrderPdfPayloadSchema.parse({ ...payload, notes: "Call <b>first</b>" }),

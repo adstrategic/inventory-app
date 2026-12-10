@@ -5,14 +5,15 @@ import {
   type CreatePurchaseOrderHeaderData,
   type PurchaseOrderItemData,
 } from "../services/purchase-order-api";
+import type { EstadoPurchaseOrder } from "../types/server-types";
 
 // ----- Queries -----
 
 export function usePurchaseOrders(params?: {
   page?: number;
   search?: string;
-  estado?: "DRAFT" | "ISSUED";
-  estadoExcluido?: "DRAFT" | "ISSUED";
+  estado?: EstadoPurchaseOrder;
+  estadoExcluido?: EstadoPurchaseOrder;
   tipo?: "MAIN" | "SECONDARY";
   proveedorId?: number;
   enabled?: boolean;
@@ -110,6 +111,25 @@ export function useReissuePurchaseOrder() {
       queryClient.invalidateQueries({
         queryKey: queries.keys.detail(secuencia),
       });
+    },
+  });
+}
+
+export function useVoidPurchaseOrder() {
+  const queryClient = useQueryClient();
+  const queries = usePurchaseOrderQueries();
+  return useMutation({
+    mutationFn: ({
+      secuencia,
+      data,
+    }: {
+      secuencia: number;
+      data: Parameters<typeof purchaseOrderApi.void>[1];
+    }) => purchaseOrderApi.void(secuencia, data),
+    // Everything: lists, details (a parent shows its secondaries) and the
+    // main-order selector.
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queries.keys.all });
     },
   });
 }

@@ -8,6 +8,7 @@ import {
   sendDispatchOrderEmailBatch,
   sendDispatchOrderIssuedClientEmailBatch,
   sendPurchaseOrderEmailBatch,
+  sendPurchaseOrderVoidedEmailBatch,
   sendAdminInvoiceFailureNotification,
   type BatchEmailResult,
 } from "../utils/email.service.js";
@@ -142,6 +143,9 @@ async function handleEvent(event: Prisma.OutboxEventModel) {
         break;
       case "PURCHASE_ORDER_ISSUED":
         await processPurchaseOrderIssued(event);
+        break;
+      case "PURCHASE_ORDER_VOIDED":
+        await processPurchaseOrderVoided(event);
         break;
       default:
         throw new Error(`Unknown event type: ${event.eventType}`);
@@ -580,6 +584,19 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
     emails?: string[];
   };
 
+  // Voided before this email went out: the supplier must not receive it now.
+  const current = await prisma.purchaseOrderG.findUnique({
+    where: { POGId: event.aggregateId },
+    select: { POGEstado: true },
+  });
+  if (current?.POGEstado === "VOIDED") {
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: { emailSkipped: true },
+    });
+    return;
+  }
+
   // Step 1: Generate PDF
   const pdfBuffer: Buffer = await generatePurchaseOrderPDF(
     secuencia,
@@ -621,48 +638,62 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
       select: { name: true },
     });
 
-    const existingResults: EmailResults =
-      (event.emailResults as EmailResults) || {};
-    const emails = filterPendingEmails(supplierEmails, existingResults);
+    await deliverSupplierEmails(event, supplierEmails, (emails) =>
+      sendPurchaseOrderEmailBatch(emails, nro, organization?.name, pdfBuffer),
+    );
+  }
+}
 
-    if (emails.length > 0) {
-      const result: BatchEmailResult = await sendPurchaseOrderEmailBatch(
-        emails,
-        nro,
-        organization?.name,
-        pdfBuffer,
-      );
+async function processPurchaseOrderVoided(event: Prisma.OutboxEventModel) {
+  if (event.emailSent || event.emailSkipped) return;
 
-      const mergedSent = [...(existingResults.sent || []), ...result.success];
-      const mergedPermanentFailed = [
-        ...(existingResults.permanentFailed || []),
-        ...result.permanentFailures,
-      ];
+  const { secuencia, nro, emails, message } = event.payload as {
+    secuencia: number;
+    nro: number;
+    emails: string[];
+    message: string;
+  };
 
-      if (result.transientFailures.length > 0) {
-        await prisma.outboxEvent.update({
-          where: { id: event.id },
-          data: {
-            emailResults: {
-              sent: mergedSent,
-              permanentFailed: mergedPermanentFailed,
-              adminNotified: existingResults.adminNotified || false,
-            },
-          },
-        });
-        throw new Error(
-          `Transient email failures: ${result.transientFailures
-            .map((f) => `${f.email} (${f.error})`)
-            .join(", ")}`,
-        );
-      }
+  // The order is already VOIDED, so the PDF comes out marked as such.
+  const pdfBuffer = await generatePurchaseOrderPDF(
+    secuencia,
+    event.organizationId,
+  );
 
+  await deliverSupplierEmails(
+    event,
+    normalizeDispatchRecipientEmails(emails),
+    (pending) =>
+      sendPurchaseOrderVoidedEmailBatch(pending, nro, message, pdfBuffer),
+  );
+}
+
+/**
+ * Sends to the recipients still pending on the event and records the outcome.
+ * Throws on transient failures so the event is retried.
+ */
+async function deliverSupplierEmails(
+  event: Prisma.OutboxEventModel,
+  supplierEmails: string[],
+  send: (emails: string[]) => Promise<BatchEmailResult>,
+) {
+  const existingResults: EmailResults =
+    (event.emailResults as EmailResults) || {};
+  const emails = filterPendingEmails(supplierEmails, existingResults);
+
+  if (emails.length > 0) {
+    const result = await send(emails);
+
+    const mergedSent = [...(existingResults.sent || []), ...result.success];
+    const mergedPermanentFailed = [
+      ...(existingResults.permanentFailed || []),
+      ...result.permanentFailures,
+    ];
+
+    if (result.transientFailures.length > 0) {
       await prisma.outboxEvent.update({
         where: { id: event.id },
         data: {
-          emailSent: mergedSent.length > 0,
-          emailSkipped:
-            mergedSent.length === 0 && mergedPermanentFailed.length > 0,
           emailResults: {
             sent: mergedSent,
             permanentFailed: mergedPermanentFailed,
@@ -670,20 +701,39 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
           },
         },
       });
-    } else {
-      const hasNoRecipients = supplierEmails.length === 0;
-      await prisma.outboxEvent.update({
-        where: { id: event.id },
-        data: {
-          emailSent: (existingResults.sent?.length || 0) > 0,
-          emailSkipped: hasNoRecipients,
-          emailResults: {
-            ...existingResults,
-            adminNotified: existingResults.adminNotified || false,
-          },
-        },
-      });
+      throw new Error(
+        `Transient email failures: ${result.transientFailures
+          .map((f) => `${f.email} (${f.error})`)
+          .join(", ")}`,
+      );
     }
+
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: {
+        emailSent: mergedSent.length > 0,
+        emailSkipped:
+          mergedSent.length === 0 && mergedPermanentFailed.length > 0,
+        emailResults: {
+          sent: mergedSent,
+          permanentFailed: mergedPermanentFailed,
+          adminNotified: existingResults.adminNotified || false,
+        },
+      },
+    });
+  } else {
+    const hasNoRecipients = supplierEmails.length === 0;
+    await prisma.outboxEvent.update({
+      where: { id: event.id },
+      data: {
+        emailSent: (existingResults.sent?.length || 0) > 0,
+        emailSkipped: hasNoRecipients,
+        emailResults: {
+          ...existingResults,
+          adminNotified: existingResults.adminNotified || false,
+        },
+      },
+    });
   }
 }
 

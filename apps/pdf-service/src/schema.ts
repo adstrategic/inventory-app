@@ -274,6 +274,7 @@ export const purchaseOrderPdfPayloadSchema = z.object({
     ship: z.string(),
   }),
   total: z.number(),
+  voided: z.boolean().optional(),
   vendor: z.object({
     contact: z.string(),
     email: z.string(),

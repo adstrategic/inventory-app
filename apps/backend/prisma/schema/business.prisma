@@ -1248,6 +1248,7 @@ enum OutboxEventType {
   INVOICE_CREATED
   DISPATCH_ORDER_EMITTED
   PURCHASE_ORDER_ISSUED
+  PURCHASE_ORDER_VOIDED
 
   @@schema("business")
 }
@@ -1438,6 +1439,7 @@ model DispatchOrderU {
 enum EstadoPurchaseOrder {
   DRAFT
   ISSUED
+  VOIDED
 
   @@schema("business")
 }

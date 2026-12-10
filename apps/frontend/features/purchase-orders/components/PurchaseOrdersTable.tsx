@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Edit, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
+import { Ban, Edit, Eye, MoreHorizontal, Pencil, Trash2 } from "lucide-react";
 import {
   Table,
   TableBody,
@@ -23,6 +23,7 @@ import { TablePagination } from "@/components/shared/TablePagination";
 import { formatearFecha } from "@/lib/utils";
 import { purchaseOrderUtils } from "../services/purchase-order-api";
 import type { ServerPurchaseOrder } from "../types/server-types";
+import type { VoidPurchaseOrderTarget } from "./VoidPurchaseOrderDialog";
 
 interface Props {
   purchaseOrders: ServerPurchaseOrder[];
@@ -32,6 +33,8 @@ interface Props {
   totalItems: number;
   onPageChange: (page: number) => void;
   onDelete?: (target: { sequence: number; number: number }) => void;
+  /** Omitted for users who may not void. */
+  onVoid?: (target: VoidPurchaseOrderTarget) => void;
 }
 
 export function PurchaseOrdersTable({
@@ -42,6 +45,7 @@ export function PurchaseOrdersTable({
   totalItems,
   onPageChange,
   onDelete,
+  onVoid,
 }: Props) {
   return (
     <div>
@@ -86,11 +90,7 @@ export function PurchaseOrdersTable({
                   <TableCell>{po.mproved?.MPDescripcion ?? "—"}</TableCell>
                   <TableCell>{formatearFecha(po.POGFechaCreado)}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        po.POGEstado === "ISSUED" ? "default" : "secondary"
-                      }
-                    >
+                    <Badge {...purchaseOrderUtils.estadoBadge(po.POGEstado)}>
                       {purchaseOrderUtils.estadoLabel(po.POGEstado)}
                     </Badge>
                   </TableCell>
@@ -146,6 +146,25 @@ export function PurchaseOrdersTable({
                               Edit items
                             </Link>
                           </DropdownMenuItem>
+                        )}
+
+                        {isIssued && onVoid && (
+                          <>
+                            <DropdownMenuSeparator />
+                            <DropdownMenuItem
+                              className="text-destructive focus:text-destructive"
+                              onClick={() =>
+                                onVoid({
+                                  secuencia: po.POGOrgSecuencia,
+                                  number: po.POGNro,
+                                  emails: [po.POGCorreo1, po.POGCorreo2],
+                                })
+                              }
+                            >
+                              <Ban className="mr-2 h-4 w-4" />
+                              Void
+                            </DropdownMenuItem>
+                          </>
                         )}
 
                         {isDraft && onDelete && (
