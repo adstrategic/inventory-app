@@ -4,7 +4,7 @@ import type { StatementPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestStatementPdf } from "../../../pdf/pdf-service.client.js";
 import {
   BUSINESS_TZ,
-  formatDateDdMmYyyyInTimezone,
+  formatLongDate,
   INVOICE_DATE_ONLY_TZ,
 } from "../../../utils/business-dates.js";
 import { fileURLToPath } from "node:url";
@@ -46,12 +46,12 @@ export async function buildStatementPdfPayload(
     },
     rows: rows.map((row) => ({
       amount: row.amount,
-      dueDate: formatDateDdMmYyyyInTimezone(row.dueDate, INVOICE_DATE_ONLY_TZ),
+      dueDate: formatLongDate(row.dueDate, INVOICE_DATE_ONLY_TZ),
       invoiceNumber: row.invoiceNumber.toString(),
       isPastDue: row.estado === EstadoFactura.OVERDUE,
-      issueDate: formatDateDdMmYyyyInTimezone(row.issueDate, INVOICE_DATE_ONLY_TZ),
+      issueDate: formatLongDate(row.issueDate, INVOICE_DATE_ONLY_TZ),
     })),
-    statementDate: formatDateDdMmYyyyInTimezone(new Date(), BUSINESS_TZ),
+    statementDate: formatLongDate(new Date(), BUSINESS_TZ),
     total,
   };
 }

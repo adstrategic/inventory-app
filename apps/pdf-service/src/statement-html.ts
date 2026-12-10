@@ -17,21 +17,6 @@ function formatCurrency(amount: number): string {
   })}`;
 }
 
-/** Ensures dd/mm/yyyy for statement dates. Slash dates are already in that order. */
-function formatStatementDate(value: string): string {
-  const dmy = value.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if (dmy) {
-    const [, day, month, year] = dmy;
-    return `${day}/${month}/${year}`;
-  }
-  const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
-  if (iso) {
-    const [, year, month, day] = iso;
-    return `${day}/${month}/${year}`;
-  }
-  return value;
-}
-
 export function buildStatementHtml(payload: StatementPdfPayload): string {
   const hasAnyPastDue = payload.rows.some((row) => row.isPastDue);
   const totalRowStyle = hasAnyPastDue ? " style='color: red;'" : "";
@@ -41,8 +26,8 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
       const color = row.isPastDue ? " style='color: red;'" : "";
       return `
       <tr${color}>
-        <td>${escapeHtml(formatStatementDate(row.issueDate))}</td>
-        <td>${escapeHtml(formatStatementDate(row.dueDate))}</td>
+        <td>${escapeHtml(row.issueDate)}</td>
+        <td>${escapeHtml(row.dueDate)}</td>
         <td class="center">${escapeHtml(row.invoiceNumber)}</td>
         <td class="center">${formatCurrency(row.amount)}</td>
       </tr>
@@ -141,7 +126,7 @@ export function buildStatementHtml(payload: StatementPdfPayload): string {
     <table>
       <tbody>
         <tr class="statement-row">
-          <td colspan="4">STATEMENT ${escapeHtml(payload.clientName)} ${escapeHtml(formatStatementDate(payload.statementDate))}</td>
+          <td colspan="4">STATEMENT ${escapeHtml(payload.clientName)} ${escapeHtml(payload.statementDate)}</td>
         </tr>
         <tr class="header-row">
           <th>ISSUE DATE</th>

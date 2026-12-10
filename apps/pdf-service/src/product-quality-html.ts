@@ -14,10 +14,19 @@ function isSafeDataUrl(value: string): boolean {
   return value.startsWith("data:image/");
 }
 
+/** "2026-12-08" -> "December 8, 2026". Any other text is printed as received. */
 function formatDisplayDate(value: string): string {
-  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-  if (!match) return value;
-  return `${match[3]}/${match[2]}/${match[1]}`;
+  const isoDate = value.trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return value;
+  // UTC on both sides, so the calendar day never shifts.
+  const date = new Date(`${isoDate}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "long",
+    timeZone: "UTC",
+    year: "numeric",
+  }).format(date);
 }
 
 export function buildProductQualityHtml(

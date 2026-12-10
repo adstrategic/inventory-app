@@ -19,7 +19,7 @@ const payload = {
   items: [
     { amount: 10, description: "Avocado", index: 1, quantity: 1, unitPrice: 10 },
   ],
-  orderDate: "08/12/2026",
+  orderDate: "December 8, 2026",
   purchaseOrderNumber: "57",
   terms: { negotiation: "", payment: "", sale: "", ship: "" },
   total: 10,
