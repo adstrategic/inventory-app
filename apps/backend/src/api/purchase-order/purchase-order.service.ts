@@ -1,5 +1,6 @@
 import {
   Prisma,
+  EstadoPayableInvoice,
   EstadoPurchaseOrder,
   TipoPurchaseOrder,
 } from "../../generated/prisma/client.js";
@@ -10,7 +11,13 @@ import type {
   ActualizarPurchaseOrderDto,
   AgregarPurchaseOrderItemDto,
   ActualizarPurchaseOrderItemDto,
+  VoidPurchaseOrderDto,
 } from "./purchase-order.validator.js";
+import {
+  getVoidBlockerMessage,
+  lockPurchaseOrder,
+  lockPurchaseOrderById,
+} from "./purchase-order.void.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
@@ -168,6 +175,7 @@ export const listMainPurchaseOrders = async (
   const where: Prisma.PurchaseOrderGWhereInput = {
     POGOrganizationId: organizationId,
     POGTipo: TipoPurchaseOrder.MAIN,
+    POGEstado: { not: EstadoPurchaseOrder.VOIDED },
   };
 
   if (search) {
@@ -212,13 +220,15 @@ export const crearPurchaseOrderHeader = async (
           "A secondary purchase order requires a main purchase order",
         );
       }
+      await lockPurchaseOrderById(tx, data.POGParentPurchaseOrderId);
       const parent = await tx.purchaseOrderG.findUnique({
         where: { POGId: data.POGParentPurchaseOrderId },
       });
       if (
         !parent ||
         parent.POGOrganizationId !== organizationId ||
-        parent.POGTipo !== TipoPurchaseOrder.MAIN
+        parent.POGTipo !== TipoPurchaseOrder.MAIN ||
+        parent.POGEstado === EstadoPurchaseOrder.VOIDED
       ) {
         throw new EntityValidationError(
           "The selected main purchase order is invalid",
@@ -271,6 +281,21 @@ export const crearPurchaseOrderHeader = async (
   });
 };
 
+/** A secondary order can't be attached to, or issued under, a voided order. */
+const assertParentNotVoided = async (
+  tx: Prisma.TransactionClient,
+  parentId: number,
+) => {
+  await lockPurchaseOrderById(tx, parentId);
+  const parent = await tx.purchaseOrderG.findUnique({
+    where: { POGId: parentId },
+    select: { POGEstado: true },
+  });
+  if (parent?.POGEstado === EstadoPurchaseOrder.VOIDED) {
+    throw new EntityValidationError("The main purchase order is voided");
+  }
+};
+
 // ===== ACTUALIZACIÓN DE HEADER =====
 
 export const updatePurchaseOrder = async (
@@ -297,6 +322,9 @@ export const updatePurchaseOrder = async (
     }
 
     const { POGTipo, POGParentPurchaseOrderId, ...rest } = data;
+    if (POGParentPurchaseOrderId) {
+      await assertParentNotVoided(tx, POGParentPurchaseOrderId);
+    }
 
     return tx.purchaseOrderG.update({
       where: { POGId: purchaseOrder.POGId },
@@ -356,6 +384,7 @@ const loadEditablePurchaseOrder = async (
   secuencia: number,
   organizationId: string,
 ) => {
+  await lockPurchaseOrder(tx, organizationId, secuencia);
   const purchaseOrder = await tx.purchaseOrderG.findUnique({
     where: {
       POGOrganizationId_POGOrgSecuencia: {
@@ -578,6 +607,9 @@ export const issuePurchaseOrder = async (
       if (!purchaseOrder) {
         throw new EntityNotFoundError("Purchase order not found");
       }
+      if (purchaseOrder.POGEstado === EstadoPurchaseOrder.VOIDED) {
+        throw new EntityValidationError("Purchase order is voided");
+      }
       if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.DRAFT) {
         throw new EntityValidationError("Purchase order is already issued");
       }
@@ -597,6 +629,9 @@ export const issuePurchaseOrder = async (
       }
 
       const { POGTipo, POGParentPurchaseOrderId, ...headerOverrides } = data;
+      if (purchaseOrder.POGParentPurchaseOrderId) {
+        await assertParentNotVoided(tx, purchaseOrder.POGParentPurchaseOrderId);
+      }
 
       const purchaseOrderIssued = await tx.purchaseOrderG.update({
         where: { POGId: purchaseOrder.POGId },
@@ -717,4 +752,113 @@ export const reissuePurchaseOrder = async (
     purchaseOrder.POGOrgSecuencia,
     organizationId,
   );
+};
+
+// ===== ANULACIÓN (VOID) =====
+
+/**
+ * Voids an ISSUED purchase order (final). Refused while anything still depends
+ * on it. When the user asks for it, the supplier email goes through the outbox
+ * with the message they wrote; otherwise nothing is sent.
+ */
+export const voidPurchaseOrder = async (
+  secuencia: number,
+  organizationId: string,
+  { sendEmail, emails, message }: VoidPurchaseOrderDto,
+) => {
+  const outboxEventId = await prisma.$transaction(async (tx) => {
+    await lockPurchaseOrder(tx, organizationId, secuencia);
+    const purchaseOrder = await tx.purchaseOrderG.findUnique({
+      where: {
+        POGOrganizationId_POGOrgSecuencia: {
+          POGOrganizationId: organizationId,
+          POGOrgSecuencia: secuencia,
+        },
+      },
+      include: {
+        packageLists: { select: { PLGId: true } },
+        children: {
+          where: { POGEstado: { not: EstadoPurchaseOrder.VOIDED } },
+          select: { POGNro: true },
+          orderBy: { POGNro: "asc" },
+        },
+      },
+    });
+
+    if (!purchaseOrder) {
+      throw new EntityNotFoundError("Purchase order not found");
+    }
+    if (purchaseOrder.POGEstado !== EstadoPurchaseOrder.ISSUED) {
+      throw new EntityValidationError(
+        "Only issued purchase orders can be voided",
+      );
+    }
+
+    // SECONDARY invoices point at the order; MAIN ones are linked through the
+    // traceability table.
+    const payableInvoices = await tx.payableInvoiceG.findMany({
+      where: {
+        PIGOrganizationId: organizationId,
+        PIGEstado: { not: EstadoPayableInvoice.VOIDED },
+        OR: [
+          { PIGPurchaseOrderGId: purchaseOrder.POGId },
+          {
+            purchaseOrders: {
+              some: { PPOPurchaseOrderGId: purchaseOrder.POGId },
+            },
+          },
+        ],
+      },
+      select: { PIGNro: true },
+      orderBy: { PIGNro: "asc" },
+    });
+
+    const blocker = getVoidBlockerMessage({
+      packageListCount: purchaseOrder.packageLists.length,
+      payableInvoiceNumbers: payableInvoices.map((i) => i.PIGNro),
+      secondaryOrderNumbers: purchaseOrder.children.map((c) => c.POGNro),
+    });
+    if (blocker) {
+      throw new EntityValidationError(blocker);
+    }
+
+    await tx.purchaseOrderG.update({
+      where: { POGId: purchaseOrder.POGId },
+      data: { POGEstado: EstadoPurchaseOrder.VOIDED },
+    });
+
+    if (!sendEmail) return null;
+
+    const outboxEvent = await tx.outboxEvent.create({
+      data: {
+        organizationId,
+        eventType: "PURCHASE_ORDER_VOIDED",
+        aggregateType: "PURCHASE_ORDER",
+        aggregateId: purchaseOrder.POGId,
+        payload: {
+          secuencia: purchaseOrder.POGOrgSecuencia,
+          nro: purchaseOrder.POGNro,
+          organizationId,
+          emails: emails ?? [],
+          message: message ?? "",
+        },
+        status: "PENDING",
+        maxAttempts: 3,
+      },
+    });
+    return outboxEvent.id;
+  });
+
+  if (outboxEventId !== null) {
+    outboxProcessQueue
+      .add("process-purchase-order-voided", { eventId: outboxEventId })
+      .catch((err) =>
+        console.error(
+          "[queue] Failed to enqueue PURCHASE_ORDER_VOIDED outbox event, cron will retry:",
+          err,
+        ),
+      );
+  }
+
+  return getPurchaseOrderBySecuencia(secuencia, organizationId);
 };

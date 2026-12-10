@@ -266,6 +266,7 @@ export const getLiquidationData = async (
     where: {
       POGOrganizationId: organizationId,
       POGParentPurchaseOrderId: purchaseOrder.POGId,
+      POGEstado: { not: "VOIDED" },
     },
     select: { POGId: true },
   });

@@ -75,11 +75,7 @@ export function LiquidationsTable({
                   <TableCell>{po.mproved?.MPDescripcion ?? "—"}</TableCell>
                   <TableCell>{formatearFecha(po.POGFechaCreado)}</TableCell>
                   <TableCell>
-                    <Badge
-                      variant={
-                        po.POGEstado === "ISSUED" ? "default" : "secondary"
-                      }
-                    >
+                    <Badge {...purchaseOrderUtils.estadoBadge(po.POGEstado)}>
                       {purchaseOrderUtils.estadoLabel(po.POGEstado)}
                     </Badge>
                   </TableCell>

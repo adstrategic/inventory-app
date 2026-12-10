@@ -167,6 +167,21 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
       .items tbody tr:last-child td {
         height: 260px;
       }
+      /* Repeats on every page, above the content, and keeps it readable. */
+      .void-stamp {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        z-index: 2;
+        transform: translate(-50%, -50%) rotate(-35deg);
+        padding: 4px 28px;
+        border: 8px solid #c00;
+        color: #c00;
+        font-size: 120px;
+        font-weight: 700;
+        letter-spacing: 8px;
+        opacity: 0.35;
+      }
       .center { text-align: center; }
       .right { text-align: right; }
       .footer-note {
@@ -186,7 +201,7 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
       }
     </style>
   </head>
-  <body>
+  <body>${payload.voided ? '<div class="void-stamp">VOIDED</div>' : ""}
     <div class="pdf-content">
       <div class="header">
         <img class="logo" src="${payload.company.logoDataUrl}" alt="Company logo" />
@@ -201,7 +216,7 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
       </div>
 
       <div class="box">
-        <p class="title">PURCHASE ORDER No ${escapeHtml(payload.purchaseOrderNumber)}</p>
+        <p class="title">PURCHASE ORDER No ${escapeHtml(payload.purchaseOrderNumber)}${payload.voided ? " - VOIDED" : ""}</p>
       </div>
 
       <div class="box terms">

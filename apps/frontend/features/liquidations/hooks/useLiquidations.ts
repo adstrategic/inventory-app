@@ -13,13 +13,8 @@ import {
 } from "../services/liquidation-api";
 
 /**
- * MAIN purchase orders — the only ones that can be liquidated. This wraps the
- * purchase-orders list query with `tipo` pinned instead of adding a second
- * endpoint; the backend list already supports the filter.
- *
- * Drafts are excluded rather than issued orders being singled out, so any
- * status added later shows up here without another change: a draft has no
- * receptions or invoices, so it has nothing to liquidate.
+ * MAIN orders that can be liquidated: only issued ones. A draft has no
+ * receptions or invoices, and a voided order never will.
  */
 export function useLiquidationOrders(params?: {
   page?: number;
@@ -29,7 +24,7 @@ export function useLiquidationOrders(params?: {
   return usePurchaseOrders({
     ...params,
     tipo: "MAIN",
-    estadoExcluido: "DRAFT",
+    estado: "ISSUED",
   });
 }
 

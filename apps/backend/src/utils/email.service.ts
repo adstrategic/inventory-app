@@ -1541,6 +1541,98 @@ export async function sendPurchaseOrderEmailBatch(
   }
 }
 
+export function purchaseOrderVoidedSubject(purchaseOrderNumber: number) {
+  return `CIMA Purchase Order Voided - #${purchaseOrderNumber}`;
+}
+
+/** Wraps the user's plain-text message, escaped, keeping their line breaks. */
+export function buildPurchaseOrderVoidedEmailHtml(
+  purchaseOrderNumber: number,
+  message: string,
+): string {
+  const paragraphs = message
+    .replace(/\r\n?/g, "\n")
+    .split(/\n{2,}/)
+    .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br />")}</p>`)
+    .join("\n      ");
+  return `
+    <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+      ${cimaEmailHeaderHtml()}
+      <h2>Purchase Order #${purchaseOrderNumber} Voided</h2>
+      ${paragraphs}
+    </div>`;
+}
+
+/**
+ * Tells the supplier a purchase order was voided, with the message the user
+ * wrote and the PDF marked as voided. Resend reports most failures as a
+ * resolved `{ error }`, so that has to be checked, not only rejections.
+ */
+export async function sendPurchaseOrderVoidedEmailBatch(
+  emails: string[],
+  purchaseOrderNumber: number,
+  message: string,
+  pdfBuffer: Buffer,
+): Promise<BatchEmailResult> {
+  const result: BatchEmailResult = {
+    success: [],
+    permanentFailures: [],
+    transientFailures: [],
+  };
+  const validEmails = emails.filter((email) => email && email !== "N/A");
+
+  if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
+    console.warn("Email service not configured. Void emails not sent.");
+    result.permanentFailures = validEmails.map((email) => ({
+      email,
+      error: "Email service not configured",
+    }));
+    return result;
+  }
+
+  const from = process.env.RESEND_FROM_EMAIL;
+
+  await Promise.all(
+    validEmails.map(async (email, index) => {
+      let failure: any;
+      try {
+        const response = await resend.emails.send({
+          from,
+          to: email,
+          ...internalCopyBcc(index),
+          subject: purchaseOrderVoidedSubject(purchaseOrderNumber),
+          html: buildPurchaseOrderVoidedEmailHtml(purchaseOrderNumber, message),
+          text: message,
+          attachments: [
+            {
+              content: pdfBuffer.toString("base64"),
+              filename: `purchase-order-${purchaseOrderNumber}-voided.pdf`,
+            },
+            getCimaLogoAttachment(),
+          ],
+        });
+        failure = response.error;
+      } catch (error) {
+        failure = error;
+      }
+
+      if (!failure) {
+        result.success.push(email);
+        return;
+      }
+      (isTransientError(failure)
+        ? result.transientFailures
+        : result.permanentFailures
+      ).push({
+        email,
+        error: failure.message || failure.name || "Unknown error",
+      });
+    }),
+  );
+
+  return result;
+}
+
 /**
  * Sends admin notification when invoice email delivery fails permanently
  */

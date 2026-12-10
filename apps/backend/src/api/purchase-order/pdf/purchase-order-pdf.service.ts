@@ -77,6 +77,7 @@ export async function buildPurchaseOrderPdfPayload(
       ship: purchaseOrder.POGFechaEnvio ?? "",
     },
     total: items.reduce((sum, item) => sum + item.amount, 0),
+    voided: purchaseOrder.POGEstado === "VOIDED",
     vendor: {
       contact: purchaseOrder.POGContacto ?? "",
       email: purchaseOrder.POGCorreo1,

@@ -170,8 +170,43 @@ export const reissuePurchaseOrderSchema = z.object({
   emails: emailRecipientsSchema.optional(),
 });
 
+export const MAX_VOID_MESSAGE_LENGTH = 5000;
+
+// Void (ISSUED -> VOIDED). Recipients and message only matter when emailing.
+export const voidPurchaseOrderSchema = z
+  .object({
+    sendEmail: z.boolean(),
+    emails: emailRecipientsSchema.optional(),
+    message: z
+      .string()
+      .trim()
+      .max(
+        MAX_VOID_MESSAGE_LENGTH,
+        `Message must be ${MAX_VOID_MESSAGE_LENGTH} characters or less`,
+      )
+      .optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (!data.sendEmail) return;
+    if (!data.emails?.length) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "At least one recipient is required",
+        path: ["emails"],
+      });
+    }
+    if (!data.message) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Email message is required",
+        path: ["message"],
+      });
+    }
+  });
+
 // ===== TIPOS =====
 
+export type VoidPurchaseOrderDto = z.infer<typeof voidPurchaseOrderSchema>;
 export type ListPurchaseOrdersQuery = z.infer<typeof listPurchaseOrdersSchema>;
 export type CrearPurchaseOrderHeaderDto = z.infer<
   typeof crearPurchaseOrderHeaderSchema
