@@ -116,6 +116,8 @@ function isTransientError(error: any): boolean {
   return (
     transientCodes.includes(error?.name) ||
     transientStatusCodes.includes(error?.statusCode) ||
+    // The Resend SDK resolves with this when the request never got a response.
+    (error?.name === "application_error" && error?.statusCode === null) ||
     error?.code === "ECONNREFUSED" ||
     error?.code === "ETIMEDOUT" ||
     error?.code === "ENOTFOUND"
@@ -659,7 +661,12 @@ export async function sendInvoiceDueTodayEmailBatch(
     const emailPromises = emailPayloads.map((payload, index) =>
       resend.emails
         .send(payload)
-        .then(() => ({ email: validEmails[index], success: true }))
+        // Resend reports most failures as a resolved `{ error }`, not a rejection.
+        .then(({ error }) => ({
+          email: validEmails[index],
+          success: !error,
+          error,
+        }))
         .catch((error: any) => ({
           email: validEmails[index],
           success: false,
@@ -797,7 +804,12 @@ export async function sendInvoiceEmailBatch(
     const emailPromises = emailPayloads.map((payload, index) =>
       resend.emails
         .send(payload)
-        .then(() => ({ email: validEmails[index], success: true }))
+        // Resend reports most failures as a resolved `{ error }`, not a rejection.
+        .then(({ error }) => ({
+          email: validEmails[index],
+          success: !error,
+          error,
+        }))
         .catch((error: any) => ({
           email: validEmails[index],
           success: false,
@@ -1143,7 +1155,12 @@ export async function sendDispatchOrderIssuedClientEmailBatch(
     const emailPromises = emailPayloads.map((payload, index) =>
       resend.emails
         .send(payload)
-        .then(() => ({ email: validEmails[index], success: true }))
+        // Resend reports most failures as a resolved `{ error }`, not a rejection.
+        .then(({ error }) => ({
+          email: validEmails[index],
+          success: !error,
+          error,
+        }))
         .catch((error: any) => ({
           email: validEmails[index],
           success: false,
@@ -1295,7 +1312,12 @@ export async function sendDispatchOrderEmailBatch(
     const emailPromises = emailPayloads.map((payload, index) =>
       resend.emails
         .send(payload)
-        .then(() => ({ email: validEmails[index], success: true }))
+        // Resend reports most failures as a resolved `{ error }`, not a rejection.
+        .then(({ error }) => ({
+          email: validEmails[index],
+          success: !error,
+          error,
+        }))
         .catch((error: any) => ({
           email: validEmails[index],
           success: false,
@@ -1440,7 +1462,12 @@ export async function sendPurchaseOrderEmailBatch(
     const emailPromises = emailPayloads.map((payload, index) =>
       resend.emails
         .send(payload)
-        .then(() => ({ email: validEmails[index], success: true }))
+        // Resend reports most failures as a resolved `{ error }`, not a rejection.
+        .then(({ error }) => ({
+          email: validEmails[index],
+          success: !error,
+          error,
+        }))
         .catch((error: any) => ({
           email: validEmails[index],
           success: false,
