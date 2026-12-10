@@ -17,21 +17,21 @@ const sample: StatementPdfPayload = {
   rows: [
     {
       amount: 100,
-      dueDate: "28-10-2026",
+      dueDate: "October 28, 2026",
       invoiceNumber: "42",
       isPastDue: false,
-      issueDate: "2026-09-28",
+      issueDate: "September 28, 2026",
     },
   ],
-  statementDate: "03-09-2026",
+  statementDate: "December 8, 2026",
   total: 100,
 };
 
 describe("buildStatementHtml", () => {
-  it("prints every date as dd/mm/yyyy", () => {
+  it("prints every date as received from the backend", () => {
     const html = buildStatementHtml(sample);
-    assert.match(html, /28\/10\/2026/);
-    assert.match(html, /28\/09\/2026/);
-    assert.match(html, /03\/09\/2026/);
+    assert.match(html, /October 28, 2026/);
+    assert.match(html, /September 28, 2026/);
+    assert.match(html, /December 8, 2026/);
   });
 });

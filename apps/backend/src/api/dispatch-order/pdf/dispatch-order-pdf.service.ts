@@ -2,6 +2,7 @@ import { getDispatchOrderBySecuencia } from "../dispatch-order.service.js";
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
+import { formatLongDate } from "../../../utils/business-dates.js";
 import type { DispatchOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestDispatchOrderPdf } from "../../../pdf/pdf-service.client.js";
 import {
@@ -16,14 +17,6 @@ const PICKUP_CITY = "Miami, Florida, United States";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function formatDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
-}
 
 function getLogoDataUrl(): string {
   const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
@@ -65,7 +58,7 @@ export async function buildDispatchOrderPdfPayload(
     throw new Error("Dispatch order has no items");
   }
 
-  const issueDate = formatDate(dispatchOrder.DOGFechaCreado);
+  const issueDate = formatLongDate(dispatchOrder.DOGFechaCreado);
   // Orders without a pick-up address use the main warehouse one.
   const pickUpAddress =
     dispatchOrder.DOGPickup?.trim() ||

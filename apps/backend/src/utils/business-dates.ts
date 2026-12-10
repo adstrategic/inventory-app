@@ -110,12 +110,15 @@ export function resolveInvoiceStatusOnUnvoid(
     : EstadoFactura.ACTIVE;
 }
 
-/** Calendar date as dd-mm-yyyy in the given timezone. */
-export function formatDateDdMmYyyyInTimezone(
-  date: Date | string,
-  timeZone: string = BUSINESS_TZ,
-): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const [year, month, day] = toDateStringInTimezone(d, timeZone).split("-");
-  return `${day}-${month}-${year}`;
+/**
+ * Date as printed on documents, e.g. "December 8, 2026".
+ * Without `timeZone` the calendar day is read in the server's own timezone.
+ */
+export function formatLongDate(date: Date | string, timeZone?: string): string {
+  return new Intl.DateTimeFormat("en-US", {
+    day: "numeric",
+    month: "long",
+    timeZone,
+    year: "numeric",
+  }).format(typeof date === "string" ? new Date(date) : date);
 }

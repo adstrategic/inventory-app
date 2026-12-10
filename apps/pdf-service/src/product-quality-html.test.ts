@@ -28,7 +28,7 @@ describe("buildProductQualityHtml", () => {
   it("renders report fields and formats the date", () => {
     const html = buildProductQualityHtml(sample);
     assert.match(html, /QUALITY REPORT/);
-    assert.match(html, /28\/08\/2026/);
+    assert.match(html, /August 28, 2026/);
     assert.match(html, /Lime Persian 175 Ct Box/);
     assert.match(html, /127308/);
     assert.match(html, /Jordi/);

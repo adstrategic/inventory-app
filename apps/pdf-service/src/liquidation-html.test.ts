@@ -6,7 +6,7 @@ import type { LiquidationPdfPayload } from "./schema.js";
 const basePayload = (
   overrides: Partial<LiquidationPdfPayload> = {},
 ): LiquidationPdfPayload => ({
-  arrivalDate: "15/01/2026",
+  arrivalDate: "January 15, 2026",
   boxesLeft: 0,
   boxesLeftToArrive: 0,
   company: {
