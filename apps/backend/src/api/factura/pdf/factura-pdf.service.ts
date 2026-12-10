@@ -10,17 +10,10 @@ import { computeAdjustedTotal } from "../compute-adjusted-total.js";
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
+import { formatLongDate } from "../../../utils/business-dates.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function formatDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
-}
 
 function getLogoDataUrl(): string {
   const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
@@ -53,8 +46,8 @@ export async function buildFacturaPdfPayload(
     throw new Error("Invoice has no items");
   }
 
-  const invoiceDate = formatDate(factura.FGFechaCreado);
-  const dueDate = formatDate(factura.FGFechaVencimiento);
+  const invoiceDate = formatLongDate(factura.FGFechaCreado);
+  const dueDate = formatLongDate(factura.FGFechaVencimiento);
   const clientName =
     factura.cltemae?.CRazonSocial || factura.cltemae?.CNombreCliente || "N/A";
   const clientAddress =

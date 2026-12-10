@@ -43,17 +43,13 @@ function getLogoAttachment() {
 }
 
 export function formatPriceListDateLabel(date: Date = new Date()): string {
-  const weekday = date.toLocaleDateString("en-US", {
+  return date.toLocaleDateString("en-US", {
     timeZone: BUSINESS_TZ,
     weekday: "long",
-  });
-  const dayMonthYear = date.toLocaleDateString("en-GB", {
-    timeZone: BUSINESS_TZ,
-    day: "numeric",
-    month: "long",
     year: "numeric",
+    month: "long",
+    day: "numeric",
   });
-  return `${weekday}, ${dayMonthYear}`;
 }
 
 /** Optional test override. Empty / unset → real active leads. */

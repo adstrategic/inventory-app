@@ -21,7 +21,7 @@ const basePayload = (
     name: "Company",
     phone: "555",
   },
-  invoice: { dueDate: "28/10/2026", issueDate: "28/09/2026", number: "0042" },
+  invoice: { dueDate: "October 28, 2026", issueDate: "September 28, 2026", number: "0042" },
   items: [
     { amount: 1000, description: "Tahiti Lime", index: 1, quantity: 10, unitPrice: 100 },
   ],

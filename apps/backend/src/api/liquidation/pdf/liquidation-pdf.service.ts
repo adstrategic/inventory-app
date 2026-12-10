@@ -5,8 +5,8 @@ import { getLiquidationData } from "../liquidation.service.js";
 import type { LiquidationPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestLiquidationPdf } from "../../../pdf/pdf-service.client.js";
 import {
+  formatLongDate,
   INVOICE_DATE_ONLY_TZ,
-  toDateStringInTimezone,
 } from "../../../utils/business-dates.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -28,15 +28,6 @@ const LIQUIDATION_COMPANY = {
   phone: "+1 786 6413347",
 };
 
-/** Calendar date as mm/dd/yyyy. */
-function formatDate(date: Date): string {
-  const [year, month, day] = toDateStringInTimezone(
-    date,
-    INVOICE_DATE_ONLY_TZ,
-  ).split("-");
-  return `${day}/${month}/${year}`;
-}
-
 export async function buildLiquidationPdfPayload(
   secuencia: number,
   organizationId: string,
@@ -45,7 +36,7 @@ export async function buildLiquidationPdfPayload(
 
   return {
     arrivalDate: liquidation.arrivalDate
-      ? formatDate(liquidation.arrivalDate)
+      ? formatLongDate(liquidation.arrivalDate, INVOICE_DATE_ONLY_TZ)
       : null,
     boxesLeft: liquidation.boxesLeft,
     boxesLeftToArrive: liquidation.boxesLeftToArrive,

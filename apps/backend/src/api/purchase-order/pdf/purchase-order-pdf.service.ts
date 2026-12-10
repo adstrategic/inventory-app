@@ -1,20 +1,13 @@
 import { fileURLToPath } from "node:url";
 import fs from "fs";
 import path from "node:path";
+import { formatLongDate } from "../../../utils/business-dates.js";
 import { getPurchaseOrderBySecuencia } from "../purchase-order.service.js";
 import type { PurchaseOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestPurchaseOrderPdf } from "../../../pdf/pdf-service.client.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-
-function formatDate(date: Date | string): string {
-  const d = typeof date === "string" ? new Date(date) : date;
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  const year = d.getFullYear();
-  return `${day}/${month}/${year}`;
-}
 
 function getLogoDataUrl(): string {
   const logoPath = path.join(__dirname, "../../../assets/logo-cima.png");
@@ -74,7 +67,8 @@ export async function buildPurchaseOrderPdfPayload(
     },
     footerNote: FOOTER_NOTE,
     items,
-    orderDate: formatDate(purchaseOrder.POGFechaCreado),
+    notes: purchaseOrder.POGObservaciones?.trim() ?? "",
+    orderDate: formatLongDate(purchaseOrder.POGFechaCreado),
     purchaseOrderNumber: String(purchaseOrder.POGNro),
     terms: {
       negotiation: purchaseOrder.POGTerminosNegociacion ?? "",
