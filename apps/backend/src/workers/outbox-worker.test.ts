@@ -54,6 +54,15 @@ test("buildDispatchWarehouseRecipients still copies sales and admin when there a
   ]);
 });
 
+test("buildDispatchWarehouseRecipients leaves out sales and admin when emitted without email", () => {
+  assert.deepEqual(
+    buildDispatchWarehouseRecipients(["manager@example.com"], {
+      includeInternalCopies: false,
+    }),
+    ["manager@example.com"],
+  );
+});
+
 test("buildDispatchWarehouseRecipients leaves out the internal copies locally (NODE_ENV=development)", () => {
   const previous = process.env.NODE_ENV;
   process.env.NODE_ENV = "development";

@@ -17,6 +17,7 @@ import {
   filterPendingEmails,
   normalizeDispatchRecipientEmails,
 } from "./outbox-worker.helpers.js";
+import { outboxEmailDisabled } from "../utils/outbox-email-payload.js";
 import {
   DocumentType,
   Prisma,
@@ -198,6 +199,12 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
     });
   }
 
+  // Invoice created without emailing the client: the PDF is archived, nothing is sent.
+  if (outboxEmailDisabled(event.payload)) {
+    await markEmailSkipped(event);
+    return;
+  }
+
   // Step 3: Send emails in batch (if not done and not skipped)
   if (!event.emailSent && !event.emailSkipped) {
     // Collect all valid emails
@@ -304,6 +311,15 @@ async function processInvoiceCreated(event: Prisma.OutboxEventModel) {
   }
 }
 
+/** Marks the event's email step as skipped (document issued without emailing it). */
+async function markEmailSkipped(event: Prisma.OutboxEventModel) {
+  if (event.emailSkipped) return;
+  await prisma.outboxEvent.update({
+    where: { id: event.id },
+    data: { emailSkipped: true },
+  });
+}
+
 async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
   const { secuencia, nro, usuario, emails: chosenEmails } = event.payload as {
     secuencia: number;
@@ -356,6 +372,10 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
     select: { name: true },
   });
 
+  // Emitted without emailing the client: the warehouse still gets its pick list, but
+  // without the sales/admin copies (they get theirs when the client copy is resent).
+  const emailDisabled = outboxEmailDisabled(event.payload);
+
   // Steps 3 and 4 send the same document and are independent: a failing client email must not stop the warehouse
   // from getting its document (and vice versa). Both run, then any error triggers a retry.
   const errors: unknown[] = [];
@@ -366,6 +386,7 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
       organizationName: organization?.name,
       pdfBuffer,
       summary: { ...pickList, clientName },
+      includeInternalCopies: !emailDisabled,
     });
   } catch (err) {
     errors.push(err);
@@ -377,11 +398,14 @@ async function processDispatchOrderEmitted(event: Prisma.OutboxEventModel) {
       pdfBuffer,
       organizationName: organization?.name,
       clientName,
-      clientEmails: normalizeDispatchRecipientEmails(
-        chosenEmails?.length
-          ? chosenEmails
-          : [dispatchOrder?.DOGCorreo1, dispatchOrder?.DOGCorreo2],
-      ),
+      // Empty list: the client step is marked done without sending anything.
+      clientEmails: emailDisabled
+        ? []
+        : normalizeDispatchRecipientEmails(
+            chosenEmails?.length
+              ? chosenEmails
+              : [dispatchOrder?.DOGCorreo1, dispatchOrder?.DOGCorreo2],
+          ),
     });
   } catch (err) {
     errors.push(err);
@@ -400,6 +424,7 @@ async function sendWarehouseEmails(
     organizationName: string | undefined;
     pdfBuffer: Buffer;
     summary: Parameters<typeof sendDispatchOrderEmailBatch>[4];
+    includeInternalCopies: boolean;
   },
 ) {
   if (event.emailSent || event.emailSkipped) return;
@@ -414,6 +439,7 @@ async function sendWarehouseEmails(
 
   const warehouseManagerEmails = buildDispatchWarehouseRecipients(
     warehouseManagers.map((member) => member.user?.email),
+    { includeInternalCopies: params.includeInternalCopies },
   );
 
   const existingResults: EmailResults =
@@ -618,6 +644,12 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
       where: { id: event.id },
       data: { s3Uploaded: true },
     });
+  }
+
+  // Issued without emailing the supplier: the PDF is archived, nothing is sent.
+  if (outboxEmailDisabled(event.payload)) {
+    await markEmailSkipped(event);
+    return;
   }
 
   // Step 3: Email the supplier (if not already done).

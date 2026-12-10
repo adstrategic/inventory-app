@@ -43,13 +43,17 @@ export const DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS: readonly string[] = [
 
 /**
  * Warehouse managers plus the fixed copy recipients, deduplicated.
- * Locally (NODE_ENV=development) the fixed copies are left out.
+ * Locally (NODE_ENV=development) the fixed copies are left out, and so they are when
+ * `includeInternalCopies` is false (a dispatch order emitted without emailing the client).
  */
 export function buildDispatchWarehouseRecipients(
   warehouseManagerEmails: Array<string | null | undefined>,
+  { includeInternalCopies = true }: { includeInternalCopies?: boolean } = {},
 ): string[] {
   return normalizeDispatchRecipientEmails([
     ...warehouseManagerEmails,
-    ...(internalEmailCopiesEnabled() ? DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS : []),
+    ...(includeInternalCopies && internalEmailCopiesEnabled()
+      ? DISPATCH_ORDER_WAREHOUSE_COPY_EMAILS
+      : []),
   ]);
 }

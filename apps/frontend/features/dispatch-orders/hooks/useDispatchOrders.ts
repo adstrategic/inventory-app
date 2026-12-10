@@ -90,11 +90,14 @@ export function useEmitDispatchOrder() {
       sequence,
       data,
       emails,
+      sendEmail,
     }: {
       sequence: number;
       data: UpdateDispatchOrderData;
       emails?: string[];
-    }) => dispatchOrderApi.emitirDispatchOrder(sequence, data, emails),
+      sendEmail?: boolean;
+    }) =>
+      dispatchOrderApi.emitirDispatchOrder(sequence, data, emails, sendEmail),
     onSuccess: (updated, variables) => {
       // Invalidate all lists and details
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
@@ -233,17 +236,20 @@ export function useCreateFacturaFromDispatchOrder() {
       diasParaVencimiento,
       pago,
       emails,
+      sendEmail,
     }: {
       dispatchOrderId: number;
       diasParaVencimiento: number;
       pago: TipoPago;
       emails?: string[];
+      sendEmail?: boolean;
     }) =>
       dispatchOrderApi.crearFacturaDesdeDispatchOrder(
         dispatchOrderId,
         diasParaVencimiento,
         pago,
         emails,
+        sendEmail,
       ),
     onSuccess: () => {
       // Invalidate dispatch order lists to reflect the change

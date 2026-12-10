@@ -18,7 +18,13 @@ export const emailRecipientsSchema = z
     });
   });
 
+/** Internal mailboxes that can get a hidden (BCC) copy of a resent document. */
+export const internalCopySchema = z.enum(["sales", "admin"]);
+export type InternalCopy = z.infer<typeof internalCopySchema>;
+
 /** Body for the "resend document by email" endpoints. */
 export const resendDocumentBodySchema = z.object({
   emails: emailRecipientsSchema,
+  /** Internal copies picked in the resend dialog; none by default. */
+  internalCopies: z.array(internalCopySchema).max(2).default([]),
 });

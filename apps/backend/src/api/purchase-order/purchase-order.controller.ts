@@ -208,16 +208,20 @@ export const issuePurchaseOrderHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { emails, ...headerOverrides } = req.body ?? {};
+  const { emails, sendEmail = true, ...headerOverrides } = req.body ?? {};
   const purchaseOrder = await service.issuePurchaseOrder(
     secuencia,
     organizationId,
     headerOverrides,
     emails,
+    sendEmail,
   );
-  res
-    .status(200)
-    .json({ message: "Purchase order issued successfully", purchaseOrder });
+  res.status(200).json({
+    message: sendEmail
+      ? "Purchase order issued successfully"
+      : "Purchase order issued without emailing the supplier",
+    purchaseOrder,
+  });
 };
 
 export const reissuePurchaseOrderHandler = async (
@@ -226,13 +230,17 @@ export const reissuePurchaseOrderHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
+  const sendEmail: boolean = req.body?.sendEmail ?? true;
   const purchaseOrder = await service.reissuePurchaseOrder(
     secuencia,
     organizationId,
     req.body?.emails,
+    sendEmail,
   );
   res.status(200).json({
-    message: "Purchase order re-issued and re-sent to the supplier",
+    message: sendEmail
+      ? "Purchase order re-issued and re-sent to the supplier"
+      : "Purchase order re-issued without emailing the supplier",
     purchaseOrder,
   });
 };
@@ -283,7 +291,7 @@ export const resendPurchaseOrderEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { emails } = req.body;
+  const { emails, internalCopies } = req.body;
 
   const purchaseOrder = await service.getPurchaseOrderBySecuencia(
     secuencia,
@@ -308,7 +316,7 @@ export const resendPurchaseOrderEmailHandler = async (
     purchaseOrder.POGNro,
     organization?.name,
     pdfBuffer,
-    { skipInternalCopy: true },
+    { internalCopies },
   );
   assertEmailDelivered(result, emails);
 

@@ -23,6 +23,7 @@ import {
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
+import { outboxEmailPayload } from "../../utils/outbox-email-payload.js";
 
 interface ListPurchaseOrdersOptions extends ListPurchaseOrdersQuery {
   organizationId: string;
@@ -591,6 +592,7 @@ export const issuePurchaseOrder = async (
   organizationId: string,
   data: ActualizarPurchaseOrderDto,
   emails?: string[],
+  sendEmail = true,
 ) => {
   const { purchaseOrderIssued, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -654,7 +656,7 @@ export const issuePurchaseOrder = async (
             nro: purchaseOrderIssued.POGNro,
             usuario: purchaseOrderIssued.usuario,
             organizationId,
-            ...(emails?.length ? { emails } : {}),
+            ...outboxEmailPayload(emails, sendEmail),
           },
           status: "PENDING",
           maxAttempts: 3,
@@ -688,6 +690,7 @@ export const reissuePurchaseOrder = async (
   secuencia: number,
   organizationId: string,
   emails?: string[],
+  sendEmail = true,
 ) => {
   const { purchaseOrder, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -728,7 +731,7 @@ export const reissuePurchaseOrder = async (
             usuario: purchaseOrder.usuario,
             organizationId,
             reissue: true,
-            ...(emails?.length ? { emails } : {}),
+            ...outboxEmailPayload(emails, sendEmail),
           },
           status: "PENDING",
           maxAttempts: 3,

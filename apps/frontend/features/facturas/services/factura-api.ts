@@ -14,6 +14,7 @@ import type {
   ServerEmitFacturaResponse,
   EstadoFactura,
 } from "../types/server-types";
+import type { InternalCopy } from "@/lib/email-payload";
 
 // API Functions
 export const facturaApi = {
@@ -290,10 +291,14 @@ export const facturaApi = {
   },
 
   // Resend an invoice PDF to the emails chosen by the user (one separate email each)
-  async resendInvoice(secuencia: number, emails: string[]): Promise<void> {
+  async resendInvoice(
+    secuencia: number,
+    emails: string[],
+    internalCopies: InternalCopy[] = [],
+  ): Promise<void> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/facturas/${secuencia}/resend`,
-      { method: "POST", body: JSON.stringify({ emails }) },
+      { method: "POST", body: JSON.stringify({ emails, internalCopies }) },
     );
     return handleApiResponse<void>(response);
   },

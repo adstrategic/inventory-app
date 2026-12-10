@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { Resend } from "resend";
 import { BUSINESS_TZ } from "./business-dates.js";
 import { internalEmailCopiesEnabled } from "./internal-email-copies.js";
+import type { InternalCopy } from "./resend-document.validator.js";
 
 const CIMA_LOGO_CONTENT_ID = "logo-cima";
 const CIMA_LOGO_PATH = path.join(
@@ -44,18 +45,28 @@ const STATEMENT_EMAIL_BCC = [
  * orders. Applied as BCC on the first recipient's email only, so a send to several
  * recipients delivers a single copy.
  */
-export const INTERNAL_COPY_BCC: readonly string[] = [
-  "sales@cimaproduceinc.com",
-  "admin@cimaproduceinc.com",
-];
+export const INTERNAL_COPY_ADDRESSES: Readonly<Record<InternalCopy, string>> = {
+  sales: "sales@cimaproduceinc.com",
+  admin: "admin@cimaproduceinc.com",
+};
 
-function internalCopyBcc(
+export const INTERNAL_COPY_BCC: readonly string[] = Object.values(
+  INTERNAL_COPY_ADDRESSES,
+);
+
+/**
+ * BCC for the first recipient's email. `copies` picks which internal addresses get a copy:
+ * omitted means all of them, an empty list means none.
+ */
+export function internalCopyBcc(
   index: number,
-  skipInternalCopy = false,
+  copies?: readonly InternalCopy[],
 ): { bcc?: string[] } {
-  return index === 0 && !skipInternalCopy && internalEmailCopiesEnabled()
-    ? { bcc: [...INTERNAL_COPY_BCC] }
-    : {};
+  if (index !== 0 || !internalEmailCopiesEnabled()) return {};
+  const bcc = copies
+    ? [...new Set(copies)].map((copy) => INTERNAL_COPY_ADDRESSES[copy])
+    : [...INTERNAL_COPY_BCC];
+  return bcc.length > 0 ? { bcc } : {};
 }
 
 let resendClient: null | Resend = null;
@@ -753,7 +764,7 @@ export async function sendInvoiceEmailBatch(
   invoiceNumber: number,
   clienteNombre: string,
   pdfBuffer: Buffer,
-  options?: { skipInternalCopy?: boolean },
+  options?: { internalCopies?: readonly InternalCopy[] },
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn("Email service not configured. Invoice emails not sent.");
@@ -791,7 +802,7 @@ export async function sendInvoiceEmailBatch(
   const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
-    ...internalCopyBcc(index, options?.skipInternalCopy),
+    ...internalCopyBcc(index, options?.internalCopies),
     subject: subject,
     html: htmlContent,
     text: textContent,
@@ -1098,6 +1109,7 @@ export async function sendDispatchOrderIssuedClientEmailBatch(
   clientName: string,
   pdfBuffer: Buffer,
   revised = false,
+  options?: { internalCopies?: readonly InternalCopy[] },
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
@@ -1142,9 +1154,11 @@ export async function sendDispatchOrderIssuedClientEmailBatch(
     filename: `dispatch-order-${dispatchOrderNumber}.pdf`,
   };
 
-  const emailPayloads = validEmails.map((email) => ({
+  // No internal copy unless the caller picks one (the resend dialog does).
+  const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
+    ...internalCopyBcc(index, options?.internalCopies ?? []),
     subject,
     html: htmlContent,
     text: textContent,
@@ -1410,7 +1424,7 @@ export async function sendPurchaseOrderEmailBatch(
   purchaseOrderNumber: number,
   organizationName: string | undefined,
   pdfBuffer: Buffer,
-  options?: { skipInternalCopy?: boolean },
+  options?: { internalCopies?: readonly InternalCopy[] },
 ): Promise<BatchEmailResult> {
   if (!process.env.RESEND_API_KEY || !process.env.RESEND_FROM_EMAIL) {
     console.warn(
@@ -1451,7 +1465,7 @@ export async function sendPurchaseOrderEmailBatch(
   const emailPayloads = validEmails.map((email, index) => ({
     from: fromEmail,
     to: email,
-    ...internalCopyBcc(index, options?.skipInternalCopy),
+    ...internalCopyBcc(index, options?.internalCopies),
     subject,
     html: htmlContent,
     text: textContent,

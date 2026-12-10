@@ -23,6 +23,7 @@ import { FileText, Loader2 } from "lucide-react";
 import type { TipoPago } from "@/features/facturas/types/server-types";
 import {
   EmailRecipientsFields,
+  SendEmailSwitch,
   initialRecipients,
   validateRecipients,
 } from "@/components/shared/email-recipients-dialog";
@@ -35,6 +36,7 @@ interface DispatchOrderToInvoiceModalProps {
     diasParaVencimiento: number,
     pago: TipoPago,
     emails: string[],
+    sendEmail: boolean,
   ) => Promise<void>;
   dispatchOrder: DispatchOrder | null;
   isCreating: boolean;
@@ -54,7 +56,10 @@ export function DispatchOrderToInvoiceModal({
   const [pago, setPago] = useState<TipoPago>("CONTADO");
   const [error, setError] = useState<string>("");
   const [emails, setEmails] = useState<string[]>([""]);
+  const [sendEmail, setSendEmail] = useState(true);
   const validEmails = validateRecipients(emails);
+  // Recipients only matter when the invoice is emailed.
+  const recipientsOk = !sendEmail || validEmails !== null;
 
   // Reset to default when modal opens or dispatch order changes
   useEffect(() => {
@@ -63,6 +68,7 @@ export function DispatchOrderToInvoiceModal({
       setDiasParaVencimiento(defaultDays);
       setPago("CONTADO");
       setError("");
+      setSendEmail(true);
       setEmails(
         initialRecipients([dispatchOrder.DOGCorreo1, dispatchOrder.DOGCorreo2]),
       );
@@ -118,11 +124,16 @@ export function DispatchOrderToInvoiceModal({
       return;
     }
 
-    if (!validEmails) return;
+    if (!recipientsOk) return;
 
     // Clear any previous errors
     setError("");
-    await onConfirm(numValue, pago, validEmails);
+    await onConfirm(
+      numValue,
+      pago,
+      sendEmail ? (validEmails ?? []) : [],
+      sendEmail,
+    );
   };
 
   return (
@@ -197,11 +208,19 @@ export function DispatchOrderToInvoiceModal({
               </p>
             )}
           </div>
-          <EmailRecipientsFields
-            emails={emails}
-            onChange={setEmails}
+          <SendEmailSwitch
+            id="invoice-send-email"
+            checked={sendEmail}
+            onCheckedChange={setSendEmail}
             disabled={isCreating}
           />
+          {sendEmail && (
+            <EmailRecipientsFields
+              emails={emails}
+              onChange={setEmails}
+              disabled={isCreating}
+            />
+          )}
         </div>
 
         <DialogFooter className="flex space-x-2">
@@ -212,7 +231,7 @@ export function DispatchOrderToInvoiceModal({
             variant="default"
             onClick={handleConfirm}
             disabled={
-              isCreating || !!error || diasParaVencimiento === "" || !validEmails
+              isCreating || !!error || diasParaVencimiento === "" || !recipientsOk
             }
             className="flex items-center space-x-2"
           >

@@ -89,8 +89,16 @@ export function useIssuePurchaseOrder() {
   const queryClient = useQueryClient();
   const queries = usePurchaseOrderQueries();
   return useMutation({
-    mutationFn: ({ secuencia, emails }: { secuencia: number; emails?: string[] }) =>
-      purchaseOrderApi.issue(secuencia, emails),
+    mutationFn: ({
+      secuencia,
+      emails,
+      sendEmail,
+    }: {
+      secuencia: number;
+      emails?: string[];
+      sendEmail?: boolean;
+    }) =>
+      purchaseOrderApi.issue(secuencia, emails, sendEmail),
     onSuccess: (_result, { secuencia }) => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.invalidateQueries({
@@ -104,8 +112,16 @@ export function useReissuePurchaseOrder() {
   const queryClient = useQueryClient();
   const queries = usePurchaseOrderQueries();
   return useMutation({
-    mutationFn: ({ secuencia, emails }: { secuencia: number; emails?: string[] }) =>
-      purchaseOrderApi.reissue(secuencia, emails),
+    mutationFn: ({
+      secuencia,
+      emails,
+      sendEmail,
+    }: {
+      secuencia: number;
+      emails?: string[];
+      sendEmail?: boolean;
+    }) =>
+      purchaseOrderApi.reissue(secuencia, emails, sendEmail),
     onSuccess: (_result, { secuencia }) => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.invalidateQueries({

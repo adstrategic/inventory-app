@@ -686,10 +686,11 @@ export function DispatchOrderDetails({
                       dispatchOrder.DOGCorreo1,
                       dispatchOrder.DOGCorreo2,
                     ]}
-                    onSend={(emails) =>
+                    onSend={(emails, internalCopies) =>
                       dispatchOrderApi.resendDispatchOrder(
                         dispatchOrder.DOGOrgSecuencia,
                         emails,
+                        internalCopies,
                       )
                     }
                   />
