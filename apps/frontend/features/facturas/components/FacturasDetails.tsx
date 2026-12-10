@@ -961,8 +961,12 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
             <ResendDocumentButton
               documentLabel="invoice"
               defaultEmails={[factura.FGCorreo1, factura.FGCorreo2]}
-              onSend={(emails) =>
-                facturaApi.resendInvoice(factura.FGOrgSecuencia, emails)
+              onSend={(emails, internalCopies) =>
+                facturaApi.resendInvoice(
+                  factura.FGOrgSecuencia,
+                  emails,
+                  internalCopies,
+                )
               }
             />
           ),

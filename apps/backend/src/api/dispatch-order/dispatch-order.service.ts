@@ -52,6 +52,7 @@ import {
   computeItemsSignature,
 } from "./dispatch-order.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
+import { outboxEmailPayload } from "../../utils/outbox-email-payload.js";
 
 // ===== INTERFACES =====
 
@@ -1148,10 +1149,11 @@ export const updateDispatchOrder = async (
 export const emitInvoice = async (
   sequence: number,
   organizationId: string,
-  data: Omit<EmitirDispatchOrderDto, "emails">,
+  data: Omit<EmitirDispatchOrderDto, "emails" | "sendEmail">,
   mes: number,
   ano: number,
   emails?: string[],
+  sendEmail = true,
 ) => {
   const { dispatchOrderEmitida, outboxEventId } = await prisma.$transaction(
     async (tx) => {
@@ -1253,7 +1255,7 @@ export const emitInvoice = async (
           nro: dispatchOrderEmitida.DOGNro,
           usuario: dispatchOrderEmitida.usuario,
           organizationId: organizationId,
-          ...(emails?.length ? { emails } : {}),
+          ...outboxEmailPayload(emails, sendEmail),
         },
         status: "PENDING",
         maxAttempts: 3,

@@ -7,6 +7,7 @@ import type {
   ServerMainPurchaseOrdersResponse,
   EstadoPurchaseOrder,
 } from "../types/server-types";
+import { issueEmailBody, type InternalCopy } from "@/lib/email-payload";
 
 const BASE = `${API_BASE_URL}/api/inventario/purchase-orders`;
 
@@ -163,10 +164,11 @@ export const purchaseOrderApi = {
   async issue(
     secuencia: number,
     emails?: string[],
+    sendEmail = true,
   ): Promise<ServerPurchaseOrder> {
     const response = await apiFetch(`${BASE}/${secuencia}/issue`, {
       method: "PATCH",
-      body: JSON.stringify(emails?.length ? { emails } : {}),
+      body: JSON.stringify(issueEmailBody(emails, sendEmail)),
     });
     const result = await handleApiResponse<{
       purchaseOrder: ServerPurchaseOrder;
@@ -179,10 +181,11 @@ export const purchaseOrderApi = {
   async reissue(
     secuencia: number,
     emails?: string[],
+    sendEmail = true,
   ): Promise<ServerPurchaseOrder> {
     const response = await apiFetch(`${BASE}/${secuencia}/reissue`, {
       method: "PATCH",
-      body: JSON.stringify(emails?.length ? { emails } : {}),
+      body: JSON.stringify(issueEmailBody(emails, sendEmail)),
     });
     const result = await handleApiResponse<{
       purchaseOrder: ServerPurchaseOrder;
@@ -207,11 +210,15 @@ export const purchaseOrderApi = {
     return result.purchaseOrder;
   },
 
-  // Resends the issued PDF to the emails chosen by the user.
-  async resend(secuencia: number, emails: string[]): Promise<void> {
+  // Resends the issued PDF to the emails chosen by the user, with optional internal BCC copies.
+  async resend(
+    secuencia: number,
+    emails: string[],
+    internalCopies: InternalCopy[] = [],
+  ): Promise<void> {
     const response = await apiFetch(`${BASE}/${secuencia}/resend`, {
       method: "POST",
-      body: JSON.stringify({ emails }),
+      body: JSON.stringify({ emails, internalCopies }),
     });
     return handleApiResponse<void>(response);
   },

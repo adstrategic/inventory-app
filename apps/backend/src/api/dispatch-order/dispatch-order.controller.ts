@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { emailRecipientsSchema } from "../../utils/resend-document.validator.js";
 import type { Response } from "express";
 import * as service from "./dispatch-order.service.js";
@@ -195,8 +196,10 @@ export const emitDispatchOrderHandler = async (
   try {
     const { organizationId, mes, ano } = getContext(req);
     const { id } = req.params;
-    const { emails: rawEmails, ...data } = req.body ?? {};
+    const { emails: rawEmails, sendEmail: rawSendEmail, ...data } =
+      req.body ?? {};
     const emails = emailRecipientsSchema.optional().parse(rawEmails);
+    const sendEmail = z.boolean().optional().parse(rawSendEmail) ?? true;
 
     const factura = await service.emitInvoice(
       id,
@@ -205,6 +208,7 @@ export const emitDispatchOrderHandler = async (
       mes,
       ano,
       emails,
+      sendEmail,
     );
 
     res.status(200).json({
@@ -845,7 +849,7 @@ export const resendDispatchOrderEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { emails } = req.body;
+  const { emails, internalCopies } = req.body;
 
   const dispatchOrder = await service.getDispatchOrderBySecuencia(
     secuencia,
@@ -882,6 +886,8 @@ export const resendDispatchOrderEmailHandler = async (
     organization?.name,
     clientName,
     pdfBuffer,
+    false,
+    { internalCopies },
   );
   assertEmailDelivered(result, emails);
 

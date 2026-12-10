@@ -8,6 +8,7 @@ import { useFormScroll } from "@/lib/hooks/useFormScroll";
 import { DispatchOrder } from "../../types/server-types";
 import { useDispatchOrderActions } from "./useDispatchOrderActions";
 import { useEffect, useState } from "react";
+import type { EmailDialogOptions } from "@/components/shared/email-recipients-dialog";
 import { useToast } from "@/hooks/use-toast";
 import {
   DispatchOrderItemUpdateError,
@@ -119,9 +120,13 @@ export function useDispatchOrderFormLogic({
       form.getValues("DOGCorreo1"),
       form.getValues("DOGCorreo2"),
     ] as Array<string | null | undefined>,
-    onConfirm: async (emails: string[]) => {
+    onConfirm: async (emails: string[], { sendEmail }: EmailDialogOptions) => {
       if (!pendingEmitData) return;
-      await dispatchOrderActions.handleSubmit(pendingEmitData, emails);
+      await dispatchOrderActions.handleSubmit(
+        pendingEmitData,
+        emails,
+        sendEmail,
+      );
     },
   };
 

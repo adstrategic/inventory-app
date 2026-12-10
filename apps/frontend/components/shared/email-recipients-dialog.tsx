@@ -12,11 +12,69 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
+import type { InternalCopy } from "@/lib/email-payload";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MAX_RECIPIENTS = 10;
+
+export type { InternalCopy };
+
+export const INTERNAL_COPY_OPTIONS: ReadonlyArray<{
+  value: InternalCopy;
+  email: string;
+}> = [
+  { value: "sales", email: "sales@cimaproduceinc.com" },
+  { value: "admin", email: "admin@cimaproduceinc.com" },
+];
+
+/** What the user chose in {@link EmailRecipientsDialog} besides the recipients. */
+export interface EmailDialogOptions {
+  /** False when the document is issued without emailing it (recipients are then empty). */
+  sendEmail: boolean;
+  internalCopies: InternalCopy[];
+}
+
+interface SendEmailSwitchProps {
+  id: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  disabled?: boolean;
+  /** Shown under the switch when it is off. */
+  offHint?: string;
+}
+
+/** "Send email" switch for issuing a document with or without emailing it. */
+export function SendEmailSwitch({
+  id,
+  checked,
+  onCheckedChange,
+  disabled,
+  offHint,
+}: SendEmailSwitchProps) {
+  return (
+    <div className="grid gap-1">
+      <div className="flex items-center gap-2">
+        <Switch
+          id={id}
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          disabled={disabled}
+        />
+        <Label htmlFor={id}>Send email</Label>
+      </div>
+      {!checked && (
+        <p className="text-xs text-muted-foreground">
+          {offHint ??
+            "No email will be sent. You can send it later with “Resend by email”."}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Drops empty / "N/A" entries and case-insensitive duplicates. */
 export function normalizeRecipients(
@@ -129,7 +187,16 @@ interface EmailRecipientsDialogProps {
   confirmLabel: string;
   /** Human name used in toasts, e.g. "invoice". */
   documentLabel: string;
-  onConfirm: (emails: string[]) => Promise<unknown>;
+  /** `emails` is empty when the user turned "Send email" off. */
+  onConfirm: (emails: string[], options: EmailDialogOptions) => Promise<unknown>;
+  /** Shows a "Send email" switch so the document can be issued without emailing it. */
+  allowSkipEmail?: boolean;
+  /** Button label when "Send email" is off, e.g. "Issue without email". */
+  skipEmailConfirmLabel?: string;
+  /** Hint under the switch when "Send email" is off. */
+  skipEmailHint?: string;
+  /** Shows checkboxes to BCC sales@ / admin@ (unchecked by default). */
+  showInternalCopies?: boolean;
 }
 
 /** Centered modal to choose who receives a document by email before sending/emitting it. */
@@ -142,17 +209,35 @@ export function EmailRecipientsDialog({
   confirmLabel,
   documentLabel,
   onConfirm,
+  allowSkipEmail = false,
+  skipEmailConfirmLabel,
+  skipEmailHint,
+  showInternalCopies = false,
 }: EmailRecipientsDialogProps) {
   const [emails, setEmails] = useState<string[]>([""]);
+  const [sendEmail, setSendEmail] = useState(true);
+  const [internalCopies, setInternalCopies] = useState<InternalCopy[]>([]);
   const [isSending, setIsSending] = useState(false);
 
-  // Reset to the document's emails every time the dialog opens.
+  // Reset to the document's emails (and the default options) every time the dialog opens.
   useEffect(() => {
-    if (open) setEmails(initialRecipients(defaultEmails));
+    if (open) {
+      setEmails(initialRecipients(defaultEmails));
+      setSendEmail(true);
+      setInternalCopies([]);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   const valid = validateRecipients(emails);
+  const skipping = allowSkipEmail && !sendEmail;
+
+  const toggleCopy = (copy: InternalCopy, checked: boolean) =>
+    setInternalCopies((current) =>
+      checked
+        ? [...current.filter((c) => c !== copy), copy]
+        : current.filter((c) => c !== copy),
+    );
 
   const handleOpenChange = (next: boolean) => {
     if (isSending) return;
@@ -160,13 +245,16 @@ export function EmailRecipientsDialog({
   };
 
   const handleConfirm = async () => {
-    if (!valid) {
+    if (!skipping && !valid) {
       toast.error("Please enter valid email addresses");
       return;
     }
     setIsSending(true);
     try {
-      await onConfirm(valid);
+      await onConfirm(skipping ? [] : (valid ?? []), {
+        sendEmail: !skipping,
+        internalCopies: skipping ? [] : internalCopies,
+      });
       onOpenChange(false);
     } catch (err) {
       toast.error(
@@ -195,11 +283,48 @@ export function EmailRecipientsDialog({
               {description ?? `Choose who will receive the ${documentLabel}.`}
             </DialogDescription>
           </DialogHeader>
-          <EmailRecipientsFields
-            emails={emails}
-            onChange={setEmails}
-            disabled={isSending}
-          />
+          {allowSkipEmail && (
+            <SendEmailSwitch
+              id="email-dialog-send-email"
+              checked={sendEmail}
+              onCheckedChange={setSendEmail}
+              disabled={isSending}
+              offHint={skipEmailHint}
+            />
+          )}
+          {!skipping && (
+            <EmailRecipientsFields
+              emails={emails}
+              onChange={setEmails}
+              disabled={isSending}
+            />
+          )}
+          {!skipping && showInternalCopies && (
+            <div className="grid gap-2">
+              <Label>Internal copies</Label>
+              {INTERNAL_COPY_OPTIONS.map(({ value, email }) => (
+                <div key={value} className="flex items-center gap-2">
+                  <Checkbox
+                    id={`email-dialog-copy-${value}`}
+                    checked={internalCopies.includes(value)}
+                    onCheckedChange={(checked) =>
+                      toggleCopy(value, checked === true)
+                    }
+                    disabled={isSending}
+                  />
+                  <Label
+                    htmlFor={`email-dialog-copy-${value}`}
+                    className="font-normal"
+                  >
+                    Copy to {email}
+                  </Label>
+                </div>
+              ))}
+              <p className="text-xs text-muted-foreground">
+                Copies are hidden (BCC): recipients won&apos;t see them.
+              </p>
+            </div>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -209,12 +334,14 @@ export function EmailRecipientsDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={!valid || isSending}>
+            <Button type="submit" disabled={(!skipping && !valid) || isSending}>
               {isSending ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Sending...
+                  {skipping ? "Saving..." : "Sending..."}
                 </>
+              ) : skipping ? (
+                (skipEmailConfirmLabel ?? confirmLabel)
               ) : (
                 confirmLabel
               )}

@@ -48,6 +48,7 @@ export function useDispatchOrderToInvoice() {
     diasParaVencimiento: number,
     pago: TipoPago,
     emails?: string[],
+    sendEmail = true,
   ): Promise<{ success: boolean }> => {
     try {
       const result = await createFacturaMutation.mutateAsync({
@@ -55,11 +56,14 @@ export function useDispatchOrderToInvoice() {
         diasParaVencimiento,
         pago,
         emails,
+        sendEmail,
       });
 
       toast({
         title: "Invoice created successfully",
-        description: "The dispatch order has been converted to an invoice",
+        description: sendEmail
+          ? "The dispatch order has been converted to an invoice"
+          : "The invoice was created without emailing the client",
       });
 
       // Navigate to invoice details page
@@ -95,6 +99,7 @@ export function useDispatchOrderToInvoice() {
     diasParaVencimiento: number,
     pago: TipoPago,
     emails?: string[],
+    sendEmail = true,
   ) => {
     if (!selectedDispatchOrder) return;
 
@@ -103,6 +108,7 @@ export function useDispatchOrderToInvoice() {
       diasParaVencimiento,
       pago,
       emails,
+      sendEmail,
     );
 
     if (result.success) {

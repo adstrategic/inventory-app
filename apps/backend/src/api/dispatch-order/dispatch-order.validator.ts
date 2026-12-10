@@ -161,6 +161,8 @@ export const emitirDispatchOrderSchema = baseDispatchOrderSchema
       .optional(),
     /** Recipients picked in the emit dialog for the client copy; defaults to DOGCorreo1/2. */
     emails: emailRecipientsSchema.optional(),
+    /** false: no email to the client; the warehouse still gets it, without internal copies. */
+    sendEmail: z.boolean().optional(),
   });
 
 // ===== NUEVOS ESQUEMAS PARA PERSISTENCIA EN TIEMPO REAL =====

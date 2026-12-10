@@ -59,6 +59,8 @@ export const crearFacturaSchema = z.object({
   }),
   /** Recipients picked in the dialog; defaults to the dispatch order's DOGCorreo1/2. */
   emails: emailRecipientsSchema.optional(),
+  /** false creates the invoice without emailing the client (defaults to true). */
+  sendEmail: z.boolean().optional(),
 });
 
 // Esquema para crear devoluciones

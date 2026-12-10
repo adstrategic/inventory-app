@@ -345,6 +345,9 @@ function DispatchOrderFormContent({
         description="The dispatch order will be emitted and the client copy sent to the recipients below."
         documentLabel="dispatch order"
         confirmLabel="Emit & send"
+        allowSkipEmail
+        skipEmailConfirmLabel="Emit without email"
+        skipEmailHint="The client won't get an email. The warehouse still gets the pick list, without the sales/admin copies. You can send it later with “Resend by email”."
       />
       <EmailRecipientsDialog
         open={reemitDialogOpen}

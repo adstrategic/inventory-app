@@ -14,6 +14,7 @@ import type {
   ServerEmitDispatchOrderResponse,
 } from "../types/server-types";
 import type { TipoPago } from "@/features/facturas/types/server-types";
+import { issueEmailBody, type InternalCopy } from "@/lib/email-payload";
 
 // API Functions
 export const dispatchOrderApi = {
@@ -116,12 +117,13 @@ export const dispatchOrderApi = {
     id: number,
     data: UpdateDispatchOrderData,
     emails?: string[],
+    sendEmail = true,
   ): Promise<ServerEmitDispatchOrderResponse> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${id}/emit`,
       {
         method: "PATCH",
-        body: JSON.stringify(emails?.length ? { ...data, emails } : data),
+        body: JSON.stringify({ ...data, ...issueEmailBody(emails, sendEmail) }),
       },
     );
 
@@ -351,10 +353,11 @@ export const dispatchOrderApi = {
   async resendDispatchOrder(
     secuencia: number,
     emails: string[],
+    internalCopies: InternalCopy[] = [],
   ): Promise<void> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/resend`,
-      { method: "POST", body: JSON.stringify({ emails }) },
+      { method: "POST", body: JSON.stringify({ emails, internalCopies }) },
     );
     return handleApiResponse<void>(response);
   },
@@ -404,6 +407,7 @@ export const dispatchOrderApi = {
     diasParaVencimiento: number,
     pago: TipoPago,
     emails?: string[],
+    sendEmail = true,
   ): Promise<{ FGOrgSecuencia: number }> {
     const response = await apiFetch(`${API_BASE_URL}/api/inventario/facturas`, {
       method: "POST",
@@ -411,7 +415,7 @@ export const dispatchOrderApi = {
         dispatchOrderId,
         diasParaVencimiento,
         pago,
-        ...(emails?.length ? { emails } : {}),
+        ...issueEmailBody(emails, sendEmail),
       }),
     });
 

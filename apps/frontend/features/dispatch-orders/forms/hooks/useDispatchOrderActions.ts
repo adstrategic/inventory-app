@@ -45,6 +45,7 @@ export function useDispatchOrderActions({
   const handleSubmit = async (
     data: UpdateDispatchOrderData | CreateDispatchOrderHeaderData,
     emails?: string[],
+    sendEmail = true,
   ) => {
     if (mode === "create") {
       // Create header (data is already validated as CreateDispatchOrderHeaderData)
@@ -96,11 +97,14 @@ export function useDispatchOrderActions({
         sequence: dispatchOrder.DOGOrgSecuencia,
         data: data as UpdateDispatchOrderData,
         emails,
+        sendEmail,
       });
 
       toast({
         title: "Dispatch order emitted successfully",
-        description: "The dispatch order has been emitted successfully",
+        description: sendEmail
+          ? "The dispatch order has been emitted successfully"
+          : "The dispatch order was emitted without emailing the client",
       });
 
       router.push(`/dispatch-orders/${dispatchOrder.DOGOrgSecuencia}`);

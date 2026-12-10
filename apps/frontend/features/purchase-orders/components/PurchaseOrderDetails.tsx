@@ -20,7 +20,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { ResendDocumentButton } from "@/components/shared/resend-document-button";
-import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
+import {
+  EmailRecipientsDialog,
+  type EmailDialogOptions,
+} from "@/components/shared/email-recipients-dialog";
 import {
   EntityDetails,
   type EntityAction,
@@ -136,15 +139,27 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
 
   const handleReissue = () => setEmailDialog("reissue");
 
-  const confirmIssue = async (emails: string[]) => {
-    await issue.mutateAsync({ secuencia, emails });
-    toast.success(`Purchase order issued and sent to ${emails.join(", ")}`);
+  const confirmIssue = async (
+    emails: string[],
+    { sendEmail }: EmailDialogOptions,
+  ) => {
+    await issue.mutateAsync({ secuencia, emails, sendEmail });
+    toast.success(
+      sendEmail
+        ? `Purchase order issued and sent to ${emails.join(", ")}`
+        : "Purchase order issued without sending an email",
+    );
   };
 
-  const confirmReissue = async (emails: string[]) => {
-    await reissue.mutateAsync({ secuencia, emails });
+  const confirmReissue = async (
+    emails: string[],
+    { sendEmail }: EmailDialogOptions,
+  ) => {
+    await reissue.mutateAsync({ secuencia, emails, sendEmail });
     toast.success(
-      `Purchase order re-issued and re-sent to ${emails.join(", ")}`,
+      sendEmail
+        ? `Purchase order re-issued and re-sent to ${emails.join(", ")}`
+        : "Purchase order re-issued without sending an email",
     );
   };
 
@@ -744,7 +759,9 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
               <ResendDocumentButton
                 documentLabel="purchase order"
                 defaultEmails={[po.POGCorreo1, po.POGCorreo2]}
-                onSend={(emails) => purchaseOrderApi.resend(secuencia, emails)}
+                onSend={(emails, internalCopies) =>
+                  purchaseOrderApi.resend(secuencia, emails, internalCopies)
+                }
               />
             ),
           },
@@ -814,6 +831,10 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
       defaultEmails={[po?.POGCorreo1, po?.POGCorreo2]}
       documentLabel="purchase order"
       confirmLabel={emailDialog === "reissue" ? "Re-issue & send" : "Issue & send"}
+      allowSkipEmail
+      skipEmailConfirmLabel={
+        emailDialog === "reissue" ? "Re-issue without email" : "Issue without email"
+      }
       onConfirm={emailDialog === "reissue" ? confirmReissue : confirmIssue}
     />
     <VoidPurchaseOrderDialog

@@ -442,7 +442,7 @@ export const resendInvoiceEmailHandler = async (
 ) => {
   const { organizationId } = getContext(req);
   const { secuencia } = req.params;
-  const { emails } = req.body;
+  const { emails, internalCopies } = req.body;
 
   const factura = await service.getFacturaBySecuencia(secuencia, organizationId);
   if (!factura) {
@@ -457,7 +457,7 @@ export const resendInvoiceEmailHandler = async (
       factura.cltemae?.CNombreCliente ||
       "Valued Customer",
     pdfBuffer,
-    { skipInternalCopy: true },
+    { internalCopies },
   );
   assertEmailDelivered(result, emails);
 

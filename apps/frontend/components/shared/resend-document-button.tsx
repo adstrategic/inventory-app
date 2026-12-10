@@ -4,14 +4,19 @@ import { useState } from "react";
 import { Mail } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
+import {
+  EmailRecipientsDialog,
+  INTERNAL_COPY_OPTIONS,
+  type InternalCopy,
+} from "@/components/shared/email-recipients-dialog";
 
 interface ResendDocumentButtonProps {
   /** Pre-filled addresses: the document's primary and secondary emails. */
   defaultEmails: Array<string | null | undefined>;
   /** Human name used in the copy and toasts, e.g. "invoice". */
   documentLabel: string;
-  onSend: (emails: string[]) => Promise<unknown>;
+  /** `internalCopies`: internal mailboxes picked to get a hidden (BCC) copy. */
+  onSend: (emails: string[], internalCopies: InternalCopy[]) => Promise<unknown>;
   disabled?: boolean;
 }
 
@@ -43,10 +48,15 @@ export function ResendDocumentButton({
         defaultEmails={defaultEmails}
         documentLabel={documentLabel}
         confirmLabel="Send"
-        onConfirm={async (emails) => {
-          await onSend(emails);
+        showInternalCopies
+        onConfirm={async (emails, { internalCopies }) => {
+          await onSend(emails, internalCopies);
+          const copies = INTERNAL_COPY_OPTIONS.filter((option) =>
+            internalCopies.includes(option.value),
+          ).map((option) => option.email);
           toast.success(
-            `The ${documentLabel} was sent to ${emails.join(", ")}`,
+            `The ${documentLabel} was sent to ${emails.join(", ")}` +
+              (copies.length > 0 ? ` (copy to ${copies.join(", ")})` : ""),
           );
         }}
       />

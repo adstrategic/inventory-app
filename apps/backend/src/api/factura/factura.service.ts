@@ -30,6 +30,7 @@ import {
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
 import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
+import { outboxEmailPayload } from "../../utils/outbox-email-payload.js";
 import { resolveInvoiceStatusOnUnvoid } from "../../utils/business-dates.js";
 
 // ===== INTERFACES =====
@@ -931,7 +932,7 @@ export const createFactura = async (data: CrearFacturaDto, usuario: string) => {
           secuencia: factura.FGOrgSecuencia,
           clienteEmail: dispatchOrder.DOGCorreo1,
           clienteEmail2: dispatchOrder.DOGCorreo2,
-          ...(data.emails?.length ? { emails: data.emails } : {}),
+          ...outboxEmailPayload(data.emails, data.sendEmail ?? true),
           nro: factura.FGNro,
           clienteNombre:
             dispatchOrder.cltemae.CRazonSocial ||
