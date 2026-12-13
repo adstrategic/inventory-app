@@ -19,6 +19,10 @@ import {
   lockPurchaseOrderById,
 } from "./purchase-order.void.js";
 import {
+  getNextMainNumber,
+  getNextSecondaryNumber,
+} from "./purchase-order.numbering.js";
+import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
@@ -155,15 +159,10 @@ export const getPurchaseOrderBySecuencia = async (
   return purchaseOrder;
 };
 
+/** Next MAIN number; secondaries are numbered after their main order. */
 export const getSiguienteNumeroPurchaseOrder = async (
   organizationId: string,
-) => {
-  const ultimo = await prisma.purchaseOrderG.findFirst({
-    where: { POGOrganizationId: organizationId },
-    orderBy: { POGNro: "desc" },
-  });
-  return (ultimo?.POGNro || 0) + 1;
-};
+) => getNextMainNumber(prisma, organizationId);
 
 /**
  * Lists issued MAIN purchase orders, used to populate the parent selector
@@ -215,39 +214,25 @@ export const crearPurchaseOrderHeader = async (
     }
 
     // 2. Validar parent (solo para SECONDARY) — debe ser una MAIN existente
-    if (data.POGTipo === TipoPurchaseOrder.SECONDARY) {
-      if (!data.POGParentPurchaseOrderId) {
-        throw new EntityValidationError(
-          "A secondary purchase order requires a main purchase order",
-        );
-      }
-      await lockPurchaseOrderById(tx, data.POGParentPurchaseOrderId);
-      const parent = await tx.purchaseOrderG.findUnique({
-        where: { POGId: data.POGParentPurchaseOrderId },
-      });
-      if (
-        !parent ||
-        parent.POGOrganizationId !== organizationId ||
-        parent.POGTipo !== TipoPurchaseOrder.MAIN ||
-        parent.POGEstado === EstadoPurchaseOrder.VOIDED
-      ) {
-        throw new EntityValidationError(
-          "The selected main purchase order is invalid",
-        );
-      }
-    }
+    const parent =
+      data.POGTipo === TipoPurchaseOrder.SECONDARY
+        ? await loadValidParent(
+            tx,
+            data.POGParentPurchaseOrderId ?? null,
+            organizationId,
+          )
+        : null;
 
-    // 3. Siguiente secuencia / número
+    // 3. Siguiente secuencia / número. MAIN orders keep their own consecutive;
+    //    a SECONDARY is numbered after its MAIN (1389 → 13891, 13892, …).
     const ultimo = await tx.purchaseOrderG.findFirst({
       where: { POGOrganizationId: organizationId },
       orderBy: { POGOrgSecuencia: "desc" },
     });
     const siguienteSecuencia = (ultimo?.POGOrgSecuencia || 0) + 1;
-    const ultimoNro = await tx.purchaseOrderG.findFirst({
-      where: { POGOrganizationId: organizationId },
-      orderBy: { POGNro: "desc" },
-    });
-    const siguienteNro = (ultimoNro?.POGNro || 0) + 1;
+    const siguienteNro = parent
+      ? await getNextSecondaryNumber(tx, parent)
+      : await getNextMainNumber(tx, organizationId);
 
     const purchaseOrder = await tx.purchaseOrderG.create({
       data: {
@@ -257,10 +242,7 @@ export const crearPurchaseOrderHeader = async (
         POGNro: siguienteNro,
         POGOrgSecuencia: siguienteSecuencia,
         POGTipo: data.POGTipo,
-        POGParentPurchaseOrderId:
-          data.POGTipo === TipoPurchaseOrder.SECONDARY
-            ? data.POGParentPurchaseOrderId
-            : null,
+        POGParentPurchaseOrderId: parent?.POGId ?? null,
         POGEstado: EstadoPurchaseOrder.DRAFT,
         POGFechaCreado: data.POGFechaCreado,
         // Email por defecto del proveedor, editable por PO
@@ -280,6 +262,37 @@ export const crearPurchaseOrderHeader = async (
 
     return purchaseOrder;
   });
+};
+
+/**
+ * Locks and returns the MAIN order a secondary is attached to. It must exist,
+ * belong to the organization and not be voided.
+ */
+const loadValidParent = async (
+  tx: Prisma.TransactionClient,
+  parentId: number | null,
+  organizationId: string,
+) => {
+  if (!parentId) {
+    throw new EntityValidationError(
+      "A secondary purchase order requires a main purchase order",
+    );
+  }
+  await lockPurchaseOrderById(tx, parentId);
+  const parent = await tx.purchaseOrderG.findUnique({
+    where: { POGId: parentId },
+  });
+  if (
+    !parent ||
+    parent.POGOrganizationId !== organizationId ||
+    parent.POGTipo !== TipoPurchaseOrder.MAIN ||
+    parent.POGEstado === EstadoPurchaseOrder.VOIDED
+  ) {
+    throw new EntityValidationError(
+      "The selected main purchase order is invalid",
+    );
+  }
+  return parent;
 };
 
 /** A secondary order can't be attached to, or issued under, a voided order. */
@@ -323,26 +336,44 @@ export const updatePurchaseOrder = async (
     }
 
     const { POGTipo, POGParentPurchaseOrderId, ...rest } = data;
-    if (POGParentPurchaseOrderId) {
-      await assertParentNotVoided(tx, POGParentPurchaseOrderId);
+    const tipo = POGTipo ?? purchaseOrder.POGTipo;
+    const parentId =
+      tipo === TipoPurchaseOrder.SECONDARY
+        ? (POGParentPurchaseOrderId ?? purchaseOrder.POGParentPurchaseOrderId)
+        : null;
+
+    // The number depends on the type and on the parent: renumber the draft
+    // when either changes.
+    let POGNro = purchaseOrder.POGNro;
+    if (
+      tipo !== purchaseOrder.POGTipo ||
+      parentId !== purchaseOrder.POGParentPurchaseOrderId
+    ) {
+      if (tipo === TipoPurchaseOrder.MAIN) {
+        POGNro = await getNextMainNumber(tx, organizationId);
+      } else {
+        if (purchaseOrder.POGTipo === TipoPurchaseOrder.MAIN) {
+          const children = await tx.purchaseOrderG.count({
+            where: { POGParentPurchaseOrderId: purchaseOrder.POGId },
+          });
+          if (children > 0) {
+            throw new EntityValidationError(
+              "This purchase order has secondary purchase orders and cannot become secondary",
+            );
+          }
+        }
+        const parent = await loadValidParent(tx, parentId, organizationId);
+        POGNro = await getNextSecondaryNumber(tx, parent);
+      }
     }
 
     return tx.purchaseOrderG.update({
       where: { POGId: purchaseOrder.POGId },
       data: {
         ...rest,
-        ...(POGTipo ? { POGTipo } : {}),
-        ...(POGTipo
-          ? {
-              POGParentPurchaseOrderId:
-                POGTipo === TipoPurchaseOrder.SECONDARY
-                  ? (POGParentPurchaseOrderId ??
-                    purchaseOrder.POGParentPurchaseOrderId)
-                  : null,
-            }
-          : POGParentPurchaseOrderId !== undefined
-            ? { POGParentPurchaseOrderId }
-            : {}),
+        POGTipo: tipo,
+        POGParentPurchaseOrderId: parentId,
+        POGNro,
       },
       include: headerInclude,
     });
