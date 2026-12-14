@@ -54,6 +54,11 @@ import {
 } from "../services/purchase-order-api";
 import { useRole } from "@/hooks/useRole";
 import {
+  AgreedNote,
+  AgreedTotalNote,
+  InvoicedBreakdownNote,
+} from "./AgreedPriceNote";
+import {
   VoidPurchaseOrderDialog,
   type VoidPurchaseOrderTarget,
 } from "./VoidPurchaseOrderDialog";
@@ -96,7 +101,11 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
   const secondaryOrders = po?.children ?? [];
   // Negotiated (pre-invoice) money: this order's own lines, plus the secondary
   // orders (freight, customs...) attached to it.
+  // Once an invoice bills a different price the order follows it; the agreed
+  // figures are kept to show underneath (system only, not on the PDF).
   const ownTotal = purchaseOrderUtils.itemsTotal(items);
+  const ownAgreedTotal = purchaseOrderUtils.agreedItemsTotal(items);
+  const ownPriceChanged = purchaseOrderUtils.hasPriceChange(items);
   const activeSecondaryOrders = secondaryOrders.filter(
     (child) => child.POGEstado !== "VOIDED",
   );
@@ -104,6 +113,16 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
     (sum, child) => sum + purchaseOrderUtils.itemsTotal(child.purchaseOrderU),
     0,
   );
+  const secondaryAgreedTotal = activeSecondaryOrders.reduce(
+    (sum, child) =>
+      sum + purchaseOrderUtils.agreedItemsTotal(child.purchaseOrderU),
+    0,
+  );
+  const landedPriceChanged =
+    ownPriceChanged ||
+    activeSecondaryOrders.some((child) =>
+      purchaseOrderUtils.hasPriceChange(child.purchaseOrderU),
+    );
   // Items are locked once goods have been received against the order; edit and
   // re-issue are hidden entirely once the first package list exists.
   const hasReceptions = packageLists.length > 0;
@@ -335,8 +354,14 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   items.map((item) => {
                     const receipt = receipts.get(item.POUId);
                     const remaining = receipt?.remaining ?? 0;
+                    const agreed = purchaseOrderUtils.agreedPrice(item);
                     return (
-                      <TableRow key={item.POUId}>
+                      <TableRow
+                        key={item.POUId}
+                        // Notes under the price make the row taller; keep every
+                        // cell on the first line so the figures read across.
+                        className={agreed != null ? "[&>td]:align-top" : undefined}
+                      >
                         <TableCell>{item.POUNro}</TableCell>
                         <TableCell>
                           {isMain
@@ -369,6 +394,14 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                           {item.POUValorUnitario != null
                             ? formatearMoneda(Number(item.POUValorUnitario))
                             : "—"}
+                          {agreed != null && <AgreedNote value={agreed} />}
+                          {isMain && (
+                            <InvoicedBreakdownNote
+                              groups={purchaseOrderUtils.invoicedBreakdown(
+                                item,
+                              )}
+                            />
+                          )}
                         </TableCell>
                         <TableCell className="text-right tabular-nums">
                           {item.POUValorUnitario != null
@@ -376,6 +409,11 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                                 purchaseOrderUtils.lineAmount(item),
                               )
                             : "—"}
+                          {agreed != null && (
+                            <AgreedNote
+                              value={purchaseOrderUtils.agreedLineAmount(item)}
+                            />
+                          )}
                         </TableCell>
                       </TableRow>
                     );
@@ -385,12 +423,20 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
                     <TableCell
                       colSpan={isMain ? 6 : 3}
-                      className="text-right font-medium"
+                      className="text-right font-medium align-top"
                     >
-                      Negotiated total
+                      {ownPriceChanged
+                        ? "Total (invoiced prices)"
+                        : "Negotiated total"}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
                       {formatearMoneda(ownTotal)}
+                      {ownPriceChanged && (
+                        <AgreedTotalNote
+                          agreed={ownAgreedTotal}
+                          current={ownTotal}
+                        />
+                      )}
                     </TableCell>
                   </TableRow>
                 )}
@@ -470,37 +516,72 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                                 </TableRow>
                               </TableHeader>
                               <TableBody>
-                                {lines.map((line) => (
-                                  <TableRow key={line.POUId}>
-                                    <TableCell>
-                                      {line.POUDescripcion || "—"}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                      {line.POUValorUnitario != null
-                                        ? formatearMoneda(
-                                            Number(line.POUValorUnitario),
-                                          )
-                                        : "—"}
-                                    </TableCell>
-                                    <TableCell className="text-right tabular-nums">
-                                      {line.POUValorUnitario != null
-                                        ? formatearMoneda(
-                                            purchaseOrderUtils.lineAmount(line),
-                                          )
-                                        : "—"}
-                                    </TableCell>
-                                  </TableRow>
-                                ))}
+                                {lines.map((line) => {
+                                  const agreed =
+                                    purchaseOrderUtils.agreedPrice(line);
+                                  return (
+                                    <TableRow
+                                      key={line.POUId}
+                                      className={
+                                        agreed != null
+                                          ? "[&>td]:align-top"
+                                          : undefined
+                                      }
+                                    >
+                                      <TableCell>
+                                        {line.POUDescripcion || "—"}
+                                      </TableCell>
+                                      <TableCell className="text-right tabular-nums">
+                                        {line.POUValorUnitario != null
+                                          ? formatearMoneda(
+                                              Number(line.POUValorUnitario),
+                                            )
+                                          : "—"}
+                                        {agreed != null && (
+                                          <AgreedNote value={agreed} />
+                                        )}
+                                      </TableCell>
+                                      <TableCell className="text-right tabular-nums">
+                                        {line.POUValorUnitario != null
+                                          ? formatearMoneda(
+                                              purchaseOrderUtils.lineAmount(
+                                                line,
+                                              ),
+                                            )
+                                          : "—"}
+                                        {agreed != null && (
+                                          <AgreedNote
+                                            value={purchaseOrderUtils.agreedLineAmount(
+                                              line,
+                                            )}
+                                          />
+                                        )}
+                                      </TableCell>
+                                    </TableRow>
+                                  );
+                                })}
                                 <TableRow className="hover:bg-transparent">
                                   <TableCell
                                     colSpan={2}
-                                    className="text-right text-sm text-muted-foreground"
+                                    className="text-right text-sm text-muted-foreground align-top"
                                   >
                                     Subtotal
                                   </TableCell>
                                   <TableCell className="text-right font-medium tabular-nums">
                                     {formatearMoneda(
                                       purchaseOrderUtils.itemsTotal(lines),
+                                    )}
+                                    {purchaseOrderUtils.hasPriceChange(
+                                      lines,
+                                    ) && (
+                                      <AgreedTotalNote
+                                        agreed={purchaseOrderUtils.agreedItemsTotal(
+                                          lines,
+                                        )}
+                                        current={purchaseOrderUtils.itemsTotal(
+                                          lines,
+                                        )}
+                                      />
                                     )}
                                   </TableCell>
                                 </TableRow>
@@ -511,17 +592,25 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                       );
                     })}
 
-                    <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 border-t pt-3 text-sm">
+                    <div className="flex flex-wrap items-start justify-end gap-x-6 gap-y-1 border-t pt-3 text-sm">
                       <span className="text-muted-foreground">
                         Main order {formatearMoneda(ownTotal)} + Secondary
                         orders {formatearMoneda(secondaryTotal)}
                       </span>
-                      <span className="font-medium">
-                        Landed order total{" "}
-                        <span className="tabular-nums">
-                          {formatearMoneda(ownTotal + secondaryTotal)}
+                      <div className="text-right">
+                        <span className="font-medium">
+                          Landed order total{" "}
+                          <span className="tabular-nums">
+                            {formatearMoneda(ownTotal + secondaryTotal)}
+                          </span>
                         </span>
-                      </span>
+                        {landedPriceChanged && (
+                          <AgreedTotalNote
+                            agreed={ownAgreedTotal + secondaryAgreedTotal}
+                            current={ownTotal + secondaryTotal}
+                          />
+                        )}
+                      </div>
                     </div>
                   </div>
                 ),

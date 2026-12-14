@@ -11,7 +11,15 @@ import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
-import { lockPurchaseOrder } from "../purchase-order/purchase-order.void.js";
+import {
+  lockPurchaseOrder,
+  lockPurchaseOrderById,
+} from "../purchase-order/purchase-order.void.js";
+import {
+  createPurchaseOrderDocumentRefreshEvents,
+  enqueuePurchaseOrderDocumentRefresh,
+  syncPurchaseOrderPricesFromInvoices,
+} from "../purchase-order/purchase-order.price-sync.js";
 import {
   actualizarCostoEntradaConTx,
   leerEntradasParaCosteo,
@@ -344,7 +352,7 @@ export const registrarPayableInvoice = async (
   organizationId: string,
   usuario: string,
 ) => {
-  return prisma.$transaction(async (tx) => {
+  const { invoice, refreshEventIds } = await prisma.$transaction(async (tx) => {
     // 1. Load the purchase order (must be an ISSUED SECONDARY, not invoiced).
     await lockPurchaseOrder(tx, organizationId, purchaseOrderSecuencia);
     const purchaseOrder = await tx.purchaseOrderG.findUnique({
@@ -468,11 +476,34 @@ export const registrarPayableInvoice = async (
       nro += 1;
     }
 
-    return tx.payableInvoiceG.findUnique({
+    // 7. The purchase order follows the invoiced amounts (the agreed ones stay
+    //    on record) and its PDF is regenerated, without emailing the supplier.
+    const repricedOrders = await syncPurchaseOrderPricesFromInvoices(
+      tx,
+      organizationId,
+      // Only lines of this order: a stray POUId must not reprice another one.
+      computedLines
+        .map(({ line }) => line.POUId)
+        .filter(
+          (id): id is number => id != null && catalogoGastosByPOUId.has(id),
+        ),
+      usuario,
+    );
+    const refreshEventIds = await createPurchaseOrderDocumentRefreshEvents(
+      tx,
+      organizationId,
+      repricedOrders,
+    );
+
+    const invoice = await tx.payableInvoiceG.findUnique({
       where: { PIGId: payableInvoice.PIGId },
       include: headerInclude,
     });
+    return { invoice, refreshEventIds };
   });
+
+  enqueuePurchaseOrderDocumentRefresh(refreshEventIds);
+  return invoice;
 };
 
 // ===== REGISTRO (MAIN, desde package lists) =====
@@ -496,7 +527,7 @@ export const registrarPayableInvoiceFromPackageLists = async (
   mes: number,
   ano: number,
 ) => {
-  return prisma.$transaction(
+  const { invoice, refreshEventIds } = await prisma.$transaction(
     async (tx) => {
       // 1. Period guard (fail early with a friendly message).
       await validarMesCerrado(mes, ano, organizationId);
@@ -828,15 +859,41 @@ export const registrarPayableInvoiceFromPackageLists = async (
         });
       }
 
-      return tx.payableInvoiceG.findUnique({
+      // 10. Each covered purchase order follows the invoiced prices (weighted
+      //     average when a line is billed across several invoices; the agreed
+      //     price stays on record) and gets a regenerated PDF, not emailed.
+      //     Locked in id order so two invoices on the same orders serialise
+      //     instead of averaging over each other's half-written lines.
+      for (const poId of [...poIds].sort((a, b) => a - b)) {
+        await lockPurchaseOrderById(tx, poId);
+      }
+      const repricedOrders = await syncPurchaseOrderPricesFromInvoices(
+        tx,
+        organizationId,
+        lineas
+          .map((l) => l.item.PLUPurchaseOrderUId)
+          .filter((id): id is number => id != null),
+        usuario,
+      );
+      const refreshEventIds = await createPurchaseOrderDocumentRefreshEvents(
+        tx,
+        organizationId,
+        repricedOrders,
+      );
+
+      const invoice = await tx.payableInvoiceG.findUnique({
         where: { PIGId: payableInvoice.PIGId },
         include: headerInclude,
       });
+      return { invoice, refreshEventIds };
     },
     // The re-cost loop touches every later exit of each product; give the
     // interactive transaction room to finish.
     { timeout: 60_000 },
   );
+
+  enqueuePurchaseOrderDocumentRefresh(refreshEventIds);
+  return invoice;
 };
 
 // ===== MOVEMENTS (CXP): payments, credit notes, debit notes =====

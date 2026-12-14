@@ -3,6 +3,7 @@ import fs from "fs";
 import path from "node:path";
 import { formatLongDate } from "../../../utils/business-dates.js";
 import { getPurchaseOrderBySecuencia } from "../purchase-order.service.js";
+import { buildPurchaseOrderRows } from "../purchase-order.invoiced-prices.js";
 import type { PurchaseOrderPdfPayload } from "../../../pdf/pdf-contracts.js";
 import { requestPurchaseOrderPdf } from "../../../pdf/pdf-service.client.js";
 
@@ -46,19 +47,28 @@ export async function buildPurchaseOrderPdfPayload(
     throw new Error("Purchase order has no items");
   }
 
-  const items = purchaseOrder.purchaseOrderU.map((item, index) => {
-    // Service lines (SECONDARY) carry no quantity, so the negotiated price is
-    // the line amount on its own.
-    const quantity = Number(item.POUCantidad ?? 1);
-    const unitPrice = Number(item.POUValorUnitario ?? 0);
-    return {
-      amount: quantity * unitPrice,
-      description: item.invcaruni?.CKDescripcion || item.POUDescripcion || "",
-      index: index + 1,
-      quantity,
-      unitPrice,
-    };
-  });
+  // Each line prints one row per price it was invoiced at (plus what is still
+  // to be invoiced), so every row matches the supplier's invoices. A line never
+  // invoiced, or invoiced at one price, prints as a single row like before.
+  // The agreed price is internal and never printed.
+  const items = purchaseOrder.purchaseOrderU
+    .flatMap((item) => {
+      const description =
+        item.invcaruni?.CKDescripcion || item.POUDescripcion || "";
+      return buildPurchaseOrderRows({
+        cantidad: item.POUCantidad == null ? null : Number(item.POUCantidad),
+        precio: Number(item.POUValorUnitario ?? 0),
+        invoiced: item.payableInvoiceU.map((piu) => ({
+          cantidad:
+            piu.PIUCantidadRecibida == null
+              ? null
+              : Number(piu.PIUCantidadRecibida),
+          vrUnitario: Number(piu.PIUVrUnitario),
+          vrNeto: Number(piu.PIUVrNeto),
+        })),
+      }).map((row) => ({ ...row, description }));
+    })
+    .map((row, index) => ({ ...row, index: index + 1 }));
 
   return {
     company: {

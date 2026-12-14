@@ -53,6 +53,23 @@ const headerInclude = {
     include: {
       invcaruni: { include: { unidadDeMedida: true } },
       catalogoGastos: true,
+      // What each line was billed at: drives the "agreed vs invoiced" note in
+      // the system and the per-price rows of the PDF.
+      payableInvoiceU: {
+        where: {
+          payableInvoice: { PIGEstado: { not: EstadoPayableInvoice.VOIDED } },
+        },
+        select: {
+          PIUId: true,
+          PIUCantidadRecibida: true,
+          PIUVrUnitario: true,
+          PIUVrNeto: true,
+          payableInvoice: {
+            select: { PIGNro: true, PIGOrgSecuencia: true },
+          },
+        },
+        orderBy: { PIUId: "asc" as const },
+      },
     },
     orderBy: { POUNro: "asc" as const },
   },
