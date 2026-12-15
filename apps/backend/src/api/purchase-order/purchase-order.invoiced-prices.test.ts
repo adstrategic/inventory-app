@@ -21,30 +21,34 @@ test("the invoiced price is the quantity-weighted average", () => {
   assert.equal(computeInvoicedUnitPrice([]), null);
 });
 
-test("billed at the agreed price: nothing changes", () => {
+test("billed at the agreed price: nothing changes and no new PDF", () => {
   const decision = decidePurchaseOrderLinePrice({
     current: 9.5,
     agreed: null,
     invoiced: [line(100, 9.5)],
+    billedNow: [line(100, 9.5)],
   });
   assert.deepEqual(decision, {
     price: 9.5,
     agreed: null,
     priceChanged: false,
+    needsNewPdf: false,
     changed: false,
   });
 });
 
-test("billed at another price: the PO follows and remembers the agreed price", () => {
+test("billed at another price: the PO follows, remembers the agreed price and needs a PDF", () => {
   const decision = decidePurchaseOrderLinePrice({
     current: 9.5,
     agreed: null,
     invoiced: [line(100, 10)],
+    billedNow: [line(100, 10)],
   });
   assert.deepEqual(decision, {
     price: 10,
     agreed: 9.5,
     priceChanged: true,
+    needsNewPdf: true,
     changed: true,
   });
 });
@@ -54,25 +58,43 @@ test("a second invoice averages and keeps the first agreed price", () => {
     current: 10,
     agreed: 9.5,
     invoiced: [line(60, 10), line(40, 12)],
+    billedNow: [line(40, 12)],
   });
   assert.deepEqual(decision, {
     price: 10.8,
     agreed: 9.5,
     priceChanged: true,
+    needsNewPdf: true,
     changed: true,
   });
 });
 
-test("an average landing on the agreed price still records the difference", () => {
+test("a later invoice at the PO's current price needs no new PDF", () => {
+  // First delivery billed at 10 (agreed 9.5) already moved the PO to 10; the
+  // second delivery is billed at 10 too, so the printed rows stay the same.
+  const decision = decidePurchaseOrderLinePrice({
+    current: 10,
+    agreed: 9.5,
+    invoiced: [line(60, 10), line(40, 10)],
+    billedNow: [line(40, 10)],
+  });
+  assert.equal(decision?.priceChanged, false);
+  assert.equal(decision?.needsNewPdf, false);
+  assert.equal(decision?.changed, false);
+});
+
+test("an average landing on the PO price still records the difference and needs a PDF", () => {
   const decision = decidePurchaseOrderLinePrice({
     current: 10,
     agreed: null,
     invoiced: [line(50, 9), line(50, 11)],
+    billedNow: [line(50, 9), line(50, 11)],
   });
   assert.deepEqual(decision, {
     price: 10,
     agreed: 10,
     priceChanged: false,
+    needsNewPdf: true,
     changed: true,
   });
 });

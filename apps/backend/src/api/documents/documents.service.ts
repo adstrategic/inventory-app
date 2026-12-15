@@ -40,6 +40,8 @@ async function generateDocumentFileName(
   organizationId: string,
   originalFilename: string,
   index?: number,
+  /** Tells apart several generated versions, e.g. "reissued". */
+  suffix?: string,
 ): Promise<string> {
   let documentNumber: number;
   let entityName: string;
@@ -97,6 +99,9 @@ async function generateDocumentFileName(
   let filename = `${typePrefix}-${documentNumber}-${sanitizedEntityName}`;
   if (index !== undefined && index > 0) {
     filename += `-${index}`;
+  }
+  if (suffix) {
+    filename += `-${suffix}`;
   }
   filename += extension;
 
@@ -189,6 +194,8 @@ export const uploadDocumentBuffer = async (
   organizationId: string,
   usuario: string,
   mimeType: string = "application/pdf",
+  /** Appended to the system file name to tell generated versions apart. */
+  fileNameSuffix?: string,
 ) => {
   // Generate system filename following convention
   const systemFileName = await generateDocumentFileName(
@@ -197,6 +204,7 @@ export const uploadDocumentBuffer = async (
     organizationId,
     filename,
     undefined,
+    fileNameSuffix,
   );
 
   // Generate S3 key
@@ -391,6 +399,38 @@ export async function deleteS3ObjectsBestEffort(keys: string[]): Promise<void> {
       console.error(`[deleteS3ObjectsBestEffort] S3 delete failed for ${key}:`, err);
     }
   }
+}
+
+/**
+ * Keeps one generated document per name: deletes the earlier rows (and their
+ * S3 objects) of the same entity whose displayed name matches `originalFileName`,
+ * except `keepDocId`. Generated names carry their kind (see
+ * purchase-order-pdf-name.ts), so user uploads and other kinds are untouched.
+ */
+export async function removeEarlierGeneratedDocuments(params: {
+  organizationId: string;
+  documentType: DocumentType;
+  documentId: number;
+  originalFileName: string;
+  keepDocId: number;
+}): Promise<number> {
+  const earlier = await prisma.document.findMany({
+    where: {
+      DOCOrganizationId: params.organizationId,
+      DOCDocumentType: params.documentType,
+      DOCDocumentId: params.documentId,
+      DOCOriginalFileName: params.originalFileName,
+      DOCId: { not: params.keepDocId },
+    },
+    select: { DOCId: true, DOCFileKey: true },
+  });
+  if (earlier.length === 0) return 0;
+
+  await deleteS3ObjectsBestEffort(earlier.map((doc) => doc.DOCFileKey));
+  await prisma.document.deleteMany({
+    where: { DOCId: { in: earlier.map((doc) => doc.DOCId) } },
+  });
+  return earlier.length;
 }
 
 /**

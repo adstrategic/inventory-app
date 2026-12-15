@@ -41,8 +41,14 @@ export interface PriceDecision {
   price: number;
   /** New POUValorUnitarioAcordado. */
   agreed: number | null;
-  /** The unit price itself moved, so the PDF must be regenerated. */
+  /** The unit price itself moved. */
   priceChanged: boolean;
+  /**
+   * The invoice just registered billed this line at a price other than the
+   * PO's, so the printed rows change and a new invoiced-prices PDF is due. An
+   * invoice at the PO's price prints exactly what the current PDF shows.
+   */
+  needsNewPdf: boolean;
   /** Anything to write at all. */
   changed: boolean;
 }
@@ -57,7 +63,10 @@ export interface PriceDecision {
 export function decidePurchaseOrderLinePrice(input: {
   current: number | null;
   agreed: number | null;
+  /** Every non-voided invoice line billing this PO line, the new one included. */
   invoiced: readonly InvoicedLine[];
+  /** The lines of the invoice being registered now (a subset of `invoiced`). */
+  billedNow?: readonly Pick<InvoicedLine, "vrUnitario">[];
 }): PriceDecision | null {
   const price = computeInvoicedUnitPrice(input.invoiced);
   if (price == null) return null;
@@ -71,11 +80,15 @@ export function decidePurchaseOrderLinePrice(input: {
   const agreed =
     input.agreed ?? (billedDifferently && current != null ? current : null);
   const priceChanged = current !== price;
+  const needsNewPdf =
+    priceChanged ||
+    (input.billedNow ?? []).some((l) => round2(l.vrUnitario) !== current);
 
   return {
     price,
     agreed,
     priceChanged,
+    needsNewPdf,
     changed: priceChanged || agreed !== input.agreed,
   };
 }

@@ -8,14 +8,18 @@ import { outboxEmailPayload } from "../../utils/outbox-email-payload.js";
 import { decidePurchaseOrderLinePrice } from "./purchase-order.invoiced-prices.js";
 
 /**
- * After an invoice bills PO lines, moves each line's price to what was invoiced
- * (see purchase-order.invoiced-prices.ts) and returns the purchase orders whose
- * prices changed. Runs inside the invoice's transaction; callers lock the
- * purchase orders first so concurrent invoices see each other's lines.
+ * After invoice `payableInvoiceId` bills PO lines, moves each line's price to
+ * what was invoiced (see purchase-order.invoiced-prices.ts) and returns the
+ * purchase orders that need a new invoiced-prices PDF: those where this invoice
+ * billed some line at a price other than the PO's. An invoice at the PO's
+ * prices returns nothing, so no PDF is generated. Runs inside the invoice's
+ * transaction; callers lock the purchase orders first so concurrent invoices
+ * see each other's lines.
  */
 export async function syncPurchaseOrderPricesFromInvoices(
   tx: Prisma.TransactionClient,
   organizationId: string,
+  payableInvoiceId: number,
   pouIds: readonly number[],
   usuario: string,
 ): Promise<number[]> {
@@ -34,6 +38,7 @@ export async function syncPurchaseOrderPricesFromInvoices(
           payableInvoice: { PIGEstado: { not: EstadoPayableInvoice.VOIDED } },
         },
         select: {
+          PIUPayableInvoiceId: true,
           PIUCantidadRecibida: true,
           PIUVrUnitario: true,
           PIUVrNeto: true,
@@ -59,8 +64,13 @@ export async function syncPurchaseOrderPricesFromInvoices(
         vrUnitario: Number(piu.PIUVrUnitario),
         vrNeto: Number(piu.PIUVrNeto),
       })),
+      billedNow: line.payableInvoiceU
+        .filter((piu) => piu.PIUPayableInvoiceId === payableInvoiceId)
+        .map((piu) => ({ vrUnitario: Number(piu.PIUVrUnitario) })),
     });
-    if (!decision?.changed) continue;
+    if (!decision) continue;
+    if (decision.needsNewPdf) changedOrders.add(line.POUPurchaseOrderGId);
+    if (!decision.changed) continue;
 
     await tx.purchaseOrderU.update({
       where: { POUId: line.POUId },
@@ -71,7 +81,6 @@ export async function syncPurchaseOrderPricesFromInvoices(
         usuario,
       },
     });
-    if (decision.priceChanged) changedOrders.add(line.POUPurchaseOrderGId);
   }
 
   return Array.from(changedOrders);
@@ -111,7 +120,7 @@ export async function createPurchaseOrderDocumentRefreshEvents(
           nro: po.POGNro,
           usuario: po.usuario,
           organizationId,
-          reissue: true,
+          // Not a re-issue: names the PDF "invoiced-prices", never "reissued".
           reason: "INVOICE_PRICE_UPDATE",
           ...outboxEmailPayload(undefined, false),
         },
