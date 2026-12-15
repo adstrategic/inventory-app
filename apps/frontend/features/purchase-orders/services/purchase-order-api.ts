@@ -272,6 +272,15 @@ const toNumber = (value: string | number | null | undefined): number => {
   return Number.isFinite(n) ? (n as number) : 0;
 };
 
+const round2 = (value: number): number =>
+  Math.round((value + Number.EPSILON) * 100) / 100;
+
+/** The price fields of a PO line the amount helpers read. */
+type PricedLine = Pick<ServerPurchaseOrderItem, "POUCantidad" | "POUValorUnitario"> &
+  Partial<
+    Pick<ServerPurchaseOrderItem, "POUValorUnitarioAcordado" | "payableInvoiceU">
+  >;
+
 export interface ItemReceipt {
   ordered: number;
   arrived: number;
@@ -294,29 +303,90 @@ export const purchaseOrderUtils = {
     tipo === "MAIN" ? "Main" : "Secondary",
 
   /**
-   * Negotiated amount of a line: quantity × unit price. SECONDARY service lines
-   * carry no quantity, so the price alone is the amount (same rule the PDF
-   * payload builder applies).
+   * Amount of a line: quantity × unit price. SECONDARY service lines carry no
+   * quantity, so the price alone is the amount. Once a MAIN line is invoiced
+   * the amount is what was billed plus the quantity still to be invoiced at the
+   * current price — the same rule the PDF prints, row by row, on the backend
+   * (buildPurchaseOrderRows).
    */
-  lineAmount: (item: {
-    POUCantidad: string | number | null;
-    POUValorUnitario: string | number | null;
-  }): number => {
-    const quantity = item.POUCantidad == null ? 1 : toNumber(item.POUCantidad);
-    return quantity * toNumber(item.POUValorUnitario);
+  lineAmount: (item: PricedLine): number => {
+    if (item.POUCantidad == null) return toNumber(item.POUValorUnitario);
+    const ordered = toNumber(item.POUCantidad);
+    const price = toNumber(item.POUValorUnitario);
+    const invoiced = item.payableInvoiceU ?? [];
+    if (invoiced.length === 0) return ordered * price;
+    const invoicedQuantity = invoiced.reduce(
+      (sum, line) => sum + toNumber(line.PIUCantidadRecibida),
+      0,
+    );
+    const invoicedAmount = invoiced.reduce(
+      (sum, line) => sum + toNumber(line.PIUVrNeto),
+      0,
+    );
+    const pending = round2(ordered - invoicedQuantity);
+    return round2(invoicedAmount + (pending > 0 ? pending * price : 0));
   },
 
-  /** Negotiated total of a purchase order. */
-  itemsTotal: (
-    items?: Array<{
-      POUCantidad: string | number | null;
-      POUValorUnitario: string | number | null;
-    }> | null,
-  ): number =>
+  /** Total of a purchase order at its current (invoiced, once billed) prices. */
+  itemsTotal: (items?: PricedLine[] | null): number =>
     (items ?? []).reduce(
       (sum, item) => sum + purchaseOrderUtils.lineAmount(item),
       0,
     ),
+
+  /** The originally agreed price, when an invoice billed a different one. */
+  agreedPrice: (item: PricedLine): number | null =>
+    item.POUValorUnitarioAcordado == null
+      ? null
+      : toNumber(item.POUValorUnitarioAcordado),
+
+  /** What the line came to at the agreed price, before any invoice. */
+  agreedLineAmount: (item: PricedLine): number => {
+    const price =
+      purchaseOrderUtils.agreedPrice(item) ?? toNumber(item.POUValorUnitario);
+    const quantity = item.POUCantidad == null ? 1 : toNumber(item.POUCantidad);
+    return round2(quantity * price);
+  },
+
+  /** Total of a purchase order at the prices originally agreed. */
+  agreedItemsTotal: (items?: PricedLine[] | null): number =>
+    (items ?? []).reduce(
+      (sum, item) => sum + purchaseOrderUtils.agreedLineAmount(item),
+      0,
+    ),
+
+  /** True when any line was invoiced at a price other than the agreed one. */
+  hasPriceChange: (items?: PricedLine[] | null): boolean =>
+    (items ?? []).some((item) => item.POUValorUnitarioAcordado != null),
+
+  /**
+   * Invoiced quantities grouped by price, with the invoices behind each — the
+   * breakdown shown under a line billed at several prices.
+   */
+  invoicedBreakdown: (
+    item: PricedLine,
+  ): Array<{ quantity: number; unitPrice: number; invoiceNumbers: number[] }> => {
+    const groups = new Map<
+      number,
+      { quantity: number; unitPrice: number; invoiceNumbers: number[] }
+    >();
+    for (const line of item.payableInvoiceU ?? []) {
+      const unitPrice = round2(toNumber(line.PIUVrUnitario));
+      const group = groups.get(unitPrice) ?? {
+        quantity: 0,
+        unitPrice,
+        invoiceNumbers: [],
+      };
+      group.quantity = round2(
+        group.quantity + toNumber(line.PIUCantidadRecibida),
+      );
+      if (!group.invoiceNumbers.includes(line.payableInvoice.PIGNro)) {
+        group.invoiceNumbers.push(line.payableInvoice.PIGNro);
+      }
+      groups.set(unitPrice, group);
+    }
+    return Array.from(groups.values());
+  },
 
   /**
    * Rolls up how much of each PO line has physically arrived across every

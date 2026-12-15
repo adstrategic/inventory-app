@@ -21,6 +21,15 @@ export interface ServerProveedor {
   } | null;
 }
 
+export interface ServerPurchaseOrderItemInvoiceLine {
+  PIUId: number;
+  /** Null on SECONDARY service lines. */
+  PIUCantidadRecibida: string | number | null;
+  PIUVrUnitario: string | number;
+  PIUVrNeto: string | number;
+  payableInvoice: { PIGNro: number; PIGOrgSecuencia: number };
+}
+
 export interface ServerPurchaseOrderItem {
   POUId: number;
   POUNro: number;
@@ -28,7 +37,15 @@ export interface ServerPurchaseOrderItem {
   POUCatalogoGastosId: number | null;
   POUDescripcion: string;
   POUCantidad: string | number | null;
+  /** Current price: the negotiated one, then the invoiced one once billed. */
   POUValorUnitario: string | number | null;
+  /**
+   * Price originally agreed, set when an invoice billed the line at a different
+   * price. System-only note — never printed on the PDF.
+   */
+  POUValorUnitarioAcordado?: string | number | null;
+  /** Invoice lines (non-voided) billing this PO line. */
+  payableInvoiceU?: ServerPurchaseOrderItemInvoiceLine[];
   invcaruni?: {
     CKId: number;
     CKDescripcion: string;

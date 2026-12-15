@@ -1541,7 +1541,11 @@ model PurchaseOrderU {
   POUNro           Int
   POUDescripcion   String   @db.VarChar(100) // Product detail or service description
   POUCantidad      Decimal? @db.Decimal(9, 2) // Ordered quantity (MAIN only)
-  POUValorUnitario Decimal? @db.Decimal(11, 2) // Negotiated unit price, agreed before the invoice
+  POUValorUnitario Decimal? @db.Decimal(11, 2) // Current unit price: negotiated, then the invoiced price once billed
+  // The price originally agreed, kept the first time an invoice bills this line
+  // at a different price (POUValorUnitario then follows the invoice). Shown in
+  // the system only, never printed on the purchase order PDF. Null = no change.
+  POUValorUnitarioAcordado Decimal? @db.Decimal(11, 2)
 
   // Auditoria
   creadoOModificado DateTime @default(now())
