@@ -19,6 +19,11 @@ import {
 } from "./outbox-worker.helpers.js";
 import { outboxEmailDisabled } from "../utils/outbox-email-payload.js";
 import {
+  purchaseOrderPdfFileName,
+  purchaseOrderPdfKind,
+  purchaseOrderPdfSuffix,
+} from "../api/purchase-order/pdf/purchase-order-pdf-name.js";
+import {
   DocumentType,
   Prisma,
   OutboxStatus,
@@ -629,16 +634,20 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
     event.organizationId,
   );
 
-  // Step 2: Upload to S3 (if not done). A re-issue creates a fresh event, so
-  // each re-issue archives a new version of the document.
+  // Step 2: Upload to S3 (if not done). A re-issue or an invoice price update
+  // creates a fresh event, so each archives a new version of the document,
+  // named after why it was generated (see purchase-order-pdf-name.ts).
   if (!event.s3Uploaded) {
+    const kind = purchaseOrderPdfKind(event.payload);
     await uploadDocumentBuffer(
       pdfBuffer,
-      `purchase-order-${nro}.pdf`,
+      purchaseOrderPdfFileName(nro, kind),
       DocumentType.PURCHASE_ORDER,
       event.aggregateId,
       event.organizationId,
       usuario,
+      "application/pdf",
+      purchaseOrderPdfSuffix(kind),
     );
     await prisma.outboxEvent.update({
       where: { id: event.id },

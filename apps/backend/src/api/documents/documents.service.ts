@@ -40,6 +40,8 @@ async function generateDocumentFileName(
   organizationId: string,
   originalFilename: string,
   index?: number,
+  /** Tells apart several generated versions, e.g. "reissued". */
+  suffix?: string,
 ): Promise<string> {
   let documentNumber: number;
   let entityName: string;
@@ -97,6 +99,9 @@ async function generateDocumentFileName(
   let filename = `${typePrefix}-${documentNumber}-${sanitizedEntityName}`;
   if (index !== undefined && index > 0) {
     filename += `-${index}`;
+  }
+  if (suffix) {
+    filename += `-${suffix}`;
   }
   filename += extension;
 
@@ -189,6 +194,8 @@ export const uploadDocumentBuffer = async (
   organizationId: string,
   usuario: string,
   mimeType: string = "application/pdf",
+  /** Appended to the system file name to tell generated versions apart. */
+  fileNameSuffix?: string,
 ) => {
   // Generate system filename following convention
   const systemFileName = await generateDocumentFileName(
@@ -197,6 +204,7 @@ export const uploadDocumentBuffer = async (
     organizationId,
     filename,
     undefined,
+    fileNameSuffix,
   );
 
   // Generate S3 key
