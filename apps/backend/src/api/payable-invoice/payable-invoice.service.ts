@@ -477,10 +477,12 @@ export const registrarPayableInvoice = async (
     }
 
     // 7. The purchase order follows the invoiced amounts (the agreed ones stay
-    //    on record) and its PDF is regenerated, without emailing the supplier.
+    //    on record). Only when this invoice billed a different amount is its
+    //    PDF regenerated, without emailing the supplier.
     const repricedOrders = await syncPurchaseOrderPricesFromInvoices(
       tx,
       organizationId,
+      payableInvoice.PIGId,
       // Only lines of this order: a stray POUId must not reprice another one.
       computedLines
         .map(({ line }) => line.POUId)
@@ -861,7 +863,8 @@ export const registrarPayableInvoiceFromPackageLists = async (
 
       // 10. Each covered purchase order follows the invoiced prices (weighted
       //     average when a line is billed across several invoices; the agreed
-      //     price stays on record) and gets a regenerated PDF, not emailed.
+      //     price stays on record). Only orders this invoice billed at a
+      //     different price get a regenerated PDF, not emailed.
       //     Locked in id order so two invoices on the same orders serialise
       //     instead of averaging over each other's half-written lines.
       for (const poId of [...poIds].sort((a, b) => a - b)) {
@@ -870,6 +873,7 @@ export const registrarPayableInvoiceFromPackageLists = async (
       const repricedOrders = await syncPurchaseOrderPricesFromInvoices(
         tx,
         organizationId,
+        payableInvoice.PIGId,
         lineas
           .map((l) => l.item.PLUPurchaseOrderUId)
           .filter((id): id is number => id != null),
