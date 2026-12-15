@@ -402,6 +402,38 @@ export async function deleteS3ObjectsBestEffort(keys: string[]): Promise<void> {
 }
 
 /**
+ * Keeps one generated document per name: deletes the earlier rows (and their
+ * S3 objects) of the same entity whose displayed name matches `originalFileName`,
+ * except `keepDocId`. Generated names carry their kind (see
+ * purchase-order-pdf-name.ts), so user uploads and other kinds are untouched.
+ */
+export async function removeEarlierGeneratedDocuments(params: {
+  organizationId: string;
+  documentType: DocumentType;
+  documentId: number;
+  originalFileName: string;
+  keepDocId: number;
+}): Promise<number> {
+  const earlier = await prisma.document.findMany({
+    where: {
+      DOCOrganizationId: params.organizationId,
+      DOCDocumentType: params.documentType,
+      DOCDocumentId: params.documentId,
+      DOCOriginalFileName: params.originalFileName,
+      DOCId: { not: params.keepDocId },
+    },
+    select: { DOCId: true, DOCFileKey: true },
+  });
+  if (earlier.length === 0) return 0;
+
+  await deleteS3ObjectsBestEffort(earlier.map((doc) => doc.DOCFileKey));
+  await prisma.document.deleteMany({
+    where: { DOCId: { in: earlier.map((doc) => doc.DOCId) } },
+  });
+  return earlier.length;
+}
+
+/**
  * Deletes auto-generated dispatch order PDF rows and S3 objects created on emit
  * (DOCOriginalFileName `dispatch-order-{nro}.pdf`). User uploads at dispatch use other names.
  */

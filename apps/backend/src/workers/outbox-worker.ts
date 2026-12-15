@@ -2,7 +2,10 @@ import { prisma } from "../core/db.js";
 import { generateFacturaPDF } from "../api/factura/pdf/factura-pdf.service.js";
 import { generateDispatchOrderDocument } from "../api/dispatch-order/pdf/dispatch-order-pdf.service.js";
 import { generatePurchaseOrderPDF } from "../api/purchase-order/pdf/purchase-order-pdf.service.js";
-import { uploadDocumentBuffer } from "../api/documents/documents.service.js";
+import {
+  removeEarlierGeneratedDocuments,
+  uploadDocumentBuffer,
+} from "../api/documents/documents.service.js";
 import {
   sendInvoiceEmailBatch,
   sendDispatchOrderEmailBatch,
@@ -634,14 +637,17 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
     event.organizationId,
   );
 
-  // Step 2: Upload to S3 (if not done). A re-issue or an invoice price update
-  // creates a fresh event, so each archives a new version of the document,
-  // named after why it was generated (see purchase-order-pdf-name.ts).
+  // Step 2: Upload to S3 (if not done). Each PDF is named after why it was
+  // generated (see purchase-order-pdf-name.ts) and replaces the earlier one of
+  // the same kind, so an order keeps at most one issued, one re-issued and one
+  // invoiced-prices PDF — the latest of each. Cleaning up before s3Uploaded is
+  // set means a retry after a crash still ends with a single copy.
   if (!event.s3Uploaded) {
     const kind = purchaseOrderPdfKind(event.payload);
-    await uploadDocumentBuffer(
+    const fileName = purchaseOrderPdfFileName(nro, kind);
+    const document = await uploadDocumentBuffer(
       pdfBuffer,
-      purchaseOrderPdfFileName(nro, kind),
+      fileName,
       DocumentType.PURCHASE_ORDER,
       event.aggregateId,
       event.organizationId,
@@ -649,6 +655,13 @@ async function processPurchaseOrderIssued(event: Prisma.OutboxEventModel) {
       "application/pdf",
       purchaseOrderPdfSuffix(kind),
     );
+    await removeEarlierGeneratedDocuments({
+      organizationId: event.organizationId,
+      documentType: DocumentType.PURCHASE_ORDER,
+      documentId: event.aggregateId,
+      originalFileName: fileName,
+      keepDocId: document.DOCId,
+    });
     await prisma.outboxEvent.update({
       where: { id: event.id },
       data: { s3Uploaded: true },
