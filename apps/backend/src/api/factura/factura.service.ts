@@ -9,6 +9,7 @@ import {
 } from "../../generated/prisma/enums.js";
 import { prisma } from "../../core/db.js";
 import { computeInvoiceBalance } from "./compute-invoice-balance.js";
+import { paidStatusUpdate } from "./paid-status-update.js";
 import type {
   ListFacturasQuery,
   CrearFacturaDto,
@@ -1345,10 +1346,7 @@ export const registrarPago = async (
     const facturaActualizada = await tx.facturag.update({
       where: { FGId: factura.FGId },
       data: {
-        ...(nuevoBalance <= 0 && {
-          FGEstado: EstadoFactura.PAID,
-          FGFechaPago: new Date(),
-        }),
+        ...paidStatusUpdate(nuevoBalance),
         FGSaldo: nuevoBalance,
       },
       include: {
@@ -1564,10 +1562,12 @@ export const registrarNotaCredito = async (
       }
     }
 
-    // 8. Actualizar balance y total ajustado (FGValorTotalNeto queda como se emitió)
+    // 8. Actualizar balance y total ajustado (FGValorTotalNeto queda como se emitió).
+    // Si la nota deja el saldo en cero, la factura queda pagada.
     const facturaActualizada = await tx.facturag.update({
       where: { FGId: factura.FGId },
       data: {
+        ...paidStatusUpdate(nuevoBalance),
         FGSaldo: nuevoBalance,
         FGValorTotalAjustado: { decrement: data.MCValor },
       },
@@ -2014,9 +2014,11 @@ export const registrarNotaCreditoConDevolucion = async (
       }
     }
 
+    // Si la nota deja el saldo en cero, la factura queda pagada.
     const facturaActualizada = await tx.facturag.update({
       where: { FGId: factura.FGId },
       data: {
+        ...paidStatusUpdate(nuevoBalance),
         FGSaldo: nuevoBalance,
         FGValorTotalAjustado: { decrement: totalCreditoCalculado },
       },
