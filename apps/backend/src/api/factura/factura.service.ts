@@ -22,14 +22,21 @@ import {
   crearMovimientoConTx,
   obtenerCostoPromedioProducto,
 } from "../movkar/movkar.service.js";
-import { buscarKardexLoteParaReingreso } from "../movkar/kardex-periodo.js";
+import {
+  buscarKardexLoteParaReingreso,
+  lockKardexLotes,
+  type Periodo,
+} from "../movkar/kardex-periodo.js";
 import { FormFieldError } from "../../errors/FormFieldError.js";
 import {
   EntityNotFoundError,
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
 import { sumReturnsByOriginalItemId } from "../dispatch-order/dispatch-order.utils.js";
-import { sumFacturaReturnsByOriginalItemId } from "./factura.utils.js";
+import {
+  pendingQuantitiesForVoid,
+  sumFacturaReturnsByOriginalItemId,
+} from "./factura.utils.js";
 import { outboxProcessQueue } from "../../queue/queues.js";
 import { outboxEmailPayload } from "../../utils/outbox-email-payload.js";
 import { resolveInvoiceStatusOnUnvoid } from "../../utils/business-dates.js";
@@ -397,36 +404,138 @@ function mapFacturaWithNumbers<
 
 /**
  * Voids an invoice: sets FGEstado to VOIDED without changing balance or CXC history.
+ * An invoice billed from a dispatch order also brings back to their lots the
+ * units still out of the warehouse (invoiced minus what credit notes with
+ * return already brought back), as "Dispatch order annulment" entries in the
+ * given period. Balance invoices only change status.
  */
 export const voidFactura = async (
   FGId: number,
   organizationId: string,
-  _usuario: string,
+  usuario: string,
+  periodo: Periodo,
 ) => {
-  const factura = await prisma.facturag.findUnique({
-    where: { FGId },
-  });
+  const facturaActualizada = await prisma.$transaction(async (tx) => {
+    // Lock the invoice so two voids at once can't both return the inventory.
+    await tx.$queryRaw`SELECT "FGId" FROM "business"."facturag" WHERE "FGId" = ${FGId} FOR UPDATE`;
 
-  if (!factura || factura.FGOrganizationId !== organizationId) {
-    throw new EntityNotFoundError("Invoice not found");
-  }
+    const factura = await tx.facturag.findUnique({
+      where: { FGId },
+      include: { facturau: { include: { invcaruni: true } } },
+    });
 
-  if (factura.FGEstado === EstadoFactura.VOIDED) {
-    throw new EntityValidationError("Invoice is already voided.");
-  }
+    if (!factura || factura.FGOrganizationId !== organizationId) {
+      throw new EntityNotFoundError("Invoice not found");
+    }
 
-  if (factura.FGEstado === EstadoFactura.PAID) {
-    throw new EntityValidationError("Paid invoices cannot be voided.");
-  }
+    if (factura.FGEstado === EstadoFactura.VOIDED) {
+      throw new EntityValidationError("Invoice is already voided.");
+    }
 
-  const facturaActualizada = await prisma.facturag.update({
-    where: { FGId },
-    data: { FGEstado: EstadoFactura.VOIDED },
-    include: facturaDetailInclude,
+    if (factura.FGEstado === EstadoFactura.PAID) {
+      throw new EntityValidationError("Paid invoices cannot be voided.");
+    }
+
+    if (!factura.FGFacturaDeSaldo) {
+      await devolverInventarioDeFacturaAnulada(
+        tx,
+        factura,
+        organizationId,
+        usuario,
+        periodo,
+      );
+    }
+
+    return tx.facturag.update({
+      where: { FGId },
+      data: { FGEstado: EstadoFactura.VOIDED },
+      include: facturaDetailInclude,
+    });
   });
 
   return mapFacturaWithNumbers(facturaActualizada);
 };
+
+/**
+ * Posts an entry movement for every invoice line that still has units out of the
+ * warehouse, back into the lot it left from, at the cost it left at.
+ */
+async function devolverInventarioDeFacturaAnulada(
+  tx: Prisma.TransactionClient,
+  factura: Prisma.FacturagGetPayload<{
+    include: { facturau: { include: { invcaruni: true } } };
+  }>,
+  organizationId: string,
+  usuario: string,
+  periodo: Periodo,
+) {
+  const pendientes = pendingQuantitiesForVoid(factura.facturau);
+  if (pendientes.length === 0) return;
+
+  const tipoMovimiento = await obtenerTipoMovimientoAnulacion(
+    organizationId,
+    tx,
+  );
+  const almacen = await obtenerAlmacenParaFactura(organizationId, tx);
+
+  const lotes = [];
+  for (const { item, cantidad } of pendientes) {
+    const { enPeriodo, referencia } = await buscarKardexLoteParaReingreso(
+      tx,
+      {
+        organizationId,
+        invcaruniId: item.FUInvcaruniId,
+        almacenId: almacen.ALId,
+        lote: item.FULote,
+        nroDocumento: item.FULoteNroDocumento,
+      },
+      periodo,
+    );
+    if (!referencia) {
+      throw new EntityValidationError(
+        `Lot ${item.FULote} (Doc: ${item.FULoteNroDocumento}) not found for product ${item.invcaruni.CKDescripcion}`,
+      );
+    }
+    lotes.push({ item, cantidad, enPeriodo, referencia });
+  }
+
+  await lockKardexLotes(
+    tx,
+    lotes.flatMap(({ enPeriodo }) => (enPeriodo ? [enPeriodo.KLId] : [])),
+  );
+
+  const fechaAnulacion = new Date();
+  for (const { item, cantidad, referencia } of lotes) {
+    await crearMovimientoConTx(
+      tx,
+      {
+        MVTipoMovimientoId: tipoMovimiento.TId,
+        MVCantidad: cantidad,
+        MVClienteId: null,
+        MVProveedorId: null,
+        MVNroDocumento: factura.FGNro.toString(),
+        MVFecha: fechaAnulacion,
+        MVCostoPrecio: Number(item.FUVrUnitario),
+        // FUCostoPromedio is the cost the units left at (copied from the
+        // dispatch line), so the entry does not move the average cost.
+        MVCostoSalida: Number(item.FUCostoPromedio),
+        MVDescuento: Number(item.FUDescuento),
+        MVImpuesto: item.FUTieneImpuesto ? Number(item.invcaruni.CKIva) : 0,
+        MVEsCostoTemporalCero: false,
+        MVLote: item.FULote,
+        MVLoteNroDocumento: item.FULoteNroDocumento,
+        invcaruniId: item.FUInvcaruniId,
+        almacenId: almacen.ALId,
+        organizationId,
+        ciudadId: referencia.KLCiudadId,
+        mes: periodo.mes,
+        ano: periodo.ano,
+      },
+      usuario,
+      true, // return into the lot the units left from
+    );
+  }
+}
 
 /**
  * Unvoids an invoice: restores FGEstado to PAID, ACTIVE, or OVERDUE without
@@ -447,6 +556,14 @@ export const unvoidFactura = async (
 
   if (factura.FGEstado !== EstadoFactura.VOIDED) {
     throw new EntityValidationError("Invoice is not voided.");
+  }
+
+  // Voiding an invoice from a dispatch order returns its inventory; bringing it
+  // back would leave the invoice billed with nothing discharged.
+  if (!factura.FGFacturaDeSaldo) {
+    throw new EntityValidationError(
+      "Invoices from a dispatch order cannot be unvoided: their inventory was returned. Create a new dispatch order instead.",
+    );
   }
 
   const nextStatus = resolveInvoiceStatusOnUnvoid(factura);
@@ -595,6 +712,31 @@ const obtenerTipoMovimientoDispatchDevolucion = async (
     throw new EntityValidationError(
       "No inbound movement type configured for returns was found. " +
         "Please configure a movement type with purpose DISPATCH_ORDER_DEVOLUCION.",
+    );
+  }
+
+  return tipoMovimiento;
+};
+
+/**
+ * Entry movement type for inventory returned when an invoice from a dispatch
+ * order is voided: the same one a dispatch order annulment uses.
+ */
+const obtenerTipoMovimientoAnulacion = async (
+  organizationId: string,
+  tx: Prisma.TransactionClient,
+) => {
+  const tipoMovimiento = await tx.tmovkar.findFirst({
+    where: {
+      TOrganizationId: organizationId,
+      TProposito: TipoPropositoMovkar.DISPATCH_ORDER_ANULACION,
+    },
+  });
+
+  if (!tipoMovimiento) {
+    throw new EntityValidationError(
+      "No movement type configured for dispatch order cancellation was found. " +
+        "Please configure a movement type with purpose DISPATCH_ORDER_ANULACION.",
     );
   }
 

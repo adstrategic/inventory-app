@@ -7,6 +7,8 @@ import { useVoidInvoice } from "./useVoidInvoice";
 interface InvoiceToVoid {
   id: number;
   number: number;
+  /** Billed from a dispatch order: voiding returns its inventory. */
+  fromDispatchOrder?: boolean;
 }
 
 export function useInvoiceVoid() {

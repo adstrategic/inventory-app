@@ -74,3 +74,35 @@ export function sumFacturaReturnsByOriginalItemId<
 
   return totalsByOriginalId;
 }
+
+/**
+ * Quantity of each invoice line still out of the warehouse: the invoiced
+ * quantity minus what credit notes with return already brought back. Invoice
+ * rows with a positive quantity are the invoiced lines; negative rows are those
+ * returns. Lines with nothing left out are omitted.
+ */
+export function pendingQuantitiesForVoid<
+  TRow extends Omit<FacturaOriginalRowLike, "FUCantidad"> & {
+    // number or a Prisma Decimal: both convert with Number()
+    FUCantidad: number | { valueOf(): unknown };
+    FUOriginalItemId?: number | null;
+  },
+>(rows: TRow[]): Array<{ item: TRow; cantidad: number }> {
+  const originals = rows.filter((row) => Number(row.FUCantidad) > 0);
+  const returns = rows
+    .filter((row) => Number(row.FUCantidad) < 0)
+    .map((row) => ({ ...row, FUCantidad: Math.abs(Number(row.FUCantidad)) }));
+
+  const returnedByOriginalId = sumFacturaReturnsByOriginalItemId(
+    originals.map((row) => ({ ...row, FUCantidad: Number(row.FUCantidad) })),
+    returns,
+  );
+
+  const pending: Array<{ item: TRow; cantidad: number }> = [];
+  for (const item of originals) {
+    const cantidad =
+      Number(item.FUCantidad) - (returnedByOriginalId.get(item.FUId) ?? 0);
+    if (cantidad > 0) pending.push({ item, cantidad });
+  }
+  return pending;
+}

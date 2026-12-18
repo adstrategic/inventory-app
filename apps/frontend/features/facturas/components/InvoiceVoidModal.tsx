@@ -20,6 +20,8 @@ interface InvoiceVoidModalProps {
   onConfirm: (razonVoid?: string) => Promise<void>;
   invoiceNumber: number | null;
   isVoiding: boolean;
+  /** The invoice was billed from a dispatch order: voiding returns its inventory. */
+  returnsInventory?: boolean;
 }
 
 export function InvoiceVoidModal({
@@ -28,6 +30,7 @@ export function InvoiceVoidModal({
   onConfirm,
   invoiceNumber,
   isVoiding,
+  returnsInventory = false,
 }: InvoiceVoidModalProps) {
   const [razonVoid, setRazonVoid] = useState("");
 
@@ -64,6 +67,15 @@ export function InvoiceVoidModal({
                   <li>Existing payments and notes will remain on record</li>
                   <li>No further payments or notes can be registered</li>
                   <li>The balance will not be changed</li>
+                  {returnsInventory && (
+                    <>
+                      <li>
+                        Inventory that left with the dispatch order goes back
+                        to its lots
+                      </li>
+                      <li>The invoice cannot be unvoided afterwards</li>
+                    </>
+                  )}
                 </ul>
               </div>
             </div>

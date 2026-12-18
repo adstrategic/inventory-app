@@ -482,6 +482,7 @@ export const FacturasTable = ({
                               invoiceVoid.openModal({
                                 id: factura.FGId,
                                 number: factura.FGNro,
+                                fromDispatchOrder: !factura.FGFacturaDeSaldo,
                               })
                             }
                           >
@@ -489,7 +490,7 @@ export const FacturasTable = ({
                             Void
                           </DropdownMenuItem>
                         )}
-                        {isVoided && (
+                        {isVoided && factura.FGFacturaDeSaldo && (
                           <DropdownMenuItem
                             onClick={() =>
                               invoiceUnvoid.openModal({
@@ -644,6 +645,7 @@ export const FacturasTable = ({
 
       <InvoiceVoidModal
         isOpen={invoiceVoid.isModalOpen}
+        returnsInventory={invoiceVoid.selectedInvoice?.fromDispatchOrder ?? false}
         onClose={invoiceVoid.closeModal}
         onConfirm={invoiceVoid.handleConfirm}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}

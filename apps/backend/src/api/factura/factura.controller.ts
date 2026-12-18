@@ -174,10 +174,13 @@ export const voidFacturaHandler = async (
   >,
   res: Response,
 ) => {
-  const { organizationId, usuario } = getContext(req);
+  const { organizationId, usuario, mes, ano } = getContext(req);
   const { id } = req.params;
 
-  const factura = await service.voidFactura(id, organizationId, usuario);
+  const factura = await service.voidFactura(id, organizationId, usuario, {
+    mes,
+    ano,
+  });
 
   res.status(200).json(factura);
 };

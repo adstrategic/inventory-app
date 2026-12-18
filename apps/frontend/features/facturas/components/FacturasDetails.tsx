@@ -929,6 +929,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
               invoiceVoid.openModal({
                 id: factura.FGId,
                 number: factura.FGNro,
+                fromDispatchOrder: !factura.FGFacturaDeSaldo,
               }),
             variant: "destructive" as const,
           },
@@ -936,7 +937,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
       : [];
 
   const unvoidActions: EntityAction[] =
-    factura && isVoided
+    factura && isVoided && factura.FGFacturaDeSaldo
       ? [
           {
             label: "Unvoid Invoice",
@@ -1078,6 +1079,7 @@ export function FacturasDetails({ facturaSequence }: FacturasDetailsProps) {
 
       <InvoiceVoidModal
         isOpen={invoiceVoid.isModalOpen}
+        returnsInventory={invoiceVoid.selectedInvoice?.fromDispatchOrder ?? false}
         onClose={invoiceVoid.closeModal}
         onConfirm={invoiceVoid.handleConfirm}
         invoiceNumber={invoiceVoid.selectedInvoice?.number ?? null}

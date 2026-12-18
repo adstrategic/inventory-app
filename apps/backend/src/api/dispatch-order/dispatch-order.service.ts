@@ -22,6 +22,7 @@ import {
 import {
   buscarKardexLoteParaReingreso,
   formatPeriodo,
+  lockKardexLotes,
   obtenerKardexLoteOperativo,
   type Periodo,
 } from "../movkar/kardex-periodo.js";
@@ -716,32 +717,6 @@ async function lockDispatchOrder(
   await tx.$queryRaw`SELECT "DOGId" FROM "business"."dispatch_order_g"
     WHERE "DOGOrganizationId" = ${organizationId} AND "DOGOrgSecuencia" = ${sequence}
     FOR UPDATE`;
-}
-
-/**
- * Row locks on the kardex lots (and their parent kardex) an operation is about to
- * validate or move, always in ascending id order so concurrent operations can't deadlock.
- * Prevents two orders from both seeing the same "available" stock.
- */
-async function lockKardexLotes(
-  tx: Prisma.TransactionClient,
-  kardexLoteIds: number[],
-) {
-  const ids = [...new Set(kardexLoteIds)].sort((a, b) => a - b);
-  if (ids.length === 0) return;
-  const lots = await tx.kardexLote.findMany({
-    where: { KLId: { in: ids } },
-    select: { KLKardexId: true },
-  });
-  const kardexIds = [...new Set(lots.map((l) => l.KLKardexId))].sort(
-    (a, b) => a - b,
-  );
-  for (const id of kardexIds) {
-    await tx.$queryRaw`SELECT "KId" FROM "business"."kardex" WHERE "KId" = ${id} FOR UPDATE`;
-  }
-  for (const id of ids) {
-    await tx.$queryRaw`SELECT "KLId" FROM "business"."kardex_lote" WHERE "KLId" = ${id} FOR UPDATE`;
-  }
 }
 
 /**
