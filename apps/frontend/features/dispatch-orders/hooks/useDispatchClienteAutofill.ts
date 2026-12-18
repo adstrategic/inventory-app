@@ -82,12 +82,24 @@ export const useDispatchClienteAutofill = ({
         });
       }
 
+      // Secondary contact is always overwritten (even with null) so switching
+      // clients never keeps the previous client's secondary phone/email.
+      setValue("DOGTelefono2", cliente.CTelefono2 || null, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
+
       if (cliente.CCorreo1) {
         setValue("DOGCorreo1", cliente.CCorreo1, {
           shouldValidate: true,
           shouldDirty: true,
         });
       }
+
+      setValue("DOGCorreo2", cliente.CCorreo2 || null, {
+        shouldValidate: true,
+        shouldDirty: true,
+      });
 
       if (cliente.CVendedorVId && cliente.vendedor) {
         setValue("DOGVendedorId", cliente.CVendedorVId, {
