@@ -10,6 +10,7 @@ import {
   EntityValidationError,
 } from "../../errors/EntityErrors.js";
 import { lockPurchaseOrder } from "../purchase-order/purchase-order.void.js";
+import { isOpenPriceTerm } from "../purchase-order/purchase-order.open-price.js";
 import { crearMovimientoConTx } from "../movkar/movkar.service.js";
 import {
   buildPeriodLabel,
@@ -198,6 +199,7 @@ export const registrarPackageList = async (
     const itemsById = new Map(
       purchaseOrder.purchaseOrderU.map((item) => [item.POUId, item]),
     );
+    const openPrice = isOpenPriceTerm(purchaseOrder.POGTerminosNegociacion);
     const lineas = data.lineas.map((line) => {
       const item = itemsById.get(line.POUId);
       if (!item) {
@@ -213,13 +215,23 @@ export const registrarPackageList = async (
       // The reception is costed at the negotiated price, so it must exist.
       // Items of an ISSUED order stay editable until its first package list,
       // which is exactly the window in which to fix a missing price.
+      // An OPEN PRICE order is the exception: there is no price to agree yet,
+      // so the line enters at a temporary zero cost (see below) and its
+      // payable invoice sets the real one.
       const vrUnitario = Number(item.POUValorUnitario ?? 0);
-      if (!(vrUnitario > 0)) {
+      const sinPrecio = !(vrUnitario > 0);
+      if (sinPrecio && !openPrice) {
         throw new EntityValidationError(
           `Purchase order item "${item.POUDescripcion}" has no unit price; set the price on the purchase order before receiving`,
         );
       }
-      return { line, item, invcaruniId: item.POUInvcaruniId, vrUnitario };
+      return {
+        line,
+        item,
+        invcaruniId: item.POUInvcaruniId,
+        vrUnitario: sinPrecio ? 0 : vrUnitario,
+        costoTemporalCero: sinPrecio,
+      };
     });
 
     // 4. Sequence is org-wide auto-increment (internal ordering); the package
@@ -274,7 +286,13 @@ export const registrarPackageList = async (
     const docRef = siguienteNro;
 
     let nro = 1;
-    for (const { line, item, invcaruniId, vrUnitario } of lineas) {
+    for (const {
+      line,
+      item,
+      invcaruniId,
+      vrUnitario,
+      costoTemporalCero,
+    } of lineas) {
       const movimiento = await crearMovimientoConTx(
         tx,
         {
@@ -290,7 +308,11 @@ export const registrarPackageList = async (
           MVCostoPrecio: vrUnitario,
           MVDescuento: 0,
           MVImpuesto: 0,
-          MVEsCostoTemporalCero: false,
+          // Open price line with no price yet: a temporary zero-cost entry.
+          // It stays out of the weighted average until the payable invoice
+          // re-costs it (actualizarCostoEntradaConTx clears this flag), or a
+          // later-period invoice books the difference as a CostVariance.
+          MVEsCostoTemporalCero: costoTemporalCero,
           invcaruniId,
           almacenId: almacen.ALId,
           organizationId,

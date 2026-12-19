@@ -312,6 +312,8 @@ export const regenerateEmittedDispatchOrderPdfHandler = async (
     const { organizationId, usuario, mes, ano } = getContext(req);
     const { secuencia } = req.params;
     const emails = emailRecipientsSchema.optional().parse(req.body?.emails);
+    const sendEmail =
+      z.boolean().optional().parse(req.body?.sendEmail) ?? true;
 
     const dispatchOrder = await service.regenerateEmittedDispatchOrderPdf(
       secuencia,
@@ -319,6 +321,7 @@ export const regenerateEmittedDispatchOrderPdfHandler = async (
       usuario,
       { mes, ano },
       emails,
+      sendEmail,
     );
 
     res.status(200).json({

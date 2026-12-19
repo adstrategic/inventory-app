@@ -287,7 +287,22 @@ export interface ItemReceipt {
   remaining: number;
 }
 
+/** Negotiation term for an order agreed without a price yet. */
+export const OPEN_PRICE_TERM = "Open Price";
+
 export const purchaseOrderUtils = {
+  /**
+   * True when the order's negotiation terms say "Open Price" (any case or
+   * spacing): its lines may carry no price, print as "-" and can still be
+   * received. Mirrors isOpenPriceTerm on the backend.
+   */
+  isOpenPrice: (terms?: string | null): boolean =>
+    (terms ?? "").trim().toLowerCase() === OPEN_PRICE_TERM.toLowerCase(),
+
+  /** True when any line has no unit price, so the order's total is unknown. */
+  hasUnpricedItems: (items?: PricedLine[] | null): boolean =>
+    (items ?? []).some((item) => item.POUValorUnitario == null),
+
   estadoLabel: (estado: EstadoPurchaseOrder): string =>
     ({ DRAFT: "Draft", ISSUED: "Issued", VOIDED: "Voided" })[estado],
   /** Badge styling per status; voided matches the other voided documents. */

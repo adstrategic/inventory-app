@@ -345,7 +345,9 @@ export function PurchaseOrderItemsEditor({
                 Negotiated total
               </TableCell>
               <TableCell className="text-right font-medium tabular-nums">
-                {formatearMoneda(total)}
+                {purchaseOrderUtils.hasUnpricedItems(items)
+                  ? "—"
+                  : formatearMoneda(total)}
               </TableCell>
               <TableCell />
             </TableRow>

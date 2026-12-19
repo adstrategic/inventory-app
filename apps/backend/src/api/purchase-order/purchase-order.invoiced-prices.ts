@@ -93,11 +93,12 @@ export function decidePurchaseOrderLinePrice(input: {
   };
 }
 
-/** One printed row of a PO line. */
+/** One printed row of a PO line. Price and amount are null for a quantity
+ * that has no price yet (open price), printed as "-". */
 export interface PurchaseOrderRow {
   quantity: number;
-  unitPrice: number;
-  amount: number;
+  unitPrice: number | null;
+  amount: number | null;
 }
 
 /**
@@ -105,11 +106,12 @@ export interface PurchaseOrderRow {
  * one row per invoiced price (quantities at the same price add up), plus the
  * quantity still to be invoiced at the line's current price. Rows at the same
  * price merge, so a line billed at a single price prints as one row, as before.
- * SECONDARY service lines (no quantity) are a single amount.
+ * SECONDARY service lines (no quantity) are a single amount. A line with no
+ * price (open price) prints its pending quantity with no price or amount.
  */
 export function buildPurchaseOrderRows(item: {
   cantidad: number | null;
-  precio: number;
+  precio: number | null;
   invoiced: readonly InvoicedLine[];
 }): PurchaseOrderRow[] {
   if (item.cantidad == null) {
@@ -132,14 +134,23 @@ export function buildPurchaseOrderRows(item: {
     add(line.vrUnitario, quantity, line.vrNeto);
   }
 
+  const rows: PurchaseOrderRow[] = [];
   const pending = round2(item.cantidad - invoicedQuantity);
   if (pending > 0 || item.invoiced.length === 0) {
-    add(item.precio, pending, round2(pending * item.precio));
+    if (item.precio == null) {
+      // Kept apart: an unknown price never merges into a priced row.
+      rows.push({ quantity: pending, unitPrice: null, amount: null });
+    } else {
+      add(item.precio, pending, round2(pending * item.precio));
+    }
   }
 
-  return Array.from(byPrice, ([unitPrice, row]) => ({
-    quantity: round2(row.quantity),
-    unitPrice,
-    amount: round2(row.amount),
-  }));
+  return [
+    ...Array.from(byPrice, ([unitPrice, row]) => ({
+      quantity: round2(row.quantity),
+      unitPrice,
+      amount: round2(row.amount),
+    })),
+    ...rows,
+  ];
 }

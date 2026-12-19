@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -38,6 +38,18 @@ import {
 } from "../hooks/usePurchaseOrders";
 import { ParentPurchaseOrderSelect } from "../components/ParentPurchaseOrderSelect";
 import type { ServerPurchaseOrder } from "../types/server-types";
+import {
+  OPEN_PRICE_TERM,
+  purchaseOrderUtils,
+} from "../services/purchase-order-api";
+
+type NegotiationMode = "NONE" | "OPEN_PRICE" | "CUSTOM";
+
+/** Which option the saved negotiation terms correspond to. */
+function negotiationModeOf(terms?: string | null): NegotiationMode {
+  if (purchaseOrderUtils.isOpenPrice(terms)) return "OPEN_PRICE";
+  return terms?.trim() ? "CUSTOM" : "NONE";
+}
 
 interface Props {
   /** When provided, the form edits this DRAFT purchase order instead of creating one. */
@@ -94,6 +106,9 @@ export function PurchaseOrderCreateForm({ purchaseOrder, itemsSlot }: Props) {
   });
 
   const tipo = form.watch("POGTipo");
+  const [negotiationMode, setNegotiationMode] = useState<NegotiationMode>(
+    () => negotiationModeOf(purchaseOrder?.POGTerminosNegociacion),
+  );
 
   const onSupplierSelect = (supplier: Proveedor) => {
     form.setValue("POGCorreo1", supplier.MPCorreo1 || "", {
@@ -124,7 +139,12 @@ export function PurchaseOrderCreateForm({ purchaseOrder, itemsSlot }: Props) {
       POGFechaEnvio: values.POGFechaEnvio || null,
       POGTerminosPago: values.POGTerminosPago || null,
       POGTerminoVenta: values.POGTerminoVenta || null,
-      POGTerminosNegociacion: values.POGTerminosNegociacion || null,
+      POGTerminosNegociacion:
+        negotiationMode === "OPEN_PRICE"
+          ? OPEN_PRICE_TERM
+          : negotiationMode === "CUSTOM"
+            ? values.POGTerminosNegociacion?.trim() || null
+            : null,
     };
     try {
       if (isEditing && purchaseOrder) {
@@ -408,13 +428,46 @@ export function PurchaseOrderCreateForm({ purchaseOrder, itemsSlot }: Props) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Negotiation terms</FormLabel>
-                    <FormControl>
+                    <Select
+                      value={negotiationMode}
+                      onValueChange={(v) => {
+                        const mode = v as NegotiationMode;
+                        setNegotiationMode(mode);
+                        // Open Price is stored as its fixed text; switching to
+                        // Custom starts from a blank input, never "Open Price".
+                        field.onChange(
+                          mode === "OPEN_PRICE" ? OPEN_PRICE_TERM : "",
+                        );
+                      }}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select terms" />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        <SelectItem value="NONE">None</SelectItem>
+                        <SelectItem value="OPEN_PRICE">
+                          {OPEN_PRICE_TERM}
+                        </SelectItem>
+                        <SelectItem value="CUSTOM">Custom</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    {negotiationMode === "CUSTOM" && (
                       <Input
                         {...field}
                         value={field.value ?? ""}
-                        placeholder="e.g. Open Price"
+                        placeholder="Write the negotiation terms"
+                        aria-label="Custom negotiation terms"
                       />
-                    </FormControl>
+                    )}
+                    {negotiationMode === "OPEN_PRICE" && (
+                      <p className="text-xs text-muted-foreground">
+                        Prices can be left blank: they print as &quot;-&quot;
+                        and are set by the supplier invoice. Package lists can
+                        be registered without a price.
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

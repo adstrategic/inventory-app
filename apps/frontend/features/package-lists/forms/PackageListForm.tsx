@@ -33,6 +33,7 @@ import { toDateOnly } from "@/lib/dateUtils";
 import { usePeriodo } from "@/lib/context/periodo-context";
 import { usePurchaseOrder } from "@/features/purchase-orders/hooks/usePurchaseOrders";
 import type { ServerPurchaseOrder } from "@/features/purchase-orders/types/server-types";
+import { purchaseOrderUtils } from "@/features/purchase-orders/services/purchase-order-api";
 import { useRegisterPackageList } from "../hooks/usePackageLists";
 import {
   createPackageListSchema,
@@ -180,9 +181,13 @@ function PackageListFormContent({
       });
   }, [po.purchaseOrderU, receivedByPou]);
 
+  // Open price order: lines with no price can be received; they enter at a
+  // temporary zero cost until the supplier invoice sets the real one.
+  const openPrice = purchaseOrderUtils.isOpenPrice(po.POGTerminosNegociacion);
+
   const schema = useMemo(
-    () => createPackageListSchema(dateBounds),
-    [dateBounds],
+    () => createPackageListSchema(dateBounds, { openPrice }),
+    [dateBounds, openPrice],
   );
 
   const form = useForm<PackageListFormData>({
@@ -222,11 +227,13 @@ function PackageListFormContent({
     | undefined;
   const lineasRootMessage = lineasError?.root?.message ?? lineasError?.message;
 
-  // Stock enters at the PO price, so a line without one cannot be received.
-  const missingPriceLines = (watchedLines ?? []).filter(
+  const unpricedLines = (watchedLines ?? []).filter(
     (line) =>
       line?.included && (line.vrUnitario == null || line.vrUnitario <= 0),
   );
+  // Stock enters at the PO price, so a line without one cannot be received —
+  // unless the order is open price.
+  const missingPriceLines = openPrice ? [] : unpricedLines;
 
   const receptionTotal = (watchedLines ?? []).reduce((sum, line, idx) => {
     if (!line?.included || line.vrUnitario == null) return sum;
@@ -269,7 +276,11 @@ function PackageListFormContent({
     <div className="flex flex-col gap-6 p-4 md:p-8">
       <FormHeader
         title={`Register package list — PO #${po.POGNro}`}
-        description="Record the goods that physically arrived. Stock enters at the price negotiated on the purchase order, so the average cost is updated right away. The supplier invoice later confirms that price — or corrects it."
+        description={
+          openPrice
+            ? "Record the goods that physically arrived. This is an open price order: lines with no price enter stock at a temporary zero cost and stay out of the average cost until the supplier invoice sets the price."
+            : "Record the goods that physically arrived. Stock enters at the price negotiated on the purchase order, so the average cost is updated right away. The supplier invoice later confirms that price — or corrects it."
+        }
         backHref={`/purchase-orders/${secuencia}`}
         backLabel="Back to purchase order"
       />
@@ -536,6 +547,10 @@ function PackageListFormContent({
                           <TableCell className="text-right">
                             {row.vrUnitario != null ? (
                               formatearMoneda(row.vrUnitario)
+                            ) : openPrice ? (
+                              <span className="text-xs text-muted-foreground">
+                                Open price
+                              </span>
                             ) : (
                               <span className="text-xs text-destructive">
                                 No price on PO
@@ -556,7 +571,12 @@ function PackageListFormContent({
 
               <div className="flex justify-end gap-6 pt-2 text-sm font-medium">
                 <span>Reception total</span>
-                <span>{formatearMoneda(receptionTotal)}</span>
+                {/* Unknown while any received line has no price yet. */}
+                <span>
+                  {unpricedLines.length > 0
+                    ? "—"
+                    : formatearMoneda(receptionTotal)}
+                </span>
               </div>
             </CardContent>
           </Card>

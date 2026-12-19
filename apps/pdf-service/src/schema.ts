@@ -254,13 +254,14 @@ export const purchaseOrderPdfPayloadSchema = z.object({
     phone: z.string(),
   }),
   footerNote: z.string(),
+  // Null price/amount/total = no price yet (open price), printed as "-".
   items: z.array(
     z.object({
-      amount: z.number(),
+      amount: z.number().nullable(),
       description: z.string(),
       index: z.number(),
       quantity: z.number(),
-      unitPrice: z.number(),
+      unitPrice: z.number().nullable(),
     }),
   ),
   // Optional: backend and pdf-service are deployed independently.
@@ -273,7 +274,7 @@ export const purchaseOrderPdfPayloadSchema = z.object({
     sale: z.string(),
     ship: z.string(),
   }),
-  total: z.number(),
+  total: z.number().nullable(),
   voided: z.boolean().optional(),
   vendor: z.object({
     contact: z.string(),

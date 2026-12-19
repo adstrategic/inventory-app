@@ -61,3 +61,27 @@ test("blank or missing notes leave no NOTES box", () => {
     assert.doesNotMatch(html, /NOTES:/);
   }
 });
+
+test("lines with no price (open price) print '-' for rate, amount and total", () => {
+  const html = buildPurchaseOrderHtml(
+    purchaseOrderPdfPayloadSchema.parse({
+      ...payload,
+      items: [
+        { amount: null, description: "Avocado", index: 1, quantity: 40, unitPrice: null },
+      ],
+      total: null,
+    }),
+  );
+
+  assert.match(html, /<td class="right">-<\/td>\s*<td class="right">-<\/td>/);
+  assert.match(html, /<td class="total-amount">-<\/td>/);
+  assert.doesNotMatch(html, /\$0\.00/);
+});
+
+test("priced lines still print as currency", () => {
+  const html = buildPurchaseOrderHtml(
+    purchaseOrderPdfPayloadSchema.parse(payload),
+  );
+
+  assert.match(html, /<td class="total-amount">\$10\.00<\/td>/);
+});

@@ -57,7 +57,9 @@ export async function buildPurchaseOrderPdfPayload(
         item.invcaruni?.CKDescripcion || item.POUDescripcion || "";
       return buildPurchaseOrderRows({
         cantidad: item.POUCantidad == null ? null : Number(item.POUCantidad),
-        precio: Number(item.POUValorUnitario ?? 0),
+        // No price (open price) prints as "-", never as $0.00.
+        precio:
+          item.POUValorUnitario == null ? null : Number(item.POUValorUnitario),
         invoiced: item.payableInvoiceU.map((piu) => ({
           cantidad:
             piu.PIUCantidadRecibida == null
@@ -86,7 +88,10 @@ export async function buildPurchaseOrderPdfPayload(
       sale: purchaseOrder.POGTerminoVenta ?? "",
       ship: purchaseOrder.POGFechaEnvio ?? "",
     },
-    total: items.reduce((sum, item) => sum + item.amount, 0),
+    // Unknown as soon as any row has no price.
+    total: items.some((item) => item.amount == null)
+      ? null
+      : items.reduce((sum, item) => sum + (item.amount ?? 0), 0),
     voided: purchaseOrder.POGEstado === "VOIDED",
     vendor: {
       contact: purchaseOrder.POGContacto ?? "",

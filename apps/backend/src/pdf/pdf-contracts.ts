@@ -149,12 +149,13 @@ export interface PurchaseOrderPdfPayload {
   };
   /** Fixed inspection / claims disclaimer printed next to the total. */
   footerNote: string;
+  /** `unitPrice`/`amount` null = no price yet (open price), printed as "-". */
   items: Array<{
-    amount: number;
+    amount: number | null;
     description: string;
     index: number;
     quantity: number;
-    unitPrice: number;
+    unitPrice: number | null;
   }>;
   /** Free-text notes from the purchase order; the section is omitted when blank. */
   notes?: string;
@@ -168,7 +169,8 @@ export interface PurchaseOrderPdfPayload {
     sale: string;
     ship: string;
   };
-  total: number;
+  /** Null when any line has no price yet; printed as "-". */
+  total: number | null;
   vendor: {
     contact: string;
     email: string;

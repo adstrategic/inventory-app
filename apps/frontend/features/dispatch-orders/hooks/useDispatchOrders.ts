@@ -267,10 +267,18 @@ export function useRegenerateEmittedDispatchPdf() {
     mutationFn: ({
       secuencia,
       emails,
+      sendEmail,
     }: {
       secuencia: number;
       emails?: string[];
-    }) => dispatchOrderApi.regenerarPdfEmitidoDispatchOrder(secuencia, emails),
+      /** False: re-emit without emailing the client (the warehouse still is). */
+      sendEmail?: boolean;
+    }) =>
+      dispatchOrderApi.regenerarPdfEmitidoDispatchOrder(
+        secuencia,
+        emails,
+        sendEmail,
+      ),
     onSuccess: (_, { secuencia }) => {
       queryClient.invalidateQueries({ queryKey: queries.keys.lists() });
       queryClient.invalidateQueries({
