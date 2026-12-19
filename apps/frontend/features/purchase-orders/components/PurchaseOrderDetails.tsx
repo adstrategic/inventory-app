@@ -430,7 +430,10 @@ export function PurchaseOrderDetails({ secuencia }: { secuencia: number }) {
                         : "Negotiated total"}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
-                      {formatearMoneda(ownTotal)}
+                      {/* A line with no price (open price) leaves the total unknown. */}
+                      {purchaseOrderUtils.hasUnpricedItems(items)
+                        ? "—"
+                        : formatearMoneda(ownTotal)}
                       {ownPriceChanged && (
                         <AgreedTotalNote
                           agreed={ownAgreedTotal}

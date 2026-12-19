@@ -138,7 +138,7 @@ test("a line billed at two prices prints one row per price", () => {
     { quantity: 40, unitPrice: 12, amount: 480 },
   ]);
   assert.equal(
-    rows.reduce((sum, r) => sum + r.amount, 0),
+    rows.reduce((sum, r) => sum + (r.amount ?? 0), 0),
     1080,
   );
 });
@@ -191,5 +191,33 @@ test("service lines print their amount", () => {
       invoiced: [line(null, 650)],
     }),
     [{ quantity: 1, unitPrice: 650, amount: 650 }],
+  );
+});
+
+test("a line with no price (open price) prints with no price or amount", () => {
+  assert.deepEqual(
+    buildPurchaseOrderRows({ cantidad: 100, precio: null, invoiced: [] }),
+    [{ quantity: 100, unitPrice: null, amount: null }],
+  );
+});
+
+test("an unpriced pending quantity stays apart from the invoiced rows", () => {
+  assert.deepEqual(
+    buildPurchaseOrderRows({
+      cantidad: 100,
+      precio: null,
+      invoiced: [line(60, 10)],
+    }),
+    [
+      { quantity: 60, unitPrice: 10, amount: 600 },
+      { quantity: 40, unitPrice: null, amount: null },
+    ],
+  );
+});
+
+test("an unpriced service line prints with no price or amount", () => {
+  assert.deepEqual(
+    buildPurchaseOrderRows({ cantidad: null, precio: null, invoiced: [] }),
+    [{ quantity: 1, unitPrice: null, amount: null }],
   );
 });

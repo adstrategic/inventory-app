@@ -89,7 +89,11 @@ router.post(
   processRequest({
     params: getDispatchOrderBySecuenciaSchema,
     body: z
-      .object({ emails: emailRecipientsSchema.optional() })
+      .object({
+        emails: emailRecipientsSchema.optional(),
+        // false: re-emit without emailing the client (the warehouse still is).
+        sendEmail: z.boolean().optional(),
+      })
       .optional()
       .default({}),
   }),

@@ -1632,6 +1632,8 @@ export const regenerateEmittedDispatchOrderPdf = async (
   usuario: string,
   periodo: Periodo,
   emails?: string[],
+  /** False: the client is not emailed; the warehouse still gets the document. */
+  sendEmail = true,
 ) => {
   const dispatchOrder = await prisma.dispatchOrderG.findUnique({
     where: {
@@ -1752,11 +1754,15 @@ export const regenerateEmittedDispatchOrderPdf = async (
     warehouseManagers.map((m) => m.user?.email),
   );
   const warehouseEmails = filterPendingEmails(warehouseManagerEmails, {});
-  const clientEmails = normalizeDispatchRecipientEmails(
-    emails?.length
-      ? emails
-      : [dispatchOrder.DOGCorreo1, dispatchOrder.DOGCorreo2],
-  );
+  // Re-emitted without emailing the client: like an emission without email,
+  // the warehouse still gets the updated document and pick list.
+  const clientEmails = sendEmail
+    ? normalizeDispatchRecipientEmails(
+        emails?.length
+          ? emails
+          : [dispatchOrder.DOGCorreo1, dispatchOrder.DOGCorreo2],
+      )
+    : [];
 
   const organization = await prisma.organization.findUnique({
     where: { id: organizationId },

@@ -1,8 +1,13 @@
 "use client";
 
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Loader2, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
+import {
+  EmailRecipientsDialog,
+  type EmailDialogOptions,
+} from "@/components/shared/email-recipients-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { formatearFecha } from "@/lib/utils";
@@ -20,14 +25,16 @@ function formatDate(value?: string | null): string {
 
 /**
  * Edits ONLY the items of an ISSUED purchase order (header locked) and then
- * RE-ISSUES it: the PDF is regenerated and re-sent to the supplier through the
- * same outbox path as the initial issue. Not available once a package list has
+ * RE-ISSUES it: the PDF is regenerated through the same outbox path as the
+ * initial issue and, if the user chooses so in the recipients dialog, sent to
+ * the recipients picked there. Not available once a package list has
  * been registered (received goods reference the PO lines).
  */
 export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
   const router = useRouter();
   const { data: po, isLoading } = usePurchaseOrder(secuencia);
   const reissue = useReissuePurchaseOrder();
+  const [emailDialogOpen, setEmailDialogOpen] = useState(false);
 
   if (isLoading || !po) {
     return (
@@ -55,18 +62,27 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
     );
   }
 
-  const handleReissue = async () => {
+  const handleReissue = () => {
     if (items.length === 0) {
       toast.error("The purchase order must keep at least one item");
       return;
     }
-    try {
-      await reissue.mutateAsync({ secuencia });
-      toast.success("Purchase order re-issued and re-sent to the supplier");
-      router.push(`/purchase-orders/${secuencia}`);
-    } catch (err: any) {
-      toast.error(err?.message || "Failed to re-issue purchase order");
-    }
+    // Who receives it (or whether anyone does) is chosen in the dialog.
+    setEmailDialogOpen(true);
+  };
+
+  // Errors are shown by the dialog, which stays open so the user can retry.
+  const confirmReissue = async (
+    emails: string[],
+    { sendEmail }: EmailDialogOptions,
+  ) => {
+    await reissue.mutateAsync({ secuencia, emails, sendEmail });
+    toast.success(
+      sendEmail
+        ? `Purchase order re-issued and re-sent to ${emails.join(", ")}`
+        : "Purchase order re-issued without sending an email",
+    );
+    router.push(`/purchase-orders/${secuencia}`);
   };
 
   return (
@@ -84,8 +100,8 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
         <h1 className="text-2xl font-bold">Edit items — PO #{po.POGNro}</h1>
         <p className="text-sm text-muted-foreground">
           The header is locked after issue. Item changes are saved as you make
-          them; press &quot;Re-issue &amp; send&quot; to regenerate the PDF and
-          re-send the order to the supplier.
+          them; press &quot;Re-issue&quot; to regenerate the PDF and choose
+          whether to send it, and to whom.
         </p>
       </div>
 
@@ -177,9 +193,22 @@ export function EditIssuedItemsForm({ secuencia }: { secuencia: number }) {
           className="min-w-[140px]"
         >
           <RefreshCw className="mr-2 h-4 w-4" />
-          {reissue.isPending ? "Re-issuing..." : "Re-issue & send"}
+          {reissue.isPending ? "Re-issuing..." : "Re-issue"}
         </Button>
       </div>
+
+      <EmailRecipientsDialog
+        open={emailDialogOpen}
+        onOpenChange={setEmailDialogOpen}
+        title="Re-issue purchase order"
+        description="The PDF will be regenerated with the current items and sent to the recipients below."
+        defaultEmails={[po.POGCorreo1, po.POGCorreo2]}
+        documentLabel="purchase order"
+        confirmLabel="Re-issue & send"
+        allowSkipEmail
+        skipEmailConfirmLabel="Re-issue without email"
+        onConfirm={confirmReissue}
+      />
     </div>
   );
 }

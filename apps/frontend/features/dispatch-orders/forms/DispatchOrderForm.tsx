@@ -19,7 +19,15 @@ import {
   DispatchOrderItemsFlushProvider,
   useDispatchOrderItemsFlush,
 } from "./context/DispatchOrderItemsFlushContext";
-import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
+import {
+  EmailRecipientsDialog,
+  type EmailDialogOptions,
+} from "@/components/shared/email-recipients-dialog";
+import {
+  REEMIT_SKIP_EMAIL_HINT,
+  REEMIT_SKIP_EMAIL_LABEL,
+  reemitToastDescription,
+} from "../utils/reemit-email";
 import { useRegenerateEmittedDispatchPdf } from "../hooks/useDispatchOrders";
 import type { DispatchOrder } from "../types/server-types";
 
@@ -145,18 +153,21 @@ function DispatchOrderFormContent({
     isEmittedEdit &&
     Boolean(currentDispatchOrder?.DOGEmittedPdfNeedsWarehouseRefresh);
 
-  const handleReemitConfirm = async (emails: string[]) => {
+  const handleReemitConfirm = async (
+    emails: string[],
+    { sendEmail }: EmailDialogOptions,
+  ) => {
     if (!currentDispatchOrder || !needsReemit) return;
     // Make sure every pending item edit reached the server before re-emitting.
     await flushAllPendingItemUpdates();
     await regenerateEmittedPdf.mutateAsync({
       secuencia: currentDispatchOrder.DOGOrgSecuencia,
       emails,
+      sendEmail,
     });
     toast({
       title: "Dispatch order re-emitted",
-      description:
-        "The updated document was sent to the warehouse and the client.",
+      description: reemitToastDescription(sendEmail),
     });
     router.push(`/dispatch-orders/${currentDispatchOrder.DOGOrgSecuencia}`);
   };
@@ -360,6 +371,9 @@ function DispatchOrderFormContent({
         ]}
         documentLabel="dispatch order"
         confirmLabel="Re-emit & send"
+        allowSkipEmail
+        skipEmailConfirmLabel={REEMIT_SKIP_EMAIL_LABEL}
+        skipEmailHint={REEMIT_SKIP_EMAIL_HINT}
         onConfirm={handleReemitConfirm}
       />
     </Form>

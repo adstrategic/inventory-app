@@ -363,15 +363,23 @@ export const dispatchOrderApi = {
   },
 
   // Regenerate emitted dispatch PDF and notify warehouse + client (EMITTED + flag only)
+  // sendEmail false: the client is not emailed; the warehouse still is.
   async regenerarPdfEmitidoDispatchOrder(
     secuencia: number,
     emails?: string[],
+    sendEmail = true,
   ): Promise<ServerDispatchOrder> {
     const response = await apiFetch(
       `${API_BASE_URL}/api/inventario/dispatch-orders/${secuencia}/regenerate-emitted-pdf`,
       {
         method: "POST",
-        body: JSON.stringify(emails?.length ? { emails } : {}),
+        body: JSON.stringify(
+          !sendEmail
+            ? { sendEmail: false }
+            : emails?.length
+              ? { emails }
+              : {},
+        ),
       },
     );
 

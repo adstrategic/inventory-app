@@ -18,6 +18,11 @@ function formatCurrency(amount: number): string {
   return `${amount < 0 ? "-" : ""}$${absolute}`;
 }
 
+/** A price not set yet (open price) prints as "-", never as $0.00. */
+function formatOptionalCurrency(amount: number | null): string {
+  return amount == null ? "-" : formatCurrency(amount);
+}
+
 function formatQuantity(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
@@ -43,8 +48,8 @@ export function buildPurchaseOrderHtml(payload: PurchaseOrderPdfPayload): string
             <td class="center">${item.index}</td>
             <td>${escapeHtml(item.description)}</td>
             <td class="center">${formatQuantity(item.quantity)}</td>
-            <td class="right">${formatCurrency(item.unitPrice)}</td>
-            <td class="right">${formatCurrency(item.amount)}</td>
+            <td class="right">${formatOptionalCurrency(item.unitPrice)}</td>
+            <td class="right">${formatOptionalCurrency(item.amount)}</td>
           </tr>`,
     )
     .join("");
@@ -262,7 +267,7 @@ ${notesSection}
           <tr>
             <td class="footer-note" colspan="3">${escapeHtml(payload.footerNote)}</td>
             <td class="total-label">TOTAL</td>
-            <td class="total-amount">${formatCurrency(payload.total)}</td>
+            <td class="total-amount">${formatOptionalCurrency(payload.total)}</td>
           </tr>
         </tfoot>
       </table>

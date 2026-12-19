@@ -12,7 +12,8 @@ export const packageListLineSchema = z.object({
   /**
    * Negotiated PO price, which the reception enters stock at. Read-only here —
    * it is corrected on the purchase order, not while receiving. Null means the
-   * PO line has no price, which blocks receiving that line.
+   * PO line has no price, which blocks receiving that line unless the order is
+   * Open Price (see createPackageListSchema).
    */
   vrUnitario: z.number().nullable(),
   included: z.boolean(),
@@ -57,15 +58,6 @@ export const packageListSchema = z
           message: "Enter a quantity greater than 0",
         });
       }
-      // Reception is costed at the PO price, so it has to exist. Mirrors the
-      // backend check in registrarPackageList.
-      if (line.vrUnitario == null || line.vrUnitario <= 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: ["lineas", idx, "vrUnitario"],
-          message: "Set a unit price on the purchase order before receiving",
-        });
-      }
     });
   });
 
@@ -98,8 +90,27 @@ const formatDay = (d: Date) => toDay(d).toLocaleDateString();
  * bypassed by a stale default when the active period changes under the form,
  * and the backend rejects the same three cases in registrarPackageList.
  */
-export const createPackageListSchema = (bounds: ReceptionDateBounds) =>
+export const createPackageListSchema = (
+  bounds: ReceptionDateBounds,
+  { openPrice = false }: { openPrice?: boolean } = {},
+) =>
   packageListSchema.superRefine((data, ctx) => {
+    // Reception is costed at the PO price, so it has to exist — except on an
+    // OPEN PRICE order, whose unpriced lines enter at a temporary zero cost
+    // until the supplier invoice sets it. Mirrors registrarPackageList.
+    if (!openPrice) {
+      data.lineas.forEach((line, idx) => {
+        if (!line.included) return;
+        if (line.vrUnitario == null || line.vrUnitario <= 0) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["lineas", idx, "vrUnitario"],
+            message: "Set a unit price on the purchase order before receiving",
+          });
+        }
+      });
+    }
+
     const day = toDay(data.PLGFechaRecepcion).getTime();
     const min = toDay(bounds.minDate).getTime();
     const max = toDay(bounds.maxDate).getTime();

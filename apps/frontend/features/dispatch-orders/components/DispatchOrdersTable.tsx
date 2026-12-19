@@ -52,6 +52,11 @@ import { useDispatchOrderToInvoice } from "../hooks/useDispatchOrderToInvoice";
 import { useDispatchOrderAnnulment } from "../hooks/useDispatchOrderAnnulment";
 import { useRegenerateEmittedDispatchPdf } from "../hooks/useDispatchOrders";
 import { EmailRecipientsDialog } from "@/components/shared/email-recipients-dialog";
+import {
+  REEMIT_SKIP_EMAIL_HINT,
+  REEMIT_SKIP_EMAIL_LABEL,
+  reemitToastDescription,
+} from "../utils/reemit-email";
 import { useRole } from "@/hooks/useRole";
 import { useToast } from "@/hooks/use-toast";
 
@@ -497,18 +502,21 @@ export const DispatchOrdersTable = ({
         }
         documentLabel="dispatch order"
         confirmLabel="Re-emit & send"
-        onConfirm={async (emails) => {
+        allowSkipEmail
+        skipEmailConfirmLabel={REEMIT_SKIP_EMAIL_LABEL}
+        skipEmailHint={REEMIT_SKIP_EMAIL_HINT}
+        onConfirm={async (emails, { sendEmail }) => {
           if (!reemitOrder) return;
           setRegeneratingPdfSecuencia(reemitOrder.DOGOrgSecuencia);
           try {
             await regenerateEmittedPdf.mutateAsync({
               secuencia: reemitOrder.DOGOrgSecuencia,
               emails,
+              sendEmail,
             });
             toast({
               title: "Dispatch order re-emitted",
-              description:
-                "The updated document was sent to the warehouse and the client.",
+              description: reemitToastDescription(sendEmail),
             });
           } finally {
             setRegeneratingPdfSecuencia(null);
